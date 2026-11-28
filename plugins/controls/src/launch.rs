@@ -22,12 +22,7 @@ use serde_json::{json, Map, Value};
 
 use crate::identity::ControlsError;
 
-pub const PERMISSION_MODES: [&str; 4] = [
-    "supervised",
-    "auto-accept-edits",
-    "auto",
-    "full-access",
-];
+pub const PERMISSION_MODES: [&str; 4] = ["supervised", "auto-accept-edits", "auto", "full-access"];
 
 /// Session-ref kinds herdr reports (`AgentSessionRefKind`).
 pub type ResumeSessionKind = &'static str; // "id" | "path"
@@ -468,7 +463,9 @@ fn assert_clean_arg(arg: &str) -> Result<(), ControlsError> {
         )));
     }
     if has_control_chars(arg) {
-        return Err(ControlsError::usage("--arg value contains control characters"));
+        return Err(ControlsError::usage(
+            "--arg value contains control characters",
+        ));
     }
     Ok(())
 }
@@ -609,9 +606,7 @@ fn denied_arg_reason(args: &[String], kind: &str) -> Option<String> {
                     ));
                 }
                 Some(values) => {
-                    let value = inline_value
-                        .clone()
-                        .or_else(|| args.get(i + 1).cloned());
+                    let value = inline_value.clone().or_else(|| args.get(i + 1).cloned());
                     if let Some(value) = value {
                         if values.contains(&value.as_str()) {
                             let suffix = if inline_value.is_none() {
@@ -659,23 +654,11 @@ pub struct BuiltLaunch {
     pub applied: Map<String, Value>,
 }
 
-fn unsupported(
-    option: &str,
-    kind: &str,
-    spec: Option<&ProviderLaunchSpec>,
-) -> ControlsError {
+fn unsupported(option: &str, kind: &str, spec: Option<&ProviderLaunchSpec>) -> ControlsError {
     let supported: Vec<&str> = spec
-        .map(|s| {
-            s.permission_modes
-                .iter()
-                .map(|(m, _)| *m)
-                .collect()
-        })
+        .map(|s| s.permission_modes.iter().map(|(m, _)| *m).collect())
         .unwrap_or_default();
-    let mut message = format!(
-        "{} is not supported for agent kind '{}'",
-        option, kind
-    );
+    let mut message = format!("{} is not supported for agent kind '{}'", option, kind);
     if option == "permission-mode" && !supported.is_empty() {
         message.push_str(&format!("; supported modes: {}", supported.join(", ")));
     }
@@ -831,10 +814,7 @@ pub fn launch_capability(kind: &str) -> Value {
                 .map(|s| s.resume_session_kinds)
                 .filter(|k| !k.is_empty())
                 .unwrap_or(ID_ONLY);
-            json!(format!(
-                "argv template; session kinds: {}",
-                kinds.join("|")
-            ))
+            json!(format!("argv template; session kinds: {}", kinds.join("|")))
         }
     };
     let mut out = Map::new();

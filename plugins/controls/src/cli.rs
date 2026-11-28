@@ -80,7 +80,11 @@ impl CliFailure {
         let mut error = Map::new();
         error.insert(
             "code".to_string(),
-            json!(if self.exit_code == 2 { "usage" } else { "error" }),
+            json!(if self.exit_code == 2 {
+                "usage"
+            } else {
+                "error"
+            }),
         );
         error.insert("message".to_string(), json!(self.message));
         if let Some(kind) = &self.kind {
@@ -122,7 +126,11 @@ fn controls_failure(err: ControlsError) -> CliFailure {
 /// `session_unreachable`.
 fn agent_failure(err: AgentApiError) -> CliFailure {
     match err {
-        AgentApiError::Rpc { code, message } => CliFailure::handled(message, code),
+        // TS `HerdrRpcError.message` is `${code}: ${message}` — keep the
+        // prefix so stderr text matches the pinned contract byte-for-byte.
+        AgentApiError::Rpc { code, message } => {
+            CliFailure::handled(format!("{}: {}", code, message), code)
+        }
         AgentApiError::Other(message) => CliFailure::handled(
             format!("herdr session unreachable: {}", message),
             "session_unreachable",
@@ -227,17 +235,17 @@ struct ParsedArgs {
 impl ParsedArgs {
     fn push(&mut self, name: &str, value: String) {
         self.values.insert(name.to_string(), value.clone());
-        self.multi
-            .entry(name.to_string())
-            .or_default()
-            .push(value);
+        self.multi.entry(name.to_string()).or_default().push(value);
     }
 }
 
 /// Split command args into positionals, `--name value`/`--name=value`
 /// options, and bare boolean flags (same convention as the TS
 /// `parseCommandArgs`). Usage errors return `CliFailure` (exit 2).
-fn parse_command_args(args: &[String], value_flags: &HashSet<&str>) -> Result<ParsedArgs, CliFailure> {
+fn parse_command_args(
+    args: &[String],
+    value_flags: &HashSet<&str>,
+) -> Result<ParsedArgs, CliFailure> {
     let mut parsed = ParsedArgs::default();
     let mut i = 0;
     while i < args.len() {
@@ -316,7 +324,10 @@ fn resolve_guarded(
     Ok(resolved)
 }
 
-fn parse_statuses(values: Option<&Vec<String>>, flag: &str) -> Result<Option<Vec<String>>, CliFailure> {
+fn parse_statuses(
+    values: Option<&Vec<String>>,
+    flag: &str,
+) -> Result<Option<Vec<String>>, CliFailure> {
     let Some(values) = values else {
         return Ok(None);
     };
@@ -415,13 +426,8 @@ fn cmd_send(options: &CliOptions, parsed_args: &[String]) -> Result<Value, CliFa
     let wait = prompt_wait(&parsed, until, timeout_ms);
     let waited = wait.is_some();
 
-    let result = agentapi::agent_prompt(
-        &target,
-        &text,
-        wait.as_ref(),
-        &options.call_options(),
-    )
-    .map_err(agent_failure)?;
+    let result = agentapi::agent_prompt(&target, &text, wait.as_ref(), &options.call_options())
+        .map_err(agent_failure)?;
 
     Ok(json!({
         "contract": CONTRACT,
@@ -462,13 +468,9 @@ fn cmd_command(options: &CliOptions, parsed_args: &[String]) -> Result<Value, Cl
     let wait = prompt_wait(&parsed, until, timeout_ms);
     let waited = wait.is_some();
 
-    let result = agentapi::agent_prompt(
-        &target,
-        &built.text,
-        wait.as_ref(),
-        &options.call_options(),
-    )
-    .map_err(agent_failure)?;
+    let result =
+        agentapi::agent_prompt(&target, &built.text, wait.as_ref(), &options.call_options())
+            .map_err(agent_failure)?;
 
     Ok(json!({
         "contract": CONTRACT,
@@ -683,9 +685,9 @@ fn is_agent_name(name: &str) -> bool {
     }
     let rest: Vec<char> = chars.collect();
     rest.len() <= 31
-        && rest.iter().all(|c| {
-            c.is_ascii_lowercase() || c.is_ascii_digit() || *c == '_' || *c == '-'
-        })
+        && rest
+            .iter()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == '_' || *c == '-')
 }
 
 fn cmd_start(options: &CliOptions, parsed_args: &[String]) -> Result<Value, CliFailure> {
@@ -720,9 +722,11 @@ fn cmd_start(options: &CliOptions, parsed_args: &[String]) -> Result<Value, CliF
     let kind = canonical_kind(&kind_raw);
 
     // Default name keeps launches distinct; herdr enforces uniqueness.
-    let name = parsed.values.get("--name").cloned().unwrap_or_else(|| {
-        format!("{}-{}", kind, rand_hex4())
-    });
+    let name = parsed
+        .values
+        .get("--name")
+        .cloned()
+        .unwrap_or_else(|| format!("{}-{}", kind, rand_hex4()));
     if !is_agent_name(&name) {
         return Err(CliFailure::usage(format!(
             "--name must match [a-z][a-z0-9_-]{{0,31}} (herdr agent name rules), got: {}",
@@ -944,10 +948,7 @@ fn cmd_start(options: &CliOptions, parsed_args: &[String]) -> Result<Value, CliF
     out.insert("launch".to_string(), Value::Object(launch));
     if wants_wait {
         out.insert("waited".to_string(), json!(true));
-        out.insert(
-            "wait".to_string(),
-            wait_result.unwrap_or(Value::Null),
-        );
+        out.insert("wait".to_string(), wait_result.unwrap_or(Value::Null));
     }
     out.insert("generated_at".to_string(), json!(now()));
     Ok(Value::Object(out))

@@ -135,10 +135,7 @@ impl AgentIdentity {
         );
         map.insert(
             "agent".to_string(),
-            self.agent
-                .as_ref()
-                .map(|s| json!(s))
-                .unwrap_or(Value::Null),
+            self.agent.as_ref().map(|s| json!(s)).unwrap_or(Value::Null),
         );
         map.insert(
             "agent_session".to_string(),
@@ -210,10 +207,7 @@ pub fn agent_session_ref(agent: &Value) -> Option<AgentSessionRef> {
     }
 }
 
-fn herdr_session_name(
-    snapshot_session: Option<&Value>,
-    options_session: Option<&str>,
-) -> String {
+fn herdr_session_name(snapshot_session: Option<&Value>, options_session: Option<&str>) -> String {
     if let Some(name) = snapshot_session
         .and_then(|s| s.get("name"))
         .and_then(|v| v.as_str())
@@ -277,10 +271,7 @@ pub fn identity_for_agent(agent: &Value, options: &AgentCallOptions) -> AgentIde
 
     AgentIdentity {
         host: hostname(),
-        herdr_session: herdr_session_name(
-            snapshot_session.as_ref(),
-            options.session.as_deref(),
-        ),
+        herdr_session: herdr_session_name(snapshot_session.as_ref(), options.session.as_deref()),
         workspace_id: str_field(agent_field(agent, "workspace_id")),
         tab_id: str_field(agent_field(agent, "tab_id")),
         pane_id: str_field(agent_field(agent, "pane_id")),

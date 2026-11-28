@@ -234,11 +234,7 @@ pub fn mutation_allowed(capability: Option<&Value>, command: &str) -> MutationGa
     let commands: Vec<&str> = cap
         .get("mutation_commands")
         .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|c| c.as_str())
-                .collect()
-        })
+        .map(|arr| arr.iter().filter_map(|c| c.as_str()).collect())
         .unwrap_or_default();
     if !commands.contains(&command) {
         return MutationGate {
@@ -334,10 +330,6 @@ fn fmt(value: Option<&Value>) -> String {
     }
 }
 
-fn as_record(value: Option<&Value>) -> Option<&Map<String, Value>> {
-    value.and_then(|v| v.as_object())
-}
-
 /// One select-list row per agent-bearing pane in the session snapshot.
 #[derive(Clone)]
 pub struct SelectItem {
@@ -365,13 +357,10 @@ pub fn agent_select_item(pane: &PaneInfo, agent: &AgentInfo) -> SelectItem {
     }
     let seq_text = agent
         .state_change_seq
-        .map(|s| format_num(s))
+        .map(format_num)
         .unwrap_or_else(|| "unreported".to_string());
     let cwd = agent.cwd.clone().or_else(|| pane.cwd.clone());
-    let session_value = agent
-        .agent_session
-        .as_ref()
-        .and_then(|s| s.value.clone());
+    let session_value = agent.agent_session.as_ref().and_then(|s| s.value.clone());
     let detail = [
         format!("pane: {}", pane_id),
         format!("agent: {} · status: {}", kind, status),
@@ -434,9 +423,7 @@ pub fn shell_pane_select_item(pane: &PaneInfo, has_agent: bool) -> SelectItem {
 }
 
 fn opt_str(v: Option<&str>) -> String {
-    v.filter(|s| !s.is_empty())
-        .unwrap_or("unknown")
-        .to_string()
+    v.filter(|s| !s.is_empty()).unwrap_or("unknown").to_string()
 }
 
 /// JS `String(number)` for seq values: integers render without `.0`.
@@ -506,10 +493,7 @@ pub fn pin_agent(agent: &Value) -> PinnedAgent {
 
 /// `--expect-*` argv suffix enforcing the pinned generation in the CLI.
 pub fn expect_args(pin: &PinnedAgent) -> Vec<String> {
-    let mut args = vec![
-        "--expect-pane".to_string(),
-        pin.pane_id.clone(),
-    ];
+    let mut args = vec!["--expect-pane".to_string(), pin.pane_id.clone()];
     if let Some(seq) = pin.state_change_seq {
         args.push("--expect-state-seq".to_string());
         args.push(format_num(seq));

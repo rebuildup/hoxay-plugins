@@ -17,22 +17,22 @@ before the operation ran.
 
 1. `herdr plugin list --json` → find `plugin_id == "rebuildup.controls"` →
    `plugin_root`.
-2. `cd <plugin_root> && bun run src/cli.ts capability` → verify
+2. Run `<plugin_root>/bin/controls` from any cwd (committed prebuilt
+   native binary, ADR-0035; no Bun required) → verify
    `contract == "herdr-plugins.controls/v1"` and the commands you
    need exist.
 
 ## Invocation
 
 ```bash
-cd <plugin_root>
-bun run src/cli.ts capability
-bun run src/cli.ts send <target> <text...> [--wait] [--wait-until STATUS]... [--timeout-ms MS]
-bun run src/cli.ts command <target> <slash-command> [args...] [--wait] [--wait-until STATUS]... [--timeout-ms MS]
-bun run src/cli.ts wait <target> [--until STATUS]... [--timeout-ms MS]
-bun run src/cli.ts interrupt <target> [--key KEY]... [--keys k1,k2]
-bun run src/cli.ts read <target> [--source SOURCE] [--lines N] [--format text|ansi] [--no-strip-ansi]
-bun run src/cli.ts rename <target> (--name NAME | --clear)
-bun run src/cli.ts start <pane_id> --agent <kind> [--name NAME] [--model M] [--reasoning L]
+<plugin_root>/bin/controls capability
+<plugin_root>/bin/controls send <target> <text...> [--wait] [--wait-until STATUS]... [--timeout-ms MS]
+<plugin_root>/bin/controls command <target> <slash-command> [args...] [--wait] [--wait-until STATUS]... [--timeout-ms MS]
+<plugin_root>/bin/controls wait <target> [--until STATUS]... [--timeout-ms MS]
+<plugin_root>/bin/controls interrupt <target> [--key KEY]... [--keys k1,k2]
+<plugin_root>/bin/controls read <target> [--source SOURCE] [--lines N] [--format text|ansi] [--no-strip-ansi]
+<plugin_root>/bin/controls rename <target> (--name NAME | --clear)
+<plugin_root>/bin/controls start <pane_id> --agent <kind> [--name NAME] [--model M] [--reasoning L]
   [--permission-mode MODE] [--resume SESSION | --resume-from TARGET]
   [--arg ARG]... [--unsafe-args] [--timeout-ms MS]
   [--wait] [--wait-until STATUS]... [--wait-timeout-ms MS]

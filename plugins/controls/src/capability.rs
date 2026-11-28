@@ -23,9 +23,30 @@ pub const PLUGIN_VERSION: &str = "0.6.0";
 
 /// herdr 0.9.5 detection-manifest agent kinds (TS `KNOWN_AGENT_KINDS`).
 pub const KNOWN_AGENT_KINDS: &[&str] = &[
-    "pi", "claude", "codex", "gemini", "cursor", "devin", "agy", "cline", "omp",
-    "mastracode", "opencode", "copilot", "kimi", "kiro", "droid", "amp", "grok",
-    "hermes", "kilo", "qodercli", "qwen", "letta", "maki", "muse",
+    "pi",
+    "claude",
+    "codex",
+    "gemini",
+    "cursor",
+    "devin",
+    "agy",
+    "cline",
+    "omp",
+    "mastracode",
+    "opencode",
+    "copilot",
+    "kimi",
+    "kiro",
+    "droid",
+    "amp",
+    "grok",
+    "hermes",
+    "kilo",
+    "qodercli",
+    "qwen",
+    "letta",
+    "maki",
+    "muse",
 ];
 
 const OPERATION_NOTES_SEND: &str = "agent.prompt submits text via bracketed paste + Enter; a blocked agent is rejected before input is sent (surfaced as requires_interactive_input). Optional wait observes post-submit status only — it does not track turns.";
@@ -89,7 +110,12 @@ pub fn capability_payload(plugin_version: &str, generated_at: &str) -> Value {
     for (name, api, pty, note) in [
         ("send", "agent.prompt", false, OPERATION_NOTES_SEND),
         ("wait", "agent.wait", false, OPERATION_NOTES_WAIT),
-        ("interrupt", "agent.send_keys", true, OPERATION_NOTES_INTERRUPT),
+        (
+            "interrupt",
+            "agent.send_keys",
+            true,
+            OPERATION_NOTES_INTERRUPT,
+        ),
         ("read", "agent.read", true, OPERATION_NOTES_READ),
         ("rename", "agent.rename", false, OPERATION_NOTES_RENAME),
         ("start", "agent.start", false, OPERATION_NOTES_START),

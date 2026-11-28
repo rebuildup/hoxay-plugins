@@ -24,8 +24,7 @@ use serde_json::{json, Value};
 pub const AGENT_STATUSES: [&str; 5] = ["idle", "working", "blocked", "done", "unknown"];
 
 /// `agent.read` sources.
-pub const AGENT_READ_SOURCES: [&str; 4] =
-    ["visible", "recent", "recent_unwrapped", "detection"];
+pub const AGENT_READ_SOURCES: [&str; 4] = ["visible", "recent", "recent_unwrapped", "detection"];
 
 /// `agent.read` formats.
 pub const AGENT_READ_FORMATS: [&str; 2] = ["text", "ansi"];
@@ -108,11 +107,7 @@ fn socket_for(options: &AgentCallOptions) -> Result<String, AgentApiError> {
     .map_err(|e| AgentApiError::Other(e.message))
 }
 
-fn call(
-    options: &AgentCallOptions,
-    method: &str,
-    params: Value,
-) -> Result<Value, AgentApiError> {
+fn call(options: &AgentCallOptions, method: &str, params: Value) -> Result<Value, AgentApiError> {
     let socket = socket_for(options)?;
     request(&socket, method, params, options.timeout_or_default()).map_err(from_client)
 }

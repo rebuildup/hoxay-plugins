@@ -50,7 +50,9 @@ use hoxay_tui::safety::{bound_text, sanitize_display};
 use crate::capability::KNOWN_AGENT_KINDS;
 use crate::cli::{self, CliFailure, PLUGIN_VERSION};
 use crate::commands::provider_commands_pub;
-use crate::launch::{build_launch_args, canonical_kind, launch_capability, LaunchRequest, PERMISSION_MODES};
+use crate::launch::{
+    build_launch_args, canonical_kind, launch_capability, LaunchRequest, PERMISSION_MODES,
+};
 use crate::tui_model::{self, PinnedAgent, PinnedTarget, SessionAgents};
 
 // --- in-process CLI bridge -------------------------------------------------------
@@ -64,10 +66,6 @@ fn run_cli(args: &[String], timeout_ms: u64) -> Result<Value, CliFailure> {
     argv.push("--timeout".to_string());
     argv.push(timeout_ms.to_string());
     cli::run_args(&argv)
-}
-
-fn payload_str<'a>(payload: &'a Value, key: &str) -> Option<&'a str> {
-    payload.get(key).and_then(|v| v.as_str())
 }
 
 // --- app state ------------------------------------------------------------------------
@@ -84,7 +82,9 @@ enum Screen {
     /// Agent list (root view).
     Main,
     /// Agent detail for `pane_id`.
-    Detail { pane_id: String },
+    Detail {
+        pane_id: String,
+    },
     /// Bounded scrollback read result.
     Scrollback {
         title: String,
@@ -115,7 +115,9 @@ enum Screen {
         title: String,
     },
     /// Confirm-gated mutation.
-    Confirm { mutation: PendingMutation },
+    Confirm {
+        mutation: PendingMutation,
+    },
     Help,
 }
 
@@ -343,7 +345,10 @@ impl App {
         let pin = self.detail.as_ref().and_then(|d| d.pin.clone())?;
         match tui_model::read_agent(&pin.pane_id) {
             Err(err) => {
-                self.status = format!("revalidate failed: {}", tui_model::agent_error_message(&err));
+                self.status = format!(
+                    "revalidate failed: {}",
+                    tui_model::agent_error_message(&err)
+                );
                 None
             }
             Ok(fresh) => match tui_model::revalidate(&pin, &fresh) {
@@ -608,10 +613,7 @@ impl App {
             return;
         };
         let read = payload.get("read").cloned().unwrap_or(Value::Null);
-        let text = read
-            .get("text")
-            .and_then(|v| v.as_str())
-            .unwrap_or("");
+        let text = read.get("text").and_then(|v| v.as_str()).unwrap_or("");
         let truncated = read.get("truncated").and_then(|v| v.as_bool()) == Some(true);
         let lines: Vec<String> = if text.is_empty() {
             vec!["(empty scrollback)".to_string()]
@@ -647,7 +649,10 @@ impl App {
             .unwrap_or("")
             .to_string();
         self.screen = Screen::Prompt {
-            kind: PromptKind::RenameName { pin, current: current.clone() },
+            kind: PromptKind::RenameName {
+                pin,
+                current: current.clone(),
+            },
             draft: current,
             placeholder: String::new(),
             label: "New agent name (empty = clear)".to_string(),
@@ -685,7 +690,8 @@ impl App {
             match tui_model::read_session_agents() {
                 Ok(s) => self.session = Some(s),
                 Err(_) => {
-                    self.status = "cannot enumerate panes — session snapshot unavailable".to_string();
+                    self.status =
+                        "cannot enumerate panes — session snapshot unavailable".to_string();
                     return;
                 }
             }
@@ -768,10 +774,14 @@ impl App {
     }
 
     fn start_perm_mode_select(&mut self) {
-        let mut items = vec![tui_model::Choice::new("", "(default — no permission-mode flag)")];
+        let mut items = vec![tui_model::Choice::new(
+            "",
+            "(default — no permission-mode flag)",
+        )];
         for m in PERMISSION_MODES {
             items.push(
-                tui_model::Choice::new(m, m).detail("provider permission mode mapped by the launch table"),
+                tui_model::Choice::new(m, m)
+                    .detail("provider permission mode mapped by the launch table"),
             );
         }
         self.screen = Screen::Select {
@@ -848,7 +858,11 @@ impl App {
         let kind = canonical_kind(&flow.kind_raw);
         build_launch_args(&LaunchRequest {
             kind,
-            model: if flow.model.is_empty() { None } else { Some(flow.model.clone()) },
+            model: if flow.model.is_empty() {
+                None
+            } else {
+                Some(flow.model.clone())
+            },
             reasoning: if flow.reasoning.is_empty() {
                 None
             } else {
@@ -866,14 +880,20 @@ impl App {
             CliFailure {
                 message: e.message,
                 exit_code: if e.kind == "usage" { 2 } else { 1 },
-                kind: if e.kind == "usage" { None } else { Some(e.kind) },
+                kind: if e.kind == "usage" {
+                    None
+                } else {
+                    Some(e.kind)
+                },
                 extra: e.extra,
             }
         })
     }
 
     fn start_confirm(&mut self) {
-        let Some(flow) = self.start.clone() else { return };
+        let Some(flow) = self.start.clone() else {
+            return;
+        };
         let kind = canonical_kind(&flow.kind_raw);
         let preview = match self.start_preview(&flow) {
             Ok(args) => args,
@@ -896,10 +916,7 @@ impl App {
                 resume_arg = vec!["--resume-from".to_string(), p.clone()];
             }
         }
-        let mut argv_line = format!(
-            "agent.start kind={} pane={}",
-            kind, flow.pane_id
-        );
+        let mut argv_line = format!("agent.start kind={} pane={}", kind, flow.pane_id);
         if !flow.name.is_empty() {
             argv_line.push_str(&format!(" name={}", flow.name));
         }
@@ -1036,10 +1053,7 @@ impl App {
         // TS SelectList.move: wrap around the FILTERED list and skip
         // disabled rows.
         let next = {
-            let Screen::Select {
-                items, cursor, ..
-            } = &self.screen
-            else {
+            let Screen::Select { items, cursor, .. } = &self.screen else {
                 return;
             };
             let visible = Self::filtered_choices(items, Self::select_query(&self.screen));
@@ -1093,11 +1107,7 @@ impl App {
     fn resolve_select(&mut self, purpose: SelectPurpose, value: &str) {
         match purpose {
             SelectPurpose::SendWaitUntil { pin, text } => {
-                let mut args = vec![
-                    "send".to_string(),
-                    pin.pane_id.clone(),
-                    text.clone(),
-                ];
+                let mut args = vec!["send".to_string(), pin.pane_id.clone(), text.clone()];
                 args.extend(tui_model::expect_args(&pin));
                 // TS builds --wait-until only when a status was picked.
                 if !value.is_empty() {
@@ -1260,12 +1270,7 @@ impl App {
 
     fn prompt_submit(&mut self) {
         let screen = std::mem::replace(&mut self.screen, Screen::Main);
-        let Screen::Prompt {
-            kind,
-            draft,
-            ..
-        } = screen
-        else {
+        let Screen::Prompt { kind, draft, .. } = screen else {
             return;
         };
         let draft = draft.trim().to_string();
@@ -1306,11 +1311,7 @@ impl App {
                 } else {
                     format!("/{}", draft)
                 };
-                let mut args = vec![
-                    "command".to_string(),
-                    pin.pane_id.clone(),
-                    slash.clone(),
-                ];
+                let mut args = vec!["command".to_string(), pin.pane_id.clone(), slash.clone()];
                 args.extend(tui_model::expect_args(&pin));
                 let mut target_lines = self.detail_target_lines();
                 target_lines.push(format!("command: {}", slash));
@@ -1336,10 +1337,7 @@ impl App {
                     return;
                 }
                 // TS argv order: rename <pane> <--clear|--name N> ...expect
-                let mut args = vec![
-                    "rename".to_string(),
-                    pin.pane_id.clone(),
-                ];
+                let mut args = vec!["rename".to_string(), pin.pane_id.clone()];
                 if clear {
                     args.push("--clear".to_string());
                 } else {
@@ -1350,7 +1348,11 @@ impl App {
                 let mut target_lines = self.detail_target_lines();
                 target_lines.push(format!(
                     "name: {}",
-                    if clear { "(cleared)".to_string() } else { draft.clone() }
+                    if clear {
+                        "(cleared)".to_string()
+                    } else {
+                        draft.clone()
+                    }
                 ));
                 let pane_id = pin.pane_id.clone();
                 self.confirm_or_stale(
@@ -1363,7 +1365,11 @@ impl App {
                         target_lines,
                         consequence: "sets the agent display name via agent.rename".to_string(),
                         danger: false,
-                        confirm_label: if clear { "Clear".to_string() } else { "Rename".to_string() },
+                        confirm_label: if clear {
+                            "Clear".to_string()
+                        } else {
+                            "Rename".to_string()
+                        },
                         focus_confirm: true,
                         args,
                         ok_message: "rename ok".to_string(),
@@ -1373,7 +1379,9 @@ impl App {
                 );
             }
             PromptKind::StartName => {
-                let Some(flow) = self.start.as_mut() else { return };
+                let Some(flow) = self.start.as_mut() else {
+                    return;
+                };
                 flow.name = draft;
                 self.screen = Screen::Prompt {
                     kind: PromptKind::StartModel,
@@ -1383,7 +1391,9 @@ impl App {
                 };
             }
             PromptKind::StartModel => {
-                let Some(flow) = self.start.as_mut() else { return };
+                let Some(flow) = self.start.as_mut() else {
+                    return;
+                };
                 flow.model = draft;
                 self.screen = Screen::Prompt {
                     kind: PromptKind::StartReasoning,
@@ -1393,12 +1403,16 @@ impl App {
                 };
             }
             PromptKind::StartReasoning => {
-                let Some(flow) = self.start.as_mut() else { return };
+                let Some(flow) = self.start.as_mut() else {
+                    return;
+                };
                 flow.reasoning = draft;
                 self.start_perm_mode_select();
             }
             PromptKind::StartResumeValue => {
-                let Some(flow) = self.start.as_mut() else { return };
+                let Some(flow) = self.start.as_mut() else {
+                    return;
+                };
                 let value = draft;
                 flow.resume_value = if value.is_empty() { None } else { Some(value) };
                 self.start_confirm();
@@ -1447,7 +1461,9 @@ impl App {
                         };
                         match tui_model::focus_pane(&pane_id) {
                             Ok(_) => self.status = format!("focused {}", pane_id),
-                            Err(e) => self.status = format!("focus failed: {}: {}", e.kind, e.message),
+                            Err(e) => {
+                                self.status = format!("focus failed: {}: {}", e.kind, e.message)
+                            }
                         }
                         self.load_detail();
                         return true;
@@ -1460,7 +1476,9 @@ impl App {
                         };
                         match tui_model::focus_pane(&pane_id) {
                             Ok(_) => self.status = format!("focused {}", pane_id),
-                            Err(e) => self.status = format!("focus failed: {}: {}", e.kind, e.message),
+                            Err(e) => {
+                                self.status = format!("focus failed: {}: {}", e.kind, e.message)
+                            }
                         }
                         self.load_detail();
                         return true;
@@ -1531,7 +1549,10 @@ impl App {
 
     fn detail_pane_id(&self) -> Option<String> {
         self.detail.as_ref().and_then(|d| {
-            d.pin.as_ref().map(|p| p.pane_id.clone()).filter(|s| !s.is_empty())
+            d.pin
+                .as_ref()
+                .map(|p| p.pane_id.clone())
+                .filter(|s| !s.is_empty())
         })
     }
 
@@ -1564,7 +1585,13 @@ impl App {
     fn handle_select_key(&mut self, key: KeyEvent) -> bool {
         // `/` filter draft editing swallows every printable key (TS
         // SelectList.filterActive branch).
-        if matches!(&self.screen, Screen::Select { filter_mode: true, .. }) {
+        if matches!(
+            &self.screen,
+            Screen::Select {
+                filter_mode: true,
+                ..
+            }
+        ) {
             match key.code {
                 KeyCode::Enter => {
                     if let Screen::Select {
@@ -1593,7 +1620,9 @@ impl App {
                 }
                 KeyCode::Backspace => {
                     if let Screen::Select {
-                        filter_edit, cursor, ..
+                        filter_edit,
+                        cursor,
+                        ..
                     } = &mut self.screen
                     {
                         filter_edit.pop();
@@ -1605,7 +1634,9 @@ impl App {
                         && !key.modifiers.contains(KeyModifiers::ALT) =>
                 {
                     if let Screen::Select {
-                        filter_edit, cursor, ..
+                        filter_edit,
+                        cursor,
+                        ..
                     } = &mut self.screen
                     {
                         filter_edit.push(c);
@@ -1729,7 +1760,9 @@ impl App {
             }
             _ => {}
         }
-        if key.modifiers.contains(KeyModifiers::CONTROL) || key.modifiers.contains(KeyModifiers::ALT) {
+        if key.modifiers.contains(KeyModifiers::CONTROL)
+            || key.modifiers.contains(KeyModifiers::ALT)
+        {
             return false;
         }
         match key.code {
@@ -1840,10 +1873,8 @@ impl App {
                 }
             }
             KeyCode::Char('q') | KeyCode::Esc => return false,
-            KeyCode::Char('s') => {
-                if self.list_phase == Phase::Ready {
-                    self.start_flow();
-                }
+            KeyCode::Char('s') if self.list_phase == Phase::Ready => {
+                self.start_flow();
             }
             _ => {}
         }
@@ -1957,7 +1988,10 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
             ];
             if !placeholder.is_empty() {
                 lines.push(Line::from(Span::styled(
-                    format!("(enter submit · esc cancel · placeholder: {})", sanitize_display(placeholder)),
+                    format!(
+                        "(enter submit · esc cancel · placeholder: {})",
+                        sanitize_display(placeholder)
+                    ),
                     Style::default().add_modifier(Modifier::DIM),
                 )));
             } else {
@@ -1967,7 +2001,8 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
                 )));
             }
             frame.render_widget(
-                Paragraph::new(lines).block(Block::default().borders(Borders::ALL).title("controls")),
+                Paragraph::new(lines)
+                    .block(Block::default().borders(Borders::ALL).title("controls")),
                 chunks[1],
             );
         }
@@ -1980,7 +2015,11 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
             filter_edit,
             title,
         } => {
-            let query = if *filter_mode { filter_edit } else { filter_draft };
+            let query = if *filter_mode {
+                filter_edit
+            } else {
+                filter_draft
+            };
             let visible = App::filtered_choices(items, query);
             let body_h = (chunks[1].height as usize).saturating_sub(4).max(1);
             // Scroll window keeping `cursor` (a visible-list index)
@@ -1998,13 +2037,20 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
                     .style(Style::default().add_modifier(Modifier::BOLD)),
             );
             if *filter_mode || !filter_draft.is_empty() {
-                let shown = if *filter_mode { filter_edit } else { filter_draft };
+                let shown = if *filter_mode {
+                    filter_edit
+                } else {
+                    filter_draft
+                };
                 let mut spans = vec![
                     Span::styled("/", Style::default().add_modifier(Modifier::BOLD)),
                     Span::styled(sanitize_display(shown), Style::default()),
                 ];
                 if *filter_mode {
-                    spans.push(Span::styled("▌", Style::default().add_modifier(Modifier::REVERSED)));
+                    spans.push(Span::styled(
+                        "▌",
+                        Style::default().add_modifier(Modifier::REVERSED),
+                    ));
                 }
                 lines.push(Line::from(spans));
             }
@@ -2015,8 +2061,12 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
                     Style::default().add_modifier(Modifier::DIM),
                 )));
             }
-            for vi in start..(start + body_h).min(n) {
-                let idx = visible[vi];
+            for (vi, &idx) in visible
+                .iter()
+                .enumerate()
+                .take((start + body_h).min(n))
+                .skip(start)
+            {
                 let item = &items[idx];
                 let is_sel = vi == *cursor;
                 let prefix = if is_sel { "❯" } else { " " };
@@ -2065,7 +2115,8 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
                 Style::default().add_modifier(Modifier::DIM),
             )));
             frame.render_widget(
-                Paragraph::new(lines).block(Block::default().borders(Borders::ALL).title("controls")),
+                Paragraph::new(lines)
+                    .block(Block::default().borders(Borders::ALL).title("controls")),
                 chunks[1],
             );
         }
@@ -2097,8 +2148,7 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
             let c_label = format!("[ {} ]", mutation.confirm_label);
             let x_label = "[ Cancel ]".to_string();
             let c_style = if mutation.focus_confirm {
-                let mut s = Style::default()
-                    .add_modifier(Modifier::BOLD | Modifier::REVERSED);
+                let mut s = Style::default().add_modifier(Modifier::BOLD | Modifier::REVERSED);
                 if mutation.danger {
                     s = s.fg(ratatui::style::Color::Red);
                 }
@@ -2111,8 +2161,7 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
             let x_style = if mutation.focus_confirm {
                 Style::default().add_modifier(Modifier::DIM)
             } else {
-                Style::default()
-                    .add_modifier(Modifier::BOLD | Modifier::REVERSED)
+                Style::default().add_modifier(Modifier::BOLD | Modifier::REVERSED)
             };
             text.push(Line::from(vec![
                 Span::raw("    "),
@@ -2149,7 +2198,8 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
         Screen::Help => {
             let mut text: Vec<Line> = Vec::new();
             text.push(
-                Line::from("Controls TUI keymap").style(Style::default().add_modifier(Modifier::BOLD)),
+                Line::from("Controls TUI keymap")
+                    .style(Style::default().add_modifier(Modifier::BOLD)),
             );
             text.push(Line::from(""));
             for (keys, desc) in [
@@ -2355,7 +2405,8 @@ fn render_detail(app: &mut App, frame: &mut ratatui::Frame, area: Rect, pane_id:
             if detail.scroll > max_scroll {
                 detail.scroll = max_scroll;
             }
-            let view: Vec<Line> = wrapped[detail.scroll..(detail.scroll + body_h).min(wrapped.len())]
+            let view: Vec<Line> = wrapped
+                [detail.scroll..(detail.scroll + body_h).min(wrapped.len())]
                 .iter()
                 .map(|v| Line::from(sanitize_display(v)))
                 .collect();
