@@ -19,7 +19,7 @@
  */
 
 import { spawn } from "node:child_process";
-import { stat } from "node:fs/promises";
+import { open, stat } from "node:fs/promises";
 import path from "node:path";
 import {
   herdrConfigDir,
@@ -123,11 +123,80 @@ async function discoverViaHerdr(pluginId: string): Promise<string | null> {
   return null;
 }
 
-/** Prefer the native `bin/<name>`; fall back to `src/cli.ts`. */
+type NativeFormat = "elf" | "macho" | "pe" | "other";
+
+/** Classify a file's executable format from its magic bytes. */
+async function nativeFormat(file: string): Promise<NativeFormat> {
+  const handle = await open(file, "r").catch(() => null);
+  if (handle === null) return "other";
+  try {
+    const buf = Buffer.alloc(4);
+    const { bytesRead } = await handle.read(buf, 0, 4, 0);
+    if (bytesRead < 4) return "other";
+    // ELF (Linux/BSD): 7f 45 4c 46
+    if (buf[0] === 0x7f && buf[1] === 0x45 && buf[2] === 0x4c && buf[3] === 0x46) {
+      return "elf";
+    }
+    // Mach-O 32/64 both endiannesses + fat binaries.
+    const be = buf.readUInt32BE(0);
+    const le = buf.readUInt32LE(0);
+    if (
+      be === 0xfeedface ||
+      be === 0xfeedfacf ||
+      be === 0xcafebabe ||
+      be === 0xcafebabf ||
+      le === 0xfeedface ||
+      le === 0xfeedfacf ||
+      le === 0xbebafeca
+    ) {
+      return "macho";
+    }
+    // PE/COFF (Windows): 'MZ'.
+    if (buf[0] === 0x4d && buf[1] === 0x5a) return "pe";
+    return "other";
+  } finally {
+    await handle.close();
+  }
+}
+
+/**
+ * A committed `bin/<name>` is only usable when its format matches the
+ * host OS — the repo ships per-verified-platform binaries (ADR-0035),
+ * so e.g. a macOS arm64 Mach-O must not be spawned on Linux (ENOEXEC).
+ * Scripts/launchers (`other`) dispatch themselves and stay runnable.
+ */
+async function isRunnableNative(file: string): Promise<boolean> {
+  const info = await stat(file).catch(() => null);
+  if (info?.isFile() !== true) return false;
+  const format = await nativeFormat(file);
+  if (format === "other") return true;
+  if (process.platform === "darwin") return format === "macho";
+  if (process.platform === "win32") return format === "pe";
+  return format === "elf";
+}
+
+/**
+ * Entrypoint selection for a resolved plugin root:
+ *   1. `bin/<name>` when it is a native binary for this platform (or a
+ *      self-dispatching launcher script),
+ *   2. `src/cli.ts` (legacy Bun entrypoint),
+ *   3. cargo `target/{debug,release}/<name>` — repo-checkouts only,
+ *      host-built, used on platforms where no prebuilt binary exists
+ *      yet (e.g. Linux CI consuming a macOS-only `bin/`).
+ */
 async function pluginCliPath(root: string, pluginId: string): Promise<string> {
-  const bin = path.join(root, "bin", pluginDirName(pluginId));
-  const info = await stat(bin).catch(() => null);
-  return info?.isFile() === true ? bin : path.join(root, "src", "cli.ts");
+  const name = pluginDirName(pluginId);
+  const bin = path.join(root, "bin", name);
+  if (await isRunnableNative(bin)) return bin;
+  const tsCli = path.join(root, "src", "cli.ts");
+  const tsInfo = await stat(tsCli).catch(() => null);
+  if (tsInfo?.isFile() === true) return tsCli;
+  const targetRoot = path.resolve(root, "..", "..", "target");
+  for (const profile of ["debug", "release"]) {
+    const candidate = path.join(targetRoot, profile, name);
+    if (await isRunnableNative(candidate)) return candidate;
+  }
+  return tsCli;
 }
 
 export interface PluginSource {
