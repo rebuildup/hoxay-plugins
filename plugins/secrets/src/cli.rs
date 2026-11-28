@@ -276,7 +276,9 @@ fn select_from_loaded(
                         "config_error",
                     ));
                 }
-                let declared: Vec<Value> = by_name.keys().map(|k| json!(k)).collect();
+                // `declared` follows config declaration order (TS parity):
+                // HashMap iteration order is not contract.
+                let declared: Vec<Value> = bindings.iter().map(|b| json!(b.name)).collect();
                 let mut extra = Map::new();
                 extra.insert("declared".to_string(), json!(declared));
                 let mut f = CliFailure::handled(
@@ -755,8 +757,16 @@ fn cmd_inject(options: &CliOptions) -> Result<Value, CliFailure> {
         ratio: options.ratio,
     };
 
-    let injected = inject_env(&result.env, &params, &call_options(options))
-        .map_err(|e| CliFailure::handled(e.message, e.kind.unwrap_or_else(|| "error".to_string())))?;
+    // TS inject catch: `kind` is emitted only for SecretsError; herdr
+    // call failures (SecretsError with kind=None here) omit it entirely.
+    let injected = inject_env(&result.env, &params, &call_options(options)).map_err(|e| {
+        CliFailure {
+            message: e.message,
+            exit_code: 1,
+            kind: e.kind,
+            extra: None,
+        }
+    })?;
 
     Ok(inject_success_payload(&result.reports, &injected))
 }
@@ -833,20 +843,21 @@ fn cmd_config(options: &CliOptions) -> Result<Value, CliFailure> {
 
 // --- entry -------------------------------------------------------------------------
 
-const USAGE: &str = "rebuildup.secrets — herdr-plugins.secrets/v1 (ADR-0027)\n\
-\n\
-Usage:\n\
-  secrets capability [--probe] [--infisical-bin <path>]\n\
-  secrets resolve  --binding <name>... [--config-dir <dir>]\n\
-  secrets run      --binding <name>... -- <cmd> [args...]\n\
-  secrets inject   --binding <name>... --surface <workspace|tab|pane>\n\
-                  [--workspace <id>] [--target-pane <id>]\n\
-                  [--direction right|down] [--cwd <dir>]\n\
-                  [--label <text>] [--focus] [--ratio <n>]\n\
-  secrets config   [--init] [--config-dir <dir>]\n\
-\n\
-Common: --session <name> --socket <path> --timeout <ms>\n\
-Secret values are never printed or persisted; resolve reports status only.\n";
+const USAGE: &str = "rebuildup.secrets — herdr-plugins.secrets/v1 (ADR-0027)
+
+Usage:
+  secrets capability [--probe] [--infisical-bin <path>]
+  secrets resolve  --binding <name>... [--config-dir <dir>]
+  secrets run      --binding <name>... -- <cmd> [args...]
+  secrets inject   --binding <name>... --surface <workspace|tab|pane>
+                              [--workspace <id>] [--target-pane <id>]
+                              [--direction right|down] [--cwd <dir>]
+                              [--label <text>] [--focus] [--ratio <n>]
+  secrets config   [--init] [--config-dir <dir>]
+
+Common: --session <name> --socket <path> --timeout <ms>
+Secret values are never printed or persisted; resolve reports status only.
+";
 
 fn dispatch(options: &CliOptions) -> Result<Value, CliFailure> {
     match options.command.as_str() {

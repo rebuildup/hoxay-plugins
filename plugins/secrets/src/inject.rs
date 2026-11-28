@@ -60,20 +60,40 @@ pub struct InjectResult {
     pub detail: Value,
 }
 
+/// Mirrors `panes.ts` `socketFor`: an explicit `--socket` wins verbatim
+/// (session and ambient env are ignored entirely — no consistency
+/// checks); otherwise the target resolves from `--session`/ambient env
+/// with the default-session fallback allowed (`mutation` unset).
 fn socket_for(options: &CallOptions) -> Result<String, CommandError> {
+    if let Some(socket_path) = &options.socket_path {
+        return Ok(socket_path.clone());
+    }
     resolve_target(&ResolveTargetOptions {
         session: options.session.clone(),
-        socket_path: options.socket_path.clone(),
+        socket_path: None,
         mutation: false,
     })
     .map(|t| t.socket_path)
     .map_err(CommandError::from)
 }
 
-fn call(options: &CallOptions, method: &str, params: Value) -> Result<Value, CommandError> {
-    let socket = socket_for(options)?;
+/// TS inject catch: `err instanceof SecretsError ? err.kind : undefined`
+/// — herdr call failures are not SecretsError, so `kind` stays absent and
+/// the message is the raw error message (TargetResolutionError.message
+/// carries no `code:` prefix; its Display impl adds one).
+fn call_error(e: CommandError) -> SecretsError {
+    let message = match &e {
+        CommandError::Target(t) => t.message.clone(),
+        CommandError::Client(c) => c.to_string(),
+    };
+    SecretsError::new(message, "error", None)
+}
+
+fn call(options: &CallOptions, method: &str, params: Value) -> Result<Value, SecretsError> {
+    let socket = socket_for(options).map_err(call_error)?;
     let timeout = options.timeout_ms.unwrap_or(10_000);
-    request(&socket, method, params, timeout).map_err(CommandError::from)
+    request(&socket, method, params, timeout)
+        .map_err(|e| call_error(CommandError::Client(e)))
 }
 
 fn str_field<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
@@ -104,7 +124,7 @@ pub fn inject_env(
     let result = match params.surface {
         SurfaceKind::Workspace => {
             let result = call(call_options, "workspace.create", Value::Object(surface_params))
-                .map_err(|e| SecretsError::new(e.to_string(), "error", None))?;
+                ?;
             InjectResult {
                 surface: SurfaceKind::Workspace,
                 pane_id: result
@@ -133,7 +153,7 @@ pub fn inject_env(
                 p.insert("workspace_id".into(), json!(ws));
             }
             let result = call(call_options, "tab.create", Value::Object(p))
-                .map_err(|e| SecretsError::new(e.to_string(), "error", None))?;
+                ?;
             let workspace_id = result
                 .get("tab")
                 .and_then(|t| str_field(t, "workspace_id"))
@@ -173,7 +193,7 @@ pub fn inject_env(
                 p.insert("ratio".into(), json!(ratio));
             }
             let result = call(call_options, "pane.split", Value::Object(p))
-                .map_err(|e| SecretsError::new(e.to_string(), "error", None))?;
+                ?;
             // pane.split may return `{pane}` or `{split: {pane}}`.
             let pane = result
                 .get("pane")
