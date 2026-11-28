@@ -591,3 +591,132 @@ pub fn schedule_payload(
         "schedule": { "platform": platform, "state": state, "detail": detail }
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicI32, Ordering};
+    use std::sync::Mutex;
+
+    static CALLS: Mutex<Vec<(String, Vec<String>)>> = Mutex::new(Vec::new());
+    static LAUNCHCTL_PRINT_CODE: AtomicI32 = AtomicI32::new(0);
+
+    fn fake_run(file: &str, args: &[String]) -> CommandResult {
+        CALLS.lock().unwrap().push((file.to_string(), args.to_vec()));
+        let code = if file == "launchctl" && args.first().map(String::as_str) == Some("print") {
+            LAUNCHCTL_PRINT_CODE.load(Ordering::SeqCst)
+        } else {
+            0
+        };
+        CommandResult {
+            code,
+            stdout: String::new(),
+            stderr: String::new(),
+        }
+    }
+
+    fn adapter(platform: &str, home: &Path) -> SchedulerAdapter {
+        let kind = match platform {
+            "darwin" => AdapterKind::Launchd,
+            "linux" => AdapterKind::Systemd,
+            "win32" => AdapterKind::Schtasks,
+            _ => AdapterKind::Unsupported,
+        };
+        SchedulerAdapter {
+            platform: platform.to_string(),
+            kind,
+            deps: SchedulerDeps {
+                run: fake_run,
+                home_dir: home.to_string_lossy().into_owned(),
+                state_dir: home.join("state").to_string_lossy().into_owned(),
+                platform: platform.to_string(),
+            },
+        }
+    }
+
+    fn tick_cmd(home: &Path) -> TickCommand {
+        TickCommand {
+            exe: "/opt/bin/automations".to_string(),
+            socket_path: home.join("herdr.sock").to_string_lossy().into_owned(),
+        }
+    }
+
+    #[test]
+    fn scheduler_adapters_fake_runner() {
+        // launchd install writes a StartInterval plist and bootstraps.
+        let home = tempfile::tempdir().unwrap();
+        let ad = adapter("darwin", home.path());
+        let res = ad.install(&tick_cmd(home.path())).unwrap();
+        assert!(res.ok, "{}", res.detail);
+        let plist = home
+            .path()
+            .join("Library/LaunchAgents")
+            .join(format!("{}.plist", TICK_ENTRY_LABEL));
+        let xml = fs::read_to_string(&plist).unwrap();
+        assert!(xml.contains("<key>StartInterval</key><integer>60</integer>"));
+        assert!(xml.contains(TICK_ENTRY_LABEL));
+        assert!(xml.contains("tick"));
+        assert!(xml.contains("--socket"));
+        {
+            let calls = CALLS.lock().unwrap();
+            assert!(calls
+                .iter()
+                .any(|(f, a)| f == "launchctl" && a.first().map(String::as_str) == Some("bootstrap")));
+        }
+        // Fake runner answers `launchctl print` with 0 → installed.
+        assert_eq!(ad.status().unwrap().state, ScheduleStatus::Installed);
+
+        // launchd status reports stale when the plist exists but the
+        // agent is not loaded.
+        LAUNCHCTL_PRINT_CODE.store(1, Ordering::SeqCst);
+        let stale_home = tempfile::tempdir().unwrap();
+        let agents = stale_home.path().join("Library/LaunchAgents");
+        fs::create_dir_all(&agents).unwrap();
+        fs::write(agents.join(format!("{}.plist", TICK_ENTRY_LABEL)), "<plist/>").unwrap();
+        let stale = adapter("darwin", stale_home.path());
+        assert_eq!(stale.status().unwrap().state, ScheduleStatus::Stale);
+        LAUNCHCTL_PRINT_CODE.store(0, Ordering::SeqCst);
+
+        // systemd install writes service+timer units and enables the timer.
+        let linux_home = tempfile::tempdir().unwrap();
+        let linux = adapter("linux", linux_home.path());
+        let res = linux.install(&tick_cmd(linux_home.path())).unwrap();
+        assert!(res.ok, "{}", res.detail);
+        let unit_dir = linux_home.path().join(".config/systemd/user");
+        let timer = fs::read_to_string(unit_dir.join(format!("{}.timer", TICK_ENTRY_LABEL))).unwrap();
+        assert!(timer.contains("OnUnitActiveSec=1min"));
+        assert!(timer.contains("Persistent=true"));
+        let service =
+            fs::read_to_string(unit_dir.join(format!("{}.service", TICK_ENTRY_LABEL))).unwrap();
+        assert!(service.contains("tick"));
+        assert!(service.contains("--socket"));
+        {
+            let calls = CALLS.lock().unwrap();
+            assert!(calls.iter().any(|(f, a)| {
+                f == "systemctl"
+                    && a.iter().any(|x| x == "enable")
+                    && a.iter().any(|x| x == "--now")
+            }));
+        }
+
+        // schtasks install creates a 1-minute entry.
+        CALLS.lock().unwrap().clear();
+        let win = adapter("win32", Path::new("C:\\Users\\x"));
+        let res = win.install(&tick_cmd(Path::new("C:\\Users\\x"))).unwrap();
+        assert!(res.ok, "{}", res.detail);
+        let calls = CALLS.lock().unwrap();
+        let create = calls
+            .iter()
+            .find(|(f, a)| f == "schtasks" && a.first().map(String::as_str) == Some("/create"));
+        let (_, args) = create.expect("schtasks /create recorded");
+        assert!(args.iter().any(|x| x == "/sc"));
+        assert!(args.iter().any(|x| x == "minute"));
+        assert!(args.join(" ").contains("tick"));
+
+        // Unsupported platform reports honestly.
+        let other = adapter("freebsd", Path::new("/tmp"));
+        assert_eq!(other.status().unwrap().state, ScheduleStatus::Error);
+        let err = other.install(&tick_cmd(Path::new("/tmp"))).unwrap_err();
+        assert_eq!(err.code, "unsupported_platform");
+    }
+}
