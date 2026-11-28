@@ -11,6 +11,7 @@ members = [
     "plugins/usage",
     "plugins/controls",
     "plugins/secrets",
+    "plugins/checkpoints",
 ]
 
 [workspace.package]
