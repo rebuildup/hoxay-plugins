@@ -22,7 +22,7 @@ later tickets. Checkpoint integration is Issue #4.
 ## Purpose
 
 Expose the Git state of the repository a pane is working in, so the TUI,
-CLI, agents, and external clients (herdr-t3) can answer "what branch is
+CLI, agents, and external clients (hoxay, formerly herdr-t3) can answer "what branch is
 this pane on, and is the worktree dirty?" without leaving herdr.
 
 herdr remains the authority for panes and workspaces. This plugin never
@@ -370,7 +370,7 @@ transport):
 | `git_ahead_behind` | `+A/-B` vs upstream when known, else cleared |
 
 Projection is on-demand: `project` is invoked by clients (TUI keybind,
-herdr-t3, agents). There is no event hook in stage 1 because Git state
+hoxay, agents). There is no event hook in stage 1 because Git state
 does not correlate with herdr agent-status events, and polling would
 violate the no-daemon/no-high-frequency-polling constraint. Stage 2 may
 add opt-in `watch`-style refresh.

@@ -218,7 +218,7 @@ once|max_triggers` + trigger counters). Generations are sequential, debounced
 (`--debounce-ms`, default 5000), and per-trigger failures never kill
 the watch. On success the prompt is recorded as pane metadata token
 `textgen_next_prompt` (source `rebuildup.textgen`) — presenting it in
-the composer is the caller's/herdr-t3's job. Stops on SIGINT/SIGTERM
+the composer is the caller's/hoxay's — formerly herdr-t3 — job. Stops on SIGINT/SIGTERM
 (subscription closed; an in-flight generation finishes within its own
 timeout and its workspace is still cleaned up), stream end, `--once`,
 or `--max-triggers`.

@@ -1,7 +1,7 @@
 # Contract: `herdr-plugins.inbox/v1`
 
 Versioned structured interface for the `rebuildup.inbox` plugin. External
-clients (herdr-t3, agents, scripts) MUST depend only on this contract, never
+clients — hoxay (formerly herdr-t3), agents, scripts — MUST depend only on this contract, never
 on the plugin's internal state file format.
 
 ## Invocation and discovery

@@ -90,7 +90,7 @@ bun run src/cli.ts export  [--kind KIND] [--pane PANE] [--agent SESSION]
   [Delivery](#delivery-deliver) below.
 - `gc` requires `--older-than ISO` (invalid → usage error) and
   supports `--dry-run`. See [Retention](#retention-gc) below.
-- `export` is the herdr-t3 client read surface: the same annotated
+- `export` is the hoxay — formerly herdr-t3 — client read surface: the same annotated
   records as `list`, unfiltered by default (`--limit N` truncates and
   `complete:false` reports it honestly). Metadata + `resolved_path`
   only — never payload bytes.
@@ -408,7 +408,7 @@ one failed deletion never aborts the rest).
 
 ## Export (`export`)
 
-`export` is the stable read surface herdr-t3 and other clients consume:
+`export` is the stable read surface hoxay and other clients consume:
 one JSON document with every annotated artifact record (same shape and
 read-time annotations as `list`/`get`), the `orphans`/`corrupt`
 index-level fields, and filter echo. It carries **metadata +
@@ -423,5 +423,5 @@ The plugin **never executes, renders, or proxies artifact content**.
 For `kind:"html"` it performs shape validation only (extension +
 `<!doctype html>`/`<html>` leading bytes, upstream `HtmlRender`
 rules). Render-time sandboxing, CSP, and network isolation are
-**herdr-t3/client requirements**; consumers must not assume the plugin
+**hoxay/client requirements**; consumers must not assume the plugin
 sanitized content beyond the metadata it reports.

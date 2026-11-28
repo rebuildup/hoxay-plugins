@@ -44,7 +44,7 @@ Issue #22 (Program: T3 Code 機能の最大化と herdr エコシステムへの
 | --- | --- |
 | `existing` | 実装済み (plugin または herdr コア/既存運用基盤) |
 | `plugin` | herdr plugin として実装対象。Issue・train 割当あり |
-| `gui-integration` | herdr-t3 等クライアント側の責務 (plugin 契約の消費) |
+| `gui-integration` | hoxay (旧称 herdr-t3) 等クライアント側の責務 (plugin 契約の消費) |
 | `partial` | 一部対応済み、または既存基盤で大部分を充足し残差のみ要対応 |
 | `unimplemented` | 未着手。Issue はあるが計画具体化これから |
 | `upstream-blocked` | herdr/T3Code 上流 API 不足がブロッカー |
@@ -120,7 +120,7 @@ Issue 番号ベースの直列・blocked-by 関係 (release-0-2-0):
 | 台帳 id | 分類 | 理由 | 解決条件 |
 | --- | --- | --- | --- |
 | `attention-granularity` (#8) | upstream-blocked | herdr `agent_status` が approval/user-input/failure を `blocked` に集約。PTY 推測は禁止 | herdr upstream へ構造化 attention イベント/拡張 status を要望。再現条件・提案 API・影響を添えて upstream candidate 化 |
-| `agent-view-namespacing` (#9) | upstream-blocked | `agent.view.set` が全 plugin 共通の単一スロット | plugin source 別 view スロット/namespaced registry + ライフサイクル連動クリアを upstream 要望。代替は herdr-t3 UI (#7) |
+| `agent-view-namespacing` (#9) | upstream-blocked | `agent.view.set` が全 plugin 共通の単一スロット | plugin source 別 view スロット/namespaced registry + ライフサイクル連動クリアを upstream 要望。代替は hoxay UI (#7) |
 
 現時点で `not-feasible` の機能エリアはなし。`out-of-scope` は
 `execution-runtime` (herdr core 所有) と `client-polish-misc`

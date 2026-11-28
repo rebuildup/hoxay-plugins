@@ -2,7 +2,7 @@
 
 Read-only inventory and probe contract for the `rebuildup.machines`
 plugin — saved-machine reachability, remote herdr version/protocol, and
-remote plugin surface. External clients (herdr-t3, the #30 MCP server,
+remote plugin surface. External clients — hoxay (formerly herdr-t3), the #30 MCP server,
 automations) MUST depend only on this contract, never on the plugin's
 internal state file format.
 

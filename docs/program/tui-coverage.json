@@ -38,7 +38,7 @@
     "cli": "implemented = CLI command exists and is contract-covered",
     "tui_action": "none = no manifest [[actions]] entry today; 'declared:<id>' = exists",
     "interactive_tui": "implemented:#NNN = interactive TUI shipped in that ticket; planned:#NNN = scheduled in that implementation ticket; 'n/a' variants = not a human-interactive surface",
-    "gui": "GUI is owned by herdr-t3 (#7); this repo records consumption intent only — GUI-done NEVER implies TUI-done",
+    "gui": "GUI is owned by hoxay — formerly herdr-t3 — (#7); this repo records consumption intent only — GUI-done NEVER implies TUI-done",
     "real_machine_evidence": "paths under docs/research/ with live/real verification; absence does not imply untested, only no recorded real-machine run",
     "upstream_gap": "non-null = blocked on herdr/T3Code upstream; never worked around by PTY guessing"
   },
@@ -55,7 +55,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "implemented:#237",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
@@ -73,7 +73,7 @@
           "cli": "implemented",
           "tui_action": "declared:settle",
           "interactive_tui": "implemented:#237",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
@@ -91,7 +91,7 @@
           "cli": "implemented",
           "tui_action": "declared:snooze",
           "interactive_tui": "implemented:#237",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
@@ -109,7 +109,7 @@
           "cli": "implemented",
           "tui_action": "declared:restore",
           "interactive_tui": "implemented:#237",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
@@ -127,7 +127,7 @@
           "cli": "implemented",
           "tui_action": "declared:pin",
           "interactive_tui": "implemented:#237",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
@@ -145,7 +145,7 @@
           "cli": "implemented",
           "tui_action": "declared:unpin",
           "interactive_tui": "implemented:#237",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
@@ -163,7 +163,7 @@
           "cli": "implemented",
           "tui_action": "declared:archive",
           "interactive_tui": "implemented:#237",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
@@ -181,7 +181,7 @@
           "cli": "implemented",
           "tui_action": "declared:unarchive",
           "interactive_tui": "implemented:#237",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
@@ -199,7 +199,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "implemented:#237",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
@@ -217,7 +217,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "implemented:#237",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
@@ -235,7 +235,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "implemented:#237",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
@@ -253,7 +253,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "implemented:#237",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
@@ -271,7 +271,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "implemented:#237",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
@@ -289,7 +289,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "implemented:#237",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
@@ -307,7 +307,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
@@ -323,7 +323,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
@@ -339,7 +339,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
@@ -362,7 +362,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#238",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
@@ -382,7 +382,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#238",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
@@ -402,7 +402,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#238",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
@@ -422,7 +422,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#238",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
@@ -442,7 +442,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#238",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
@@ -462,7 +462,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#238",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
@@ -482,7 +482,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#238",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
@@ -502,7 +502,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#238",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
@@ -522,7 +522,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#238",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
@@ -542,7 +542,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#238",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
@@ -562,7 +562,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#238",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
@@ -582,7 +582,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#238",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
@@ -602,7 +602,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#238",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
@@ -622,7 +622,7 @@
           "cli": "implemented",
           "tui_action": "declared:open-forge",
           "interactive_tui": "implemented:#239",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
@@ -642,7 +642,7 @@
           "cli": "implemented",
           "tui_action": "declared:open-forge",
           "interactive_tui": "implemented:#239",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
@@ -662,7 +662,7 @@
           "cli": "implemented",
           "tui_action": "declared:project",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
@@ -681,7 +681,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
@@ -707,7 +707,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#240",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/projects-180-live-verification.md",
             "docs/research/projects-184-live-verification.md",
@@ -723,7 +723,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#240",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/projects-180-live-verification.md",
             "docs/research/projects-184-live-verification.md",
@@ -739,7 +739,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#240",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/projects-180-live-verification.md",
             "docs/research/projects-184-live-verification.md",
@@ -755,7 +755,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#240",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/projects-180-live-verification.md",
             "docs/research/projects-184-live-verification.md",
@@ -771,7 +771,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#240",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/projects-180-live-verification.md",
             "docs/research/projects-184-live-verification.md",
@@ -787,7 +787,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#240",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/projects-180-live-verification.md",
             "docs/research/projects-184-live-verification.md",
@@ -803,7 +803,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#240",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/projects-180-live-verification.md",
             "docs/research/projects-184-live-verification.md",
@@ -819,7 +819,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#240",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/projects-180-live-verification.md",
             "docs/research/projects-184-live-verification.md",
@@ -835,7 +835,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#240",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/projects-180-live-verification.md",
             "docs/research/projects-184-live-verification.md",
@@ -851,7 +851,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#240",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/projects-180-live-verification.md",
             "docs/research/projects-184-live-verification.md",
@@ -867,7 +867,7 @@
           "cli": "implemented",
           "tui_action": "declared:open-scripts",
           "interactive_tui": "implemented:#240,#241",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/projects-180-live-verification.md",
             "docs/research/projects-184-live-verification.md",
@@ -883,7 +883,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#240",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/projects-180-live-verification.md",
             "docs/research/projects-184-live-verification.md",
@@ -899,7 +899,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/projects-180-live-verification.md",
             "docs/research/projects-184-live-verification.md"
@@ -921,7 +921,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#242",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-4-0-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -936,7 +936,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#242",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-4-0-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -951,7 +951,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#242",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-4-0-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -966,7 +966,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#242",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-4-0-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -981,7 +981,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#242",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-4-0-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -996,7 +996,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#242",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-4-0-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1011,7 +1011,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#242",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-4-0-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1026,7 +1026,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#242",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-4-0-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1041,7 +1041,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#242",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-4-0-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1056,7 +1056,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#242",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-4-0-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1071,7 +1071,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#242",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-4-0-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1086,7 +1086,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/rc-0-4-0-verification.md"],
           "upstream_gap": null,
           "notes": "discovery document"
@@ -1105,7 +1105,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#243",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/automations-t4-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1120,7 +1120,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#243",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/automations-t4-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1135,7 +1135,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#243",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/automations-t4-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1150,7 +1150,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#243",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/automations-t4-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1165,7 +1165,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#243",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/automations-t4-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1180,7 +1180,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#243",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/automations-t4-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1195,7 +1195,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#243",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/automations-t4-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1210,7 +1210,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#243",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/automations-t4-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1225,7 +1225,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#243",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/automations-t4-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1240,7 +1240,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/automations-t4-live-verification.md"],
           "upstream_gap": null,
           "notes": "firing driver internals"
@@ -1252,7 +1252,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#243",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/automations-t4-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1267,7 +1267,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#243",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/automations-t4-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1282,7 +1282,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#243",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/automations-t4-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1297,7 +1297,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/automations-t4-live-verification.md"],
           "upstream_gap": null,
           "notes": "discovery document"
@@ -1316,7 +1316,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#244",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/conversations-v1-real-data-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1331,7 +1331,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#244",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/conversations-v1-real-data-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1346,7 +1346,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#244",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/conversations-v1-real-data-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1361,7 +1361,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#244",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/conversations-v1-real-data-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1376,7 +1376,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#244",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/conversations-v1-real-data-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1391,7 +1391,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#244",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/conversations-v1-real-data-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1406,7 +1406,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#244",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/conversations-v1-real-data-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1421,7 +1421,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/conversations-v1-real-data-verification.md"],
           "upstream_gap": null,
           "notes": "discovery document"
@@ -1440,7 +1440,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#244",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/usage-v1-real-data-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md",
@@ -1456,7 +1456,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#244",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/usage-v1-real-data-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md",
@@ -1472,7 +1472,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#244",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/usage-v1-real-data-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md",
@@ -1488,7 +1488,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#244",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/usage-v1-real-data-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md",
@@ -1504,7 +1504,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/usage-v1-real-data-verification.md"],
           "upstream_gap": null,
           "notes": "discovery document"
@@ -1523,7 +1523,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#245",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/controls-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1538,7 +1538,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#245",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/controls-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1553,7 +1553,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#245",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/controls-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1568,7 +1568,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#245",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/controls-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1583,7 +1583,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#245",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/controls-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1598,7 +1598,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#245",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/controls-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1613,7 +1613,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#245",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/controls-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1628,7 +1628,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/controls-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "discovery document; also exposes providers/dialogs tables"
@@ -1647,7 +1647,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#245",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/handoff-v1-live-verification.md",
             "docs/research/handoff-remote-api-verification.md",
@@ -1663,7 +1663,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#245",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/handoff-v1-live-verification.md",
             "docs/research/handoff-remote-api-verification.md",
@@ -1679,7 +1679,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#245",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/handoff-v1-live-verification.md",
             "docs/research/handoff-remote-api-verification.md",
@@ -1695,7 +1695,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#245",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/handoff-v1-live-verification.md",
             "docs/research/handoff-remote-api-verification.md",
@@ -1711,7 +1711,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#245",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/handoff-v1-live-verification.md",
             "docs/research/handoff-remote-api-verification.md",
@@ -1727,7 +1727,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#245",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/handoff-v1-live-verification.md",
             "docs/research/handoff-remote-api-verification.md",
@@ -1743,7 +1743,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#245",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/handoff-v1-live-verification.md",
             "docs/research/handoff-remote-api-verification.md",
@@ -1759,7 +1759,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#245",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/handoff-v1-live-verification.md",
             "docs/research/handoff-remote-api-verification.md",
@@ -1775,7 +1775,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/handoff-v1-live-verification.md",
             "docs/research/handoff-remote-api-verification.md"
@@ -1797,7 +1797,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#246",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/textgen-v1-agent-pane-verification.md",
             "docs/research/textgen-v1-real-provider-verification.md",
@@ -1813,7 +1813,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#246",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/textgen-v1-agent-pane-verification.md",
             "docs/research/textgen-v1-real-provider-verification.md",
@@ -1829,7 +1829,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/textgen-v1-agent-pane-verification.md",
             "docs/research/textgen-v1-real-provider-verification.md"
@@ -1844,7 +1844,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "planned:#232",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/textgen-v1-agent-pane-verification.md",
             "docs/research/textgen-v1-real-provider-verification.md"
@@ -1859,7 +1859,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/textgen-v1-agent-pane-verification.md",
             "docs/research/textgen-v1-real-provider-verification.md"
@@ -1881,7 +1881,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#247",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/artifacts-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1896,7 +1896,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#247",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/artifacts-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1911,7 +1911,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#247",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/artifacts-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1926,7 +1926,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#247",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/artifacts-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1941,7 +1941,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#247",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/artifacts-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1956,7 +1956,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#247",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/artifacts-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1971,7 +1971,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#247",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/artifacts-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1986,7 +1986,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#247",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/artifacts-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -2001,7 +2001,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#247",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/artifacts-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -2016,7 +2016,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/artifacts-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "discovery document"
@@ -2035,7 +2035,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#247",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/secrets-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -2050,7 +2050,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#247",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/secrets-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -2065,7 +2065,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#247",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/secrets-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -2080,7 +2080,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#247",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/secrets-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -2095,7 +2095,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/secrets-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "discovery document; provider/auth status"
@@ -2114,7 +2114,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#247",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/machines-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md",
@@ -2130,7 +2130,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#247",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/machines-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md",
@@ -2146,7 +2146,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/machines-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "discovery document"
@@ -2165,7 +2165,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#248",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/mcp-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -2180,7 +2180,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "stdio MCP server; NOT screen-ified (ADR-0025)"
@@ -2192,7 +2192,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "usage text"
@@ -2206,7 +2206,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2218,7 +2218,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2230,7 +2230,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2242,7 +2242,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2254,7 +2254,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2266,7 +2266,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2278,7 +2278,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2290,7 +2290,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2302,7 +2302,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2314,7 +2314,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2326,7 +2326,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2338,7 +2338,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2350,7 +2350,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2362,7 +2362,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2374,7 +2374,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2386,7 +2386,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2398,7 +2398,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2410,7 +2410,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2422,7 +2422,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2434,7 +2434,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2446,7 +2446,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2458,7 +2458,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2470,7 +2470,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2482,7 +2482,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"

@@ -28,9 +28,9 @@ references, without the plugin ever executing or rendering content.
 | Thread attachment store | `apps/server/src/attachmentStore.ts`, `attachmentPaths.ts` | plugin state index + `artifacts/` store; two-phase `pending`→claim collapses to synchronous `register` (single-writer lock makes the intermediate state unnecessary) |
 | Path-traversal-safe resolution | `resolveAttachmentPath(ById)` | artifact_id-only retrieval; `realpath` + lstat symlink rejection (contract §identity) |
 | MIME/leading-byte sniff + per-kind size caps | attachmentStore | register-time validation; caps image 10 MiB / html·pdf·file·other 25 MiB (draft) |
-| HTML validation + isolated render | `apps/server/src/htmlRender/` (`HtmlRender.ts`, `headlessChrome.ts`, `publicProxy.ts`) | **split**: plugin keeps shape validation + metadata; isolated render/screenshot/public-proxy is herdr-t3 |
+| HTML validation + isolated render | `apps/server/src/htmlRender/` (`HtmlRender.ts`, `headlessChrome.ts`, `publicProxy.ts`) | **split**: plugin keeps shape validation + metadata; isolated render/screenshot/public-proxy is hoxay (formerly herdr-t3) |
 | MCP Apps `ui://` snapshots | `apps/server/src/mcpApps/` (`McpAppSnapshot`) | **upstream-blocked**: needs #30 MCP surface + client rendering; not implemented |
-| SnapShots (OS window capture) | `docs/user/snap-shot.md`, `docs/internals/linux-snap-shot.md` | **not-feasible** for plugin → herdr-t3/desktop |
+| SnapShots (OS window capture) | `docs/user/snap-shot.md`, `docs/internals/linux-snap-shot.md` | **not-feasible** for plugin → hoxay/desktop |
 | browser-import | `docs/user/browser-import.md` | **out-of-scope** (GUI) |
 | question-attachments | `docs/user/question-attachments.md` | v1 = path reference inside prompt text; structured attachment API is an upstream gap candidate |
 
@@ -40,7 +40,7 @@ references, without the plugin ever executing or rendering content.
   MIME/leading-byte validation, size enforcement, list/get/search/
   delete/verify, delivery references (stable absolute path), honest
   stale/missing reporting.
-- **herdr-t3 / GUI owns**: isolated rendering, screenshot measurement,
+- **hoxay / GUI owns**: isolated rendering, screenshot measurement,
   network/CSP policy for rendered HTML, SnapShots capture,
   browser import, MCP Apps UI.
 - **Upstream gap**: structured pane/agent attachment API (protocol 22
@@ -75,7 +75,7 @@ anchored; a doctype buried mid-document does not qualify) — and
 records metadata only, including `meta.render`
 (`{isolation:"required",policy:"client"}`) as the render-isolation
 notice. It never executes, renders, or proxies content. Render-time
-sandbox/CSP/network isolation is a herdr-t3 requirement; contract
+sandbox/CSP/network isolation is a hoxay requirement; contract
 notes state this normatively.
 
 ## Kind validation (T3 #142)
@@ -181,7 +181,7 @@ skipped not guessed, orphan payload dirs are reported not collected.
 
 ## Export (`export`, T4 #143)
 
-`export` is the herdr-t3 read surface: the complete annotated index
+`export` is the hoxay read surface: the complete annotated index
 (same records/annotations as `list`/`get`) + `orphans`/`corrupt` +
 filter echo, metadata + `resolved_path` only. `--limit N` truncates
 with `complete:false`.

@@ -39,7 +39,7 @@ settle / snooze / pin / archive / manual-ordering / restore organize model.
 - `restore` returns a pane to the inbox and clears all organize state
   (declared links are preserved).
 - `list` emits the versioned JSON contract (`herdr-plugins.inbox/v1`) for TUI,
-  CLI, agents, and external clients such as herdr-t3 — see
+  CLI, agents, and external clients such as hoxay — formerly herdr-t3 — see
   `docs/contracts/inbox-v1.md`.
 - Event hooks (`pane.agent_status_changed`, `pane.closed`) and a startup
   reconcile keep organize state consistent and refresh pane metadata tokens
