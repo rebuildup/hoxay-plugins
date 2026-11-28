@@ -14,6 +14,7 @@
 //! the same `cmd_*` cores and parses the same JSON payloads the TS TUI
 //! parsed from `runArtifactsCli` subprocess output.
 
+use std::collections::BTreeMap;
 use std::io::Read;
 
 use hoxay_herdr_client::commands::CallOptions;
@@ -157,8 +158,8 @@ enum FlagVal {
 #[derive(Debug, Default)]
 struct ParsedFlags {
     positionals: Vec<String>,
-    flags: Map<String, FlagVal>,
-    multi: Map<String, Vec<String>>,
+    flags: BTreeMap<String, FlagVal>,
+    multi: BTreeMap<String, Vec<String>>,
 }
 
 struct FlagSpec {
@@ -199,18 +200,18 @@ fn parse_flags(args: &[String], spec: &FlagSpec) -> Result<ParsedFlags, RunError
     Ok(parsed)
 }
 
-fn flag_value<'a>(flags: &'a Map<String, FlagVal>, name: &str) -> Option<&'a str> {
+fn flag_value<'a>(flags: &'a BTreeMap<String, FlagVal>, name: &str) -> Option<&'a str> {
     match flags.get(name) {
         Some(FlagVal::Str(s)) => Some(s.as_str()),
         _ => None,
     }
 }
 
-fn flag_bool(flags: &Map<String, FlagVal>, name: &str) -> bool {
+fn flag_bool(flags: &BTreeMap<String, FlagVal>, name: &str) -> bool {
     matches!(flags.get(name), Some(FlagVal::Bool))
 }
 
-fn flag_int(flags: &Map<String, FlagVal>, name: &str) -> Result<Option<usize>, RunError> {
+fn flag_int(flags: &BTreeMap<String, FlagVal>, name: &str) -> Result<Option<usize>, RunError> {
     let Some(raw) = flag_value(flags, name) else {
         return Ok(None);
     };
@@ -222,7 +223,7 @@ fn flag_int(flags: &Map<String, FlagVal>, name: &str) -> Result<Option<usize>, R
 }
 
 /// ISO-8601 filter bound; invalid input is a usage error, not silent.
-fn flag_iso(flags: &Map<String, FlagVal>, name: &str) -> Result<Option<String>, RunError> {
+fn flag_iso(flags: &BTreeMap<String, FlagVal>, name: &str) -> Result<Option<String>, RunError> {
     let Some(raw) = flag_value(flags, name) else {
         return Ok(None);
     };
@@ -464,6 +465,7 @@ fn cmd_register(options: &CliOptions) -> Result<Value, RunError> {
     let record = registry::register_artifact(&RegisterOptions {
         source_path: if use_stdin { None } else { path_value.map(|s| s.to_string()) },
         bytes: if use_stdin { Some(read_stdin()) } else { None },
+        filename: None,
         kind: parse_kind(flag_value(&parsed.flags, "kind"))?,
         storage: parse_storage(flag_value(&parsed.flags, "storage"))?,
         title: flag_value(&parsed.flags, "title").map(|s| s.to_string()),

@@ -299,8 +299,6 @@ pub const IMPLEMENTED_COMMANDS: [&str; 11] = [
 // Kind / mime / filename helpers (registry.ts pure functions)
 // ---------------------------------------------------------------------------
 
-const SNIFF_BYTES: usize = 8192;
-
 /// True when `c` is a JS-`\s` whitespace char (Unicode White_Space plus
 /// the JS-only extras). Rust `char::is_whitespace` covers Unicode
 /// White_Space; JS `\s` additionally matches U+FEFF — handled by the BOM

@@ -66,8 +66,6 @@ use crate::tui_model::{
     PinnedTarget, KIND_CHOICES, STORAGE_CHOICES,
 };
 
-const PLUGIN_VERSION: &str = "0.2.0";
-
 // --- argv entry ----------------------------------------------------------------
 
 pub fn run(args: &[String]) -> ! {
@@ -180,13 +178,6 @@ enum FlowKind {
     DeliverNote,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum DetailFormat {
-    Verify,
-    Gc,
-    Deliver,
-}
-
 /// What a confirm screen executes on accept.
 #[derive(Clone)]
 enum ConfirmAction {
@@ -195,7 +186,6 @@ enum ConfirmAction {
         args: Vec<String>,
         label: String,
         ok_status: Option<String>,
-        detail: Option<(String, DetailFormat)>,
         reload: bool,
         changed: bool,
         /// Status line is derived from `payload.artifact` (register).
@@ -211,7 +201,6 @@ enum ConfirmAction {
     GcApply { older_than: String },
     /// Stale-generation drift accepted: store fresh record and resume.
     RevalidateAccept {
-        artifact_id: String,
         fresh: ArtifactView,
         resume: Box<ConfirmAction>,
     },
@@ -250,24 +239,13 @@ struct DeleteFlow {
     /// Record shown when the flow started (revalidate baseline) or the
     /// freshly revalidated record once `validated` is set.
     fresh: Option<ArtifactView>,
-    referenced: bool,
     /// True once revalidation completed (or was bypassed by
     /// RevalidateAccept) — skips a second re-read.
     validated: bool,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum DlStep {
-    KindSelect,
-    Pane,
-    Note,
-    Confirm,
-    Send,
-}
-
 #[derive(Clone)]
 struct DeliverFlow {
-    step: DlStep,
     artifact_id: String,
     /// "agent" | "pane"
     kind: String,
@@ -377,10 +355,6 @@ impl App {
         if self.screens.len() > 1 {
             self.screens.pop();
         }
-    }
-
-    fn top_is_main(&self) -> bool {
-        self.screens.len() == 1
     }
 
     // --- domain bridge ---------------------------------------------------------
@@ -612,7 +586,6 @@ impl App {
                     cancel_refresh: true,
                     cancel_prompt: None,
                     action: ConfirmAction::RevalidateAccept {
-                        artifact_id: artifact_id.to_string(),
                         fresh: fresh.clone(),
                         resume: Box::new(resume),
                     },
@@ -757,11 +730,10 @@ impl App {
                             label: k.to_string(),
                             detail: Some(
                                 if *k == "auto" {
-                                    "detect kind from extension + mime sniff"
+                                    "detect kind from extension + mime sniff".to_string()
                                 } else {
-                                    &format!("register as kind={}", k)
-                                }
-                                .to_string(),
+                                    format!("register as kind={}", k)
+                                },
                             ),
                         })
                         .collect(),
@@ -834,7 +806,6 @@ impl App {
                         args,
                         label: "register".to_string(),
                         ok_status: None,
-                        detail: None,
                         reload: true,
                         changed: true,
                         register_result: true,
@@ -956,7 +927,6 @@ impl App {
                 step: DelStep::Initial,
                 artifact_id: artifact.artifact_id.clone(),
                 fresh: Some(artifact.clone()),
-                referenced,
                 validated: false,
             }),
         });
@@ -971,7 +941,6 @@ impl App {
             return;
         }
         self.pending_deliver = Some(DeliverFlow {
-            step: DlStep::KindSelect,
             artifact_id: artifact.artifact_id.clone(),
             kind: String::new(),
             pane_id: String::new(),
@@ -1035,7 +1004,6 @@ impl App {
                 args,
                 label,
                 ok_status,
-                detail,
                 reload,
                 changed,
                 register_result,
@@ -1059,14 +1027,6 @@ impl App {
                         } else if let Some(s) = ok_status {
                             self.status = s;
                         }
-                        if let Some((title, format)) = detail {
-                            let lines = match format {
-                                DetailFormat::Verify => format_verify_payload(&payload),
-                                DetailFormat::Gc => format_gc_payload(&payload),
-                                DetailFormat::Deliver => format_deliver_result(&payload),
-                            };
-                            self.push(Screen::ScrollDetail { title, lines, scroll: 0 });
-                        }
                         if changed || reload {
                             self.load_list();
                         }
@@ -1081,7 +1041,6 @@ impl App {
             ConfirmAction::DeliverPanePinned => {
                 if let Some(mut flow) = self.pending_deliver.take() {
                     flow.pane_id = self.ctx.origin_pane_id.clone().unwrap_or_default();
-                    flow.step = DlStep::Note;
                     self.pending_deliver = Some(flow.clone());
                     self.push(Screen::Prompt {
                         flow: FlowKind::DeliverNote,
@@ -1105,11 +1064,7 @@ impl App {
                     None => {}
                 }
             }
-            ConfirmAction::RevalidateAccept {
-                artifact_id: _,
-                fresh,
-                mut resume,
-            } => {
+            ConfirmAction::RevalidateAccept { fresh, mut resume } => {
                 // Adopt the fresh record, then continue the mutation.
                 if let Some(Screen::Detail { artifact, .. }) = self.screens.last_mut() {
                     *artifact = Some(fresh.clone());
@@ -1188,7 +1143,6 @@ impl App {
                                     step: DelStep::Force,
                                     artifact_id: flow.artifact_id.clone(),
                                     fresh: Some(fresh),
-                                    referenced: true,
                                     validated: true,
                                 }),
                             });
@@ -1260,7 +1214,6 @@ impl App {
     fn deliver_select_kind(&mut self, value: &str) {
         let Some(mut flow) = self.pending_deliver.take() else { return };
         flow.kind = value.to_string();
-        flow.step = DlStep::Pane;
         // Pinned origin pane → confirm first; otherwise prompt.
         if let Some(pane) = self.ctx.origin_pane_id.clone() {
             flow.pane_id = pane.clone();
@@ -1301,7 +1254,6 @@ impl App {
         }
         let Some(mut flow) = self.pending_deliver.take() else { return };
         flow.pane_id = pane_id;
-        flow.step = DlStep::Note;
         self.pending_deliver = Some(flow);
         self.push(Screen::Prompt {
             flow: FlowKind::DeliverNote,
@@ -1315,7 +1267,6 @@ impl App {
     fn deliver_note_submit(&mut self, text: &str) {
         let Some(mut flow) = self.pending_deliver.take() else { return };
         flow.note = text.trim().to_string();
-        flow.step = DlStep::Confirm;
         // Confirm screen uses the (possibly stale) opened artifact for
         // display; revalidate runs after acceptance.
         let artifact = flow.fresh.clone();
@@ -1463,7 +1414,7 @@ impl App {
         let action = {
             let Some(Screen::Detail {
                 phase,
-                artifact,
+                artifact: _,
                 artifact_id: _,
                 scroll,
                 ..
@@ -1697,21 +1648,17 @@ impl App {
     }
 
     fn handle_prompt_key(&mut self, ev: &KeyEvent) -> AppKeyResult {
-        // Take the screen out to satisfy the borrow checker, then put it back.
-        let Some(Screen::Prompt {
-            flow,
-            draft,
-            cursor,
-            label: _,
-            placeholder: _,
-        }) = self.screens.last().cloned_prompt()
+        // Take a snapshot of the prompt fields, then mutate via prompt_edit.
+        let Some((flow, draft, _cursor, _label, _placeholder)) = self
+            .screens
+            .last()
+            .and_then(|s| s.cloned_prompt())
         else {
             return AppKeyResult::Continue;
         };
         match ev_key(ev) {
             Some(Key::Enter) => {
-                let text = draft.clone();
-                let flow = flow;
+                let text = draft;
                 self.pop();
                 self.prompt_submit(flow, &text);
                 return AppKeyResult::Continue;
@@ -2459,6 +2406,12 @@ fn render_confirm(app: &App, area: Rect) -> Vec<Line<'static>> {
     let top = height.saturating_sub(box_h) / 2;
     let left = width.saturating_sub(box_w) / 2;
     let mut canvas = vec![vec![' '; width]; height];
+    // border
+    for r in top..top + box_h {
+        for c in left..left + box_w {
+            canvas[r][c] = ' ';
+        }
+    }
     let mut put = |r: usize, c: usize, s: &str| {
         if r < height && c < width {
             for (i, ch) in s.chars().enumerate() {
@@ -2468,12 +2421,6 @@ fn render_confirm(app: &App, area: Rect) -> Vec<Line<'static>> {
             }
         }
     };
-    // border
-    for r in top..top + box_h {
-        for c in left..left + box_w {
-            canvas[r][c] = ' ';
-        }
-    }
     put(top, left + 1, &format!("─ {} {}", if *danger { "⚠" } else { "" }, sanitize_display(title)));
     put(top + 1, left + 2, "");
     let mut row = top + 2;
@@ -2494,12 +2441,13 @@ fn render_confirm(app: &App, area: Rect) -> Vec<Line<'static>> {
     let confirm_text = format!("[ {} ]", confirm_label);
     let cancel_text = format!("[ {} ]", cancel_label);
     let gap = 2usize;
-    let total = confirm_text.chars().count() + gap + cancel_text.chars().count();
+    let confirm_w = confirm_text.chars().count();
+    let total = confirm_w + gap + cancel_text.chars().count();
     let start = left + box_w.saturating_sub(total) / 2;
-    let (cf, cc) = if *focus_confirm { (confirm_text, cancel_text) } else { (cancel_text.clone(), confirm_text.clone()) };
-    // Render focused button inverted via spans later; plain text here.
-    put(btn_row, start, &cf);
-    put(btn_row, start + confirm_text.chars().count() + gap, &cc);
+    // Buttons always render confirm-then-cancel (packages/tui components.ts);
+    // focus only changes styling, applied in the span pass below.
+    put(btn_row, start, &confirm_text);
+    put(btn_row, start + confirm_w + gap, &cancel_text);
     // hints
     put(top + box_h - 1, left + 2, "Tab/←/→ switch · Enter activate · y/n · Esc cancel");
 

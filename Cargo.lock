@@ -80,7 +80,6 @@ dependencies = [
  "libc",
  "rand",
  "ratatui",
- "regex",
  "serde",
  "serde_json",
  "sha2",

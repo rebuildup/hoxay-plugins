@@ -13,7 +13,7 @@
 //!
 //! The plugin never executes or renders artifact content (ADR-0024 §4).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -344,8 +344,8 @@ pub fn register_artifact(options: &RegisterOptions) -> Result<ArtifactRecord, Re
     } else {
         &filename
     });
-    let mut storage_ref: String;
-    let mut resolved_path: String;
+    let storage_ref: String;
+    let resolved_path: String;
     let mut oversize = false;
 
     if storage_mode == "state_copy" {
@@ -1400,10 +1400,11 @@ pub struct GcOptions {
     pub dry_run: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum GcAction {
     Deleted,
     WouldDelete,
+    #[default]
     Skipped,
 }
 
