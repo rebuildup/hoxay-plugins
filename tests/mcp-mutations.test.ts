@@ -1,9 +1,10 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Subprocess } from "bun";
+import { controlsBinary } from "./helpers/controls-bin";
 import { herdrSocketEndpoint, testEnv } from "./helpers/test-env";
 
 const CLI = path.join(import.meta.dir, "../plugins/mcp/src/cli.ts");
@@ -36,6 +37,17 @@ function clearPluginOverrides(): void {
     setEnv(key, undefined);
   }
 }
+
+beforeAll(() => {
+  // Native controls (#324, ADR-0035): on platforms without a committed
+  // prebuilt binary (e.g. Linux CI), plugincli falls back to the cargo
+  // `target/` output — ensure a host build exists up front.
+  try {
+    controlsBinary();
+  } catch {
+    /* dependent tests surface the resolution failure themselves */
+  }
+});
 
 afterAll(() => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true });

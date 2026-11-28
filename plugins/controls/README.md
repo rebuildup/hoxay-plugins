@@ -9,8 +9,10 @@ Agent operation core for herdr panes
 herdr plugin install rebuildup/hoxay-plugins/plugins/controls
 ```
 
-Prerequisites: herdr ≥ 0.9.0, Bun on `PATH`, and a reachable herdr
-session for every command except `capability`.
+Prerequisites: herdr ≥ 0.9.0 and a reachable herdr
+session for every command except `capability`. The plugin ships a
+committed prebuilt native binary (`bin/controls`, ADR-0035) — no
+Bun required.
 
 ## What it does
 
@@ -54,18 +56,18 @@ generation.
 ## Usage
 
 ```bash
-cd "$(herdr plugin list --json | jq -r '.result.plugins[] | select(.plugin_id=="rebuildup.controls") | .plugin_root')"
-bun run src/cli.ts capability
-bun run src/cli.ts send pane-1 "please continue" --wait-until idle --timeout-ms 60000
-bun run src/cli.ts command pane-1 /compact
-bun run src/cli.ts wait pane-1 --until idle --until done --timeout-ms 30000
-bun run src/cli.ts interrupt pane-1            # sends esc
-bun run src/cli.ts interrupt pane-1 --key ctrl+c
-bun run src/cli.ts read pane-1 --lines 100
-bun run src/cli.ts rename pane-1 --name worker-1
-bun run src/cli.ts start pane-2 --agent claude --name worker-2 \
+BIN="$(herdr plugin list --json | jq -r '.result.plugins[] | select(.plugin_id=="rebuildup.controls") | .plugin_root')/bin/controls"
+"$BIN" capability
+"$BIN" send pane-1 "please continue" --wait-until idle --timeout-ms 60000
+"$BIN" command pane-1 /compact
+"$BIN" wait pane-1 --until idle --until done --timeout-ms 30000
+"$BIN" interrupt pane-1            # sends esc
+"$BIN" interrupt pane-1 --key ctrl+c
+"$BIN" read pane-1 --lines 100
+"$BIN" rename pane-1 --name worker-1
+"$BIN" start pane-2 --agent claude --name worker-2 \
   --model sonnet --permission-mode supervised --wait
-bun run src/cli.ts start pane-3 --agent codex --resume-from pane-1
+"$BIN" start pane-3 --agent codex --resume-from pane-1
 ```
 
 All commands accept `--session NAME`, `--socket PATH`, `--timeout MS`.

@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import { tmpdir } from "node:os";
@@ -6,6 +6,7 @@ import path from "node:path";
 import type { Subprocess } from "bun";
 import { TOOL_TABLE } from "../plugins/mcp/src/model";
 import { resolveTarget } from "../plugins/mcp/src/session";
+import { controlsBinary } from "./helpers/controls-bin";
 import { herdrSocketEndpoint, testEnv } from "./helpers/test-env";
 
 const CLI = path.join(import.meta.dir, "../plugins/mcp/src/cli.ts");
@@ -24,6 +25,16 @@ function setEnv(key: string, value: string | undefined): void {
   if (value === undefined) delete process.env[key];
   else process.env[key] = value;
 }
+
+beforeAll(() => {
+  // Native controls (#324, ADR-0035): ensure a host-runnable binary
+  // exists for platforms without a committed prebuilt `bin/`.
+  try {
+    controlsBinary();
+  } catch {
+    /* dependent tests surface the resolution failure themselves */
+  }
+});
 
 afterAll(() => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true });

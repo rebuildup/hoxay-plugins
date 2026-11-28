@@ -8,6 +8,7 @@ members = [
     "plugins/git",
     "plugins/machines",
     "plugins/usage",
+    "plugins/controls",
 ]
 
 [workspace.package]
