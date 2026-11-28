@@ -292,7 +292,9 @@ fn positionals(args: &[String], value_flags: &[&str]) -> Vec<String> {
     while i < args.len() {
         let arg = &args[i];
         if value_flags.contains(&arg.as_str()) {
-            i += 1;
+            // Skip the flag AND its value (TS `i += 1` inside the branch
+            // plus the for-loop increment).
+            i += 2;
             continue;
         }
         if arg.starts_with("--") {
