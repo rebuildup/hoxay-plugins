@@ -37,6 +37,7 @@ export interface FakeHerdrState {
   snapshotError?: { code: string; message: string };
   agentGetError?: { code: string; message: string };
   promptError?: { code: string; message: string };
+  sendTextError?: { code: string; message: string };
   waitError?: { code: string; message: string };
   startError?: { code: string; message: string };
   paneOpenError?: { code: string; message: string };
@@ -118,6 +119,12 @@ export async function startFakeHerdr(state: Partial<FakeHerdrState> = {}): Promi
         }
         return {
           result: { type: "agent_prompted", target: params.target, accepted: true },
+        };
+      }
+      case "pane.send_text": {
+        if (current.sendTextError) return { error: current.sendTextError };
+        return {
+          result: { type: "text_sent", pane_id: params.pane_id, accepted: true },
         };
       }
       case "agent.wait": {

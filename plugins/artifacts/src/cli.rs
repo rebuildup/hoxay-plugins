@@ -425,7 +425,7 @@ fn cmd_help() -> Value {
         "plugin": PLUGIN_ID,
         "version": PLUGIN_VERSION,
         "usage": format!(
-            "bun run src/cli.ts <capability|help|register|list|get|search|verify|delete|deliver|gc|export> — planned: {}",
+            "artifacts <capability|help|register|list|get|search|verify|delete|deliver|gc|export> — planned: {}",
             if PLANNED_COMMANDS.is_empty() {
                 "none".to_string()
             } else {

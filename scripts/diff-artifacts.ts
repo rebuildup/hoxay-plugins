@@ -124,7 +124,10 @@ writeFileSync(
   path.join(fixturesDir, "report.html"),
   "<!doctype html>\n<html><body><h1>Diff Report</h1><p>parity fixture</p></body></html>\n",
 );
-writeFileSync(path.join(fixturesDir, "pixel.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]));
+writeFileSync(
+  path.join(fixturesDir, "pixel.png"),
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]),
+);
 writeFileSync(path.join(fixturesDir, "paper.pdf"), "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n");
 writeFileSync(path.join(fixturesDir, "notes.txt"), "plain text fixture\nwith two lines\n");
 writeFileSync(path.join(fixturesDir, "blob.bin"), Buffer.from([0, 1, 2, 3, 250, 251, 252]));
@@ -163,10 +166,7 @@ interface FakeHerdr {
   close: () => Promise<void>;
 }
 
-async function makeFakeHerdr(
-  sockDir: string,
-  xdgHome: string,
-): Promise<FakeHerdr> {
+async function makeFakeHerdr(sockDir: string, xdgHome: string): Promise<FakeHerdr> {
   const calls: FakeCall[] = [];
   const socketPath = path.join(sockDir, "herdr.sock");
   // Derived session sockets live under $XDG_CONFIG_HOME/herdr — keep the
@@ -228,7 +228,7 @@ async function makeFakeHerdr(
             new Promise<void>((resolveClose) => {
               s.close(() => resolveClose());
               // Also drop idle keep-alive connections so close() completes.
-              s.closeAllConnections?.();
+              (s as unknown as { closeAllConnections?: () => void }).closeAllConnections?.();
             }),
         ),
       ).then(() => undefined),
@@ -247,7 +247,7 @@ interface Step {
   /** argv for the Rust binary */
   rs: string[];
   /** argv for `bun <tsScript> ...` (defaults to rs argv on cli.ts) */
-  ts?: string[];
+  ts?: string[] | undefined;
   /** TS entry script (default cli.ts; the non-TTY fallback uses tui.ts) */
   tsScript?: "cli" | "tui";
   /** stdin payload written to both children (default: none/closed) */
@@ -323,11 +323,7 @@ function scrubPathsInit(tsDirs: Dirs, rsDirs: Dirs, fakes: FakeHerdr[]) {
     rsDirs.stateDir,
     rsDirs.configDir,
     rsDirs.xdgDir,
-    ...fakes.flatMap((f) => [
-      path.dirname(f.socketPath),
-      f.xdgHome,
-      path.join(f.xdgHome, "herdr"),
-    ]),
+    ...fakes.flatMap((f) => [path.dirname(f.socketPath), f.xdgHome, path.join(f.xdgHome, "herdr")]),
     rustBin,
     safeRealpath(rustBin),
     tsRoot,
@@ -803,7 +799,7 @@ function applyStepEnv(
 
 /** Replace `{aid}`/`{aidFirst}`/`{sock}` placeholders per side. */
 function resolveArgs(argv: string[], fake: FakeHerdr, ids: string[]): string[] {
-  const first = ids.length > 0 ? ids[ids.length - 1] : "art-0000000000000000000000ff";
+  const first = ids.at(-1) ?? "art-0000000000000000000000ff";
   const recent = ids[0] ?? first;
   return argv.map((a) =>
     a

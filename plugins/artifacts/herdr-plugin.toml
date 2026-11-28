@@ -3,15 +3,18 @@ name = "Artifacts"
 version = "0.2.0"
 min_herdr_version = "0.9.0"
 description = "Artifact registry: registers, validates, indexes, and delivers references to generated files (HTML/image/pdf/file) under herdr-plugins.artifacts/v1. Rendering, capture, and MCP Apps UI stay with herdr-t3 (ADR-0024)."
-platforms = ["linux", "macos", "windows"]
+platforms = ["macos"]
 
-# No build step: the plugin is dependency-free TypeScript executed by Bun
-# (runtime prerequisite, see plugins/artifacts/README.md).
+# No build step for normal installs: the plugin ships a committed
+# prebuilt native binary (ADR-0035). Verified platform: macOS arm64 only;
+# other platforms are declared honestly once their binaries exist (#315).
 #
 # T1 scaffold (#136) + T2 registry core (#141) + T3 verify (#142) +
 # T4 deliver/gc/export (#143): contract `herdr-plugins.artifacts/v1` is
 # STABLE. Implemented: capability, help, register, list, get, search,
-# verify, delete, deliver, gc, export.
+# verify, delete, deliver, gc, export. Native Rust port (#325): the
+# single binary serves the CLI contract and the TUI below; the retired
+# TypeScript sources were removed after 114/114 diff-parity.
 #
 # TUI surface (#247, contract herdr-plugins.tui/v1, ADR-0031/0032/0033):
 # `main` pane = registry browser (list/search/detail/verify +
@@ -22,13 +25,13 @@ platforms = ["linux", "macos", "windows"]
 id = "main"
 title = "Artifacts: registry"
 description = "Artifact registry browser: list/search/detail/verify, register, deliver, delete, gc (dry-run first). Metadata + path preview; html/image/pdf open externally."
-platforms = ["linux", "macos", "windows"]
+platforms = ["macos"]
 placement = "tab"
-command = ["bun", "run", "src/tui.ts", "main"]
+command = ["./bin/artifacts", "tui", "main"]
 
 [[actions]]
 id = "open"
 title = "Artifacts: open registry UI"
 description = "Open the artifacts registry TUI in a new tab."
 contexts = ["pane", "workspace"]
-command = ["bun", "run", "src/tui.ts", "open"]
+command = ["./bin/artifacts", "tui", "open"]
