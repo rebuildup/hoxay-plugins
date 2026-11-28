@@ -26,10 +26,6 @@
       "name": "@hoxay-plugins/automations",
       "version": "0.8.0",
     },
-    "plugins/checkpoints": {
-      "name": "@hoxay-plugins/checkpoints",
-      "version": "0.4.0",
-    },
     "plugins/conversations": {
       "name": "@hoxay-plugins/conversations",
       "version": "0.7.0",
@@ -79,8 +75,6 @@
     "@biomejs/cli-win32-x64": ["@biomejs/cli-win32-x64@2.2.4", "", { "os": "win32", "cpu": "x64" }, "sha512-3Y4V4zVRarVh/B/eSHczR4LYoSVyv3Dfuvm3cWs5w/HScccS0+Wt/lHOcDTRYeHjQmMYVC3rIRWqyN2EI52+zg=="],
 
     "@hoxay-plugins/automations": ["@hoxay-plugins/automations@workspace:plugins/automations"],
-
-    "@hoxay-plugins/checkpoints": ["@hoxay-plugins/checkpoints@workspace:plugins/checkpoints"],
 
     "@hoxay-plugins/client": ["@hoxay-plugins/client@workspace:packages/herdr-client"],
 

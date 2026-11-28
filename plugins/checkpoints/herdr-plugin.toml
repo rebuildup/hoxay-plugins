@@ -3,10 +3,12 @@ name = "Checkpoints"
 version = "0.4.0"
 min_herdr_version = "0.9.0"
 description = "Worktree checkpoints as hidden git refs: capture, list, show, diff, plan, safe restore, multi-repo save/restore groups, and retention GC."
-platforms = ["linux", "macos", "windows"]
+platforms = ["macos"]
 
-# No build step: the plugin is dependency-free TypeScript executed by Bun
-# (runtime prerequisite, see plugins/checkpoints/README.md).
+# No build step for normal installs: the plugin ships a committed
+# prebuilt native binary (ADR-0035). Verified platform: macOS arm64
+# only; other platforms are declared honestly once their binaries
+# exist (#315).
 #
 # Interactive TUI surface (#242, contract docs/contracts/tui-v1.md,
 # ADR-0031/0032/0033): one tab-placed pane entrypoint plus an `open`
@@ -25,31 +27,31 @@ platforms = ["linux", "macos", "windows"]
 id = "main"
 title = "Checkpoints: browser"
 description = "Checkpoint browser: list/search, show/diff/plan preview, guarded create/save/restore/delete, groups, gc/prune dry-run-first."
-platforms = ["linux", "macos", "windows"]
+platforms = ["macos"]
 placement = "tab"
-command = ["bun", "run", "src/tui.ts", "main"]
+command = ["./bin/checkpoints", "tui", "main"]
 
 [[actions]]
 id = "open"
 title = "Checkpoints: open UI"
 description = "Open the checkpoints browser TUI in a new tab."
 contexts = ["pane", "workspace"]
-command = ["bun", "run", "src/tui.ts", "open"]
+command = ["./bin/checkpoints", "tui", "open"]
 
 [[actions]]
 id = "create"
 title = "Checkpoints: capture pane state"
 description = "Capture the focused pane repository's worktree state as a hidden-ref checkpoint."
 contexts = ["pane"]
-command = ["bun", "run", "src/cli.ts", "create"]
+command = ["./bin/checkpoints", "create"]
 
 # Event hooks (Issue #74): a working→idle/done agent-status transition
 # records a capture-pending mark — the hook does no git work; the next
 # CLI invocation captures lazily. pane.closed drops the pane's marks.
 [[events]]
 on = "pane.agent_status_changed"
-command = ["bun", "run", "src/hook.ts"]
+command = ["./bin/checkpoints", "hook"]
 
 [[events]]
 on = "pane.closed"
-command = ["bun", "run", "src/hook.ts"]
+command = ["./bin/checkpoints", "hook"]
