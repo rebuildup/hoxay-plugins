@@ -141,7 +141,7 @@ Skills live in `.agents/skills/` (`.claude/skills/` symlinks them).
 
 ## 8. Coordination with sibling repositories
 
-- `herdr-t3` consumes this repo's public plugin contract
+- `hoxay` (formerly `herdr-t3`) consumes this repo's public plugin contract
   (`docs/contracts/`); coordinate via Issues, do not edit that repo here.
 - `dotfiles` / `pc-setup` own machine-level agent routing and environment
   setup; plugin runtime prerequisites (Bun) are documented, not duplicated.

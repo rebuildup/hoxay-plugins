@@ -4,8 +4,9 @@ Read-only inventory and probe over herdr **saved machines** (issue
 #161, parent #34; boundary ADR-0028; native Rust port #326). Answers
 "which remote machines exist, are they reachable, what herdr
 version/protocol do they run, and do they expose a plugin surface"
-through one versioned contract — consumable by herdr-t3, the #30 MCP
-server, and automations without each re-implementing probe logic.
+through one versioned contract — consumable by hoxay — formerly
+herdr-t3 —, the #30 MCP server, and automations without each
+re-implementing probe logic.
 
 Scope is deliberately narrow: **no machine lifecycle** (add/remove/
 enable/disable stays with `herdr machine …`), **no credentials** (SSH

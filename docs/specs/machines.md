@@ -145,5 +145,5 @@ Exit codes: 0 success, 1 handled error, 2 usage (`machine_not_found`,
 
 ## Consumers
 
-herdr-t3 remote-machines display, the #30 MCP server, and automation
+hoxay — formerly herdr-t3 — remote-machines display, the #30 MCP server, and automation
 targeting consume `herdr-plugins.machines/v1` — never plugin internals.

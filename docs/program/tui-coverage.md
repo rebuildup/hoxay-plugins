@@ -3,7 +3,7 @@
 Human-readable index of the machine-readable ledger
 [`tui-coverage.json`](tui-coverage.json). It maps **every human-facing
 capability of all 14 plugins, per command**, to the surfaces that serve
-it: CLI, manifest TUI action, interactive TUI pane, GUI (herdr-t3),
+it: CLI, manifest TUI action, interactive TUI pane, GUI (hoxay — formerly herdr-t3 —),
 real-machine verification, and true upstream gaps.
 
 Design basis: ADR-0031 (architecture + measured herdr 0.9.5
@@ -18,7 +18,7 @@ implement against is [`docs/contracts/tui-v1.md`](../contracts/tui-v1.md).
 | `cli` | `implemented` — contract-covered CLI command exists |
 | `tui_action` | `declared:<id>` — a manifest `[[actions]]` entry exists today (inbox ×9 incl. `open`, git ×7 incl. `open`/`open-forge`, checkpoints ×2, projects ×2, automations ×1, conversations ×1, usage ×1, controls ×1, handoff ×1, textgen ×1, artifacts ×1, secrets ×1, machines ×1, mcp ×1); `none` — no action yet |
 | `interactive_tui` | `implemented:#NNN` — interactive TUI shipped in that ticket (#237 Inbox pilot, #238 Git, #239 Git forge, #240 Projects, #241 Projects scripts, #242 Checkpoints, #243 Automations, #244 Conversations/Usage, #245 Controls/Handoff, #246 TextGen, #247 Artifacts/Secrets/Machines, #248 MCP diagnostics); `n/a` — daemon-, agent-, or diagnostic-only surface with no interactive TUI planned |
-| `gui` | GUI is owned by herdr-t3 (#7). This repo records consumption intent only — **GUI-done never implies TUI-done** |
+| `gui` | GUI is owned by hoxay (#7). This repo records consumption intent only — **GUI-done never implies TUI-done** |
 | `real_machine_evidence` | `docs/research/` paths recording live verification; absence means no recorded real-machine run, not necessarily untested |
 | `upstream_gap` | non-null = blocked on herdr/T3Code upstream; never worked around by PTY guessing |
 

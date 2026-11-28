@@ -21,12 +21,12 @@ artifact's stable absolute path to an agent (`agent.prompt`) or pane
 attachment API exists in herdr protocol 22. `gc` collects unreferenced
 records older than `--older-than` (`--dry-run` previews; `path_ref`
 external files are never deleted). `export` emits the complete
-annotated index for client sync (herdr-t3 read surface).
+annotated index for client sync (hoxay — formerly herdr-t3 — read surface).
 
 ## What it does NOT do
 
 - It never executes, renders, or proxies artifact content. Isolated
-  HTML rendering, screenshots, and network/CSP policy are herdr-t3
+  HTML rendering, screenshots, and network/CSP policy are hoxay
   responsibilities (ADR-0024 §4).
 - SnapShots (OS window capture) and browser import are out of scope
   (desktop/GUI). MCP Apps UI is upstream-blocked on #30.

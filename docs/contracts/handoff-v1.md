@@ -3,7 +3,7 @@
 Versioned structured interface for the `rebuildup.handoff` plugin —
 handoff/delegation records that bind a source pane/agent generation to a
 payload of **references** (never transcript copies) plus a status
-lifecycle. External clients (herdr-t3, agents, scripts) MUST depend only
+lifecycle. External clients — hoxay (formerly herdr-t3), agents, scripts — MUST depend only
 on this contract, never on the plugin's internal state file format.
 
 T1 scope (issue #103): `create` / `list` / `status` / `capability`.
