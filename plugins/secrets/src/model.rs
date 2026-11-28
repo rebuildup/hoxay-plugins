@@ -115,7 +115,7 @@ fn env_name_ok(s: &str) -> bool {
 }
 
 fn is_forbidden_env_name(env: &str) -> bool {
-    env.len() >= 5 && env[..5].eq_ignore_ascii_case("herdr_")
+    env.len() >= 6 && env[..6].eq_ignore_ascii_case("herdr_")
 }
 
 #[derive(Debug, Clone)]
