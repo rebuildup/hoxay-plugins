@@ -9,6 +9,13 @@
 //! Secret values are never printed, persisted, placed in argv, or written
 //! to logs. The only sinks are the wrapped child's environment (`run`)
 //! and herdr surface-creation `env` params (`inject`).
+//!
+//! The command cores return `Result<Value, CliFailure>` so the TUI can
+//! drive the same `herdr-plugins.secrets/v1` surface in-process
+//! (ADR-0036 pattern — no self-respawn). `run` is the exception: it
+//! spawns the wrapped command with inherited stdio and never returns,
+//! so the TUI hands it off to a real subprocess after restoring the
+//! terminal (same as the TS implementation).
 
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
@@ -25,6 +32,85 @@ use crate::model::{
     PLUGIN_VERSION,
 };
 use crate::provider::{probe_provider, resolve_secret, ProviderOptions, ResolveOutcome};
+
+// --- CLI failure surface ---------------------------------------------------------
+
+/// Structured CLI failure — the in-process equivalent of the TS
+/// `fail()`/`SecretsError` stderr envelope. `exit_code` 2 renders
+/// `code:"usage"`; `kind`/`extra` map onto the error object verbatim.
+#[derive(Debug)]
+pub struct CliFailure {
+    pub message: String,
+    pub exit_code: i32,
+    pub kind: Option<String>,
+    pub extra: Option<Map<String, Value>>,
+}
+
+impl CliFailure {
+    fn new(message: impl Into<String>, exit_code: i32) -> Self {
+        CliFailure {
+            message: message.into(),
+            exit_code,
+            kind: None,
+            extra: None,
+        }
+    }
+
+    fn usage(message: impl Into<String>) -> Self {
+        CliFailure::new(message, 2)
+    }
+
+    fn handled(message: impl Into<String>, kind: impl Into<String>) -> Self {
+        CliFailure {
+            message: message.into(),
+            exit_code: 1,
+            kind: Some(kind.into()),
+            extra: None,
+        }
+    }
+
+    fn with_extra(mut self, extra: Map<String, Value>) -> Self {
+        self.extra = Some(extra);
+        self
+    }
+
+    /// TS `fail` document: `{contract, ok:false, error:{code,message,kind?,...extra}}`.
+    pub fn error_doc(&self) -> Value {
+        let mut error = Map::new();
+        error.insert(
+            "code".to_string(),
+            json!(if self.exit_code == 2 { "usage" } else { "error" }),
+        );
+        error.insert("message".to_string(), json!(self.message));
+        if let Some(kind) = &self.kind {
+            error.insert("kind".to_string(), json!(kind));
+        }
+        if let Some(extra) = &self.extra {
+            for (k, v) in extra {
+                error.insert(k.clone(), v.clone());
+            }
+        }
+        json!({ "contract": CONTRACT, "ok": false, "error": Value::Object(error) })
+    }
+}
+
+impl std::fmt::Display for CliFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.message)
+    }
+}
+impl std::error::Error for CliFailure {}
+
+fn secrets_failure(err: SecretsError) -> CliFailure {
+    CliFailure {
+        message: err.message,
+        exit_code: 1,
+        kind: err.kind,
+        extra: None,
+    }
+}
+
+// --- argument parsing ------------------------------------------------------------
 
 #[derive(Default)]
 struct CliOptions {
@@ -111,36 +197,6 @@ fn parse_args(argv: &[String]) -> CliOptions {
     options
 }
 
-fn emit(payload: &Value) {
-    let mut out = std::io::stdout();
-    let _ = writeln!(out, "{}", serde_json::to_string_pretty(payload).unwrap_or_default());
-}
-
-fn fail(message: &str, code: i32, kind: Option<&str>, extra: Option<Value>) -> ! {
-    let mut error = Map::new();
-    error.insert(
-        "code".into(),
-        json!(if code == 2 { "usage" } else { "error" }),
-    );
-    error.insert("message".into(), json!(message));
-    if let Some(k) = kind {
-        error.insert("kind".into(), json!(k));
-    }
-    if let Some(Value::Object(map)) = extra {
-        for (k, v) in map {
-            error.insert(k, v);
-        }
-    }
-    let payload = json!({ "contract": CONTRACT, "ok": false, "error": Value::Object(error) });
-    let mut err = std::io::stderr();
-    let _ = writeln!(err, "{}", serde_json::to_string(&payload).unwrap_or_default());
-    std::process::exit(code);
-}
-
-fn usage_error(message: &str) -> ! {
-    fail(message, 2, None, None)
-}
-
 fn now() -> String {
     Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
 }
@@ -171,30 +227,24 @@ struct SelectedBinding {
 /// Resolve `--binding` names against declared config bindings. Unknown
 /// names and invalid declared bindings are hard errors — never silently
 /// skipped (ADR-0027 §2: every action names its bindings).
-fn select_bindings(options: &CliOptions) -> (Vec<SelectedBinding>, String) {
+fn select_bindings(options: &CliOptions) -> Result<Vec<SelectedBinding>, CliFailure> {
     if options.bindings.is_empty() {
-        usage_error("at least one --binding <name> is required");
+        return Err(CliFailure::usage(
+            "at least one --binding <name> is required",
+        ));
     }
-    let loaded = match load_config(options.config_dir.as_deref()) {
-        Ok(l) => l,
-        Err(e) => fail(&e.message, 1, e.kind.as_deref(), None),
-    };
+    let loaded = load_config(options.config_dir.as_deref()).map_err(secrets_failure)?;
     let LoadedConfig {
         config,
         invalid_bindings,
         ..
     } = loaded;
-    let selected = select_from_loaded(options, &config.bindings, &invalid_bindings, &config);
-    let config_dir = options
-        .config_dir
-        .clone()
-        .unwrap_or_else(|| {
-            hoxay_herdr_client::dirs::plugin_dirs(PLUGIN_ID, None, None)
-                .config_dir
-                .display()
-                .to_string()
-        });
-    (selected, config_dir)
+    select_from_loaded(
+        options,
+        &config.bindings,
+        &invalid_bindings,
+        &config,
+    )
 }
 
 fn select_from_loaded(
@@ -202,7 +252,7 @@ fn select_from_loaded(
     bindings: &[Binding],
     invalid_bindings: &[crate::config::InvalidBinding],
     config: &crate::config::SecretsConfig,
-) -> Vec<SelectedBinding> {
+) -> Result<Vec<SelectedBinding>, CliFailure> {
     let invalid_names: std::collections::HashSet<&str> =
         invalid_bindings.iter().map(|b| b.name.as_str()).collect();
     let by_name: std::collections::HashMap<&str, &Binding> =
@@ -217,24 +267,24 @@ fn select_from_loaded(
                         .find(|b| b.name == *name)
                         .map(|b| b.error.clone())
                         .unwrap_or_else(|| "unknown".to_string());
-                    fail(
-                        &format!(
+                    return Err(CliFailure::handled(
+                        format!(
                             "binding {} is declared but invalid: {}",
                             json!(name),
                             detail
                         ),
-                        1,
-                        Some("config_error"),
-                        None,
-                    );
+                        "config_error",
+                    ));
                 }
                 let declared: Vec<Value> = by_name.keys().map(|k| json!(k)).collect();
-                fail(
-                    &format!("unknown binding {}", json!(name)),
-                    1,
-                    Some("config_error"),
-                    Some(json!({ "declared": declared })),
+                let mut extra = Map::new();
+                extra.insert("declared".to_string(), json!(declared));
+                let mut f = CliFailure::handled(
+                    format!("unknown binding {}", json!(name)),
+                    "config_error",
                 );
+                f.extra = Some(extra);
+                return Err(f);
             }
             Some(binding) => {
                 let project_id = binding
@@ -248,21 +298,26 @@ fn select_from_loaded(
                             project_id: pid,
                         });
                     }
-                    _ => fail(
-                        &format!(
-                            "binding {} has no Infisical projectId \
-                             (set binding.projectId or infisical.projectId in config.json)",
-                            json!(name)
-                        ),
-                        1,
-                        Some("config_error"),
-                        None,
-                    ),
+                    _ => {
+                        return Err(CliFailure::handled(
+                            format!(
+                                "binding {} has no Infisical projectId \
+                                 (set binding.projectId or infisical.projectId in config.json)",
+                                json!(name)
+                            ),
+                            "config_error",
+                        ));
+                    }
                 }
             }
         }
     }
-    selected
+    Ok(selected)
+}
+
+fn emit_failure_doc(f: &CliFailure) {
+    let mut err = std::io::stderr();
+    let _ = writeln!(err, "{}", serde_json::to_string(&f.error_doc()).unwrap_or_default());
 }
 
 struct BindingReport {
@@ -300,8 +355,8 @@ struct ResolveAllResult {
 fn resolve_all(
     options: &CliOptions,
     selected: &[SelectedBinding],
-) -> Result<ResolveAllResult, SecretsError> {
-    let loaded = load_config(options.config_dir.as_deref())?;
+) -> Result<ResolveAllResult, CliFailure> {
+    let loaded = load_config(options.config_dir.as_deref()).map_err(secrets_failure)?;
     let config = loaded.config;
     let provider_opts = provider_options(options);
     let mut reports = Vec::new();
@@ -377,25 +432,17 @@ fn reports_json(reports: &[BindingReport]) -> Value {
     Value::Array(reports.iter().map(BindingReport::to_json).collect())
 }
 
-fn resolution_failed_exit(reports: &[BindingReport], surface: bool) -> ! {
+/// TS `resolution_failed` stderr envelope — a `CliFailure` carrying the
+/// per-binding reports in `error.bindings`.
+fn resolution_failed(reports: &[BindingReport], surface: bool) -> CliFailure {
     let message = if surface {
         "one or more bindings could not be resolved; surface not created"
     } else {
         "one or more bindings could not be resolved; command not started"
     };
-    let payload = json!({
-        "contract": CONTRACT,
-        "ok": false,
-        "error": {
-            "code": "error",
-            "kind": "resolution_failed",
-            "message": message,
-            "bindings": reports_json(reports),
-        },
-    });
-    let mut err = std::io::stderr();
-    let _ = writeln!(err, "{}", serde_json::to_string(&payload).unwrap_or_default());
-    std::process::exit(1);
+    let mut extra = Map::new();
+    extra.insert("bindings".to_string(), reports_json(reports));
+    CliFailure::handled(message, "resolution_failed").with_extra(extra)
 }
 
 // --- capability -----------------------------------------------------------------
@@ -446,9 +493,7 @@ fn detect_infisical_cli(bin: &str) -> CliDetect {
             Err(_) => break None,
         }
     };
-    let stdout = reader
-        .and_then(|h| h.join().ok())
-        .unwrap_or_default();
+    let stdout = reader.and_then(|h| h.join().ok()).unwrap_or_default();
     match status {
         None => CliDetect {
             available: false,
@@ -487,8 +532,16 @@ fn detect_infisical_cli(bin: &str) -> CliDetect {
     }
 }
 
-fn cmd_capability(options: &CliOptions) -> Result<(), SecretsError> {
-    let loaded = load_config(options.config_dir.as_deref())?;
+fn binding_decl_json(b: &Binding) -> Value {
+    let mut v = json!({ "name": b.name, "env": b.env, "ref": b.ref_ });
+    if let Some(pid) = &b.project_id {
+        v["projectId"] = json!(pid);
+    }
+    v
+}
+
+fn cmd_capability(options: &CliOptions) -> Result<Value, CliFailure> {
+    let loaded = load_config(options.config_dir.as_deref()).map_err(secrets_failure)?;
     let config = loaded.config;
     let bin = options
         .infisical_bin
@@ -502,57 +555,43 @@ fn cmd_capability(options: &CliOptions) -> Result<(), SecretsError> {
             .project_id
             .clone()
             .or_else(|| config.bindings.iter().find_map(|b| b.project_id.clone()));
-        match project_id {
-            Some(pid) if !pid.is_empty() => {
-                let target = crate::provider::ResolveTarget {
-                    reference: crate::model::InfisicalRef {
-                        env: "dev".to_string(),
-                        path: "/".to_string(),
-                        secret: "__probe__".to_string(),
-                    },
-                    project_id: pid,
-                };
-                let probe = probe_provider(&config, &target, &provider_options(options));
-                let mut r = Map::new();
-                r.insert("status".into(), json!(probe.status));
-                if let Some(d) = probe.detail {
-                    r.insert("detail".into(), json!(d));
-                }
-                reachability = Value::Object(r);
+        if let Some(pid) = project_id.filter(|p| !p.is_empty()) {
+            let target = crate::provider::ResolveTarget {
+                reference: crate::model::InfisicalRef {
+                    env: "dev".to_string(),
+                    path: "/".to_string(),
+                    secret: "__probe__".to_string(),
+                },
+                project_id: pid,
+            };
+            let probe = probe_provider(&config, &target, &provider_options(options));
+            let mut r = Map::new();
+            r.insert("status".to_string(), json!(probe.status));
+            if let Some(d) = probe.detail {
+                r.insert("detail".to_string(), json!(d));
             }
-            _ => {}
+            reachability = Value::Object(r);
         }
     }
 
     let mut cli_json = Map::new();
-    cli_json.insert("bin".into(), json!(bin));
-    cli_json.insert("available".into(), json!(cli.available));
+    cli_json.insert("bin".to_string(), json!(bin));
+    cli_json.insert("available".to_string(), json!(cli.available));
     if let Some(v) = cli.version {
-        cli_json.insert("version".into(), json!(v));
+        cli_json.insert("version".to_string(), json!(v));
     }
     if let Some(d) = cli.detail {
-        cli_json.insert("detail".into(), json!(d));
+        cli_json.insert("detail".to_string(), json!(d));
     }
 
-    let bindings_json: Vec<Value> = config
-        .bindings
-        .iter()
-        .map(|b| {
-            let mut v = json!({ "name": b.name, "env": b.env, "ref": b.ref_ });
-            if let Some(pid) = &b.project_id {
-                v["projectId"] = json!(pid);
-            }
-            v
-        })
-        .collect();
-
+    let bindings_json: Vec<Value> = config.bindings.iter().map(binding_decl_json).collect();
     let invalid_json: Vec<Value> = loaded
         .invalid_bindings
         .iter()
         .map(|b| json!({ "name": b.name, "error": b.error }))
         .collect();
 
-    emit(&json!({
+    Ok(json!({
         "contract": CONTRACT,
         "command": "capability",
         "plugin": PLUGIN_ID,
@@ -581,16 +620,15 @@ fn cmd_capability(options: &CliOptions) -> Result<(), SecretsError> {
         // metadata read). `capability`/`resolve` are read-only.
         "mutation_commands": ["run", "inject", "config"],
         "generated_at": now(),
-    }));
-    Ok(())
+    }))
 }
 
 // --- resolve ---------------------------------------------------------------------
 
-fn cmd_resolve(options: &CliOptions) -> Result<(), SecretsError> {
-    let (selected, _) = select_bindings(options);
+fn cmd_resolve(options: &CliOptions) -> Result<Value, CliFailure> {
+    let selected = select_bindings(options)?;
     let result = resolve_all(options, &selected)?;
-    emit(&json!({
+    Ok(json!({
         "contract": CONTRACT,
         "command": "resolve",
         "plugin": PLUGIN_ID,
@@ -599,26 +637,40 @@ fn cmd_resolve(options: &CliOptions) -> Result<(), SecretsError> {
         // Deliberately no `env`/values section: resolve is metadata-only
         // (ADR-0027 §3 — there is no emit escape hatch in v1).
         "generated_at": now(),
-    }));
-    if !result.all_resolved {
-        std::process::exit(1);
-    }
-    Ok(())
+    }))
 }
 
 // --- run -------------------------------------------------------------------------
 
-fn cmd_run(options: &CliOptions) -> Result<(), SecretsError> {
+/// `run` spawns the wrapped command with inherited stdio and exits with
+/// the child's status — it can never return a JSON payload, so it is
+/// handled outside `run_args` (the TUI uses a real subprocess hand-off
+/// for the same reason: the terminal must be restored first).
+fn cmd_run(options: &CliOptions) -> ! {
     if options.args.is_empty() {
-        usage_error("run requires a command after --binding <name> -- <cmd> [args...]");
+        emit_failure_doc(&CliFailure::usage(
+            "run requires a command after --binding <name> -- <cmd> [args...]",
+        ));
+        std::process::exit(2);
     }
-    let (selected, _) = select_bindings(options);
+    let selected = match select_bindings(options) {
+        Ok(s) => s,
+        Err(f) => {
+            emit_failure_doc(&f);
+            std::process::exit(f.exit_code);
+        }
+    };
     let result = match resolve_all(options, &selected) {
         Ok(r) => r,
-        Err(e) => fail(&e.message, 1, e.kind.as_deref(), None),
+        Err(f) => {
+            emit_failure_doc(&f);
+            std::process::exit(f.exit_code);
+        }
     };
     if !result.all_resolved {
-        resolution_failed_exit(&result.reports, false);
+        let f = resolution_failed(&result.reports, false);
+        emit_failure_doc(&f);
+        std::process::exit(f.exit_code);
     }
 
     let cmd = &options.args[0];
@@ -633,20 +685,12 @@ fn cmd_run(options: &CliOptions) -> Result<(), SecretsError> {
     {
         Ok(c) => c,
         Err(err) => {
-            let payload = json!({
-                "contract": CONTRACT,
-                "ok": false,
-                "error": { "code": "error", "kind": "spawn_failed", "message": err.to_string() },
-            });
-            let mut e = std::io::stderr();
-            let _ = writeln!(e, "{}", serde_json::to_string(&payload).unwrap_or_default());
-            std::process::exit(1);
+            let f = CliFailure::handled(err.to_string(), "spawn_failed");
+            emit_failure_doc(&f);
+            std::process::exit(f.exit_code);
         }
     };
-    let status = child.wait().unwrap_or_else(|_| {
-        // Wait failure: report as a handled error rather than panicking.
-        std::process::exit(1);
-    });
+    let status = child.wait().unwrap_or_else(|_| std::process::exit(1));
     #[cfg(unix)]
     {
         use std::os::unix::process::ExitStatusExt;
@@ -665,17 +709,21 @@ fn cmd_run(options: &CliOptions) -> Result<(), SecretsError> {
 
 const SURFACES: [&str; 3] = ["workspace", "tab", "pane"];
 
-fn cmd_inject(options: &CliOptions) -> Result<(), SecretsError> {
+fn cmd_inject(options: &CliOptions) -> Result<Value, CliFailure> {
     let surface_str = match options.surface.as_deref() {
-        None | Some("") => usage_error("inject requires --surface <workspace|tab|pane>"),
+        None | Some("") => {
+            return Err(CliFailure::usage(
+                "inject requires --surface <workspace|tab|pane>",
+            ))
+        }
         Some(s) => s,
     };
     if !SURFACES.contains(&surface_str) {
-        usage_error(&format!(
+        return Err(CliFailure::usage(format!(
             "unknown surface {}; expected one of {}",
             json!(surface_str),
             SURFACES.join(", ")
-        ));
+        )));
     }
     let surface = match surface_str {
         "workspace" => SurfaceKind::Workspace,
@@ -685,18 +733,15 @@ fn cmd_inject(options: &CliOptions) -> Result<(), SecretsError> {
     if surface == SurfaceKind::Pane {
         if let Some(d) = options.direction.as_deref() {
             if d != "right" && d != "down" {
-                usage_error("--direction must be right or down");
+                return Err(CliFailure::usage("--direction must be right or down"));
             }
         }
     }
 
-    let (selected, _) = select_bindings(options);
-    let result = match resolve_all(options, &selected) {
-        Ok(r) => r,
-        Err(e) => fail(&e.message, 1, e.kind.as_deref(), None),
-    };
+    let selected = select_bindings(options)?;
+    let result = resolve_all(options, &selected)?;
     if !result.all_resolved {
-        resolution_failed_exit(&result.reports, true);
+        return Err(resolution_failed(&result.reports, true));
     }
 
     let params = InjectParams {
@@ -710,44 +755,26 @@ fn cmd_inject(options: &CliOptions) -> Result<(), SecretsError> {
         ratio: options.ratio,
     };
 
-    match inject_env(&result.env, &params, &call_options(options)) {
-        Ok(injected) => {
-            emit_inject_success(&result.reports, &injected);
-            Ok(())
-        }
-        Err(err) => {
-            let mut error = Map::new();
-            error.insert("code".into(), json!("error"));
-            if let Some(k) = err.kind {
-                error.insert("kind".into(), json!(k));
-            }
-            error.insert("message".into(), json!(err.message));
-            let payload = json!({
-                "contract": CONTRACT,
-                "ok": false,
-                "error": Value::Object(error),
-            });
-            let mut e = std::io::stderr();
-            let _ = writeln!(e, "{}", serde_json::to_string(&payload).unwrap_or_default());
-            std::process::exit(1);
-        }
-    }
+    let injected = inject_env(&result.env, &params, &call_options(options))
+        .map_err(|e| CliFailure::handled(e.message, e.kind.unwrap_or_else(|| "error".to_string())))?;
+
+    Ok(inject_success_payload(&result.reports, &injected))
 }
 
-fn emit_inject_success(reports: &[BindingReport], injected: &InjectResult) {
+fn inject_success_payload(reports: &[BindingReport], injected: &InjectResult) -> Value {
     let mut injected_json = Map::new();
-    injected_json.insert("surface".into(), json!(injected.surface.as_str()));
+    injected_json.insert("surface".to_string(), json!(injected.surface.as_str()));
     if let Some(p) = &injected.pane_id {
-        injected_json.insert("pane_id".into(), json!(p));
+        injected_json.insert("pane_id".to_string(), json!(p));
     }
     if let Some(t) = &injected.tab_id {
-        injected_json.insert("tab_id".into(), json!(t));
+        injected_json.insert("tab_id".to_string(), json!(t));
     }
     if let Some(w) = &injected.workspace_id {
-        injected_json.insert("workspace_id".into(), json!(w));
+        injected_json.insert("workspace_id".to_string(), json!(w));
     }
-    injected_json.insert("env_names".into(), json!(injected.env_names));
-    emit(&json!({
+    injected_json.insert("env_names".to_string(), json!(injected.env_names));
+    json!({
         "contract": CONTRACT,
         "command": "inject",
         "plugin": PLUGIN_ID,
@@ -755,15 +782,15 @@ fn emit_inject_success(reports: &[BindingReport], injected: &InjectResult) {
         "bindings": reports_json(reports),
         "injected": Value::Object(injected_json),
         "generated_at": now(),
-    }));
+    })
 }
 
 // --- config ------------------------------------------------------------------------
 
-fn cmd_config(options: &CliOptions) -> Result<(), SecretsError> {
+fn cmd_config(options: &CliOptions) -> Result<Value, CliFailure> {
     if options.init {
-        let file = write_initial_config(options.config_dir.as_deref())?;
-        emit(&json!({
+        let file = write_initial_config(options.config_dir.as_deref()).map_err(secrets_failure)?;
+        return Ok(json!({
             "contract": CONTRACT,
             "command": "config",
             "ok": true,
@@ -771,30 +798,19 @@ fn cmd_config(options: &CliOptions) -> Result<(), SecretsError> {
             "file": file,
             "note": "edit bindings under the 'bindings' array; see docs/specs/secrets.md",
         }));
-        return Ok(());
     }
-    let loaded = load_config(options.config_dir.as_deref())?;
+    let loaded = load_config(options.config_dir.as_deref()).map_err(secrets_failure)?;
     let config = loaded.config;
     let mut infisical_json = Map::new();
-    infisical_json.insert("domain".into(), json!(config.domain));
+    infisical_json.insert("domain".to_string(), json!(config.domain));
     if let Some(pid) = &config.project_id {
-        infisical_json.insert("projectId".into(), json!(pid));
+        infisical_json.insert("projectId".to_string(), json!(pid));
     }
     if let Some(te) = &config.token_env {
-        infisical_json.insert("tokenEnv".into(), json!(te));
+        infisical_json.insert("tokenEnv".to_string(), json!(te));
     }
-    let bindings_json: Vec<Value> = config
-        .bindings
-        .iter()
-        .map(|b| {
-            let mut v = json!({ "name": b.name, "env": b.env, "ref": b.ref_ });
-            if let Some(pid) = &b.project_id {
-                v["projectId"] = json!(pid);
-            }
-            v
-        })
-        .collect();
-    emit(&json!({
+    let bindings_json: Vec<Value> = config.bindings.iter().map(binding_decl_json).collect();
+    Ok(json!({
         "contract": CONTRACT,
         "command": "config",
         "ok": true,
@@ -812,8 +828,7 @@ fn cmd_config(options: &CliOptions) -> Result<(), SecretsError> {
             .collect::<Vec<_>>(),
         "warnings": loaded.warnings,
         "generated_at": now(),
-    }));
-    Ok(())
+    }))
 }
 
 // --- entry -------------------------------------------------------------------------
@@ -833,27 +848,65 @@ Usage:\n\
 Common: --session <name> --socket <path> --timeout <ms>\n\
 Secret values are never printed or persisted; resolve reports status only.\n";
 
-pub fn run_cli(args: &[String]) -> i32 {
-    let options = parse_args(args);
-    let result: Result<(), SecretsError> = (|| {
-        match options.command.as_str() {
-            "capability" => cmd_capability(&options),
-            "resolve" => cmd_resolve(&options),
-            "run" => cmd_run(&options),
-            "inject" => cmd_inject(&options),
-            "config" => cmd_config(&options),
-            "help" | "--help" | "-h" => {
-                print!("{}", USAGE);
-                Ok(())
-            }
-            other => usage_error(&format!("unknown command {}", json!(other))),
+fn dispatch(options: &CliOptions) -> Result<Value, CliFailure> {
+    match options.command.as_str() {
+        "capability" => cmd_capability(options),
+        "resolve" => cmd_resolve(options),
+        "run" => {
+            // `run` inherits stdio and exits with the child — unreachable
+            // for in-process callers (the TUI spawns a real subprocess).
+            cmd_run(options)
         }
-    })();
-    match result {
-        Ok(()) => 0,
-        Err(err) => {
-            let kind = err.kind.clone();
-            fail(&err.message, 1, kind.as_deref(), None);
+        "inject" => cmd_inject(options),
+        "config" => cmd_config(options),
+        "help" | "--help" | "-h" => Err(CliFailure {
+            message: "__help__".to_string(),
+            exit_code: 0,
+            kind: None,
+            extra: None,
+        }),
+        other => Err(CliFailure::usage(format!(
+            "unknown command {}",
+            json!(other)
+        ))),
+    }
+}
+
+/// In-process CLI entry — the same argv the TS TUI passed to its
+/// `src/cli.ts` subprocess. Returns the JSON payload on success;
+/// `run` never returns (see `cmd_run`).
+pub fn run_args(args: &[String]) -> Result<Value, CliFailure> {
+    let options = parse_args(args);
+    dispatch(&options)
+}
+
+/// Binary entry: prints the JSON payload / error envelope and maps to
+/// the documented exit codes.
+pub fn run_cli(args: &[String]) -> i32 {
+    match run_args(args) {
+        Ok(payload) => {
+            let mut out = std::io::stdout();
+            let _ = writeln!(
+                out,
+                "{}",
+                serde_json::to_string_pretty(&payload).unwrap_or_default()
+            );
+            // `resolve` exits 1 on partial resolution AFTER emitting the
+            // payload (TS `process.exit(1)` post-emit).
+            if args.first().map(|s| s.as_str()) == Some("resolve")
+                && payload.get("ok").and_then(Value::as_bool) == Some(false)
+            {
+                return 1;
+            }
+            0
+        }
+        Err(f) if f.exit_code == 0 && f.message == "__help__" => {
+            print!("{}", USAGE);
+            0
+        }
+        Err(f) => {
+            emit_failure_doc(&f);
+            f.exit_code
         }
     }
 }
