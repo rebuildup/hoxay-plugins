@@ -10,6 +10,7 @@ members = [
     "plugins/machines",
     "plugins/usage",
     "plugins/controls",
+    "plugins/secrets",
 ]
 
 [workspace.package]

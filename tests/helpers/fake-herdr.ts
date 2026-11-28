@@ -158,6 +158,32 @@ export async function startFakeHerdr(state: Partial<FakeHerdrState> = {}): Promi
           },
         };
       }
+      case "workspace.create": {
+        return {
+          result: {
+            workspace: { workspace_id: "ws-new-1" },
+            tab: { tab_id: "tab-new-1", workspace_id: "ws-new-1" },
+            root_pane: { pane_id: "pane-new-1", workspace_id: "ws-new-1" },
+          },
+        };
+      }
+      case "tab.create": {
+        const ws = typeof params.workspace_id === "string" ? params.workspace_id : "ws-1";
+        return {
+          result: {
+            tab: { tab_id: "tab-new-2", workspace_id: ws },
+            root_pane: { pane_id: "pane-new-2", workspace_id: ws },
+          },
+        };
+      }
+      case "pane.split": {
+        const ws = typeof params.workspace_id === "string" ? params.workspace_id : "ws-1";
+        return {
+          result: {
+            pane: { pane_id: "pane-new-3", workspace_id: ws },
+          },
+        };
+      }
       case "plugin.pane.open": {
         if (current.paneOpenError) return { error: current.paneOpenError };
         return {

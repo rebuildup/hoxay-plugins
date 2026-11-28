@@ -50,10 +50,6 @@
       "name": "@hoxay-plugins/projects",
       "version": "0.4.0",
     },
-    "plugins/secrets": {
-      "name": "@hoxay-plugins/secrets",
-      "version": "0.2.0",
-    },
     "plugins/textgen": {
       "name": "@hoxay-plugins/textgen",
       "version": "0.8.0",
@@ -99,8 +95,6 @@
     "@hoxay-plugins/mcp": ["@hoxay-plugins/mcp@workspace:plugins/mcp"],
 
     "@hoxay-plugins/projects": ["@hoxay-plugins/projects@workspace:plugins/projects"],
-
-    "@hoxay-plugins/secrets": ["@hoxay-plugins/secrets@workspace:plugins/secrets"],
 
     "@hoxay-plugins/textgen": ["@hoxay-plugins/textgen@workspace:plugins/textgen"],
 

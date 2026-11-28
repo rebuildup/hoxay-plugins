@@ -108,9 +108,12 @@ impl Conn {
         let endpoint = socket_endpoint(socket_path);
         #[cfg(unix)]
         {
-            Ok(Conn::Unix(std::os::unix::net::UnixStream::connect(
-                &endpoint,
-            )?))
+            // Keep the `connect <endpoint>:` context on unix too (the
+            // windows branch already has it) so transport failures name
+            // the socket they failed on.
+            let stream = std::os::unix::net::UnixStream::connect(&endpoint)
+                .map_err(|e| ClientError::Io(format!("connect {}: {}", endpoint, e)))?;
+            Ok(Conn::Unix(stream))
         }
         #[cfg(windows)]
         {
