@@ -319,16 +319,19 @@ pub fn set_task_enabled(
     now_ms: i64,
 ) -> Result<TaskRecord> {
     let now = iso(now_ms);
+    {
+        let task = registry.tasks.get_mut(task_id).ok_or_else(|| task_not_found(task_id))?;
+        if task.enabled == enabled {
+            task.updated_at = now;
+            return Ok(task.clone());
+        }
+    }
     if !enabled {
-        // Pause flushes owed missed occurrences BEFORE the owed window
-        // closes at disabled_at.
-        materialize_missed(registry, None, now_ms, None)?;
+        // Pause flushes THIS task's owed missed occurrences BEFORE the
+        // owed window closes at disabled_at.
+        materialize_missed(registry, Some(task_id), now_ms, None)?;
     }
-    let task = registry.tasks.get_mut(task_id).ok_or_else(|| task_not_found(task_id))?;
-    if task.enabled == enabled {
-        task.updated_at = now;
-        return Ok(task.clone());
-    }
+    let task = registry.tasks.get_mut(task_id).unwrap();
     task.enabled = enabled;
     task.updated_at = now.clone();
     if enabled {
