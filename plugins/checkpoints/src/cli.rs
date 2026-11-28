@@ -589,7 +589,7 @@ fn cmd_create(cli: &mut Cli, config: &PluginConfig) -> Result<Value, CliFailure>
     }))
 }
 
-fn sort_entries(entries: &mut Vec<CheckpointEntry>) {
+fn sort_entries(entries: &mut [CheckpointEntry]) {
     entries.sort_by(|a, b| b.created_at.cmp(&a.created_at));
 }
 
@@ -726,7 +726,7 @@ fn cmd_show(cli: &mut Cli, config: &PluginConfig) -> Result<Value, CliFailure> {
 #[derive(Clone)]
 enum DiffSide {
     Head,
-    Checkpoint { id: String, entry: CheckpointEntry },
+    Checkpoint { id: String, entry: Box<CheckpointEntry> },
 }
 
 fn parse_diff_side(
@@ -748,7 +748,7 @@ fn parse_diff_side(
         .cloned()
         .map(|entry| DiffSide::Checkpoint {
             id: arg.to_string(),
-            entry,
+            entry: Box::new(entry),
         })
         .ok_or_else(|| {
             DomainError::Checkpoint(CheckpointError::new(
@@ -790,7 +790,7 @@ fn cmd_diff(cli: &mut Cli, config: &PluginConfig) -> Result<Value, CliFailure> {
     let checkpoint_sides: Vec<&CheckpointEntry> = [&side_a, &side_b]
         .iter()
         .filter_map(|s| match s {
-            DiffSide::Checkpoint { entry, .. } => Some(entry),
+            DiffSide::Checkpoint { entry, .. } => Some(entry.as_ref()),
             DiffSide::Head => None,
         })
         .collect();
@@ -1101,7 +1101,7 @@ enum RestoreAttempt {
     Ok {
         id: String,
         repo_root: String,
-        entry: CheckpointEntry,
+        entry: Box<CheckpointEntry>,
         restored_commit: String,
         pre_restore: PreRestoreRef,
         isolation: String,
@@ -1243,7 +1243,7 @@ fn attempt_restore(
         Ok(RestoreAttempt::Ok {
             id: entry.id.clone(),
             repo_root: resolved.root.clone(),
-            entry: entry.clone(),
+            entry: Box::new(entry.clone()),
             restored_commit: ref_oid,
             pre_restore: pre_restore_ref(&captured_pre),
             isolation,

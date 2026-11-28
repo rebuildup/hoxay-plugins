@@ -145,7 +145,7 @@ pub fn record_agent_status(
 
     let pane_state = entries
         .entry(pane_id.to_string())
-        .or_insert_with(PaneAutoState::default);
+        .or_default();
     let previous = pane_state.last_status.clone();
     pane_state.last_status = Some(status.clone());
 

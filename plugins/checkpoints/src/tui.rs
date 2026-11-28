@@ -341,7 +341,7 @@ fn describe_diff_side(side: Option<&Value>) -> String {
 /// Format a `show` payload for a read-only detail view.
 fn format_show_payload(payload: &Value) -> Vec<String> {
     let mut lines = Vec::new();
-    match payload.get("checkpoint").and_then(|c| as_checkpoint(c)) {
+    match payload.get("checkpoint").and_then(as_checkpoint) {
         Some(entry) => lines.extend(checkpoint_header_lines(&entry)),
         None => lines.push("show — checkpoint payload missing".to_string()),
     }
@@ -409,7 +409,7 @@ fn format_diff_payload(payload: &Value) -> Vec<String> {
 /// Format a `plan` payload (restore preview — advisory, no mutation).
 fn format_plan_payload(payload: &Value) -> Vec<String> {
     let mut lines = Vec::new();
-    match payload.get("checkpoint").and_then(|c| as_checkpoint(c)) {
+    match payload.get("checkpoint").and_then(as_checkpoint) {
         Some(entry) => {
             lines.push(format!(
                 "restore plan — {} ({})",
@@ -1052,11 +1052,7 @@ impl<T: Clone> SelectList<T> {
             return;
         }
         let n = f.len() as isize;
-        let mut pos = (self.filtered_position() as isize).rem_euclid(n);
-        for _ in 0..f.len() {
-            pos = (pos + delta).rem_euclid(n);
-            break;
-        }
+        let pos = ((self.filtered_position() as isize) + delta).rem_euclid(n);
         self.cursor = f[pos as usize];
     }
 
@@ -1643,7 +1639,7 @@ struct ScrollScreen {
 
 enum Screen {
     List(ListScreen),
-    Detail(DetailScreen),
+    Detail(Box<DetailScreen>),
     Diff(DiffScreen),
     GroupList(GroupListScreen),
     GroupDetail(GroupDetailScreen),
@@ -1979,7 +1975,7 @@ impl App {
             }
             TaskKind::DetailLoad => {
                 if let Screen::Detail(s) = self.top_mut() {
-                    match payload.get("checkpoint").and_then(|c| as_checkpoint(c)) {
+                    match payload.get("checkpoint").and_then(as_checkpoint) {
                         Some(entry) => {
                             s.entry = Some(entry);
                             s.content = format_show_payload(payload);
@@ -2100,7 +2096,7 @@ impl App {
             TaskDone::CreateStatus => {
                 let id = payload
                     .get("checkpoint")
-                    .and_then(|c| as_checkpoint(c))
+                    .and_then(as_checkpoint)
                     .map(|e| e.id)
                     .unwrap_or_else(|| "?".to_string());
                 self.set_status_left(&format!(
@@ -2675,7 +2671,7 @@ impl App {
     /// Called when a `revalidate` Op task returns its `show` payload:
     /// route to the pending restore/delete confirm or mark stale.
     fn handle_revalidate(&mut self, payload: &Value) {
-        let fresh = payload.get("checkpoint").and_then(|c| as_checkpoint(c));
+        let fresh = payload.get("checkpoint").and_then(as_checkpoint);
         if let Some(id) = self.pending_restore_id.take() {
             match fresh {
                 Some(entry) => {
@@ -3045,7 +3041,7 @@ impl App {
                 placeholder,
                 label,
             } => {
-                let w = (area.width as usize * 3 / 5).min(72).max(30);
+                let w = (area.width as usize * 3 / 5).clamp(30, 72);
                 let h = 7usize;
                 let x = area.x + (area.width.saturating_sub(w as u16)) / 2;
                 let y = area.y + (area.height.saturating_sub(h as u16)) / 2;
@@ -3105,8 +3101,8 @@ impl App {
         area: Rect,
         mut sel: SelectModal,
     ) {
-        let w = (area.width as usize * 3 / 5).min(80).max(30);
-        let h = (area.height as usize * 3 / 5).min(20).max(8);
+        let w = (area.width as usize * 3 / 5).clamp(30, 80);
+        let h = (area.height as usize * 3 / 5).clamp(8, 20);
         let x = area.x + (area.width.saturating_sub(w as u16)) / 2;
         let y = area.y + (area.height.saturating_sub(h as u16)) / 2;
         let body = sel.list.render(w, h.saturating_sub(2));
@@ -3129,7 +3125,7 @@ impl App {
         area: Rect,
         c: ConfirmModal,
     ) {
-        let w = (area.width as usize * 3 / 5).min(76).max(30);
+        let w = (area.width as usize * 3 / 5).clamp(30, 76);
         let content_h = 3 + c.target_lines.len() + 2 + c.consequence.lines().count() + 2;
         let h = (content_h + 2).min(area.height as usize).max(6);
         let x = area.x + (area.width.saturating_sub(w as u16)) / 2;
@@ -3273,7 +3269,7 @@ impl App {
                 self.push(Screen::Retention(RetentionScreen::new(mode)));
             }
             KeyAct::OpenCheckpoint(id) => {
-                self.push(Screen::Detail(DetailScreen::new(&id)));
+                self.push(Screen::Detail(Box::new(DetailScreen::new(&id))));
                 self.start_task(
                     TaskKind::DetailLoad,
                     "show",

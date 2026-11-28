@@ -34,8 +34,9 @@ state-unreferenced hidden refs; both support `--dry-run`.
 
 ## Interactive TUI
 
-`[[panes]] id="main"` + the `open` action (`bun run src/tui.ts open|main`,
-contract `docs/contracts/tui-v1.md`, ADR-0031/0032/0033) open a tab-placed
+`[[panes]] id="main"` + the `open` action (`./bin/checkpoints tui
+open|main`, contract `docs/contracts/tui-v1.md`, ADR-0031/0032/0033)
+open a tab-placed
 checkpoint browser: searchable list with kind badges (`manual`/`auto`/
 `pre_restore`, group ids), per-checkpoint detail (`show` summary), diff
 viewer (checkpoint↔HEAD or checkpoint↔checkpoint), read-only `plan`
@@ -60,22 +61,29 @@ Safety properties:
   CLI's own shared-worktree isolation and `checkpoint_ref_missing`
   checks remain the final authority.
 
+## Status
+
+Native Rust port landed in #328 (ADR-0035): the plugin ships a
+committed prebuilt binary (`bin/checkpoints`) — no Bun required;
+verified platform is macOS arm64, other platforms are declared
+honestly once their binaries exist (#315). TS↔Rust output parity is
+enforced by `scripts/diff-checkpoints.ts`.
+
 ## Commands
 
 ```bash
-cd "$(herdr plugin list --json | jq -r '.result.plugins[] | select(.plugin_id=="rebuildup.checkpoints") | .plugin_root')"
-bun run src/cli.ts capability
-bun run src/cli.ts create [--repo PATH | <pane_id>] [--label TEXT] [--auto]
-bun run src/cli.ts save [--repo PATH ...] [--pane ID | <pane_id>] [--label TEXT]
-bun run src/cli.ts list [--repo PATH] [--group ID] [--limit N]
-bun run src/cli.ts show <checkpoint-id> [--max-bytes N]
-bun run src/cli.ts diff <checkpoint-id|HEAD> <checkpoint-id|HEAD> [--max-bytes N]
-bun run src/cli.ts plan <checkpoint-id> [--repo PATH]
-bun run src/cli.ts restore <checkpoint-id> [--repo PATH] [--force]
-bun run src/cli.ts restore-group <group-id> [--force]
-bun run src/cli.ts delete <checkpoint-id>
-bun run src/cli.ts gc [--repo PATH] [--dry-run] [--max-count N] [--max-age-days N] [--protect-days N]
-bun run src/cli.ts prune [--repo PATH] [--dry-run]
+./bin/checkpoints capability
+./bin/checkpoints create [--repo PATH | <pane_id>] [--label TEXT] [--auto]
+./bin/checkpoints save [--repo PATH ...] [--pane ID | <pane_id>] [--label TEXT]
+./bin/checkpoints list [--repo PATH] [--group ID] [--limit N]
+./bin/checkpoints show <checkpoint-id> [--max-bytes N]
+./bin/checkpoints diff <checkpoint-id|HEAD> <checkpoint-id|HEAD> [--max-bytes N]
+./bin/checkpoints plan <checkpoint-id> [--repo PATH]
+./bin/checkpoints restore <checkpoint-id> [--repo PATH] [--force]
+./bin/checkpoints restore-group <group-id> [--force]
+./bin/checkpoints delete <checkpoint-id>
+./bin/checkpoints gc [--repo PATH] [--dry-run] [--max-count N] [--max-age-days N] [--protect-days N]
+./bin/checkpoints prune [--repo PATH] [--dry-run]
 ```
 
 `restore` always captures a `pre-restore` checkpoint first, refuses
@@ -94,9 +102,9 @@ removed. `plan` previews the same counts without mutating.
 
 ## Runtime prerequisite
 
-[Bun](https://bun.sh) on `PATH` plus `git`. No build step, no
-dependencies beyond the repo's shared `packages/git-core` and
-`packages/herdr-client` sources.
+The committed `bin/checkpoints` binary (macOS arm64; other platforms
+pending #315) — or a locally built `cargo build -p checkpoints` — plus
+`git` on `PATH`.
 
 ## v1 limits (see spec for details)
 

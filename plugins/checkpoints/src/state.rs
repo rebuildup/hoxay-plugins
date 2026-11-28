@@ -259,7 +259,7 @@ pub fn auto_session_entries<'a>(
     let sessions = state.auto.as_mut().expect("auto initialized");
     sessions
         .entry(session_key.to_string())
-        .or_insert_with(IndexMap::new)
+        .or_default()
 }
 
 pub fn state_file_path() -> PathBuf {
