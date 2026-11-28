@@ -1664,7 +1664,9 @@ pub fn snapshot_or_fail(options: &CallOptions) -> Result<SessionSnapshot, RegErr
 
 fn command_error_message(e: &CommandError) -> String {
     match e {
-        CommandError::Target(t) => t.to_string(),
+        // TS surfaces `err.message` raw; TargetResolutionError's Display
+        // impl adds a `code: ` prefix the TS error never had.
+        CommandError::Target(t) => t.message.clone(),
         CommandError::Client(c) => client_error_message(c),
     }
 }

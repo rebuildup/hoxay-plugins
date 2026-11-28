@@ -765,21 +765,23 @@ fn cmd_export(options: &CliOptions) -> Result<Value, RunError> {
     };
     filter.limit = Some(limit);
     let result = registry::list_artifacts(&filter, Some(&snapshot)).map_err(reg_fail)?;
-    // `filters` echoes only the flags that were actually provided.
+    // `filters` echoes the parsed ListOptions-shaped object (camelCase
+    // domain keys), only for flags that were actually provided — same
+    // shape the TS CLI emits.
     let mut filters = Map::new();
-    if let Some(v) = flag_value(&parsed.flags, "kind") {
+    if let Some(v) = &filter.kind {
         filters.insert("kind".to_string(), json!(v));
     }
-    if let Some(v) = flag_value(&parsed.flags, "pane") {
-        filters.insert("pane".to_string(), json!(v));
+    if let Some(v) = &filter.pane_id {
+        filters.insert("paneId".to_string(), json!(v));
     }
-    if let Some(v) = flag_value(&parsed.flags, "agent") {
-        filters.insert("agent".to_string(), json!(v));
+    if let Some(v) = &filter.agent_session {
+        filters.insert("agentSession".to_string(), json!(v));
     }
-    if let Some(v) = flag_value(&parsed.flags, "created-by") {
-        filters.insert("created-by".to_string(), json!(v));
+    if let Some(v) = &filter.created_by {
+        filters.insert("createdBy".to_string(), json!(v));
     }
-    if let Some(v) = flag_value(&parsed.flags, "session") {
+    if let Some(v) = &filter.session {
         filters.insert("session".to_string(), json!(v));
     }
     Ok(json!({
