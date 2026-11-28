@@ -48,7 +48,15 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -179,11 +187,7 @@ const CONFIG_FIXTURES: ConfigFixture[] = [
   },
   {
     name: "nodomain",
-    content: JSON.stringify(
-      { infisical: {}, bindings: [] },
-      null,
-      2,
-    ),
+    content: JSON.stringify({ infisical: {}, bindings: [] }, null, 2),
   },
   {
     name: "noproj",
@@ -479,10 +483,7 @@ function makeNormalizer() {
       // Transport-failure `kind` is runtime-specific: node leaks the
       // errno name (`ENOENT`, …) while the Rust port reports the generic
       // `pane_open_failed`. Contract kinds are snake_case and untouched.
-      if (
-        key === "kind" &&
-        (/^[A-Z][A-Z0-9_]*$/.test(value) || value === "pane_open_failed")
-      ) {
+      if (key === "kind" && (/^[A-Z][A-Z0-9_]*$/.test(value) || value === "pane_open_failed")) {
         return "<transport>";
       }
       if (ISO_TS.test(value)) return "<volatile>";
@@ -552,6 +553,7 @@ interface Scenario {
 const RUN_SH_ARGV = [
   "sh",
   "-c",
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: literal shell expansion, not a template
   'echo "ALPHA=[$ALPHA_KEY] BETA=[$BETA_KEY] NOPE=[${NOPE_VAR:-unset}]" > "$1"',
   "_",
   "{out}",
@@ -712,7 +714,20 @@ const SCENARIOS: Scenario[] = [
         rs: ["inject", "--binding", "alpha", "--surface", "tab", "--workspace", "w9"],
       },
       {
-        rs: ["inject", "--binding", "alpha", "--surface", "workspace", "--cwd", "/tmp/x", "--label", "L", "--focus", "--ratio", "0.5"],
+        rs: [
+          "inject",
+          "--binding",
+          "alpha",
+          "--surface",
+          "workspace",
+          "--cwd",
+          "/tmp/x",
+          "--label",
+          "L",
+          "--focus",
+          "--ratio",
+          "0.5",
+        ],
       },
       // Resolution failure → surface not created (no socket call).
       {
@@ -732,7 +747,17 @@ const SCENARIOS: Scenario[] = [
         envUnset: ["HERDR_SOCKET_PATH"],
       },
       {
-        rs: ["inject", "--binding", "alpha", "--surface", "workspace", "--socket", "{sock}", "--session", "agents"],
+        rs: [
+          "inject",
+          "--binding",
+          "alpha",
+          "--surface",
+          "workspace",
+          "--socket",
+          "{sock}",
+          "--session",
+          "agents",
+        ],
         envUnset: ["HERDR_SOCKET_PATH"],
       },
       // panes.ts socketFor: explicit --socket wins VERBATIM — ambient
@@ -796,8 +821,8 @@ const tsOut = path.join(work, "ts-run-out.txt");
 const rsOut = path.join(work, "rs-run-out.txt");
 // Per-side init target for config --init that must NOT collide with the
 // shared {cfg:init} fixture (each side gets its own empty dir).
-mkdirSync(path.join(tsState.configs.get("init")!), { recursive: true });
-mkdirSync(path.join(rsState.configs.get("init")!), { recursive: true });
+mkdirSync(cfgPath(tsState, "init"), { recursive: true });
+mkdirSync(cfgPath(rsState, "init"), { recursive: true });
 scrubPathsInit(tsState, rsState, fakes);
 
 const tsNorm = makeNormalizer();
@@ -843,12 +868,7 @@ function applyStepEnv(
 }
 
 /** Replace `{sock}`/`{missingSock}`/`{cfg:*}`/`{out}` placeholders per side. */
-function resolveArgs(
-  argv: string[],
-  fake: FakeHerdr,
-  dirs: SideDirs,
-  outFile: string,
-): string[] {
+function resolveArgs(argv: string[], fake: FakeHerdr, dirs: SideDirs, outFile: string): string[] {
   return argv.map((a) =>
     a
       .replaceAll("{sock}", fake.socketPath)

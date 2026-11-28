@@ -68,13 +68,7 @@ struct PinnedTarget {
 }
 
 fn env_str(key: &str) -> Option<String> {
-    std::env::var(key).ok().and_then(|v| {
-        if v.is_empty() {
-            None
-        } else {
-            Some(v)
-        }
-    })
+    std::env::var(key).ok().filter(|v| !v.is_empty())
 }
 
 fn jstr(v: Option<&Value>) -> Option<String> {
@@ -2226,8 +2220,6 @@ impl App {
                             && focus_confirm
                         {
                             self.confirm_accepted(action);
-                        } else if matches!(ev.code, KeyCode::Enter | KeyCode::Char(' ')) {
-                            self.confirm_cancelled(action);
                         } else {
                             self.confirm_cancelled(action);
                         }
@@ -2415,8 +2407,7 @@ impl App {
                 .render(area.width as usize, list_area.height as usize),
         };
         frame.render_widget(Paragraph::new(header), Rect { height: 1, ..area });
-        let mut y = area.y + 1;
-        for m in meta.iter().take(3) {
+        for (y, m) in (area.y + 1..).zip(meta.iter().take(3)) {
             frame.render_widget(
                 Paragraph::new(Line::from(Span::styled(
                     clip(&sanitize_display(m), area.width as usize),
@@ -2429,7 +2420,6 @@ impl App {
                     height: 1,
                 },
             );
-            y += 1;
         }
         frame.render_widget(Paragraph::new(lines), list_area);
         let status = if self.task_rx.is_some() {
@@ -2735,7 +2725,7 @@ fn run_handoff(args: &[String]) -> i32 {
         .stdout(std::process::Stdio::inherit())
         .stderr(std::process::Stdio::inherit())
         .status();
-    let _ = writeln!(io::stdout(), "");
+    let _ = writeln!(io::stdout());
     match run_status {
         Ok(status) => {
             if let Some(code) = status.code() {

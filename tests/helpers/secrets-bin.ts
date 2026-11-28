@@ -10,7 +10,10 @@ import { testEnv } from "./test-env";
  * debug as a last resort. Shared by the native contract suite and the
  * diff-parity harness.
  */
+let cached: string | null = null;
+
 export function secretsBinary(): string {
+  if (cached !== null) return cached;
   const repoRoot = path.join(import.meta.dir, "..", "..");
   const candidates = [
     path.join(repoRoot, "plugins", "secrets", "bin", "secrets"),
@@ -24,7 +27,10 @@ export function secretsBinary(): string {
       env: testEnv(),
       timeout: 15_000,
     });
-    if (probe.status === 0) return candidate;
+    if (probe.status === 0) {
+      cached = candidate;
+      return candidate;
+    }
   }
   const build = spawnSync("cargo", ["build", "-p", "secrets"], {
     cwd: repoRoot,
@@ -32,7 +38,10 @@ export function secretsBinary(): string {
     timeout: 300_000,
   });
   const debugBin = path.join(repoRoot, "target", "debug", "secrets");
-  if (build.status === 0 && existsSync(debugBin)) return debugBin;
+  if (build.status === 0 && existsSync(debugBin)) {
+    cached = debugBin;
+    return debugBin;
+  }
   throw new Error(
     `secrets binary not runnable (bin/, target/debug, target/release all failed; ` +
       `cargo build -p secrets exited ${build.status}): ${build.stderr?.slice(0, 400)}`,
