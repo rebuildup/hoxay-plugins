@@ -291,7 +291,7 @@ function handleMessage(
 async function startFakeHerdr(): Promise<void> {
   const dir = mkdtempSync(path.join(tmpdir(), "controls-diff-sock-"));
   socketPath = path.join(dir, "fake-herdr.sock");
-  server = net.createServer((conn) => {
+  const srv = net.createServer((conn) => {
     let buffer = "";
     conn.on("data", (chunk: Buffer) => {
       buffer += chunk.toString("utf8");
@@ -315,9 +315,10 @@ async function startFakeHerdr(): Promise<void> {
       }
     });
   });
+  server = srv;
   await new Promise<void>((resolveListen, rejectListen) => {
-    server!.once("error", rejectListen);
-    server!.listen(herdrSocketEndpoint(socketPath), () => resolveListen());
+    srv.once("error", rejectListen);
+    srv.listen(herdrSocketEndpoint(socketPath), () => resolveListen());
   });
 }
 
@@ -576,7 +577,19 @@ const SCENARIOS: Scenario[] = [
       { rs: ["send", "claude", "hi"] },
       // --wait / --wait-until / --timeout-ms wire params.
       { rs: ["send", "pane-1", "hi", "--wait"] },
-      { rs: ["send", "pane-1", "hi", "--wait-until", "idle", "--wait-until", "working", "--timeout-ms", "5000"] },
+      {
+        rs: [
+          "send",
+          "pane-1",
+          "hi",
+          "--wait-until",
+          "idle",
+          "--wait-until",
+          "working",
+          "--timeout-ms",
+          "5000",
+        ],
+      },
       { rs: ["send", "pane-1", "hi", "--timeout-ms", "0"] },
     ],
   },
@@ -588,7 +601,19 @@ const SCENARIOS: Scenario[] = [
       { rs: ["send", "pane-99", "hi"] },
       // Matching expectations pass; mismatches abort stale_generation
       // BEFORE the agent.prompt call (verified via recorded calls).
-      { rs: ["send", "pane-1", "hi", "--expect-pane", "pane-1", "--expect-state-seq", "7", "--expect-agent-session", "sess-1"] },
+      {
+        rs: [
+          "send",
+          "pane-1",
+          "hi",
+          "--expect-pane",
+          "pane-1",
+          "--expect-state-seq",
+          "7",
+          "--expect-agent-session",
+          "sess-1",
+        ],
+      },
       { rs: ["send", "pane-1", "hi", "--expect-pane", "pane-2"] },
       { rs: ["send", "pane-1", "hi", "--expect-state-seq", "8"] },
       { rs: ["send", "pane-1", "hi", "--expect-agent-session", "other"] },
@@ -668,16 +693,34 @@ const SCENARIOS: Scenario[] = [
       { rs: ["start", "pane-9", "--agent", "Claude"] },
       {
         rs: [
-          "start", "pane-9", "--agent", "claude", "--name", "full-1",
-          "--model", "opus", "--reasoning", "high",
-          "--permission-mode", "full-access",
+          "start",
+          "pane-9",
+          "--agent",
+          "claude",
+          "--name",
+          "full-1",
+          "--model",
+          "opus",
+          "--reasoning",
+          "high",
+          "--permission-mode",
+          "full-access",
         ],
       },
       // --arg repeat + --unsafe-args flag wire through to args.
       {
         rs: [
-          "start", "pane-9", "--agent", "claude", "--name", "args-1",
-          "--arg", "--verbose", "--arg", "x=1", "--unsafe-args",
+          "start",
+          "pane-9",
+          "--agent",
+          "claude",
+          "--name",
+          "args-1",
+          "--arg",
+          "--verbose",
+          "--arg",
+          "x=1",
+          "--unsafe-args",
         ],
       },
       // --timeout-ms within herdr bounds.
@@ -685,8 +728,17 @@ const SCENARIOS: Scenario[] = [
       // Post-launch wait.
       {
         rs: [
-          "start", "pane-9", "--agent", "claude", "--name", "w-1",
-          "--wait", "--wait-until", "idle", "--wait-timeout-ms", "2000",
+          "start",
+          "pane-9",
+          "--agent",
+          "claude",
+          "--name",
+          "w-1",
+          "--wait",
+          "--wait-until",
+          "idle",
+          "--wait-timeout-ms",
+          "2000",
         ],
       },
     ],
@@ -708,17 +760,11 @@ const SCENARIOS: Scenario[] = [
       // → resume_session_mismatch. The no-session source case lives in
       // the dedicated scenario below.
       {
-        rs: [
-          "start", "pane-9", "--agent", "aider", "--name", "r-3",
-          "--resume-from", "pane-1",
-        ],
+        rs: ["start", "pane-9", "--agent", "aider", "--name", "r-3", "--resume-from", "pane-1"],
       },
       // Provider mismatch on resume-from → resume_session_mismatch.
       {
-        rs: [
-          "start", "pane-9", "--agent", "codex", "--name", "r-4",
-          "--resume-from", "pane-1",
-        ],
+        rs: ["start", "pane-9", "--agent", "codex", "--name", "r-4", "--resume-from", "pane-1"],
       },
     ],
   },
@@ -727,10 +773,7 @@ const SCENARIOS: Scenario[] = [
     setup: () => resetFake({ agents: [NO_SESSION] }),
     steps: [
       {
-        rs: [
-          "start", "pane-9", "--agent", "aider", "--name", "r-5",
-          "--resume-from", "pane-1",
-        ],
+        rs: ["start", "pane-9", "--agent", "aider", "--name", "r-5", "--resume-from", "pane-1"],
       },
     ],
   },
@@ -740,10 +783,7 @@ const SCENARIOS: Scenario[] = [
     steps: [
       // Unsupported launch option for the kind → structured error.
       {
-        rs: [
-          "start", "pane-9", "--agent", "gemini", "--name", "e-1",
-          "--permission-mode", "auto",
-        ],
+        rs: ["start", "pane-9", "--agent", "gemini", "--name", "e-1", "--permission-mode", "auto"],
       },
     ],
   },
@@ -774,21 +814,14 @@ const SCENARIOS: Scenario[] = [
   },
   {
     name: "start-rpc-error",
-    setup: () =>
-      resetFake({ startError: { code: "pane_not_found", message: "no such pane" } }),
-    steps: [
-      { rs: ["start", "pane-9", "--agent", "claude", "--name", "e-2"] },
-    ],
+    setup: () => resetFake({ startError: { code: "pane_not_found", message: "no such pane" } }),
+    steps: [{ rs: ["start", "pane-9", "--agent", "claude", "--name", "e-2"] }],
   },
   {
     name: "unreachable",
     // Dead socket path: every socket call fails transport →
     // session_unreachable. capability must still work offline.
-    steps: [
-      { rs: ["capability"] },
-      { rs: ["send", "pane-1", "hi"] },
-      { rs: ["wait", "pane-1"] },
-    ],
+    steps: [{ rs: ["capability"] }, { rs: ["send", "pane-1", "hi"] }, { rs: ["wait", "pane-1"] }],
     setup: () => {
       // Point the env at a nonexistent socket for this scenario only.
       unreachable = true;
@@ -877,7 +910,10 @@ for (const sc of SCENARIOS) {
   await runScenario(sc);
 }
 
-await new Promise<void>((resolveClose) => server!.close(() => resolveClose()));
+await new Promise<void>((resolveClose) => {
+  if (server) server.close(() => resolveClose());
+  else resolveClose();
+});
 if (!keepTmp) {
   try {
     rmSync(work, { recursive: true, force: true });

@@ -1,5 +1,5 @@
-import net from "node:net";
 import { mkdtempSync } from "node:fs";
+import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { herdrSocketEndpoint } from "./test-env";
@@ -65,13 +65,11 @@ export interface FakeHerdr {
   close(): Promise<void>;
 }
 
-export async function startFakeHerdr(
-  state: FakeHerdrState = { agents: [fakeAgent()] },
-): Promise<FakeHerdr> {
+export async function startFakeHerdr(state: Partial<FakeHerdrState> = {}): Promise<FakeHerdr> {
   const dir = mkdtempSync(path.join(tmpdir(), "fake-herdr-"));
   const socketPath = path.join(dir, "fake-herdr.sock");
   const calls: RecordedCall[] = [];
-  let current: FakeHerdrState = { ...state };
+  let current: FakeHerdrState = { agents: [fakeAgent()], ...state };
 
   const findAgent = (target: string): FakeAgent | undefined =>
     current.agents.find((a) => a.pane_id === target || a.agent === target);

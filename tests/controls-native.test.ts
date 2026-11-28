@@ -4,7 +4,12 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { controlsBinary } from "./helpers/controls-bin";
-import { fakeAgent, startFakeHerdr, type FakeHerdr } from "./helpers/fake-herdr";
+import {
+  type FakeHerdr,
+  type FakeHerdrState,
+  fakeAgent,
+  startFakeHerdr,
+} from "./helpers/fake-herdr";
 import { testEnv } from "./helpers/test-env";
 
 /**
@@ -31,8 +36,8 @@ function tempDir(): string {
   return dir;
 }
 
-async function fake(over: Parameters<typeof startFakeHerdr>[0] = {}) {
-  const f = await startFakeHerdr({ agents: [fakeAgent()], ...over });
+async function fake(over: Partial<FakeHerdrState> = {}) {
+  const f = await startFakeHerdr(over);
   fakes.push(f);
   return f;
 }
@@ -78,8 +83,12 @@ function runCli(
     });
     let stdout = "";
     let stderr = "";
-    child.stdout.on("data", (c: Buffer) => (stdout += c.toString("utf8")));
-    child.stderr.on("data", (c: Buffer) => (stderr += c.toString("utf8")));
+    child.stdout?.on("data", (c: Buffer) => {
+      stdout += c.toString("utf8");
+    });
+    child.stderr?.on("data", (c: Buffer) => {
+      stderr += c.toString("utf8");
+    });
     child.on("error", reject);
     child.on("close", (code) => resolve(parseOut(stdout, stderr, code ?? -1)));
   });
@@ -103,8 +112,8 @@ describe("rebuildup.controls capability", () => {
     expect(json.commands).toContain("interrupt");
     const providers = json.providers as Array<{ id: string; status: string }>;
     expect(providers.length).toBeGreaterThan(0);
-    const dialogs = json.dialogs as Record<string, { status: string }>;
-    expect(dialogs.approval.status).toBe("unsupported");
+    const dialogs = json.dialogs as Record<string, { status: string } | undefined>;
+    expect(dialogs.approval?.status).toBe("unsupported");
   });
 
   test("no args prints help on stdout and exits 0", async () => {
@@ -201,18 +210,20 @@ describe("send / command", () => {
     const env = { HERDR_SOCKET_PATH: f.socketPath };
     const ok = await runCli(
       [
-        "send", "pane-1", "hi",
-        "--expect-pane", "pane-1",
-        "--expect-state-seq", "7",
-        "--expect-agent-session", "sess-1",
+        "send",
+        "pane-1",
+        "hi",
+        "--expect-pane",
+        "pane-1",
+        "--expect-state-seq",
+        "7",
+        "--expect-agent-session",
+        "sess-1",
       ],
       env,
     );
     expect(ok.status).toBe(0);
-    const bad = await runCli(
-      ["send", "pane-1", "hi", "--expect-state-seq", "8"],
-      env,
-    );
+    const bad = await runCli(["send", "pane-1", "hi", "--expect-state-seq", "8"], env);
     expect(bad.status).toBe(1);
     expect(bad.error?.kind).toBe("stale_generation");
     expect(callsOf(f, "agent.prompt")).toHaveLength(1);
@@ -317,8 +328,16 @@ describe("start", () => {
     });
     const result = await runCli(
       [
-        "start", "pane-9", "--agent", "claude", "--name", "worker-1",
-        "--model", "opus", "--permission-mode", "full-access",
+        "start",
+        "pane-9",
+        "--agent",
+        "claude",
+        "--name",
+        "worker-1",
+        "--model",
+        "opus",
+        "--permission-mode",
+        "full-access",
       ],
       { HERDR_SOCKET_PATH: f.socketPath },
     );
@@ -362,10 +381,9 @@ describe("start", () => {
 
   test("agent.start RPC failure keeps the upstream code as kind", async () => {
     const f = await fake({ startError: { code: "pane_not_found", message: "no such pane" } });
-    const result = await runCli(
-      ["start", "pane-9", "--agent", "claude", "--name", "e-2"],
-      { HERDR_SOCKET_PATH: f.socketPath },
-    );
+    const result = await runCli(["start", "pane-9", "--agent", "claude", "--name", "e-2"], {
+      HERDR_SOCKET_PATH: f.socketPath,
+    });
     expect(result.status).toBe(1);
     expect(result.error?.kind).toBe("pane_not_found");
     expect(String(result.error?.message)).toContain("pane_not_found:");
