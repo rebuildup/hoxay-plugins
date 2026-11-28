@@ -47,13 +47,7 @@
  */
 
 import { spawnSync } from "node:child_process";
-import {
-  mkdirSync,
-  mkdtempSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -372,7 +366,10 @@ async function makeFakeHerdr(
         if (method === "session.snapshot") {
           result = snapshotPayload();
         } else if (method === "plugin.pane.open") {
-          result = { type: "pane_opened", pane: { pane_id: "pane-tui-1", plugin_id: params.plugin_id } };
+          result = {
+            type: "pane_opened",
+            pane: { pane_id: "pane-tui-1", plugin_id: params.plugin_id },
+          };
         }
         // Record every non-snapshot call (metadata tokens carry ids).
         if (method !== "session.snapshot") {
@@ -440,7 +437,7 @@ async function runProc(
 ): Promise<RunResult> {
   const proc = Bun.spawn(cmd, {
     env,
-    cwd,
+    ...(cwd === undefined ? {} : { cwd }),
     stdout: "pipe",
     stderr: "pipe",
     stdin: "ignore",
@@ -454,8 +451,7 @@ async function runProc(
 }
 
 function runTs(step: Step, env: Record<string, string>, cwd: string): Promise<RunResult> {
-  const script =
-    step.tsScript === "hook" ? tsHook : step.tsScript === "tui" ? tsTui : tsCli;
+  const script = step.tsScript === "hook" ? tsHook : step.tsScript === "tui" ? tsTui : tsCli;
   const argv = step.ts ?? step.rs;
   return runProc(["bun", script, ...argv], env, cwd);
 }
@@ -557,12 +553,15 @@ function scrubString(s: string): string {
       .replace(/\b[a-z0-9]+-[0-9a-f]{8}\b/g, "<id>")
       // `git show` commit headers embed the capture wall-clock date.
       .replace(
-        /Date:   (?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) [A-Z][a-z]{2} +\d{1,2} \d{2}:\d{2}:\d{2} \d{4} [+-]\d{4}/g,
+        /Date: {3}(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) [A-Z][a-z]{2} +\d{1,2} \d{2}:\d{2}:\d{2} \d{4} [+-]\d{4}/g,
         "Date:   <date>",
       )
       // JS `String(err)` prefixes system errors with `Error: `; Rust
       // error text has no such prefix. Strip only before errno words.
-      .replace(/\bError: (?=(?:connect|spawn|ENOENT|EACCES|EPERM|ECONNREFUSED|ETIMEDOUT|EISDIR|ENOTSOCK)\b)/g, "")
+      .replace(
+        /\bError: (?=(?:connect|spawn|ENOENT|EACCES|EPERM|ECONNREFUSED|ETIMEDOUT|EISDIR|ENOTSOCK)\b)/g,
+        "",
+      )
       // Full commit SHAs are 40-hex; abbreviated blob ids appear in
       // `git diff` index lines.
       .replace(/\bindex [0-9a-f]{7,40}\.\.[0-9a-f]{7,40}\b/g, "index <sha>..<sha>")
@@ -916,12 +915,18 @@ async function runAutoCaptureScenario(): Promise<void> {
       ),
     },
     {
-      step: { ...hookStep(HOOK_WORKING, "pane.agent_status_changed"), env: { HERDR_SOCKET_PATH: "{missingSock}" } },
+      step: {
+        ...hookStep(HOOK_WORKING, "pane.agent_status_changed"),
+        env: { HERDR_SOCKET_PATH: "{missingSock}" },
+      },
     },
     { step: { rs: ["list"] } },
     // pane.closed needs no snapshot — works even unreachable.
     {
-      step: { ...hookStep(HOOK_CLOSED_2, "pane.closed"), env: { HERDR_SOCKET_PATH: "{missingSock}" } },
+      step: {
+        ...hookStep(HOOK_CLOSED_2, "pane.closed"),
+        env: { HERDR_SOCKET_PATH: "{missingSock}" },
+      },
     },
     { step: { rs: ["list"] } },
   ];

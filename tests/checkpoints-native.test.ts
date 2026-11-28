@@ -2,7 +2,6 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { spawn, spawnSync } from "node:child_process";
 import {
   existsSync,
-  mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -356,7 +355,9 @@ describe("checkpoints native cli", () => {
     const shown = expectOk(runCli(["show", String(entry.id)]));
     expect(checkpointOf(shown).id).toBe(entry.id);
     expect((shown.ref as Record<string, unknown>)?.exists).toBe(true);
-    expect(String((shown.summary as Record<string, unknown>)?.output)).toContain("herdr checkpoint");
+    expect(String((shown.summary as Record<string, unknown>)?.output)).toContain(
+      "herdr checkpoint",
+    );
 
     // delete removes the state entry; the hidden ref is left for prune.
     expectOk(runCli(["delete", String(entry.id)]));
@@ -416,6 +417,7 @@ describe("checkpoints native cli", () => {
     expect(diffText).toContain("a.txt");
 
     const dHead = expectOk(runCli(["diff", String(c1.id), "HEAD"]));
+    expect(JSON.stringify(dHead)).toContain("a.txt");
 
     const bad = runCli(["diff", String(c1.id), "no-such-id"]);
     expect(bad.status).toBe(1);
@@ -560,7 +562,7 @@ describe("checkpoints native cli", () => {
     const state = JSON.parse(readFileSync(stateFile, "utf8")) as {
       checkpoints?: Record<string, { id?: string }>;
     };
-    expect(Object.keys(state.checkpoints ?? {})).toContain(entry.id);
+    expect(Object.keys(state.checkpoints ?? {})).toContain(String(entry.id));
   });
 });
 
@@ -571,9 +573,7 @@ describe("checkpoints save / restore-group / retention", () => {
     const repo2 = initRepo();
     dirtyWorktree(repo1);
     dirtyWorktree(repo2);
-    const saved = expectOk(
-      runCli(["save", "--repo", repo1, "--repo", repo2, "--label", "bundle"]),
-    );
+    const saved = expectOk(runCli(["save", "--repo", repo1, "--repo", repo2, "--label", "bundle"]));
     const results = saved.results as Array<Record<string, unknown>>;
     expect(results).toHaveLength(2);
     expect(results.every((r) => r.ok === true)).toBe(true);
@@ -635,7 +635,7 @@ describe("checkpoints save / restore-group / retention", () => {
     dirtyWorktree(repo2);
     const saved = expectOk(runCli(["save", "--repo", repo1, "--repo", repo2]));
     const results = saved.results as Array<Record<string, unknown>>;
-    const groupId = ((results[0]?.checkpoint as Record<string, unknown>)?.group_id) as string;
+    const groupId = (results[0]?.checkpoint as Record<string, unknown>)?.group_id as string;
 
     // Diverge both worktrees, then restore the group.
     writeFileSync(path.join(repo1, "a.txt"), "diverged1\n");
@@ -669,7 +669,7 @@ describe("checkpoints save / restore-group / retention", () => {
     dirtyWorktree(repo2);
     const saved = expectOk(runCli(["save", "--repo", repo1, "--repo", repo2]));
     const results = saved.results as Array<Record<string, unknown>>;
-    const groupId = ((results[0]?.checkpoint as Record<string, unknown>)?.group_id) as string;
+    const groupId = (results[0]?.checkpoint as Record<string, unknown>)?.group_id as string;
 
     // repo2 shared by two panes → its member restore fails; repo1 ok.
     const fake = await fakeHerdr([
@@ -739,16 +739,22 @@ describe("checkpoints save / restore-group / retention", () => {
 
     // Orphan ref: a hidden ref no state entry references.
     const orphanCommit = git(repo, ["commit-tree", "HEAD^{tree}", "-m", "orphan"]);
-    git(repo, ["update-ref", `refs/herdr-plugins/checkpoints/deadbeefdeadbeef/${entry.id}-orphan`, orphanCommit.trim()]);
+    git(repo, [
+      "update-ref",
+      `refs/herdr-plugins/checkpoints/deadbeefdeadbeef/${entry.id}-orphan`,
+      orphanCommit.trim(),
+    ]);
 
     const pruned = expectOk(runCli(["prune", "--repo", repo]));
     expect(pruned.ok).toBe(true);
     // Referenced ref survives; orphan is gone.
+    expect(() => git(repo, ["rev-parse", "--verify", refName])).not.toThrow();
     expect(() =>
-      git(repo, ["rev-parse", "--verify", refName]),
-    ).not.toThrow();
-    expect(() =>
-      git(repo, ["rev-parse", "--verify", `refs/herdr-plugins/checkpoints/deadbeefdeadbeef/${entry.id}-orphan`]),
+      git(repo, [
+        "rev-parse",
+        "--verify",
+        `refs/herdr-plugins/checkpoints/deadbeefdeadbeef/${entry.id}-orphan`,
+      ]),
     ).toThrow();
   });
 });
@@ -781,7 +787,12 @@ describe("checkpoints auto-capture hook", () => {
     try {
       // First observation: working → last_status only, no pending mark.
       expect(
-        (await runHookAsync({ ...statusEvent("pane-1", "working"), HERDR_SOCKET_PATH: fake.socketPath })).status,
+        (
+          await runHookAsync({
+            ...statusEvent("pane-1", "working"),
+            HERDR_SOCKET_PATH: fake.socketPath,
+          })
+        ).status,
       ).toBe(0);
       // Flip to idle → next hook sees the working→idle edge.
       seq += 1;
@@ -791,7 +802,12 @@ describe("checkpoints auto-capture hook", () => {
         agent_session: AGENT_SESSION,
       });
       expect(
-        (await runHookAsync({ ...statusEvent("pane-1", "idle"), HERDR_SOCKET_PATH: fake.socketPath })).status,
+        (
+          await runHookAsync({
+            ...statusEvent("pane-1", "idle"),
+            HERDR_SOCKET_PATH: fake.socketPath,
+          })
+        ).status,
       ).toBe(0);
 
       // --no-drain leaves the mark pending (read-only surface contract).
@@ -823,7 +839,10 @@ describe("checkpoints auto-capture hook", () => {
       "pane-1": { agent_status: "working", state_change_seq: seq, agent_session: AGENT_SESSION },
     });
     try {
-      await runHookAsync({ ...statusEvent("pane-1", "working"), HERDR_SOCKET_PATH: fake.socketPath });
+      await runHookAsync({
+        ...statusEvent("pane-1", "working"),
+        HERDR_SOCKET_PATH: fake.socketPath,
+      });
       seq += 1;
       fake.setAgent("pane-1", {
         agent_status: "idle",
