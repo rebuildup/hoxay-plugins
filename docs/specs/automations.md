@@ -213,7 +213,11 @@ contract break.
 **Out of v1**: multi-stage durable workflows and question/approval
 orchestration (T3 orchestrator is a separate system; herdr composes
 via explicit handoff `delegate`/`merge-back` invocations — revisit
-only with a demonstrated unmet requirement); Issue/PR forge events
+only with a demonstrated unmet requirement). Autonomous, self-driving
+multi-agent coordination is owned by rebuildup/mace (Concept v1.0 /
+Technical Design v1.0); automations remains scheduled/triggered
+individual operations and any mace interop is optional, never a
+dependency; Issue/PR forge events
 (requires polling clock or webhook inbound — both blocked/deferred);
 inbound webhook triggers (`webhook` schedules and any `serve`-like
 listener — upstream gap, ADR-0026); MCP `schedule_task` surface

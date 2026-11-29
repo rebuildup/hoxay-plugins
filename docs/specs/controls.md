@@ -157,6 +157,10 @@ being submitted *as an open dialog's answer* (#6081, #5263; closed
   could not honestly report `agent_status`/`blocked`; it edges toward
   the forbidden "independent provider execution foundation". Revisit
   only if upstream sanctions a plugin-facing structured channel.
+  Autonomous coordination over ACP is owned by rebuildup/mace
+  (Concept v1.0 / Technical Design v1.0); controls remains an
+  individual-operation capability and any mace interop is optional,
+  never a dependency.
 - **v1 declares dialogs `unsupported`**: `capability.dialogs` lists
   `approval`, `question`, `attachments`, `goals`,
   `subagent_approvals` — all `unsupported` with reasons — plus

@@ -3,6 +3,12 @@
 Status: Accepted (release-0-7-0 candidate, Issue #135 / parent #30 T1 —
 first ticket of the #30 `mcp-outside-agents` decomposition)
 
+> Boundary note (2026-12, Issue #348): `rebuildup.mcp` remains a
+> protocol adapter for outside agents consuming herdr/plugin
+> contracts. Autonomous, self-driving multi-agent coordination is
+> owned by rebuildup/mace; MCP stays the contract surface and any
+> mace↔MCP interop is an optional extension, never a dependency.
+
 ## Context
 
 #30 asks for an MCP surface so agents herdr did *not* start (terminal

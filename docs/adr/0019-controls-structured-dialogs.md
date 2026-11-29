@@ -2,6 +2,12 @@
 
 Status: Accepted (release-0-6-0 candidate, Issue #102 / parent #27 T4)
 
+> Boundary note (2026-12, Issue #348): this rejection covers
+> plugin-side provider-protocol channels. Autonomous coordination
+> over ACP is owned by rebuildup/mace; controls remains an
+> individual-operation capability and any mace interop is optional,
+> never a dependency.
+
 ## Context
 
 Issue #102 is the final decomposition ticket of #27
