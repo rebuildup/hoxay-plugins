@@ -168,7 +168,7 @@ fn emit_line(payload: &Value) {
 /// Structured CLI failure — mirrors TS `fail()`: the error envelope
 /// is printed to stderr and the process exits with `code`.
 #[derive(Debug)]
-struct CliFail {
+pub struct CliFail {
     message: String,
     code: i32,
     kind: Option<String>,
