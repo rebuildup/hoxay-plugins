@@ -52,12 +52,12 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { projectsBinary } from "../tests/helpers/projects-bin";
 import { inboxPluginRootFixture } from "../tests/helpers/inbox-bin";
+import { projectsBinary } from "../tests/helpers/projects-bin";
 import { herdrSocketEndpoint, testEnv } from "../tests/helpers/test-env";
 
 const REPO_ROOT = path.join(import.meta.dir, "..");
@@ -250,7 +250,10 @@ function setupSide(side: Side): SideEnv {
   };
   writeFileSync(path.join(stateDir, "runs.json"), `${JSON.stringify(runs, null, 2)}\n`);
   writeFileSync(path.join(runsDir, "run-seed-ok.log"), "build-ok\n__HERDR_DONE_run-seed-ok__=0\n");
-  writeFileSync(path.join(runsDir, "run-seed-fail.log"), "test-ok\n__HERDR_DONE_run-seed-fail__=3\n");
+  writeFileSync(
+    path.join(runsDir, "run-seed-fail.log"),
+    "test-ok\n__HERDR_DONE_run-seed-fail__=3\n",
+  );
   return { stateDir, configDir, socketPath: "", callsFile: path.join(dir, "calls.jsonl") };
 }
 
@@ -514,7 +517,7 @@ async function startFakeProjectsHerdr(env: SideEnv): Promise<{
         };
         const params = message.params ?? {};
         calls.push({ method: message.method ?? "", params });
-        writeFileSync(env.callsFile, calls.map((c) => JSON.stringify(c)).join("\n") + "\n");
+        writeFileSync(env.callsFile, `${calls.map((c) => JSON.stringify(c)).join("\n")}\n`);
         const { result, error } = handle(message.method, params);
         conn.write(
           `${JSON.stringify(error ? { id: message.id, error } : { id: message.id, result })}\n`,
@@ -624,7 +627,7 @@ async function runSide(
   opts: { stdin?: string | undefined; env?: Record<string, string> | undefined } = {},
 ): Promise<StepResult> {
   const s = sides[side];
-  const before = fakes[side]!.calls.length;
+  const before = fakes[side]?.calls.length;
   if (process.env.DIFF_DEBUG) {
     const e = sideEnv(side);
     console.error(`[run ${side}] sock=${e.HERDR_SOCKET_PATH} state=${e.HERDR_PLUGIN_STATE_DIR}`);
@@ -632,8 +635,8 @@ async function runSide(
   const [bin, ...rest] =
     side === "ts" ? (["bun", tsCli, ...argv] as const) : ([rsBin, ...argv] as const);
   const out = await runProc([bin, ...rest], { ...sideEnv(side), ...(opts.env ?? {}) }, opts);
-  const calls = fakes[side]!.calls.slice(before);
-  writeFileSync(s.callsFile, calls.map((c) => JSON.stringify(c)).join("\n") + "\n");
+  const calls = fakes[side]?.calls.slice(before ?? 0) ?? [];
+  writeFileSync(s.callsFile, `${calls.map((c) => JSON.stringify(c)).join("\n")}\n`);
   return { stdout: out.stdout, stderr: out.stderr, status: out.status, calls };
 }
 
@@ -646,11 +649,11 @@ async function runTsFile(
   argv: string[],
   envExtra?: Record<string, string>,
 ): Promise<StepResult> {
-  const before = fakes.ts!.calls.length;
+  const before = fakes.ts?.calls.length;
   const s = sides.ts;
   const out = await runProc(["bun", file, ...argv], { ...sideEnv("ts"), ...(envExtra ?? {}) });
-  const calls = fakes.ts!.calls.slice(before);
-  writeFileSync(s.callsFile, calls.map((c) => JSON.stringify(c)).join("\n") + "\n");
+  const calls = fakes.ts?.calls.slice(before ?? 0) ?? [];
+  writeFileSync(s.callsFile, `${calls.map((c) => JSON.stringify(c)).join("\n")}\n`);
   return { stdout: out.stdout, stderr: out.stderr, status: out.status, calls };
 }
 
@@ -705,9 +708,7 @@ function normalizeValue(
     return v;
   }
   if (Array.isArray(value)) {
-    return value.map((item, i) =>
-      normalizeValue(item, `${p}[${i}]`, tsVersions, idVersions, side),
-    );
+    return value.map((item, i) => normalizeValue(item, `${p}[${i}]`, tsVersions, idVersions, side));
   }
   if (value !== null && typeof value === "object") {
     const sortedKeys = Object.keys(value as Record<string, unknown>).sort();
@@ -760,21 +761,33 @@ function compare(label: string, ts: StepResult, rs: StepResult, tsDoc?: unknown,
   if (ts.status !== rs.status) {
     problems.push(`exit ${ts.status} vs ${rs.status}`);
   }
-  const tsOut = tsDoc !== undefined ? JSON.stringify(normalizeDoc(tsDoc, "ts")) : normalizeText(ts.stdout, "ts");
-  const rsOut = rsDoc !== undefined ? JSON.stringify(normalizeDoc(rsDoc, "rs")) : normalizeText(rs.stdout, "rs");
+  const tsOut =
+    tsDoc !== undefined
+      ? JSON.stringify(normalizeDoc(tsDoc, "ts"))
+      : normalizeText(ts.stdout, "ts");
+  const rsOut =
+    rsDoc !== undefined
+      ? JSON.stringify(normalizeDoc(rsDoc, "rs"))
+      : normalizeText(rs.stdout, "rs");
   if (tsOut !== rsOut) {
-    problems.push(`stdout differs:\n--- ts ---\n${tsOut.slice(0, 3000)}\n--- rs ---\n${rsOut.slice(0, 3000)}`);
+    problems.push(
+      `stdout differs:\n--- ts ---\n${tsOut.slice(0, 3000)}\n--- rs ---\n${rsOut.slice(0, 3000)}`,
+    );
   }
   const tsErr = normalizeText(ts.stderr, "ts");
   const rsErr = normalizeText(rs.stderr, "rs");
   if (tsErr !== rsErr) {
-    problems.push(`stderr differs:\n--- ts ---\n${tsErr.slice(0, 2000)}\n--- rs ---\n${rsErr.slice(0, 2000)}`);
+    problems.push(
+      `stderr differs:\n--- ts ---\n${tsErr.slice(0, 2000)}\n--- rs ---\n${rsErr.slice(0, 2000)}`,
+    );
   }
   // Socket calls: compare method+params shape after normalization.
   const tsCalls = JSON.stringify(normalizeDoc(ts.calls, "ts"));
   const rsCalls = JSON.stringify(normalizeDoc(rs.calls, "rs"));
   if (tsCalls !== rsCalls) {
-    problems.push(`socket calls differ:\n--- ts ---\n${tsCalls.slice(0, 2000)}\n--- rs ---\n${rsCalls.slice(0, 2000)}`);
+    problems.push(
+      `socket calls differ:\n--- ts ---\n${tsCalls.slice(0, 2000)}\n--- rs ---\n${rsCalls.slice(0, 2000)}`,
+    );
   }
   if (problems.length) {
     diffs.push(`${label}\n  ${problems.join("\n  ")}`);
@@ -855,7 +868,13 @@ step("update-bad-flag", ["update", P, "--pinned", "--unpinned"]);
 
 // settings
 step("settings-get-empty", ["settings", "get", P]);
-step("settings-set", ["settings", "set", P, "defaultScripts", '[{"name":"ds","command":"echo ds"}]']);
+step("settings-set", [
+  "settings",
+  "set",
+  P,
+  "defaultScripts",
+  '[{"name":"ds","command":"echo ds"}]',
+]);
 step("settings-get", ["settings", "get", P]);
 step("settings-set-bad-key", ["settings", "set", P, "evilKey", "x"]);
 step("settings-unset", ["settings", "unset", P, "defaultScripts"]);
@@ -917,7 +936,10 @@ const envSteps: EnvStep[] = [
     tsScript: "hook",
     env: {
       HERDR_PLUGIN_EVENT: "agent.started",
-      HERDR_PLUGIN_EVENT_JSON: JSON.stringify({ event: "agent.started", data: { type: "agent_started" } }),
+      HERDR_PLUGIN_EVENT_JSON: JSON.stringify({
+        event: "agent.started",
+        data: { type: "agent_started" },
+      }),
     },
   },
   { label: "scripts-results-after-hook", argv: ["scripts", "results"] },
@@ -946,17 +968,14 @@ async function main() {
   const runOne = async (s: Step | EnvStep) => {
     if (onlyRe && !onlyRe.test(s.label)) return;
     const env = "env" in s ? s.env : undefined;
-    const tsRes = s.tui === "registry"
-      ? await runTsTui(tsTui, s.argv.slice(1))
-      : s.tui === "scripts"
-        ? await runTsTui(tsTuiScripts, s.argv.slice(1))
-        : s.tsScript === "hook"
-          ? await runTsFile(
-              path.join(tsRoot, "plugins/projects/src/hook.ts"),
-              [],
-              env,
-            )
-          : await runSide("ts", s.argv, { stdin: s.stdin, env });
+    const tsRes =
+      s.tui === "registry"
+        ? await runTsTui(tsTui, s.argv.slice(1))
+        : s.tui === "scripts"
+          ? await runTsTui(tsTuiScripts, s.argv.slice(1))
+          : s.tsScript === "hook"
+            ? await runTsFile(path.join(tsRoot, "plugins/projects/src/hook.ts"), [], env)
+            : await runSide("ts", s.argv, { stdin: s.stdin, env });
     const rsRes = await runSide("rs", s.argv, { stdin: s.stdin, env });
 
     const tsJson = tryJson(tsRes.stdout);
@@ -1004,7 +1023,7 @@ async function main() {
   } else {
     console.log(`work dir: ${work}`);
   }
-  for (const side of ["ts", "rs"] as Side[]) await fakes[side]!.close();
+  for (const side of ["ts", "rs"] as Side[]) await fakes[side]?.close();
   process.exit(diffs.length ? 1 : 0);
 }
 

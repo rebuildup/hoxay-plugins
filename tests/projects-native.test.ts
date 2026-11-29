@@ -3,7 +3,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { startFakeHerdr, type FakeHerdr } from "./helpers/fake-herdr";
+import { type FakeHerdr, startFakeHerdr } from "./helpers/fake-herdr";
 import { inboxPluginRootFixture } from "./helpers/inbox-bin";
 import { projectsBinary } from "./helpers/projects-bin";
 import { testEnv } from "./helpers/test-env";
