@@ -28,6 +28,7 @@ pub const QUOTA_CACHE_TTL_SECONDS: i64 = 300;
 
 const DEFAULT_TIMEOUT_MS: u64 = 10_000;
 
+#[cfg(target_os = "macos")]
 const CLAUDE_CREDENTIALS_SERVICE: &str = "Claude Code-credentials";
 const CLAUDE_DEFAULT_ENDPOINT: &str = "https://api.anthropic.com/api/oauth/usage";
 const CODEX_DEFAULT_USAGE_ENDPOINT: &str = "https://chatgpt.com/backend-api/wham/usage";
@@ -198,14 +199,16 @@ fn read_claude_credential() -> CredentialResult {
         .unwrap_or_else(|| Path::new(&home_dir()).join(".claude").to_string_lossy().into_owned());
     let file = Path::new(&config_dir).join(".credentials.json");
 
-    let mut parsed = read_json_file(&file);
+    let parsed = read_json_file(&file);
     #[cfg(target_os = "macos")]
-    if parsed.is_none() && explicit_dir.is_none() {
+    let parsed = if parsed.is_none() && explicit_dir.is_none() {
         // macOS Claude Code keeps credentials in the login Keychain; the
         // `security` CLI prints the JSON blob on stdout. Failure is a
         // normal "no credential" outcome, never an error dump.
-        parsed = run_security_find();
-    }
+        run_security_find()
+    } else {
+        parsed
+    };
 
     let Some(root) = parsed else {
         return CredentialResult::Err {
