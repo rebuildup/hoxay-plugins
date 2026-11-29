@@ -38,6 +38,7 @@ use unicode_width::UnicodeWidthStr;
 use hoxay_herdr_client::socket;
 use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions};
 use hoxay_tui::safety::sanitize_display;
+use hoxay_tui::text::{clip, ellipsize, pad_end, pad_start, wrap_text};
 
 use crate::cli;
 use crate::model::{PLUGIN_ID, PLUGIN_VERSION};
@@ -1039,109 +1040,6 @@ enum ListKeyResult {
 }
 
 // --- small text helpers ---------------------------------------------------------
-
-fn clip(s: &str, width: usize) -> String {
-    if UnicodeWidthStr::width(s) <= width {
-        return s.to_string();
-    }
-    let mut out = String::new();
-    let mut w = 0usize;
-    for ch in s.chars() {
-        let cw = unicode_width::UnicodeWidthChar::width(ch).unwrap_or(0);
-        if w + cw > width {
-            break;
-        }
-        w += cw;
-        out.push(ch);
-    }
-    out
-}
-
-fn ellipsize(s: &str, width: usize) -> String {
-    let clean = sanitize_display(s);
-    if UnicodeWidthStr::width(clean.as_str()) <= width {
-        return clean;
-    }
-    if width <= 1 {
-        return "…".to_string();
-    }
-    let mut out = String::new();
-    let mut w = 0usize;
-    for ch in clean.chars() {
-        let cw = unicode_width::UnicodeWidthChar::width(ch).unwrap_or(0);
-        if w + cw > width.saturating_sub(1) {
-            break;
-        }
-        w += cw;
-        out.push(ch);
-    }
-    out.push('…');
-    out
-}
-
-fn pad_end(s: &str, width: usize) -> String {
-    let w = UnicodeWidthStr::width(s);
-    if w >= width {
-        return s.to_string();
-    }
-    format!("{s}{}", " ".repeat(width - w))
-}
-
-fn pad_start(s: &str, width: usize) -> String {
-    let w = UnicodeWidthStr::width(s);
-    if w >= width {
-        return s.to_string();
-    }
-    format!("{}{s}", " ".repeat(width - w))
-}
-
-fn wrap_text(text: &str, width: usize) -> Vec<String> {
-    let width = width.max(1);
-    let mut out = Vec::new();
-    for raw in text.split('\n') {
-        let mut line = String::new();
-        let mut w = 0usize;
-        for word in raw.split(' ') {
-            let ww = UnicodeWidthStr::width(word);
-            if w > 0 && w + 1 + ww > width {
-                out.push(std::mem::take(&mut line));
-                w = 0;
-            }
-            if w > 0 {
-                line.push(' ');
-                w += 1;
-            }
-            // Hard-split words longer than the width.
-            let mut rest = word;
-            while UnicodeWidthStr::width(rest) > width.saturating_sub(w) && w > 0 {
-                let mut cut = 0usize;
-                let mut cw = 0usize;
-                for ch in rest.chars() {
-                    let c = unicode_width::UnicodeWidthChar::width(ch).unwrap_or(0);
-                    if cw + c > width - w {
-                        break;
-                    }
-                    cw += c;
-                    cut += ch.len_utf8();
-                }
-                if cut == 0 {
-                    break;
-                }
-                line.push_str(&rest[..cut]);
-                out.push(std::mem::take(&mut line));
-                rest = &rest[cut..];
-                w = 0;
-            }
-            line.push_str(rest);
-            w += UnicodeWidthStr::width(rest);
-        }
-        out.push(line);
-    }
-    if out.is_empty() {
-        out.push(String::new());
-    }
-    out
-}
 
 // --- app -------------------------------------------------------------------------
 

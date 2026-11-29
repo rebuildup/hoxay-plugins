@@ -22,3 +22,4 @@
 //! coexistence.
 
 pub mod safety;
+pub mod text;
