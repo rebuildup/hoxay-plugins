@@ -21,3 +21,17 @@ pub mod target;
 pub use commands::*;
 pub use socket::*;
 pub use target::*;
+
+/// `capability`-envelope build provenance object (#316). Expands in the
+/// caller's crate so `env!` binds *that* crate's build-script
+/// environment (`PLUGIN_GIT_SHA` / `PLUGIN_RUSTC_VERSION`, emitted by
+/// each plugin's `build.rs`).
+#[macro_export]
+macro_rules! plugin_build_info {
+    () => {
+        serde_json::json!({
+            "git_sha": env!("PLUGIN_GIT_SHA"),
+            "rustc": env!("PLUGIN_RUSTC_VERSION"),
+        })
+    };
+}

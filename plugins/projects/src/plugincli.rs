@@ -34,7 +34,7 @@ const GIT_ROOT_ENV: &str = "HERDR_PROJECTS_ROOT_GIT";
 
 /// This plugin's own root (plugins/projects).
 pub fn projects_plugin_root() -> PathBuf {
-    own_plugin_root(env!("CARGO_MANIFEST_DIR"))
+    own_plugin_root("projects")
 }
 
 fn normalize_lexical(path: &Path) -> PathBuf {

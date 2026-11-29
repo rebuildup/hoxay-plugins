@@ -47,6 +47,7 @@ pub fn capability_document() -> Value {
         "contract": CONTRACT,
         "plugin": PLUGIN_ID,
         "version": PLUGIN_VERSION,
+        "build": hoxay_herdr_client::plugin_build_info!(),
         "contract_status": "stable",
         "commands": [
             "capability", "create", "list", "get", "update", "set-enabled",

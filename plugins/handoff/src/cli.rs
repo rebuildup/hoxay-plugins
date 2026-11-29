@@ -1292,6 +1292,7 @@ fn cmd_capability(options: &CliOptions) -> Result<Value, CliFail> {
         "contract": CONTRACT,
         "plugin": PLUGIN_ID,
         "version": "0.7.0",
+        "build": hoxay_herdr_client::plugin_build_info!(),
         "commands": [
             "create", "list", "status", "execute", "resume-info",
             "remote-probe", "delegate", "merge-back", "capability",

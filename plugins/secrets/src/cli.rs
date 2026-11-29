@@ -598,6 +598,7 @@ fn cmd_capability(options: &CliOptions) -> Result<Value, CliFailure> {
         "command": "capability",
         "plugin": PLUGIN_ID,
         "version": PLUGIN_VERSION,
+        "build": hoxay_herdr_client::plugin_build_info!(),
         "provider": {
             "name": "infisical",
             "domain": config.domain,

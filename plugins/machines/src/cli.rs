@@ -124,6 +124,7 @@ pub fn capability_value() -> Value {
         "command": "capability",
         "plugin": PLUGIN_ID,
         "version": PLUGIN_VERSION,
+        "build": hoxay_herdr_client::plugin_build_info!(),
         "read_only": true,
         "mutation_commands": [],
         "commands": IMPLEMENTED_COMMANDS,
@@ -153,6 +154,7 @@ fn cmd_help() {
         "contract": CONTRACT,
         "plugin": PLUGIN_ID,
         "version": PLUGIN_VERSION,
+        "build": hoxay_herdr_client::plugin_build_info!(),
         "usage": "machines <capability|help|list|probe> [--socket PATH] [--session NAME] — \
                   list [saved machines + last probe]; probe <machine-id|label|--all>",
     });

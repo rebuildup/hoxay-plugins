@@ -11,16 +11,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # binary-freshness needs merge-base ancestry
       - uses: oven-sh/setup-bun@v2
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: bun install --frozen-lockfile
-      # Native contract tests resolve committed bin/ (macOS arm64 only)
-      # then target/{debug,release}; prebuild so the cargo fallback is
+      # Native contract tests resolve committed bin/ payloads (per-target,
+      # ADR-0037) then target/{debug,release}; prebuild so the cargo fallback is
       # warm instead of a cold multi-minute download+compile inside a
       # 20s test timeout.
       - run: cargo build --workspace
       - run: bun run validate:fast
+      # #316/ADR-0037: committed bin/ payloads must be built from current
+      # sources (build.git_sha ancestor + no src drift). Needs full
+      # history for merge-base.
+      - name: binary freshness
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        run: bash scripts/check-binary-freshness.sh
 
   # Rust workspace gate (#322): the native plugins' crates were
   # previously only verified by hand before release gates. fmt is

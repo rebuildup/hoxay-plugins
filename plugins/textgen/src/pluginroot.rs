@@ -24,7 +24,7 @@ use hoxay_herdr_client::pluginroot::{
 
 /// This plugin's own root (plugins/textgen).
 pub fn plugin_root() -> PathBuf {
-    own_plugin_root(env!("CARGO_MANIFEST_DIR"))
+    own_plugin_root("textgen")
 }
 
 #[derive(Debug, Clone)]

@@ -120,7 +120,7 @@ fn owner_spec(plugin_id: &str) -> Option<&'static OwnerSpec> {
 /// This plugin's installed/source root — HERDR_PLUGIN_ROOT, the `bin/`
 /// parent of the running exe, or the compile-time manifest dir.
 fn own_root() -> PathBuf {
-    hoxay_herdr_client::pluginroot::own_plugin_root(env!("CARGO_MANIFEST_DIR"))
+    hoxay_herdr_client::pluginroot::own_plugin_root("handoff")
 }
 
 /// Sibling plugins/<dir>, then `herdr plugin list --json` discovery.
