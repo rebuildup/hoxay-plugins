@@ -50,14 +50,7 @@
  */
 
 import { spawnSync } from "node:child_process";
-import {
-  chmodSync,
-  mkdirSync,
-  mkdtempSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import { hostname, tmpdir } from "node:os";
 import path from "node:path";
@@ -405,7 +398,12 @@ async function makeFakeHerdr(sockDir: string): Promise<FakeHerdr> {
   const findAgent = (target: string) => {
     if (agents.has(target)) {
       const p = panes.find((x) => x.pane_id === target);
-      return agentRecord(target, p?.workspace_id ?? "ws-1", p?.tab_id ?? "tab-1", agents.get(target)?.status ?? "idle");
+      return agentRecord(
+        target,
+        p?.workspace_id ?? "ws-1",
+        p?.tab_id ?? "tab-1",
+        agents.get(target)?.status ?? "idle",
+      );
     }
     if (target.startsWith("pane-new-") || target.startsWith("pane-r")) {
       return agentRecord(target, "ws-1", "tab-new-1", "idle");
@@ -426,9 +424,7 @@ async function makeFakeHerdr(sockDir: string): Promise<FakeHerdr> {
         { tab_id: "tab-3", workspace_id: "ws-2" },
       ],
       panes,
-      agents: Object.fromEntries(
-        [...agents.keys()].map((pid) => [pid, findAgent(pid)]),
-      ),
+      agents: Object.fromEntries([...agents.keys()].map((pid) => [pid, findAgent(pid)])),
     },
   });
 
@@ -1234,13 +1230,7 @@ const SCENARIOS: Scenario[] = [
       { rs: ["execute", "ho-seed-beta", "--dry-run"] },
       // dry-run forcing portable_context + target pane reuse
       {
-        rs: [
-          "execute",
-          "ho-seed-alpha",
-          "--dry-run",
-          "--strategy",
-          "portable_context",
-        ],
+        rs: ["execute", "ho-seed-alpha", "--dry-run", "--strategy", "portable_context"],
       },
       // real execute on pending alpha → existing_pane reuse (target.pane_id)
       { rs: ["execute", "ho-seed-alpha"] },
@@ -1251,24 +1241,11 @@ const SCENARIOS: Scenario[] = [
       { rs: ["execute"] },
       // worktree surface (flag + optional branch)
       {
-        rs: [
-          "execute",
-          "{h1}",
-          "--dry-run",
-          "--worktree",
-          "--worktree-branch",
-          "ho/manual",
-        ],
+        rs: ["execute", "{h1}", "--dry-run", "--worktree", "--worktree-branch", "ho/manual"],
       },
       // tab surface via --target-workspace
       {
-        rs: [
-          "execute",
-          "{h1}",
-          "--dry-run",
-          "--target-workspace",
-          "ws-2",
-        ],
+        rs: ["execute", "{h1}", "--dry-run", "--target-workspace", "ws-2"],
       },
       // workspace surface via --new-workspace + label is not a flag;
       // provider/model/cleanup/wait coverage
@@ -1297,14 +1274,7 @@ const SCENARIOS: Scenario[] = [
       },
       // conflicting surface flags
       {
-        rs: [
-          "execute",
-          "{h1}",
-          "--dry-run",
-          "--target-pane",
-          "pane-5",
-          "--new-workspace",
-        ],
+        rs: ["execute", "{h1}", "--dry-run", "--target-pane", "pane-5", "--new-workspace"],
       },
       // worktree-branch without --worktree
       {
@@ -1446,11 +1416,7 @@ function resolveArgs(
 let failures = 0;
 let comparisons = 0;
 
-async function runStep(
-  scName: string,
-  index: number,
-  step: Step,
-): Promise<void> {
+async function runStep(scName: string, index: number, step: Step): Promise<void> {
   const tsStep: Step = {
     ...step,
     rs: resolveArgs(step.rs, tsFake, tsDirs, tsIds),
@@ -1464,7 +1430,11 @@ async function runStep(
   const tsCallsBefore = tsFake.calls.length;
   const rsCallsBefore = rsFake.calls.length;
   const [ts, rs] = await Promise.all([
-    runTs(tsStep, applyStepEnv(sideEnv(tsDirs, tsFake, tsDirs.plugroot), tsStep, tsFake, tsDirs, tsIds), tsDirs.cwd),
+    runTs(
+      tsStep,
+      applyStepEnv(sideEnv(tsDirs, tsFake, tsDirs.plugroot), tsStep, tsFake, tsDirs, tsIds),
+      tsDirs.cwd,
+    ),
     runRust(
       rsStep,
       applyStepEnv(sideEnv(rsDirs, rsFake, rsDirs.plugroot), rsStep, rsFake, rsDirs, rsIds),

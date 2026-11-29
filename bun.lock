@@ -26,10 +26,6 @@
       "name": "@hoxay-plugins/conversations",
       "version": "0.7.0",
     },
-    "plugins/handoff": {
-      "name": "@hoxay-plugins/handoff",
-      "version": "0.7.0",
-    },
     "plugins/inbox": {
       "name": "@hoxay-plugins/inbox",
       "version": "0.8.0",
@@ -75,8 +71,6 @@
     "@hoxay-plugins/conversations": ["@hoxay-plugins/conversations@workspace:plugins/conversations"],
 
     "@hoxay-plugins/git-core": ["@hoxay-plugins/git-core@workspace:packages/git-core"],
-
-    "@hoxay-plugins/handoff": ["@hoxay-plugins/handoff@workspace:plugins/handoff"],
 
     "@hoxay-plugins/inbox": ["@hoxay-plugins/inbox@workspace:plugins/inbox"],
 
