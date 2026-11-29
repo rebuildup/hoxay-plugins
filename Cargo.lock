@@ -2108,6 +2108,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "textgen"
+version = "0.8.0"
+dependencies = [
+ "chrono",
+ "crossterm",
+ "hoxay-herdr-client",
+ "hoxay-tui",
+ "indexmap",
+ "libc",
+ "ratatui",
+ "regex",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "unicode-width",
+ "ureq",
+]
+
+[[package]]
 name = "thiserror"
 version = "1.0.69"
 source = "registry+https://github.com/rust-lang/crates.io-index"
