@@ -50,3 +50,33 @@ when a `delivered` record exists), and an unlisted command never
 mutates. Plugins whose surface is not a per-feature CLI (currently
 `mcp`, a stdio MCP server) document their equivalent gating fields
 instead — see `mcp-v1.md`.
+
+### `command_metadata` (additive, #263 → shared policy #297/C1)
+
+CLI plugins SHOULD advertise per-command metadata in the capability
+document's `command_metadata` object, keyed by the same command names
+as `commands`/`mutation_commands` (subcommand-scoped mutations use the
+`"<cmd> <sub>"` form, e.g. `"repos add"`). Each entry is
+`{ kind, idempotent?, coalesce?, freshness?, invalidation? }`:
+
+- `kind`: `"read"` or `"mutation"` — MUST agree with
+  `mutation_commands` membership (`mutation` ⇔ listed).
+- `idempotent`: `true` when a repeated identical invocation converges
+  to the same state. **Daemon-class commands omit the field** —
+  long-running/watch commands are excluded from retry semantics.
+- `coalesce`: `true` when concurrent identical invocations may be
+  merged (pure reads, cheap recomputes).
+- `freshness`: `"event-driven"` (state changes arrive via events) or
+  `"snapshot-consistent"` (each call re-reads a consistent snapshot).
+- `invalidation`: `"pull"` when consumers should re-read after a
+  `transitions`-style event feed rather than cache.
+
+Consumers MUST treat the whole section as optional: absent ⇒
+conservative defaults (`kind` from `mutation_commands`, no
+idempotent/coalesce/freshness guarantees). Plugins adopt the field
+per-ticket; an adopting plugin MUST cover every `commands` entry
+(including `"<cmd> <sub>"` keys for subcommand-scoped mutations) and
+assert coverage in its contract test. `mcp` has no per-feature CLI
+and documents its equivalent gating per tool (`access`/`read_only`)
+in `mcp-v1.md` instead — consumers must not expect
+`command_metadata` there.
