@@ -61,7 +61,7 @@ pub fn capability_document() -> Value {
         "planned_commands": [],
         "schedules": ["interval", "fixed_time", "once", "event"],
         "reserved_schedules": ["webhook"],
-        "hook_entrypoint": "./bin/automations",
+        "hook_entrypoint": "./bin/automations hook",
         "hook_events": HOOK_EVENT_NAMES,
         "state_file": "state.json",
     })

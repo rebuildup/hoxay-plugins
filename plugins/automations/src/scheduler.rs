@@ -143,7 +143,7 @@ fn xml_escape(value: &str) -> String {
 fn uid() -> u32 {
     #[cfg(unix)]
     unsafe {
-        return libc::getuid();
+        libc::getuid()
     }
     #[cfg(not(unix))]
     501

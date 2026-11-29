@@ -55,7 +55,7 @@ fn socket_for(options: &CallOptions) -> Result<String, String> {
 }
 
 fn call(options: &CallOptions, method: &str, params: Value) -> Result<Value, ClientError> {
-    let socket = socket_for(options).map_err(|m| ClientError::Malformed(m))?;
+    let socket = socket_for(options).map_err(ClientError::Malformed)?;
     request(&socket, method, params, options.timeout_or_default())
 }
 

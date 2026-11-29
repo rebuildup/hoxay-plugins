@@ -3,8 +3,8 @@ import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import path from "node:path";
-import { type FakeHerdr, startFakeHerdr } from "./helpers/fake-herdr";
 import { automationsBinary } from "./helpers/automations-bin";
+import { type FakeHerdr, startFakeHerdr } from "./helpers/fake-herdr";
 import { testEnv } from "./helpers/test-env";
 
 /**
@@ -52,12 +52,7 @@ async function fake(over: Parameters<typeof startFakeHerdr>[0] = {}) {
 }
 
 // Local row builder — the shared fakeAgent() helper fixes pane-1 ids.
-function fakeAgentRow(
-  pane_id: string,
-  workspace_id: string,
-  tab_id: string,
-  agent_status: string,
-) {
+function fakeAgentRow(pane_id: string, workspace_id: string, tab_id: string, agent_status: string) {
   return {
     pane_id,
     workspace_id,
@@ -125,20 +120,13 @@ function runCli(
   });
 }
 
-function runHook(envJson: string | undefined, event?: string): Promise<CliResult> {
-  const extra: Record<string, string> = {};
-  if (envJson !== undefined) extra.HERDR_PLUGIN_EVENT_JSON = envJson;
-  if (event !== undefined) extra.HERDR_PLUGIN_EVENT = event;
-  return runCli(["hook"], extra);
-}
-
 /** Isolated plugin state dir + optional fake socket env. */
 function dirs2() {
   const dir = tempDir();
   return {
     dir,
     stateDir: path.join(dir, "state"),
-    env: { HERDR_PLUGIN_STATE_DIR: path.join(dir, "state") },
+    env: { HERDR_PLUGIN_STATE_DIR: path.join(dir, "state") } as Record<string, string>,
   };
 }
 
@@ -297,7 +285,7 @@ describe("rebuildup.automations capability", () => {
     }
     expect(result.json?.schedules).toEqual(["interval", "fixed_time", "once", "event"]);
     expect(result.json?.reserved_schedules).toEqual(["webhook"]);
-    expect(result.json?.hook_entrypoint).toBe("./bin/automations");
+    expect(result.json?.hook_entrypoint).toBe("./bin/automations hook");
     expect((result.json?.hook_events as string[]).length).toBe(22);
     expect(result.json?.state_file).toBe("state.json");
     const mutations = result.json?.mutation_commands as string[];
@@ -373,19 +361,11 @@ describe("task registry CRUD", () => {
       ],
       [createArgs("bad-dest", INTERVAL, '{"kind":"bogus"}'), "invalid_task"],
       [
-        createArgs(
-          "bad-surface",
-          INTERVAL,
-          '{"kind":"launch","surface":{},"agent":"claude"}',
-        ),
+        createArgs("bad-surface", INTERVAL, '{"kind":"launch","surface":{},"agent":"claude"}'),
         "invalid_task",
       ],
       [
-        createArgs(
-          "past-once",
-          '{"type":"once","run_at":"2020-01-01T00:00:00.000Z"}',
-          PANE_DEST,
-        ),
+        createArgs("past-once", '{"type":"once","run_at":"2020-01-01T00:00:00.000Z"}', PANE_DEST),
         "invalid_schedule",
       ],
       [createArgs("bad-event", '{"type":"event","on":"not.real"}', PANE_DEST), "invalid_schedule"],
@@ -486,7 +466,11 @@ describe("run delivery", () => {
     const r1 = await runCli(["run-now", id1], full);
     expect((r1.json?.run as Record<string, unknown>).status).toBe("success");
     expect(f.calls.some((c) => c.method === "workspace.create")).toBe(true);
-    const snap1 = await runSnapshot(full, id1, String((r1.json?.run as Record<string, unknown>).run_id));
+    const snap1 = await runSnapshot(
+      full,
+      id1,
+      String((r1.json?.run as Record<string, unknown>).run_id),
+    );
     expect(snap1.surface_created).toBe("workspace");
     expect(String(snap1.agent_name)).toMatch(/^auto-[0-9a-f]{20}$/);
 
@@ -496,7 +480,11 @@ describe("run delivery", () => {
     const r2 = await runCli(["run-now", id2], full);
     expect((r2.json?.run as Record<string, unknown>).status).toBe("success");
     expect(f.calls.some((c) => c.method === "tab.create")).toBe(true);
-    const snap2 = await runSnapshot(full, id2, String((r2.json?.run as Record<string, unknown>).run_id));
+    const snap2 = await runSnapshot(
+      full,
+      id2,
+      String((r2.json?.run as Record<string, unknown>).run_id),
+    );
     expect(snap2.surface_created).toBe("tab");
 
     // tab_id → session.snapshot + pane.split.
@@ -505,7 +493,11 @@ describe("run delivery", () => {
     const r3 = await runCli(["run-now", id3], full);
     expect((r3.json?.run as Record<string, unknown>).status).toBe("success");
     expect(f.calls.some((c) => c.method === "pane.split")).toBe(true);
-    const snap3 = await runSnapshot(full, id3, String((r3.json?.run as Record<string, unknown>).run_id));
+    const snap3 = await runSnapshot(
+      full,
+      id3,
+      String((r3.json?.run as Record<string, unknown>).run_id),
+    );
     expect(snap3.surface_created).toBe("split");
 
     // agent.start carried the derived auto-* name + launch kind.
@@ -812,16 +804,13 @@ describe("drivers and TUI", () => {
     const result = await runCli(["schedule", "status"], env);
     expect(result.status).toBe(0);
     const schedule = result.json?.schedule as Record<string, unknown>;
-    expect(["installed", "missing", "stale", "error"]).toContain(schedule.state);
+    expect(["installed", "missing", "stale", "error"]).toContain(schedule.state as string);
     expect(typeof schedule.detail).toBe("string");
     // The driver record is visible on subsequent task views.
     const created = await runCli(createArgs("drv", INTERVAL, PANE_DEST), env);
     const taskId = String((created.json?.task as Record<string, unknown>).task_id);
     const got = await runCli(["get", taskId], env);
-    const driver = (got.json?.task as Record<string, unknown>).driver as Record<
-      string,
-      unknown
-    >;
+    const driver = (got.json?.task as Record<string, unknown>).driver as Record<string, unknown>;
     expect(driver.state).not.toBe("none");
   });
 

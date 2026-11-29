@@ -2797,7 +2797,7 @@ impl App {
     fn sched_done_parent(&mut self, schedule: Value) {
         enum Next {
             OpenModal,
-            Spec(MutSpec, Option<String>),
+            Spec(Box<MutSpec>, Option<String>),
         }
         let next = {
             let Some(wiz) = self.wizard.as_mut() else {
@@ -2820,7 +2820,7 @@ impl App {
                         .unwrap_or_default();
                     let summary = schedule_summary(Some(&schedule));
                     Next::Spec(
-                        MutSpec {
+                        Box::new(MutSpec {
                             gate_cmd: "update".to_string(),
                             label: "update schedule".to_string(),
                             args: vec![
@@ -2842,7 +2842,7 @@ impl App {
                             after: MutAfter::Mutate {
                                 task_id: e.task_id.clone(),
                             },
-                        },
+                        }),
                         e.opened_updated_at.clone(),
                     )
                 }
@@ -2852,7 +2852,7 @@ impl App {
             Next::OpenModal => self.wiz_open_modal(),
             Next::Spec(spec, opened) => {
                 self.wizard = None;
-                self.run_mut_spec(spec, opened);
+                self.run_mut_spec(*spec, opened);
             }
         }
     }
@@ -2861,7 +2861,7 @@ impl App {
     fn dest_done_parent(&mut self, destination: Value) {
         enum Next {
             OpenModal,
-            Spec(MutSpec, Option<String>),
+            Spec(Box<MutSpec>, Option<String>),
         }
         let next = {
             let Some(wiz) = self.wizard.as_mut() else {
@@ -2881,7 +2881,7 @@ impl App {
                         .unwrap_or_default();
                     let summary = destination_summary(Some(&destination));
                     Next::Spec(
-                        MutSpec {
+                        Box::new(MutSpec {
                             gate_cmd: "update".to_string(),
                             label: "update destination".to_string(),
                             args: vec![
@@ -2903,7 +2903,7 @@ impl App {
                             after: MutAfter::Mutate {
                                 task_id: e.task_id.clone(),
                             },
-                        },
+                        }),
                         e.opened_updated_at.clone(),
                     )
                 }
@@ -2913,7 +2913,7 @@ impl App {
             Next::OpenModal => self.wiz_open_modal(),
             Next::Spec(spec, opened) => {
                 self.wizard = None;
-                self.run_mut_spec(spec, opened);
+                self.run_mut_spec(*spec, opened);
             }
         }
     }
@@ -4150,15 +4150,11 @@ fn wiz_select_step(wiz: &mut Wizard, value: &str, pinned_ws: Option<&str>) -> Wi
                     return WizAct::Next;
                 }
                 match e.field {
-                    Some(EditField::Schedule) => {
-                        if e.sched.is_none() {
-                            e.sched = Some(SchedWiz::new(e.task.get("schedule")));
-                        }
+                    Some(EditField::Schedule) if e.sched.is_none() => {
+                        e.sched = Some(SchedWiz::new(e.task.get("schedule")));
                     }
-                    Some(EditField::Destination) => {
-                        if e.dest.is_none() {
-                            e.dest = Some(DestWiz::new(e.task.get("destination")));
-                        }
+                    Some(EditField::Destination) if e.dest.is_none() => {
+                        e.dest = Some(DestWiz::new(e.task.get("destination")));
                     }
                     _ => {}
                 }

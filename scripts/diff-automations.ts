@@ -195,7 +195,7 @@ async function makeFakeHerdr(sockDir: string, xdgHome: string): Promise<FakeHerd
     if (agents.has(target)) {
       const ws = panes.find((p) => p.pane_id === target)?.workspace_id ?? "ws-1";
       const tab = panes.find((p) => p.pane_id === target)?.tab_id ?? "tab-1";
-      return agentRecord(target, ws, tab, agents.get(target)!.status);
+      return agentRecord(target, ws, tab, agents.get(target)?.status ?? "idle");
     }
     if (target.startsWith("pane-new-")) {
       return agentRecord(target, "ws-1", "tab-new-1", "idle");
@@ -212,9 +212,7 @@ async function makeFakeHerdr(sockDir: string, xdgHome: string): Promise<FakeHerd
         { tab_id: "tab-2", workspace_id: "ws-1" },
       ],
       panes,
-      agents: Object.fromEntries(
-        [...agents.keys()].map((pid) => [pid, findAgent(pid)]),
-      ),
+      agents: Object.fromEntries([...agents.keys()].map((pid) => [pid, findAgent(pid)])),
     },
   });
 
@@ -288,8 +286,8 @@ async function makeFakeHerdr(sockDir: string, xdgHome: string): Promise<FakeHerd
           result: {
             pane: {
               pane_id: "pane-new-3",
-              workspace_id: src.workspace_id,
-              tab_id: src.tab_id,
+              workspace_id: src?.workspace_id ?? "ws-1",
+              tab_id: src?.tab_id ?? "tab-2",
             },
           },
         };
@@ -647,6 +645,10 @@ function scrubString(s: string): string {
       .replace(/Unexpected token.*$/g, "<json-err>")
       // `pid N` inside driver detail strings is process-specific.
       .replace(/\bpid \d+\b/g, "pid <pid>")
+      // Cooldown-decline messages embed the wall-clock delta between
+      // the hook mark's received_at and the fire anchor — inherently
+      // run-dependent, not a contract value.
+      .replace(/is \d+ms after the last fire/g, "is <ms>ms after the last fire")
   );
 }
 
@@ -661,9 +663,7 @@ const AUTO_NAME_RE = /\bauto-[0-9a-f]{20}\b/g;
  * cross-references (run.task_id, occurrence_key, prompt text) stay
  * consistent within a side while remaining comparable across sides.
  */
-interface SideNormalizer {
-  (value: unknown, key?: string): unknown;
-}
+type SideNormalizer = (value: unknown, key?: string) => unknown;
 
 function makeNormalizer(): SideNormalizer {
   const tsMap = new Map<string, string>();
@@ -698,10 +698,7 @@ function makeNormalizer(): SideNormalizer {
       // errno name (`ENOENT`, …) while the Rust port reports the
       // generic `pane_open_failed`. Contract kinds are snake_case and
       // untouched (destination.kind, driver.kind, …).
-      if (
-        key === "kind" &&
-        (/^[A-Z][A-Z0-9_]*$/.test(value) || value === "pane_open_failed")
-      ) {
+      if (key === "kind" && (/^[A-Z][A-Z0-9_]*$/.test(value) || value === "pane_open_failed")) {
         return "<transport>";
       }
       return normString(value);
@@ -808,20 +805,31 @@ interface Scenario {
 }
 
 const S1 = '{"type":"interval","every_ms":3600000}';
-const S2 = '{"type":"fixed_time","time_of_day":"09:30","time_zone":"Asia/Tokyo","weekdays":[1,3,5]}';
+const S2 =
+  '{"type":"fixed_time","time_of_day":"09:30","time_zone":"Asia/Tokyo","weekdays":[1,3,5]}';
 const S3 = '{"type":"once","run_at":"2030-06-15T12:00:00.000Z"}';
-const S4 = '{"type":"event","on":"pane.closed","filter":{"pane_id":"pane-1"},"debounce_ms":1000,"cooldown_ms":2000,"max_fires":2}';
+const S4 =
+  '{"type":"event","on":"pane.closed","filter":{"pane_id":"pane-1"},"debounce_ms":1000,"cooldown_ms":2000,"max_fires":2}';
 const S9 = '{"type":"interval","every_ms":7200000}';
-const S10 = '{"type":"event","on":"pane.agent_status_changed","filter":{"agent_status":"working"},"cooldown_ms":5000}';
+const S10 =
+  '{"type":"event","on":"pane.agent_status_changed","filter":{"agent_status":"working"},"cooldown_ms":5000}';
 const DEST_PANE1 = '{"kind":"pane","pane_id":"pane-1"}';
 const DEST_PANE2 = '{"kind":"pane","pane_id":"pane-2"}';
 const DEST_GONE = '{"kind":"pane","pane_id":"pane-gone"}';
-const DEST_LAUNCH_WS = '{"kind":"launch","surface":{"workspace_id":"ws-1"},"agent":"claude","launch_args":["--verbose"]}';
+const DEST_LAUNCH_WS =
+  '{"kind":"launch","surface":{"workspace_id":"ws-1"},"agent":"claude","launch_args":["--verbose"]}';
 const DEST_LAUNCH_NEW = '{"kind":"launch","surface":{"new_workspace":true},"agent":"codex"}';
 const DEST_LAUNCH_TAB = '{"kind":"launch","surface":{"tab_id":"tab-1"},"agent":"claude"}';
-const DEST_HANDOFF = '{"kind":"launch","surface":{"new_workspace":true},"agent":"claude","via":"handoff-execute","handoff_record_id":"h-1"}';
+const DEST_HANDOFF =
+  '{"kind":"launch","surface":{"new_workspace":true},"agent":"claude","via":"handoff-execute","handoff_record_id":"h-1"}';
 
-function createArgs(name: string, prompt: string, schedule: string, dest: string, extra: string[] = []): string[] {
+function createArgs(
+  name: string,
+  prompt: string,
+  schedule: string,
+  dest: string,
+  extra: string[] = [],
+): string[] {
   return [
     "create",
     "--name",
@@ -958,7 +966,16 @@ const SCENARIOS: Scenario[] = [
     steps: [
       // t1 interval / t2 fixed_time / t3 once(future) / t4 event /
       // t5-t8 launch variants / t9 disabled interval / t10 event status.
-      { rs: createArgs("interval-task", "do the interval thing", S1, DEST_PANE1, ["--misfire", "run_once", "--created-by", "cli", "--enabled", "true"]) },
+      {
+        rs: createArgs("interval-task", "do the interval thing", S1, DEST_PANE1, [
+          "--misfire",
+          "run_once",
+          "--created-by",
+          "cli",
+          "--enabled",
+          "true",
+        ]),
+      },
       { rs: createArgs("fixed-time-task", "weekday mornings", S2, DEST_PANE2) },
       { rs: createArgs("once-task", "future once", S3, DEST_GONE) },
       { rs: createArgs("event-task", "on pane closed", S4, DEST_PANE1) },
@@ -966,7 +983,12 @@ const SCENARIOS: Scenario[] = [
       { rs: createArgs("launch-new", "launch new ws", S1, DEST_LAUNCH_NEW) },
       { rs: createArgs("launch-tab", "launch in tab", S1, DEST_LAUNCH_TAB) },
       { rs: createArgs("launch-handoff", "reserved via", S1, DEST_HANDOFF) },
-      { rs: createArgs("disabled-task", "disabled interval", S9, DEST_PANE1, ["--enabled", "false"]) },
+      {
+        rs: createArgs("disabled-task", "disabled interval", S9, DEST_PANE1, [
+          "--enabled",
+          "false",
+        ]),
+      },
       { rs: createArgs("status-event", "on working", S10, DEST_PANE1) },
       // Validation surface — every rejection must match exactly.
       { rs: createArgs("bad-sched-json", "x", "{not json", DEST_PANE1) },
@@ -974,19 +996,77 @@ const SCENARIOS: Scenario[] = [
       { rs: createArgs("bad-interval", "x", '{"type":"interval","every_ms":1000}', DEST_PANE1) },
       { rs: createArgs("bad-interval2", "x", '{"type":"interval"}', DEST_PANE1) },
       { rs: createArgs("bad-sched-kind", "x", '{"type":"cron","expr":"* * * * *"}', DEST_PANE1) },
-      { rs: createArgs("bad-time", "x", '{"type":"fixed_time","time_of_day":"25:00"}', DEST_PANE1) },
-      { rs: createArgs("bad-tz", "x", '{"type":"fixed_time","time_of_day":"09:30","time_zone":"Mars/Olympus"}', DEST_PANE1) },
-      { rs: createArgs("bad-weekday", "x", '{"type":"fixed_time","time_of_day":"09:30","weekdays":[9]}', DEST_PANE1) },
-      { rs: createArgs("bad-once-past", "x", '{"type":"once","run_at":"2020-01-01T00:00:00.000Z"}', DEST_PANE1) },
+      {
+        rs: createArgs("bad-time", "x", '{"type":"fixed_time","time_of_day":"25:00"}', DEST_PANE1),
+      },
+      {
+        rs: createArgs(
+          "bad-tz",
+          "x",
+          '{"type":"fixed_time","time_of_day":"09:30","time_zone":"Mars/Olympus"}',
+          DEST_PANE1,
+        ),
+      },
+      {
+        rs: createArgs(
+          "bad-weekday",
+          "x",
+          '{"type":"fixed_time","time_of_day":"09:30","weekdays":[9]}',
+          DEST_PANE1,
+        ),
+      },
+      {
+        rs: createArgs(
+          "bad-once-past",
+          "x",
+          '{"type":"once","run_at":"2020-01-01T00:00:00.000Z"}',
+          DEST_PANE1,
+        ),
+      },
       { rs: createArgs("bad-once-fmt", "x", '{"type":"once","run_at":"tomorrow"}', DEST_PANE1) },
       { rs: createArgs("bad-event-on", "x", '{"type":"event","on":"not.an.event"}', DEST_PANE1) },
-      { rs: createArgs("bad-event-filter", "x", '{"type":"event","on":"pane.closed","filter":{"agent_status":"bogus"}}', DEST_PANE1) },
+      {
+        rs: createArgs(
+          "bad-event-filter",
+          "x",
+          '{"type":"event","on":"pane.closed","filter":{"agent_status":"bogus"}}',
+          DEST_PANE1,
+        ),
+      },
       { rs: createArgs("bad-dest-kind", "x", S1, '{"kind":"bogus"}') },
       { rs: createArgs("bad-dest-pane", "x", S1, '{"kind":"pane"}') },
-      { rs: createArgs("bad-dest-surface", "x", S1, '{"kind":"launch","surface":{},"agent":"claude"}') },
-      { rs: createArgs("bad-dest-agent", "x", S1, '{"kind":"launch","surface":{"new_workspace":true}}') },
-      { rs: createArgs("bad-dest-args", "x", S1, '{"kind":"launch","surface":{"new_workspace":true},"agent":"claude","launch_args":"x"}') },
-      { rs: createArgs("bad-dest-via", "x", S1, '{"kind":"launch","surface":{"new_workspace":true},"agent":"claude","via":"bogus"}') },
+      {
+        rs: createArgs(
+          "bad-dest-surface",
+          "x",
+          S1,
+          '{"kind":"launch","surface":{},"agent":"claude"}',
+        ),
+      },
+      {
+        rs: createArgs(
+          "bad-dest-agent",
+          "x",
+          S1,
+          '{"kind":"launch","surface":{"new_workspace":true}}',
+        ),
+      },
+      {
+        rs: createArgs(
+          "bad-dest-args",
+          "x",
+          S1,
+          '{"kind":"launch","surface":{"new_workspace":true},"agent":"claude","launch_args":"x"}',
+        ),
+      },
+      {
+        rs: createArgs(
+          "bad-dest-via",
+          "x",
+          S1,
+          '{"kind":"launch","surface":{"new_workspace":true},"agent":"claude","via":"bogus"}',
+        ),
+      },
       { rs: createArgs("bad-misfire", "x", S1, DEST_PANE1, ["--misfire", "bogus"]) },
       { rs: createArgs("bad-enabled", "x", S1, DEST_PANE1, ["--enabled", "bogus"]) },
       { rs: createArgs("extra-pos", "x", S1, DEST_PANE1, ["positional"]) },
@@ -1005,7 +1085,16 @@ const SCENARIOS: Scenario[] = [
       { rs: ["get", SEED.skipTask] },
       { rs: ["get", SEED.histTask] },
       { rs: ["update", "{t1}", "--name", "interval-renamed", "--prompt", "new prompt"] },
-      { rs: ["update", "{t1}", "--schedule", '{"type":"interval","every_ms":1800000}', "--misfire", "skip"] },
+      {
+        rs: [
+          "update",
+          "{t1}",
+          "--schedule",
+          '{"type":"interval","every_ms":1800000}',
+          "--misfire",
+          "skip",
+        ],
+      },
       { rs: ["update", "{t2}", "--destination", DEST_PANE1] },
       { rs: ["update", "{t4}", "--schedule", '{"type":"event","on":"tab.closed"}'] },
       { rs: ["update", "{t1}"] },
@@ -1162,9 +1251,11 @@ async function runEventScenario(): Promise<void> {
       s.before === undefined
         ? undefined
         : (fs: FakeHerdr[]) => {
+            const [pane, status] = (s.before ?? "").split(":");
             for (const f of fs) {
-              const [pane, status] = s.before!.split(":");
-              f.setAgentStatus(pane!, status!);
+              if (pane !== undefined && status !== undefined) {
+                f.setAgentStatus(pane, status);
+              }
             }
           };
     await runStep(sc, i, step, beforeFn);
@@ -1321,7 +1412,11 @@ async function runStep(
   const rsCallsBefore = rsFake.calls.length;
   const [ts, rs] = await Promise.all([
     runTs(tsStep, applyStepEnv(sideEnv(tsDirs, tsFake), tsStep, tsFake, tsDirs, tsIds), tsDirs.cwd),
-    runRust(rsStep, applyStepEnv(sideEnv(rsDirs, rsFake), rsStep, rsFake, rsDirs, rsIds), rsDirs.cwd),
+    runRust(
+      rsStep,
+      applyStepEnv(sideEnv(rsDirs, rsFake), rsStep, rsFake, rsDirs, rsIds),
+      rsDirs.cwd,
+    ),
   ]);
   const tsCalls = tsFake.calls.slice(tsCallsBefore);
   const rsCalls = rsFake.calls.slice(rsCallsBefore);

@@ -22,10 +22,6 @@
       "name": "@hoxay-plugins/tui",
       "version": "0.1.0",
     },
-    "plugins/automations": {
-      "name": "@hoxay-plugins/automations",
-      "version": "0.8.0",
-    },
     "plugins/conversations": {
       "name": "@hoxay-plugins/conversations",
       "version": "0.7.0",
@@ -73,8 +69,6 @@
     "@biomejs/cli-win32-arm64": ["@biomejs/cli-win32-arm64@2.2.4", "", { "os": "win32", "cpu": "arm64" }, "sha512-NXnfTeKHDFUWfxAefa57DiGmu9VyKi0cDqFpdI+1hJWQjGJhJutHPX0b5m+eXvTKOaf+brU+P0JrQAZMb5yYaQ=="],
 
     "@biomejs/cli-win32-x64": ["@biomejs/cli-win32-x64@2.2.4", "", { "os": "win32", "cpu": "x64" }, "sha512-3Y4V4zVRarVh/B/eSHczR4LYoSVyv3Dfuvm3cWs5w/HScccS0+Wt/lHOcDTRYeHjQmMYVC3rIRWqyN2EI52+zg=="],
-
-    "@hoxay-plugins/automations": ["@hoxay-plugins/automations@workspace:plugins/automations"],
 
     "@hoxay-plugins/client": ["@hoxay-plugins/client@workspace:packages/herdr-client"],
 

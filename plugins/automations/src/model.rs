@@ -641,7 +641,7 @@ pub fn parse_schedule(raw: &Value) -> Result<Schedule> {
             let mut max_fires = None;
             if let Some(v) = obj.get("max_fires") {
                 match v.as_f64().and_then(|f| {
-                    if f.fract() == 0.0 && f >= 1.0 && f <= 1_000_000.0 {
+                    if f.fract() == 0.0 && (1.0..=1_000_000.0).contains(&f) {
                         Some(f as i64)
                     } else {
                         None

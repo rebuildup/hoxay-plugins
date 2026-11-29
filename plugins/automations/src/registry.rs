@@ -455,7 +455,7 @@ pub fn list_runs(registry: &SessionRegistry, options: &ListRunsOptions) -> Vec<R
             }
         }
     }
-    views.sort_by(|a, b| b.effective_ms().cmp(&a.effective_ms()));
+    views.sort_by_key(|a| std::cmp::Reverse(a.effective_ms()));
     views.truncate(limit);
     views
 }
@@ -931,7 +931,7 @@ pub fn prepare_event_tick(registry: &mut SessionRegistry, now_ms: i64) -> Result
         else {
             continue;
         };
-        let filter_map = crate::events::filter_map(&filter);
+        let filter_map = crate::events::filter_map(filter);
         let enabled_ms = parse_ms(&task.enabled_at).unwrap_or(i64::MIN);
         let disabled_ms = task.disabled_at.as_deref().and_then(parse_ms);
         let mut matched: Vec<(usize, i64)> = Vec::new();
@@ -945,7 +945,7 @@ pub fn prepare_event_tick(registry: &mut SessionRegistry, now_ms: i64) -> Result
                     continue;
                 }
             }
-            if !mark_matches_schedule(mark, &on, filter_map.as_ref()) {
+            if !mark_matches_schedule(mark, on, filter_map.as_ref()) {
                 continue;
             }
             matched.push((index, ms));
@@ -1011,18 +1011,19 @@ pub fn prepare_event_tick(registry: &mut SessionRegistry, now_ms: i64) -> Result
                 continue;
             }
             let mut decline: Option<RunError> = None;
-            if cooldown_ms > 0 && last_anchor_ms != i64::MIN {
-                if anchor_ms - last_anchor_ms < cooldown_ms {
-                    decline = Some(RunError {
-                        code: "cooldown".to_string(),
-                        message: format!(
-                            "event burst {} is {}ms after the last fire; cooldown_ms {} declines it",
-                            anchor_iso,
-                            anchor_ms - last_anchor_ms,
-                            cooldown_ms
-                        ),
-                    });
-                }
+            if cooldown_ms > 0
+                && last_anchor_ms != i64::MIN
+                && anchor_ms - last_anchor_ms < cooldown_ms
+            {
+                decline = Some(RunError {
+                    code: "cooldown".to_string(),
+                    message: format!(
+                        "event burst {} is {}ms after the last fire; cooldown_ms {} declines it",
+                        anchor_iso,
+                        anchor_ms - last_anchor_ms,
+                        cooldown_ms
+                    ),
+                });
             }
             if decline.is_none() && max_fires >= 0 && executed_count >= max_fires {
                 decline = Some(RunError {
