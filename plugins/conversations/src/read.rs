@@ -141,7 +141,7 @@ pub fn read_event_page(
         if line.trim().is_empty() {
             continue;
         }
-        let parsed: Value = match serde_json::from_str(&line) {
+        let parsed: Value = match jiter::serde::from_str(&line) {
             Ok(v) => v,
             Err(_) => {
                 malformed += 1;

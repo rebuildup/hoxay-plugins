@@ -232,3 +232,53 @@ key-sorted JSON equality, not byte identity; see §2), so no state
 migration is needed either direction. Sibling plugins fall back to
 `bun src/cli.ts` automatically if a checkout without `bin/` is
 resolved.
+
+## 8. #313 follow-up: search-miss / first-build residuals
+
+Follow-up to the two §5/§6 residuals. Changes:
+
+- **`jiter` replaces `serde_json` on every hot per-line parse**
+  (`read.rs` event pages, `indexer.rs` `parses_as_json`,
+  `claude.rs`/`codex.rs`/`opencode.rs` line parsers). `jiter::serde`
+  deserializes into the same `serde_json::Value`, so output semantics
+  are unchanged; the win is lexing/parsing speed (~4× on jiter's own
+  benchmarks vs `serde_json::Value`). Cold-path parses (state.json,
+  cursor, capability probes) stay on serde_json.
+- **First-build index scans candidates in parallel.** `cmd_index`
+  now runs plan → parallel scan → locked apply: transcript scans are
+  pure file I/O + parsing and move to scoped threads outside the state
+  lock; event-log writes and `state.json` stay single-writer under
+  `update_state` (AGENTS §4). A per-record signature
+  (`RecordSig`: transcript_path, cursor fields, guard_hash,
+  turn_count, event_count) is captured at plan time and re-checked at
+  apply — drift falls back to the serial `index_candidate` path, so a
+  concurrent indexer cannot double-append. Opencode scans carry no
+  cursor state and are drift-immune.
+
+Same-fixture measurements (this machine, release build, n=15,
+warmup=3; fixtures identical before/after):
+
+| operation | before | after | delta |
+| --- | --- | --- | --- |
+| `search "zzzqqq-nomatch"` miss p50 (np287 fixture, 25 sessions/10k events, `--offline`) | 24 ms | **18 ms** (p95 19) | ~1.3× faster |
+| `index` first build p50 (12 real claude transcripts, 16 MB / 4 589 lines → 2 091 events, fake socket, fresh state) | 52 ms | **37 ms** (p95 43) | ~1.4× faster |
+
+Context vs the §5 TS baselines: search-miss was the only sub-1×
+regression (TS 185 ms → native 260 ms); at 18 ms it is now ~10×
+*faster* than the TS baseline, far inside the non-regression band
+(p95 ≤ max(baseline_p95×1.25, +50 ms) ≈ 622 ms). First-build was ~2×
+slower than TS (~450–540 ms); at 37 ms on this fixture it is ~13×
+faster than that TS figure — the §5 gap was measured on a different
+fixture scale, and the parallel scan removes the remaining
+per-session serialization. Incremental `index`/`refresh` is unchanged
+(cursor resume; measured 0 events appended on a no-op re-run, parity
+harness covers the cursor paths).
+
+Equivalence: `scripts/diff-conversations.ts` 40/40 identical
+(including `index-all-providers` state.json + events/*.jsonl parity)
+against the rebuilt `bin/conversations`; `bun run validate:fast`
+green; Linux clippy clean.
+
+Deferred (per §6 candidates, reassess at #298 RC measurements): a
+true FTS/index for search-hit latency, and `simd-json`-style
+zero-copy parsing if miss scans ever matter at larger corpora.

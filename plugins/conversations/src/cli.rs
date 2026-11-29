@@ -346,6 +346,7 @@ fn hostname() -> String {
 
 // --- candidates -------------------------------------------------------------------
 
+#[derive(Clone)]
 struct Candidate {
     pane: PaneInfo,
     agent: AgentInfo,
@@ -690,6 +691,27 @@ fn index_opencode_candidate(
         unreachable!()
     };
 
+    // SQLite rows are mutable: every index run is a full rescan and the
+    // event log is rewritten, so duplicates/missing rows cannot persist.
+    let scan = opencode::scan_opencode_session(&resolution, identity.clone());
+    apply_opencode_scan(state, candidate, identity, db_path, directory, &base, &scan)
+}
+
+/// Apply a completed opencode scan under the state lock: record update,
+/// event-log rewrite, outcome JSON. Shared by the serial path and the
+/// parallel index apply phase (opencode scans carry no cursor state, so
+/// they are drift-immune and need no signature check).
+#[allow(clippy::too_many_arguments)]
+fn apply_opencode_scan(
+    state: &mut crate::model::ConversationsState,
+    candidate: &Candidate,
+    identity: &Value,
+    db_path: &str,
+    directory: &Option<String>,
+    base: &Value,
+    scan: &crate::opencode::OpenCodeScanResult,
+) -> Result<Value, String> {
+    let cwd = pane_cwd(&candidate.pane, &candidate.agent);
     let key = format!("opencode:{}", candidate.session_id);
     let mut record = state.sessions.get(&key).cloned().unwrap_or_else(|| {
         new_session_record(
@@ -699,22 +721,19 @@ fn index_opencode_candidate(
             cwd.as_deref().or(directory.as_deref()),
         )
     });
-    record.transcript_path = db_path.clone();
+    record.transcript_path = db_path.to_string();
     if let Some(c) = &cwd {
         record.cwd = Some(c.clone());
     } else if let Some(d) = directory {
         record.cwd = Some(d.clone());
     }
 
-    // SQLite rows are mutable: every index run is a full rescan and the
-    // event log is rewritten, so duplicates/missing rows cannot persist.
-    let scan = opencode::scan_opencode_session(&resolution, identity.clone());
     if let Some(err) = &scan.error {
         record.status = crate::model::SessionStatus::Error;
         record.error = Some(err.clone());
         state.sessions.insert(key.clone(), record);
         return Ok(skip_outcome(
-            base,
+            base.clone(),
             err,
             json!({ "transcript_path": db_path }),
         ));
@@ -758,19 +777,383 @@ fn index_candidate(
     }
 }
 
+// --- parallel index scan -------------------------------------------------------
+//
+// `index`/`refresh` scans every candidate transcript — pure file I/O +
+// parsing that does not need the state lock. Plans are resolved from a
+// state snapshot, scans run on scoped threads, and results are applied
+// under one locked `update_state` section (events files + state.json
+// stay single-writer, AGENTS §4). A candidate whose record changed
+// between plan and apply falls back to the serial `index_candidate`
+// path, so concurrent indexers cannot double-append.
+
+/// Signature of the scan-relevant record fields as found in state.
+/// Compared again at apply time; any drift means another writer
+/// touched the record and the plan must be discarded.
+#[derive(Debug, PartialEq)]
+struct RecordSig {
+    transcript_path: String,
+    cursor_offset: Option<u64>,
+    cursor_line_count: Option<u64>,
+    cursor_size: Option<u64>,
+    cursor_mtime_ms: Option<f64>,
+    guard_hash: Option<u32>,
+    turn_count: i64,
+    event_count: u64,
+}
+
+fn record_sig(record: Option<&SessionRecord>) -> Option<RecordSig> {
+    record.map(|r| RecordSig {
+        transcript_path: r.transcript_path.clone(),
+        cursor_offset: r.cursor.as_ref().map(|c| c.offset),
+        cursor_line_count: r.cursor.as_ref().map(|c| c.line_count),
+        cursor_size: r.cursor.as_ref().map(|c| c.size),
+        cursor_mtime_ms: r.cursor.as_ref().map(|c| c.mtime_ms),
+        guard_hash: r.guard_hash,
+        turn_count: r.turn_count,
+        event_count: r.event_count,
+    })
+}
+
+enum IndexPlan {
+    /// Outcome JSON already decided (skip or resolution failure).
+    Skip(Value),
+    File(Box<FileScanPlan>),
+    Opencode(Box<OpencodeScanPlan>),
+}
+
+struct FileScanPlan {
+    candidate: Candidate,
+    identity: Value,
+    key: String,
+    base: Value,
+    transcript_path: String,
+    /// Record prepared exactly as `index_file_candidate` leaves it
+    /// before scanning (transcript_path/cwd set, missing-event reset).
+    record: SessionRecord,
+    /// Signature of the record as found in state BEFORE mutation;
+    /// `None` when no record existed yet.
+    pre_sig: Option<RecordSig>,
+    file_name: String,
+    cursor: Option<TranscriptCursor>,
+    guard: Option<u32>,
+    start_turn: i64,
+}
+
+struct OpencodeScanPlan {
+    candidate: Candidate,
+    identity: Value,
+    resolution: OpenCodeResolution,
+}
+
+enum ScanOutcome {
+    File(crate::indexer::ScanResult),
+    Opencode(crate::opencode::OpenCodeScanResult),
+}
+
+/// Resolve one candidate into a scan plan against a state snapshot.
+/// Mirrors the pre-scan half of `index_file_candidate` /
+/// `index_opencode_candidate` — skip outcomes are decided here.
+fn plan_candidate(
+    state: &crate::model::ConversationsState,
+    candidate: &Candidate,
+    identity: &Value,
+) -> Result<IndexPlan, String> {
+    let cwd = pane_cwd(&candidate.pane, &candidate.agent);
+    if candidate.provider == "opencode" {
+        let base = json!({
+            "pane_id": candidate.pane.pane_id,
+            "provider": "opencode",
+            "session_id": candidate.session_id,
+        });
+        let resolution =
+            opencode::resolve_opencode_transcript(&candidate.session_id, cwd.as_deref());
+        match &resolution {
+            OpenCodeResolution::Missing => {
+                return Ok(IndexPlan::Skip(skip_outcome(
+                    base,
+                    "transcript_missing",
+                    json!({ "cwd": cwd }),
+                )));
+            }
+            OpenCodeResolution::UnsupportedLayout { data_dir } => {
+                return Ok(IndexPlan::Skip(skip_outcome(
+                    base,
+                    "unsupported_layout",
+                    json!({ "cwd": cwd, "data_dir": data_dir }),
+                )));
+            }
+            OpenCodeResolution::SessionNotFound { db_path } => {
+                return Ok(IndexPlan::Skip(skip_outcome(
+                    base,
+                    "session_not_found",
+                    json!({ "cwd": cwd, "transcript_path": db_path }),
+                )));
+            }
+            OpenCodeResolution::Ok { .. } => {}
+        }
+        return Ok(IndexPlan::Opencode(Box::new(OpencodeScanPlan {
+            candidate: candidate.clone(),
+            identity: identity.clone(),
+            resolution,
+        })));
+    }
+
+    let base = json!({
+        "pane_id": candidate.pane.pane_id,
+        "provider": candidate.provider,
+        "session_id": candidate.session_id,
+    });
+    let transcript_path = if candidate.provider == "codex" {
+        codex::resolve_codex_transcript(&candidate.session_id, cwd.as_deref())
+    } else {
+        claude::resolve_claude_transcript(&candidate.session_id, cwd.as_deref())
+    };
+    let Some(transcript_path) = transcript_path else {
+        return Ok(IndexPlan::Skip(skip_outcome(
+            base,
+            "transcript_missing",
+            json!({ "cwd": cwd }),
+        )));
+    };
+
+    let key = format!("{}:{}", candidate.provider, candidate.session_id);
+    let pre_sig = record_sig(state.sessions.get(&key));
+    let mut record = state.sessions.get(&key).cloned().unwrap_or_else(|| {
+        new_session_record(
+            &candidate.provider,
+            &candidate.session_id,
+            &transcript_path,
+            cwd.as_deref(),
+        )
+    });
+    record.transcript_path = transcript_path.clone();
+    if let Some(c) = &cwd {
+        record.cwd = Some(c.clone());
+    }
+
+    // Missing-event detection: the transcript cursor says everything is
+    // consumed, but the event log is gone (deleted state, restored
+    // backup). Reset to a from-0 scan so the log is rebuilt instead of
+    // silently staying empty forever.
+    if record.event_count > 0 && record.cursor.is_some() {
+        let events_file = events_file_path(&key);
+        let present = std::fs::metadata(&events_file)
+            .map(|m| m.is_file())
+            .unwrap_or(false);
+        if !present {
+            record.cursor = None;
+            record.guard_hash = None;
+            record.turn_count = 0;
+            record.event_count = 0;
+            record.first_event_at = None;
+            record.last_event_at = None;
+        }
+    }
+
+    let file_name = Path::new(&transcript_path)
+        .file_name()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    Ok(IndexPlan::File(Box::new(FileScanPlan {
+        cursor: record.cursor.as_ref().map(|c| TranscriptCursor {
+            offset: c.offset,
+            size: c.size,
+            mtime_ms: c.mtime_ms,
+            line_count: c.line_count,
+        }),
+        guard: record.guard_hash,
+        start_turn: record.turn_count,
+        candidate: candidate.clone(),
+        identity: identity.clone(),
+        key,
+        base,
+        transcript_path,
+        record,
+        pre_sig,
+        file_name,
+    })))
+}
+
+/// Run every planned transcript scan on scoped threads. Order of
+/// `results` matches `plans`; `None` for Skip plans.
+fn run_plans_parallel(plans: &[IndexPlan]) -> Vec<Option<ScanOutcome>> {
+    let mut results: Vec<Option<ScanOutcome>> = Vec::new();
+    results.resize_with(plans.len(), || None);
+    std::thread::scope(|scope| {
+        let mut handles = Vec::new();
+        for (i, plan) in plans.iter().enumerate() {
+            match plan {
+                IndexPlan::File(p) => {
+                    let cursor = p.cursor.clone();
+                    let guard = p.guard;
+                    let start_turn = p.start_turn;
+                    let transcript_path = p.transcript_path.clone();
+                    let file_name = p.file_name.clone();
+                    let provider = p.candidate.provider.clone();
+                    let identity = p.identity.clone();
+                    handles.push((
+                        i,
+                        scope.spawn(move || {
+                            let cursor_ref = cursor.as_ref();
+                            ScanOutcome::File(scan_transcript(
+                                &transcript_path,
+                                cursor_ref,
+                                guard,
+                                start_turn,
+                                move |start_turn, _line_base| {
+                                    let identity = identity.clone();
+                                    if provider == "codex" {
+                                        Box::new(CodexLineParser::new(
+                                            &file_name,
+                                            identity,
+                                            start_turn,
+                                        ))
+                                            as Box<dyn crate::indexer::LineParser>
+                                    } else {
+                                        Box::new(ClaudeLineParser::new(
+                                            &file_name,
+                                            identity,
+                                            start_turn,
+                                        ))
+                                            as Box<dyn crate::indexer::LineParser>
+                                    }
+                                },
+                            ))
+                        }),
+                    ));
+                }
+                IndexPlan::Opencode(p) => {
+                    let resolution = p.resolution.clone();
+                    let identity = p.identity.clone();
+                    handles.push((
+                        i,
+                        scope.spawn(move || {
+                            ScanOutcome::Opencode(opencode::scan_opencode_session(
+                                &resolution,
+                                identity,
+                            ))
+                        }),
+                    ));
+                }
+                IndexPlan::Skip(_) => {}
+            }
+        }
+        for (i, handle) in handles {
+            results[i] = Some(handle.join().unwrap_or_else(|_| {
+                // A panicking scan must not take down the whole index;
+                // surface it as a scan error for this candidate only.
+                ScanOutcome::File(crate::indexer::ScanResult {
+                    error: Some("scan_panicked".to_string()),
+                    ..Default::default()
+                })
+            }));
+        }
+    });
+    results
+}
+
 fn cmd_index(options: &CliOptions) -> Result<Value, RunError> {
     let config = load_config();
     let snapshot = snapshot_or_fail(options, &config)?;
     let (candidates, skipped) = collect_candidates(&snapshot);
+
+    // Phase 1: resolve scan plans from a state snapshot (unlocked read —
+    // state.json is committed via atomic rename). Phase 2: transcript
+    // scans run on scoped threads outside the lock. Phase 3: apply
+    // under one locked update_state; a record whose signature drifted
+    // since planning falls back to the serial index_candidate path.
+    let snapshot_state = load_state().map_err(|e| fail(&e, 1, Some("state_error"), None))?;
+    let mut plans: Vec<IndexPlan> = Vec::with_capacity(candidates.len());
+    for candidate in &candidates {
+        let identity = identity_for(&snapshot, options, &candidate.pane, &candidate.agent);
+        match plan_candidate(&snapshot_state, candidate, &identity) {
+            Ok(plan) => plans.push(plan),
+            Err(e) => plans.push(IndexPlan::Skip(json!({
+                "pane_id": candidate.pane.pane_id,
+                "provider": candidate.provider,
+                "session_id": candidate.session_id,
+                "reason": "index_error",
+                "error": e,
+            }))),
+        }
+    }
+    let outcomes = run_plans_parallel(&plans);
 
     // TS wraps candidate indexing in update_state (single locked
     // read-modify-write). Mirror that: mutate under the lock.
     let result = update_state(|locked| {
         let mut local_indexed: Vec<Value> = Vec::new();
         let mut local_misses: Vec<Value> = Vec::new();
-        for candidate in &candidates {
-            let identity = identity_for(&snapshot, options, &candidate.pane, &candidate.agent);
-            match index_candidate(locked, candidate, &identity) {
+        for (plan, outcome) in plans.iter().zip(outcomes.iter()) {
+            let outcome_json: Result<Value, String> = match (plan, outcome) {
+                (IndexPlan::Skip(o), _) => Ok(o.clone()),
+                (IndexPlan::File(p), Some(ScanOutcome::File(scan))) => {
+                    // Drift check: another writer touched this record
+                    // between plan and apply — redo it serially under
+                    // the lock rather than risk a stale-cursor append.
+                    if record_sig(locked.sessions.get(&p.key)) != p.pre_sig {
+                        index_candidate(locked, &p.candidate, &p.identity)
+                    } else if let Some(err) = &scan.error {
+                        let mut record = p.record.clone();
+                        record.status = if err == "transcript_missing" {
+                            crate::model::SessionStatus::Missing
+                        } else {
+                            crate::model::SessionStatus::Error
+                        };
+                        record.error = Some(err.clone());
+                        locked.sessions.insert(p.key.clone(), record);
+                        Ok(skip_outcome(
+                            p.base.clone(),
+                            err,
+                            json!({ "transcript_path": p.transcript_path }),
+                        ))
+                    } else {
+                        apply_scan_result(
+                            locked,
+                            p.record.clone(),
+                            &p.key,
+                            &p.identity,
+                            &scan.events,
+                            scan.cursor.clone(),
+                            scan.guard_hash,
+                            scan.turn_index,
+                            scan.reindexed,
+                            scan.malformed_lines,
+                            &p.transcript_path,
+                            &p.base,
+                        )
+                    }
+                }
+                (IndexPlan::Opencode(p), Some(ScanOutcome::Opencode(scan))) => {
+                    let OpenCodeResolution::Ok {
+                        db_path, directory, ..
+                    } = &p.resolution
+                    else {
+                        unreachable!()
+                    };
+                    let base = json!({
+                        "pane_id": p.candidate.pane.pane_id,
+                        "provider": "opencode",
+                        "session_id": p.candidate.session_id,
+                    });
+                    apply_opencode_scan(
+                        locked,
+                        &p.candidate,
+                        &p.identity,
+                        db_path,
+                        directory,
+                        &base,
+                        scan,
+                    )
+                }
+                // Unreachable: every non-Skip plan produced an outcome.
+                _ => Ok(json!({
+                    "reason": "index_error",
+                    "error": "missing scan outcome",
+                })),
+            };
+            match outcome_json {
                 Ok(outcome) => {
                     if outcome.get("reason").is_some() {
                         local_misses.push(outcome);
@@ -779,10 +1162,23 @@ fn cmd_index(options: &CliOptions) -> Result<Value, RunError> {
                     }
                 }
                 Err(e) => {
+                    let (pane_id, provider, session_id) = match plan {
+                        IndexPlan::File(p) => (
+                            p.candidate.pane.pane_id.clone(),
+                            p.candidate.provider.clone(),
+                            p.candidate.session_id.clone(),
+                        ),
+                        IndexPlan::Opencode(p) => (
+                            p.candidate.pane.pane_id.clone(),
+                            p.candidate.provider.clone(),
+                            p.candidate.session_id.clone(),
+                        ),
+                        IndexPlan::Skip(_) => unreachable!("skip plans never error"),
+                    };
                     local_misses.push(json!({
-                        "pane_id": candidate.pane.pane_id,
-                        "provider": candidate.provider,
-                        "session_id": candidate.session_id,
+                        "pane_id": pane_id,
+                        "provider": provider,
+                        "session_id": session_id,
                         "reason": "index_error",
                         "error": e,
                     }));

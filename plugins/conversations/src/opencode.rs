@@ -38,7 +38,7 @@ use crate::model::{ConversationEvent, UsageFields};
 pub const OPENCODE_MAX_TEXT_CHARS: usize = 16_384;
 pub const OPENCODE_MAX_INPUT_CHARS: usize = 8_192;
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum OpenCodeResolution {
     Missing,
     UnsupportedLayout {
@@ -525,7 +525,7 @@ fn parse_data(raw: &str, malformed: &mut u64) -> Option<Value> {
     // TS `JSON.parse` + `asRecord`: only a parse *throw* counts as
     // malformed; valid JSON that is not an object (array/scalar/null)
     // returns null silently — callers skip it via `as_object()`.
-    match serde_json::from_str::<Value>(raw) {
+    match jiter::serde::from_str::<Value>(raw) {
         Ok(v) => Some(v),
         Err(_) => {
             *malformed += 1;
