@@ -58,11 +58,7 @@ function isExecutableFile(p: string): boolean {
 
 /** Every command vector must start with the plugin's own `./bin/<name>`
  * launcher (ADR-0037) — never `bun`, never an absolute host path. */
-function checkCommandVector(
-  dir: string,
-  where: string,
-  command: unknown,
-): string[] {
+function checkCommandVector(dir: string, where: string, command: unknown): string[] {
   const problems: string[] = [];
   if (!Array.isArray(command) || command.length === 0) {
     problems.push(`${where}: command must be a non-empty array`);
