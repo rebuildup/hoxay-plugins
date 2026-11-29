@@ -42,9 +42,11 @@ pub fn plugin_root() -> PathBuf {
             }
         }
     }
-    // Cargo-built exe (target/debug|release) or `cargo run`: the crate
-    // manifest dir is plugins/inbox itself.
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+    // Cargo-built exe (target/debug|release[/deps]) or `cargo run`:
+    // ancestor-search for plugins/inbox — no absolute build path is
+    // embedded in the shipped binary (#316).
+    hoxay_herdr_client::pluginroot::dev_plugin_root("inbox")
+        .unwrap_or_else(|| PathBuf::from("."))
 }
 
 /// Directory name of a plugin id: `rebuildup.git` → `git`.

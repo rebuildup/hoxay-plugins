@@ -157,6 +157,7 @@ pub(crate) fn capability_document(options: &CliOptions) -> Value {
         "surfaces": surface_status(),
         "plugin": PLUGIN_ID,
         "version": PLUGIN_VERSION,
+        "build": hoxay_herdr_client::plugin_build_info!(),
         "commands": ["capability", "serve", "help"],
         "actions": [],
         "events": [],

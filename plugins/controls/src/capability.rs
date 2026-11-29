@@ -161,6 +161,7 @@ pub fn capability_payload(plugin_version: &str, generated_at: &str) -> Value {
         "command": "capability",
         "plugin": PLUGIN_ID,
         "version": plugin_version,
+        "build": hoxay_herdr_client::plugin_build_info!(),
         "read_only": false,
         "mutation_commands": ["send", "command", "interrupt", "rename", "start"],
         "commands": ["capability", "send", "command", "wait", "interrupt", "read", "rename", "start"],

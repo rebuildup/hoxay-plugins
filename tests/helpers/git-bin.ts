@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -74,6 +75,18 @@ export function gitPluginRootFixture(): string {
     symlinkSync(gitBinary(), binLink);
   } catch {
     copyFileSync(gitBinary(), binLink);
+  }
+  // ADR-0037: bin/git may be the launcher script — materialize its
+  // <name>-<target> payload siblings so the fixture root is runnable.
+  const resolved = gitBinary();
+  for (const sib of readdirSync(path.dirname(resolved))) {
+    if (!sib.startsWith("git-")) continue;
+    const target = path.join(root, "bin", sib);
+    try {
+      symlinkSync(path.join(path.dirname(resolved), sib), target);
+    } catch {
+      copyFileSync(path.join(path.dirname(resolved), sib), target);
+    }
   }
   cachedPluginRoot = root;
   return root;

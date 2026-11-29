@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -77,6 +78,18 @@ export function inboxPluginRootFixture(): string {
   } catch {
     // Windows without symlink privilege: copy the runnable binary instead.
     copyFileSync(inboxBinary(), binLink);
+  }
+  // ADR-0037: bin/inbox may be the launcher script — materialize its
+  // <name>-<target> payload siblings so the fixture root is runnable.
+  const resolved = inboxBinary();
+  for (const sib of readdirSync(path.dirname(resolved))) {
+    if (!sib.startsWith("inbox-")) continue;
+    const target = path.join(root, "bin", sib);
+    try {
+      symlinkSync(path.join(path.dirname(resolved), sib), target);
+    } catch {
+      copyFileSync(path.join(path.dirname(resolved), sib), target);
+    }
   }
   cachedPluginRoot = root;
   return root;

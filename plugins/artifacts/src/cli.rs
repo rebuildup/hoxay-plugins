@@ -390,6 +390,7 @@ fn cmd_capability() -> Value {
         "command": "capability",
         "plugin": PLUGIN_ID,
         "version": PLUGIN_VERSION,
+        "build": hoxay_herdr_client::plugin_build_info!(),
         "read_only": false,
         "mutation_commands": ["register", "delete", "deliver", "gc"],
         "commands": IMPLEMENTED_COMMANDS.iter().chain(PLANNED_COMMANDS.iter()).collect::<Vec<_>>(),
@@ -424,6 +425,7 @@ fn cmd_help() -> Value {
         "contract": CONTRACT,
         "plugin": PLUGIN_ID,
         "version": PLUGIN_VERSION,
+        "build": hoxay_herdr_client::plugin_build_info!(),
         "usage": format!(
             "artifacts <capability|help|register|list|get|search|verify|delete|deliver|gc|export> — planned: {}",
             if PLANNED_COMMANDS.is_empty() {

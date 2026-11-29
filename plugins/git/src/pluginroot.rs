@@ -18,6 +18,9 @@ pub fn plugin_root() -> PathBuf {
             }
         }
     }
-    // Fallback for `cargo run` from the crate dir.
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+    // Fallback for `cargo run`/`cargo test` from the workspace: locate
+    // plugins/git by ancestor search — no absolute build path is
+    // embedded in the shipped binary (#316).
+    hoxay_herdr_client::pluginroot::dev_plugin_root("git")
+        .unwrap_or_else(|| PathBuf::from("."))
 }

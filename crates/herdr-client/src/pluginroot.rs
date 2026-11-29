@@ -231,12 +231,29 @@ pub fn plugin_cli_path(root: &Path, plugin_id: &str) -> PathBuf {
     ts_cli
 }
 
+/// Dev-build fallback for `own_plugin_root`: locate
+/// `plugins/<plugin_dir_name>` by walking ancestors of the current
+/// executable. Covers cargo `target/{debug,release}[/deps]` layouts
+/// without embedding an absolute build-machine path in the binary
+/// (required for cross-machine reproducible builds, #316).
+pub fn dev_plugin_root(plugin_dir_name: &str) -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    for ancestor in exe.ancestors() {
+        let candidate = ancestor.join("plugins").join(plugin_dir_name);
+        if candidate.join("herdr-plugin.toml").is_file() {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
 /// This plugin's own root: `HERDR_PLUGIN_ROOT` wins, otherwise the
 /// parent of the `bin/` dir the executable lives in; cargo-built exes
-/// fall back to `manifest_dir` — callers pass their own
-/// `env!("CARGO_MANIFEST_DIR")` because `env!` binds at the defining
-/// crate's compile time.
-pub fn own_plugin_root(manifest_dir: &str) -> PathBuf {
+/// fall back to an ancestor search for `plugins/<plugin_dir_name>`
+/// (dev checkouts). Callers pass their plugin's directory name — never
+/// `env!("CARGO_MANIFEST_DIR")`, which would embed the build machine's
+/// absolute path into shipped binaries.
+pub fn own_plugin_root(plugin_dir_name: &str) -> PathBuf {
     if let Some(env_root) = env_nonempty("HERDR_PLUGIN_ROOT") {
         return PathBuf::from(env_root);
     }
@@ -248,6 +265,9 @@ pub fn own_plugin_root(manifest_dir: &str) -> PathBuf {
                 }
             }
         }
+        if let Some(root) = dev_plugin_root(plugin_dir_name) {
+            return root;
+        }
     }
-    PathBuf::from(manifest_dir)
+    PathBuf::from(".")
 }

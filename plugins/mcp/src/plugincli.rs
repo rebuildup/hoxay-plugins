@@ -60,7 +60,7 @@ fn mcp_plugin_root() -> PathBuf {
             return PathBuf::from(env_root);
         }
     }
-    own_plugin_root(env!("CARGO_MANIFEST_DIR"))
+    own_plugin_root("mcp")
 }
 
 fn default_state_dir(plugin_id: &str) -> PathBuf {

@@ -3,7 +3,7 @@ name = "Controls"
 version = "0.6.0"
 min_herdr_version = "0.9.0"
 description = "Agent operation core over the herdr agent.* socket API: send, provider slash-command passthrough, wait-for-state, PTY-level interrupt, scrollback read, rename, and launch-time controls (model/permission-mode/resume args) under herdr-plugins.controls/v1."
-platforms = ["macos"]
+platforms = ["linux", "macos"]
 
 # No build step for normal installs: the plugin ships a committed
 # prebuilt native binary (ADR-0035). Verified platform: macOS arm64 only;
@@ -26,7 +26,7 @@ platforms = ["macos"]
 id = "main"
 title = "Controls: agents"
 description = "Agent operation surface: send/command/wait/interrupt/read/rename plus agent.start with launch options (model/permission-mode/resume)."
-platforms = ["macos"]
+platforms = ["linux", "macos"]
 placement = "tab"
 command = ["./bin/controls", "tui", "main"]
 

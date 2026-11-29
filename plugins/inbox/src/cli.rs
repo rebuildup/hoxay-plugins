@@ -2485,6 +2485,7 @@ pub fn cmd_capability(options: &CliOptions) -> Result<Value, RunError> {
         "contract": CONTRACT,
         "plugin": PLUGIN_ID,
         "version": env!("CARGO_PKG_VERSION"),
+        "build": hoxay_herdr_client::plugin_build_info!(),
         "commands": [
             "list", "settle", "snooze", "restore", "pin", "unpin",
             "archive", "unarchive", "order", "link", "unlink", "links",

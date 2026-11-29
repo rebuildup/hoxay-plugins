@@ -2692,6 +2692,7 @@ pub fn cmd_capability(options: &mut CliOptions) -> Result<Value, RunError> {
         "contract": CONTRACT,
         "plugin": PLUGIN_ID,
         "version": PLUGIN_VERSION,
+        "build": hoxay_herdr_client::plugin_build_info!(),
         "commands": [
             "capability", "status", "files", "diff", "log", "compare",
             "stage", "unstage", "commit", "branch", "upstream", "fetch",

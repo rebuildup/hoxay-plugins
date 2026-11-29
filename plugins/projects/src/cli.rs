@@ -1671,6 +1671,7 @@ fn cmd_capability(config: &PluginConfig) -> Value {
         "contract": CONTRACT,
         "plugin": PLUGIN_ID,
         "version": PLUGIN_VERSION,
+        "build": hoxay_herdr_client::plugin_build_info!(),
         "commands": [
             "capability", "list", "show", "discover", "register", "update",
             "archive", "unarchive", "pin", "unpin", "settings", "scripts", "repos",
