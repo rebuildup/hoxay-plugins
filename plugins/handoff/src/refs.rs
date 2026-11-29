@@ -482,3 +482,11 @@ pub fn resolve_payload_refs(payload: &HandoffPayload, deps: &RefDeps) -> Vec<Res
     }
     out
 }
+
+/// Count refs reported `missing_ref` (TS `missingRefCount`).
+pub fn missing_ref_count(resolved: &[ResolvedRef]) -> usize {
+    resolved
+        .iter()
+        .filter(|r| r.state == RefResolutionState::MissingRef)
+        .count()
+}
