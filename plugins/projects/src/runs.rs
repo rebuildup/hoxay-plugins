@@ -7,6 +7,7 @@
 //! discipline as `state.rs`, but a dedicated lock file so registry
 //! writes and run bookkeeping never contend.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -130,6 +131,11 @@ pub fn script_run_json(run: &ScriptRun) -> Value {
     for (k, v) in &run.extra {
         map.insert(k.clone(), v.clone());
     }
+    // Sparse records: keys absent in storage stay absent on the wire
+    // (TS emits records verbatim; it never materializes nulls).
+    for k in &run.absent {
+        map.shift_remove(k);
+    }
     Value::Object(map)
 }
 
@@ -218,9 +224,27 @@ pub struct ScriptRun {
     /// Run origin (#180); absent on records predating the field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trigger: Option<RunTrigger>,
+    /// Sparse-record bookkeeping: names of `SPARSE_OPTION_FIELDS` keys
+    /// that were absent in the stored JSON. TS emits run records
+    /// verbatim — a v1 record without `error` stays without `error` —
+    /// so the port must not materialize `null` for keys the record
+    /// never had. Internal only: never serialized.
+    #[serde(skip)]
+    pub absent: BTreeSet<String>,
     #[serde(flatten)]
     pub extra: IndexMap<String, Value>,
 }
+
+/// Option fields that TS does NOT normalize on load: emitted iff the
+/// stored record carried the key (or a mutation set it since).
+const SPARSE_OPTION_FIELDS: &[&str] = &[
+    "tab_id",
+    "script_path",
+    "finished_at",
+    "exit_code",
+    "log_path",
+    "error",
+];
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct RunsState {
@@ -302,7 +326,13 @@ pub fn load_runs() -> Result<RunsState, StateError> {
                     obj2.insert(key.to_string(), Value::Null);
                 }
             }
-            if let Ok(run) = serde_json::from_value::<ScriptRun>(Value::Object(obj2)) {
+            let absent: BTreeSet<String> = SPARSE_OPTION_FIELDS
+                .iter()
+                .filter(|k| !obj2.contains_key(**k))
+                .map(|k| k.to_string())
+                .collect();
+            if let Ok(mut run) = serde_json::from_value::<ScriptRun>(Value::Object(obj2)) {
+                run.absent = absent;
                 state.runs.insert(id.clone(), run);
             }
         }
@@ -404,7 +434,35 @@ where
     acquire_lock(&lock)?;
     let result = (|| {
         let mut state = load_runs()?;
+        // Snapshot sparse-key bookkeeping so mutations that SET a
+        // previously-absent field surface the key on the wire exactly
+        // like the TS verbatim-record semantics (a mutation assigning
+        // `run.error = …` adds the `error` key even on v1 records).
+        let before = state.runs.clone();
         let result = mutate(&mut state);
+        for (id, run) in state.runs.iter_mut() {
+            let Some(prev) = before.get(id) else { continue };
+            let mut absent = prev.absent.clone();
+            if run.tab_id.is_some() {
+                absent.remove("tab_id");
+            }
+            if run.script_path.is_some() {
+                absent.remove("script_path");
+            }
+            if run.finished_at.is_some() {
+                absent.remove("finished_at");
+            }
+            if run.exit_code.is_some() {
+                absent.remove("exit_code");
+            }
+            if run.log_path.is_some() {
+                absent.remove("log_path");
+            }
+            if run.error.is_some() {
+                absent.remove("error");
+            }
+            run.absent = absent;
+        }
         write_runs(&state)?;
         Ok::<T, StateError>(result)
     })();

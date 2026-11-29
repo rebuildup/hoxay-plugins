@@ -1349,6 +1349,7 @@ pub fn start_run(input: StartRunInput, deps: &RunnerDeps) -> Result<ScriptRun, T
             kind: "manual".to_string(),
             ..Default::default()
         })),
+        absent: Default::default(),
         extra: Default::default(),
     };
 
