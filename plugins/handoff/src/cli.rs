@@ -111,11 +111,12 @@ fn resolve_options(options: &CliOptions) -> ResolveTargetOptions {
 
 // --- error / emit plumbing -----------------------------------------------------
 
-struct CliFail {
-    code: i32,
-    kind: Option<String>,
-    message: String,
-    extra: Option<Value>,
+#[derive(Debug)]
+pub struct CliFail {
+    pub code: i32,
+    pub kind: Option<String>,
+    pub message: String,
+    pub extra: Option<Value>,
 }
 
 fn cli_fail(code: i32, message: impl Into<String>) -> CliFail {
@@ -145,13 +146,6 @@ fn state_fail(err: StateError) -> CliFail {
         StateError::Handoff(e) => exec_fail(e),
         StateError::Other(m) => cli_fail(1, m),
     }
-}
-
-fn emit(payload: &Value) {
-    println!(
-        "{}",
-        serde_json::to_string_pretty(payload).unwrap_or_else(|_| "null".to_string())
-    );
 }
 
 fn flag_values(args: &[String], name: &str) -> Result<Vec<String>, CliFail> {
@@ -317,7 +311,7 @@ fn build_target(args: &[String]) -> Result<Option<TargetSpec>, CliFail> {
     }))
 }
 
-fn cmd_create(options: &CliOptions) -> Result<(), CliFail> {
+fn cmd_create(options: &CliOptions) -> Result<Value, CliFail> {
     let pos = positional(&options.args);
     if pos.len() != 1 {
         return Err(usage_err("create requires exactly one <pane_id>"));
@@ -408,14 +402,13 @@ fn cmd_create(options: &CliOptions) -> Result<(), CliFail> {
     });
 
     if has_flag(&options.args, "--dry-run") {
-        emit(&json!({
+        return Ok(json!({
             "contract": CONTRACT,
             "command": "create",
             "dry_run": true,
             "handoff": record_json(&record),
             "excerpt_budget": { "max_excerpt_chars": MAX_EXCERPT_CHARS },
         }));
-        return Ok(());
     }
 
     update_state(|state| {
@@ -432,14 +425,13 @@ fn cmd_create(options: &CliOptions) -> Result<(), CliFail> {
     })
     .map_err(state_fail)?;
 
-    emit(&json!({
+    return Ok(json!({
         "contract": CONTRACT,
         "command": "create",
         "dry_run": false,
         "handoff": record_json(&record),
         "state_file": state_file_path().to_string_lossy(),
     }));
-    Ok(())
 }
 
 // --- list ---------------------------------------------------------------------
@@ -447,7 +439,7 @@ fn cmd_create(options: &CliOptions) -> Result<(), CliFail> {
 const DEFAULT_LIST_LIMIT: usize = 50;
 const MAX_LIST_LIMIT: usize = 500;
 
-fn cmd_list(options: &CliOptions) -> Result<(), CliFail> {
+fn cmd_list(options: &CliOptions) -> Result<Value, CliFail> {
     let status_filter = flag_value(&options.args, "--status")?;
     if let Some(filter) = &status_filter {
         if !HANDOFF_STATUSES.contains(&filter.as_str()) {
@@ -551,7 +543,7 @@ fn cmd_list(options: &CliOptions) -> Result<(), CliFail> {
         })
         .collect();
 
-    emit(&json!({
+    return Ok(json!({
         "contract": CONTRACT,
         "command": "list",
         "total": total,
@@ -561,7 +553,6 @@ fn cmd_list(options: &CliOptions) -> Result<(), CliFail> {
         "state_file": state_file_path().to_string_lossy(),
         "generated_at": now_iso_chrono(),
     }));
-    Ok(())
 }
 
 fn transfer_check_value(check: TransferCheck) -> Value {
@@ -622,7 +613,7 @@ fn remote_error_exit(err: RemoteError) -> CliFail {
     }
 }
 
-fn cmd_status(options: &CliOptions) -> Result<(), CliFail> {
+fn cmd_status(options: &CliOptions) -> Result<Value, CliFail> {
     let pos = positional(&options.args);
     if pos.len() != 1 {
         return Err(usage_err("status requires exactly one <handoff-id>"));
@@ -845,8 +836,7 @@ fn cmd_status(options: &CliOptions) -> Result<(), CliFail> {
         "state_file": state_file_path().to_string_lossy(),
         "generated_at": now_iso_chrono(),
     });
-    emit(&payload);
-    Ok(())
+    Ok(payload)
 }
 
 // --- execute / resume-info -------------------------------------------------------
@@ -879,7 +869,7 @@ fn parse_execute_flags(args: &[String]) -> Result<ExecuteFlags, CliFail> {
     })
 }
 
-fn cmd_execute(options: &CliOptions) -> Result<(), CliFail> {
+fn cmd_execute(options: &CliOptions) -> Result<Value, CliFail> {
     let pos = positional(&options.args);
     if pos.len() != 1 {
         return Err(usage_err("execute requires exactly one <handoff-id>"));
@@ -922,7 +912,7 @@ fn cmd_execute(options: &CliOptions) -> Result<(), CliFail> {
 
     match result.outcome {
         ExecuteOutcome::DryRun => {
-            emit(&json!({
+            return Ok(json!({
                 "contract": CONTRACT,
                 "command": "execute",
                 "dry_run": true,
@@ -973,15 +963,15 @@ fn cmd_execute(options: &CliOptions) -> Result<(), CliFail> {
                 json!(state_file_path().to_string_lossy()),
             );
             m.insert("generated_at".into(), json!(now_iso_chrono()));
-            emit(&Value::Object(m));
+            return Ok(Value::Object(m));
         }
     }
-    Ok(())
+    unreachable!("execute outcome arms all return")
 }
 
 // --- delegate / merge-back -------------------------------------------------------
 
-fn cmd_delegate(options: &CliOptions) -> Result<(), CliFail> {
+fn cmd_delegate(options: &CliOptions) -> Result<Value, CliFail> {
     let pos = positional(&options.args);
     if pos.len() != 1 {
         return Err(usage_err("delegate requires exactly one <parent-handoff-id>"));
@@ -1040,7 +1030,7 @@ fn cmd_delegate(options: &CliOptions) -> Result<(), CliFail> {
     let result = delegate_handoff(&input, &deps).map_err(exec_fail)?;
 
     if result.dry_run == Some(true) {
-        emit(&json!({
+        return Ok(json!({
             "contract": CONTRACT,
             "command": "delegate",
             "dry_run": true,
@@ -1048,10 +1038,9 @@ fn cmd_delegate(options: &CliOptions) -> Result<(), CliFail> {
             "parent": result.parent.id,
             "generated_at": now_iso_chrono(),
         }));
-        return Ok(());
     }
     if no_execute {
-        emit(&json!({
+        return Ok(json!({
             "contract": CONTRACT,
             "command": "delegate",
             "outcome": "recorded",
@@ -1060,7 +1049,6 @@ fn cmd_delegate(options: &CliOptions) -> Result<(), CliFail> {
             "state_file": state_file_path().to_string_lossy(),
             "generated_at": now_iso_chrono(),
         }));
-        return Ok(());
     }
     let exec = result.execution.as_ref();
     if let Some(e) = exec {
@@ -1088,7 +1076,7 @@ fn cmd_delegate(options: &CliOptions) -> Result<(), CliFail> {
     let outcome = exec
         .map(|e| serde_json::to_value(&e.outcome).unwrap_or(json!("recorded")))
         .unwrap_or_else(|| json!("recorded"));
-    emit(&json!({
+    return Ok(json!({
         "contract": CONTRACT,
         "command": "delegate",
         "outcome": outcome,
@@ -1097,10 +1085,9 @@ fn cmd_delegate(options: &CliOptions) -> Result<(), CliFail> {
         "state_file": state_file_path().to_string_lossy(),
         "generated_at": now_iso_chrono(),
     }));
-    Ok(())
 }
 
-fn cmd_merge_back(options: &CliOptions) -> Result<(), CliFail> {
+fn cmd_merge_back(options: &CliOptions) -> Result<Value, CliFail> {
     let pos = positional(&options.args);
     if pos.len() != 1 {
         return Err(usage_err("merge-back requires exactly one <child-handoff-id>"));
@@ -1142,7 +1129,7 @@ fn cmd_merge_back(options: &CliOptions) -> Result<(), CliFail> {
     let result = merge_back_handoff(&input, &deps).map_err(exec_fail)?;
 
     if result.outcome == MergeBackOutcome::DryRun {
-        emit(&json!({
+        return Ok(json!({
             "contract": CONTRACT,
             "command": "merge-back",
             "dry_run": true,
@@ -1152,7 +1139,6 @@ fn cmd_merge_back(options: &CliOptions) -> Result<(), CliFail> {
             "prompt_text": result.prompt_text,
             "generated_at": now_iso_chrono(),
         }));
-        return Ok(());
     }
     if result.outcome == MergeBackOutcome::Failed {
         let error = result.error.clone();
@@ -1174,7 +1160,7 @@ fn cmd_merge_back(options: &CliOptions) -> Result<(), CliFail> {
             })),
         });
     }
-    emit(&json!({
+    return Ok(json!({
         "contract": CONTRACT,
         "command": "merge-back",
         "outcome": serde_json::to_value(&result.outcome).unwrap_or(json!("recorded")),
@@ -1184,12 +1170,11 @@ fn cmd_merge_back(options: &CliOptions) -> Result<(), CliFail> {
         "state_file": state_file_path().to_string_lossy(),
         "generated_at": now_iso_chrono(),
     }));
-    Ok(())
 }
 
 // --- remote-probe -----------------------------------------------------------------
 
-fn cmd_remote_probe(options: &CliOptions) -> Result<(), CliFail> {
+fn cmd_remote_probe(options: &CliOptions) -> Result<Value, CliFail> {
     let pos = positional(&options.args);
     if pos.len() > 1 {
         return Err(usage_err("remote-probe accepts at most one [selector]"));
@@ -1217,7 +1202,7 @@ fn cmd_remote_probe(options: &CliOptions) -> Result<(), CliFail> {
                 })
             })
             .collect();
-        emit(&json!({
+        return Ok(json!({
             "contract": CONTRACT,
             "command": "remote-probe",
             "mode": "list",
@@ -1225,7 +1210,6 @@ fn cmd_remote_probe(options: &CliOptions) -> Result<(), CliFail> {
             "hint": "pass a label-or-id (or --all) to probe remote herdr capability",
             "generated_at": now_iso_chrono(),
         }));
-        return Ok(());
     }
 
     let targets: Vec<String> = if probe_all {
@@ -1268,17 +1252,16 @@ fn cmd_remote_probe(options: &CliOptions) -> Result<(), CliFail> {
         }
     }
 
-    emit(&json!({
+    return Ok(json!({
         "contract": CONTRACT,
         "command": "remote-probe",
         "mode": if probe_all { "probe_all" } else { "probe" },
         "results": results,
         "generated_at": now_iso_chrono(),
     }));
-    Ok(())
 }
 
-fn cmd_resume_info(options: &CliOptions) -> Result<(), CliFail> {
+fn cmd_resume_info(options: &CliOptions) -> Result<Value, CliFail> {
     let provider = flag_value(&options.args, "--provider")?;
     let providers: Vec<Value> = if let Some(p) = &provider {
         vec![serde_json::to_value(resume_info(Some(p))).unwrap_or(Value::Null)]
@@ -1288,7 +1271,7 @@ fn cmd_resume_info(options: &CliOptions) -> Result<(), CliFail> {
             .map(|p| serde_json::to_value(p).unwrap_or(Value::Null))
             .collect()
     };
-    emit(&json!({
+    return Ok(json!({
         "contract": CONTRACT,
         "command": "resume-info",
         "providers": providers,
@@ -1299,13 +1282,12 @@ fn cmd_resume_info(options: &CliOptions) -> Result<(), CliFail> {
         ],
         "generated_at": now_iso_chrono(),
     }));
-    Ok(())
 }
 
 // --- capability / help ------------------------------------------------------------
 
-fn cmd_capability(options: &CliOptions) -> Result<(), CliFail> {
-    emit(&json!({
+fn cmd_capability(options: &CliOptions) -> Result<Value, CliFail> {
+    return Ok(json!({
         "contract": CONTRACT,
         "plugin": PLUGIN_ID,
         "version": "0.7.0",
@@ -1364,7 +1346,6 @@ fn cmd_capability(options: &CliOptions) -> Result<(), CliFail> {
             "max_prompt_chars": MAX_PROMPT_CHARS,
         },
     }));
-    Ok(())
 }
 
 fn usage_text() -> String {
@@ -1429,7 +1410,7 @@ Delegation/merge-back are same-session only in v1.
 
 // --- dispatch ---------------------------------------------------------------------
 
-fn dispatch(options: &CliOptions) -> Result<(), CliFail> {
+fn dispatch(options: &CliOptions) -> Result<Value, CliFail> {
     match options.command.as_str() {
         "create" => cmd_create(options),
         "list" => cmd_list(options),
@@ -1440,20 +1421,39 @@ fn dispatch(options: &CliOptions) -> Result<(), CliFail> {
         "resume-info" => cmd_resume_info(options),
         "remote-probe" => cmd_remote_probe(options),
         "capability" => cmd_capability(options),
-        "help" | "--help" | "-h" => {
-            print!("{}", usage_text());
-            Ok(())
-        }
+        "help" | "--help" | "-h" => Err(cli_fail(
+            0,
+            "help",
+        )),
         other => Err(usage_err(format!("unknown command: {other}\n\n{}", usage_text()))),
     }
 }
 
 /// Run the CLI; returns the process exit code. Emits the JSON envelope
 /// on stdout, diagnostics on stderr (mirrors `main()` in cli.ts).
+/// In-process entry for the TUI: argv → JSON payload (no printing).
+/// `help` is not a JSON command and reports a usage failure.
+pub fn run_args(argv: &[String]) -> Result<Value, CliFail> {
+    let options = parse_args(argv);
+    dispatch(&options)
+}
+
+/// Run the CLI; returns the process exit code. Emits the JSON envelope
+/// on stdout, diagnostics on stderr (mirrors `main()` in cli.ts).
 pub fn run_cli(argv: &[String]) -> i32 {
     let options = parse_args(argv);
+    if matches!(options.command.as_str(), "help" | "--help" | "-h") {
+        print!("{}", usage_text());
+        return 0;
+    }
     match dispatch(&options) {
-        Ok(()) => 0,
+        Ok(payload) => {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&payload).unwrap_or_else(|_| "null".to_string())
+            );
+            0
+        }
         Err(fail) => {
             let mut error = Map::new();
             error.insert(
