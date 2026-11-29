@@ -11,7 +11,10 @@ automations, adapted to herdr's no-daemon model.
   `docs/contracts/automations-v1.md`
 - Spec: `docs/specs/automations.md`; decisions: ADR-0022 (firing),
   ADR-0023 (delivery/boundaries), ADR-0026 (webhook = upstream gap)
-- Runtime prerequisite: [Bun](https://bun.sh) on `PATH`.
+- Runtime: ships a committed prebuilt native binary
+  (`bin/automations`, ADR-0035). Verified platform: macOS arm64 —
+  Linux/Windows scheduler adapters exist in source but are declared
+  once their binaries ship (#315).
 
 ## Status
 
@@ -31,26 +34,26 @@ idempotent `tick`/`fire` path and herdr calls the hook entrypoint
 ## Commands
 
 ```bash
-bun run src/cli.ts capability
-bun run src/cli.ts create \
+./bin/automations capability
+./bin/automations create \
   --name "nightly review" \
   --prompt "Review open PRs and summarize." \
   --schedule '{"type":"interval","every_ms":86400000}' \
   --destination '{"kind":"pane","pane_id":"w1:t1:p1"}'
-bun run src/cli.ts list [--enabled true|false] [--limit N]
-bun run src/cli.ts get <task_id>
-bun run src/cli.ts update <task_id> [--name N] [--prompt P] \
+./bin/automations list [--enabled true|false] [--limit N]
+./bin/automations get <task_id>
+./bin/automations update <task_id> [--name N] [--prompt P] \
   [--schedule '<json>'] [--destination '<json>'] [--misfire skip|run_once]
-bun run src/cli.ts set-enabled <task_id> <true|false>
-bun run src/cli.ts delete <task_id>
-bun run src/cli.ts run-now <task_id>
-bun run src/cli.ts runs [--task <id>] [--status S] [--limit N] [--stored-only]
-bun run src/cli.ts reconcile [--task <id>]
-bun run src/cli.ts fire <task_id> --scheduled-for <iso8601>
-bun run src/cli.ts tick
-bun run src/cli.ts watch [--interval SEC]
-bun run src/cli.ts schedule install|uninstall|status
-bun run src/cli.ts help
+./bin/automations set-enabled <task_id> <true|false>
+./bin/automations delete <task_id>
+./bin/automations run-now <task_id>
+./bin/automations runs [--task <id>] [--status S] [--limit N] [--stored-only]
+./bin/automations reconcile [--task <id>]
+./bin/automations fire <task_id> --scheduled-for <iso8601>
+./bin/automations tick
+./bin/automations watch [--interval SEC]
+./bin/automations schedule install|uninstall|status
+./bin/automations help
 ```
 
 Global flags: `--session NAME --socket PATH --timeout MS`.
@@ -78,7 +81,7 @@ to all of them). `filter` exact-matches extracted dimensions
 mark; `cooldown_ms`/`max_fires` decline bursts into honest `skipped`
 runs (`error.code` `cooldown`/`max_fires`).
 
-Mechanism: herdr invokes `src/hook.ts` per `[[events]]` manifest
+Mechanism: herdr invokes `./bin/automations hook` per `[[events]]` manifest
 entry; the hook only records a pending mark (capped at 500,
 overflow counted) — no socket work, no delivery. The next `tick` or
 `watch` pass drains matching marks and delivers through the same run
@@ -130,8 +133,8 @@ The plugin ships a tab-placed pane entrypoint plus an `open` action
 
 ```toml
 # herdr-plugin.toml (already declared)
-[[panes]] id = "main"  placement = "tab"  command = ["bun","run","src/tui.ts","main"]
-[[actions]] id = "open" contexts = ["pane","workspace"]  command = ["bun","run","src/tui.ts","open"]
+[[panes]] id = "main"  placement = "tab"  command = ["./bin/automations","tui","main"]
+[[actions]] id = "open" contexts = ["pane","workspace"]  command = ["./bin/automations","tui","open"]
 ```
 
 - `open` pins the origin context (workspace/tab/focused pane/cwd) once
@@ -142,7 +145,7 @@ The plugin ships a tab-placed pane entrypoint plus an `open` action
   targets the same herdr session (and session-namespaced registry) it
   was launched in — schedule management works GUI-less on WSL/SSH/
   headless hosts.
-- The UI consumes this plugin's own CLI (`src/cli.ts`) for every read
+- The UI consumes this plugin's own CLI (`./bin/automations`) for every read
   and mutation, so the public contract stays the single source of
   truth and CLI/MCP/GUI behavior cannot drift. Opening performs reads
   only — `tick` drains, `reconcile` materialization, and `schedule
