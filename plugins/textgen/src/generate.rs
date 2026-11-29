@@ -146,7 +146,7 @@ pub fn generate(options: &GenerateOptions) -> PipelineResult<GenerateSuccess> {
     let started = Instant::now();
     let mut warnings: Vec<String> = Vec::new();
 
-    let input = validate_task_input(spec, &options.input, options.config.limits.clone())?;
+    let input = validate_task_input(spec, &options.input, options.config.limits)?;
     let requested_candidates = input_candidates_count(&input, spec);
 
     let provider = resolve_provider(

@@ -98,8 +98,7 @@ fn extract_first_balanced_block(text: &str, opener: u8, closer: u8) -> Option<(u
     let mut depth = 0i32;
     let mut in_string = false;
     let mut escaped = false;
-    for i in start..bytes.len() {
-        let ch = bytes[i];
+    for (i, &ch) in bytes.iter().enumerate().skip(start) {
         if in_string {
             if escaped {
                 escaped = false;

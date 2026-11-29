@@ -570,7 +570,7 @@ pub fn collect_git_context(options: &GitContextOptions) -> PipelineResult<GitCon
             }
             let sha = js_str(c.get("sha").unwrap_or(&Value::Null))?;
             let subject = js_str(c.get("subject").unwrap_or(&Value::Null))?;
-            Some(format!("{} {}", &sha.chars().take(10).collect::<String>(), subject))
+            Some(format!("{} {}", sha.chars().take(10).collect::<String>(), subject))
         })
         .collect();
     if !commit_lines.is_empty() {

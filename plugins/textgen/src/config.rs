@@ -140,7 +140,7 @@ fn num(value: Option<&Value>, fallback: u64, min: u64, max: u64) -> u64 {
     }
 }
 
-fn str_field<'a>(value: Option<&'a Value>) -> Option<&'a str> {
+fn str_field(value: Option<&Value>) -> Option<&str> {
     match value {
         Some(Value::String(s)) if !s.trim().is_empty() => Some(s.trim()),
         _ => None,

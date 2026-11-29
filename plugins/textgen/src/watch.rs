@@ -81,32 +81,33 @@ pub struct WatchNextPromptOptions<'a> {
 }
 
 /// JSONL sink — the CLI prints compact JSON + newline.
-pub type EmitFn = dyn Fn(&Value);
+pub type EmitFn<'a> = dyn Fn(&Value) + 'a;
 
 /// Injectable generation seam (tests); production wraps
 /// `generate()` with the watch's transport/manifests/session.
-pub type GenerateFn =
-    dyn Fn(&GenerateOptions) -> PipelineResult<GenerateSuccess>;
+pub type GenerateFn<'a> =
+    dyn Fn(&GenerateOptions) -> PipelineResult<GenerateSuccess> + 'a;
 
 /// Injectable metadata reporter (tests); production calls
 /// `pane.report_metadata` with source `rebuildup.textgen`.
-pub type ReportMetadataFn = dyn Fn(&str, &Map<String, Value>) -> PipelineResult<()>;
+pub type ReportMetadataFn<'a> =
+    dyn Fn(&str, &Map<String, Value>) -> PipelineResult<()> + 'a;
 
 /// Injectable context reader (tests); default = `pane.read` recent
 /// text.
-pub type ReadContextFn = dyn Fn(&str, u64) -> PipelineResult<String>;
+pub type ReadContextFn<'a> = dyn Fn(&str, u64) -> PipelineResult<String> + 'a;
 
 /// Clock override for debounce/tests — epoch millis.
-pub type NowFn = dyn Fn() -> i64;
+pub type NowFn<'a> = dyn Fn() -> i64 + 'a;
 
 pub struct WatchDeps<'a> {
     /// herdr Socket transport (pane.read, session.snapshot seeding).
     pub transport: &'a dyn AgentTransport,
-    pub generate: &'a GenerateFn,
-    pub report_metadata: Option<&'a ReportMetadataFn>,
-    pub emit: &'a EmitFn,
-    pub read_context: Option<&'a ReadContextFn>,
-    pub now: &'a NowFn,
+    pub generate: &'a GenerateFn<'a>,
+    pub report_metadata: Option<&'a ReportMetadataFn<'a>>,
+    pub emit: &'a EmitFn<'a>,
+    pub read_context: Option<&'a ReadContextFn<'a>>,
+    pub now: &'a NowFn<'a>,
 }
 
 #[derive(Debug, Clone)]
@@ -147,7 +148,7 @@ fn status_change(data: &Value) -> Option<(String, String)> {
     Some((pane_id.to_string(), status.to_string()))
 }
 
-fn emit_line(emit: &EmitFn, mut fields: Map<String, Value>) {
+fn emit_line(emit: &EmitFn<'_>, mut fields: Map<String, Value>) {
     let mut obj = Map::new();
     obj.insert("contract".into(), Value::String(CONTRACT.to_string()));
     obj.append(&mut fields);
@@ -155,7 +156,7 @@ fn emit_line(emit: &EmitFn, mut fields: Map<String, Value>) {
 }
 
 fn event_line(
-    emit: &EmitFn,
+    emit: &EmitFn<'_>,
     kind: &str,
     pane_id: &str,
     extra: Map<String, Value>,
@@ -257,8 +258,8 @@ fn iso_now_ms(ms: i64) -> String {
 /// emitted through `deps.emit` as JSONL objects.
 pub fn watch_next_prompt(
     source: &Subscription,
-    options: &WatchNextPromptOptions,
-    deps: &WatchDeps,
+    options: &WatchNextPromptOptions<'_>,
+    deps: &WatchDeps<'_>,
 ) -> WatchSummary {
     let emit = deps.emit;
     let now = deps.now;
@@ -391,8 +392,8 @@ pub fn watch_next_prompt(
 
 #[allow(clippy::too_many_lines)]
 fn handle_trigger(
-    options: &WatchNextPromptOptions,
-    deps: &WatchDeps,
+    options: &WatchNextPromptOptions<'_>,
+    deps: &WatchDeps<'_>,
     summary: &mut WatchSummary,
 ) {
     let emit = deps.emit;

@@ -22,7 +22,7 @@ pub struct BuiltPrompt {
     pub user: String,
 }
 
-fn field<'a>(input: &'a IndexMap<String, Value>, key: &str) -> Option<String> {
+fn field(input: &IndexMap<String, Value>, key: &str) -> Option<String> {
     input.get(key).map(js_string)
 }
 

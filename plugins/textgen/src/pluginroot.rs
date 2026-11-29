@@ -174,8 +174,8 @@ pub fn run_plugin_cli(
         c.arg(&cli_path);
         c
     } else {
-        let c = Command::new(&cli_path);
-        c
+        
+        Command::new(&cli_path)
     };
     // For the .ts path `cli_args` already contains cli_path first;
     // for native it does not — rebuild argv correctly.
