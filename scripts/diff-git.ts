@@ -550,10 +550,11 @@ const SCENARIOS: { name: string; steps: Step[] }[] = [
       {
         rs: ["capability"],
         ts: ["capability"],
-        // Intentional divergences: 0.6.0 -> 0.7.0 version bump, and
+        // Intentional divergences: 0.6.0 -> 0.7.0 version bump,
         // requires {"git","bun"} -> {"git"} (the native binary needs no
-        // Bun). Covered by contract tests.
-        strip: ["version", "requires"],
+        // Bun), and `build` provenance (#315/#316 — git_sha/rustc have
+        // no TS counterpart). Covered by contract tests.
+        strip: ["version", "requires", "build"],
       },
     ],
   },

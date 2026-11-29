@@ -203,3 +203,50 @@ Interpretation:
 - A quieter-machine re-run would likely show status/diff at or below
   the TS baseline; the numbers above are the honest loaded-machine
   record.
+
+## 8. Forge TUI in-process domain calls (#312)
+
+`plugins/git/src/tui_forge.rs` previously ran every forge read and
+mutation by re-spawning the plugin's own binary (`runGitCli` port:
+`current_exe` + argv + JSON envelope parse + env scrub of
+`HERDR_PANE_ID`/`HERDR_PLUGIN_CONTEXT_JSON` + 90 s envelope kill).
+#312 removes the self-respawn: `run_domain` now calls the same
+`cli::parse_args` + `cli::dispatch` path in-process on the existing
+background-task threads, and maps `RunError` through `stderr_doc()`
+into the identical `CliError { kind, message }` surface the envelope
+parser produced (`error.kind` → `error.code` → `cli_error`).
+
+Equivalence arguments:
+
+- Every forge arg vector carries the pinned pane id explicitly
+  (`forge_args`), so the ambient-identity fallback the child env used
+  to mask (`HERDR_PANE_ID`, `HERDR_PLUGIN_CONTEXT_JSON.focused_pane_id`)
+  can never engage — the scrub is unnecessary in-process.
+- `--session`/`--socket` were never forwarded either; ambient
+  `HERDR_SOCKET_PATH`/`HERDR_SESSION` resolve identically in-process.
+- `options.timeout_ms` is set to the old envelope budget, so each
+  herdr/gh/git call inside a command is bounded (previously each call
+  used the 10 s/60 s defaults inside a 90 s whole-command kill — the
+  new bound is per-call at the same 90 s ceiling; inner calls remain
+  independently timeout-bounded either way).
+- `cli_spawn_error`/`cli_timeout` kinds are gone; spawn/timeout
+  failures now surface as the domain error they would have produced.
+
+Measured (this machine, `git capability` ×50 = 140 ms ⇒ ~2.8 ms per
+spawn+envelope): each forge screen load previously paid one spawn per
+CLI call (1–3 per load), so in-process saves ~3–9 ms per refresh and
+removes the envelope round-trip on mutations. Wall-clock p50/p95 of
+interactive forge sessions is dominated by `gh` API latency, which is
+unchanged; the win is structural (no respawn, no double JSON
+serialize/parse, mutation results feed TUI state directly).
+
+### File split
+
+`tui_forge.rs` (~5.9k lines) is now two modules: `tui_forge.rs`
+(shared types, payload formatters, mutation gating, domain bridge,
+pinned target, screens, background tasks, flow state machines +
+compute — ~2.9k lines) and `tui_forge/app.rs` (ForgeTui controller,
+rendering, openExternal, entry — ~2.9k lines). The child sees parent
+privates via `use super::*`, so the split is mechanical with zero
+visibility churn; the controller/render half has no callers outside
+itself, which is why it moved rather than the type-heavy half.
