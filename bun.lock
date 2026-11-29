@@ -30,10 +30,6 @@
       "name": "@hoxay-plugins/inbox",
       "version": "0.8.0",
     },
-    "plugins/mcp": {
-      "name": "@hoxay-plugins/mcp",
-      "version": "0.1.0",
-    },
     "plugins/projects": {
       "name": "@hoxay-plugins/projects",
       "version": "0.4.0",
@@ -69,8 +65,6 @@
     "@hoxay-plugins/git-core": ["@hoxay-plugins/git-core@workspace:packages/git-core"],
 
     "@hoxay-plugins/inbox": ["@hoxay-plugins/inbox@workspace:plugins/inbox"],
-
-    "@hoxay-plugins/mcp": ["@hoxay-plugins/mcp@workspace:plugins/mcp"],
 
     "@hoxay-plugins/projects": ["@hoxay-plugins/projects@workspace:plugins/projects"],
 

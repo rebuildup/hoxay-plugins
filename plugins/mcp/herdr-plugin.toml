@@ -3,10 +3,12 @@ name = "MCP"
 version = "0.7.0"
 min_herdr_version = "0.9.0"
 description = "Local stdio MCP server exposing herdr sessions and sibling plugin contracts to outside agents (contract herdr-plugins.mcp/v1, stable)."
-platforms = ["linux", "macos", "windows"]
+platforms = ["macos"]
 
-# No build step: the plugin is dependency-free TypeScript executed by Bun
-# (runtime prerequisite, see plugins/mcp/README.md).
+# No build step for normal installs: the plugin ships a committed
+# prebuilt binary at ./bin/mcp (see plugins/mcp/README.md).
+# Only macOS is declared until the remaining platform binaries land
+# with the distribution work (#315/#316).
 #
 # No [[events]] / [[startup]] hooks: the plugin is a per-client
 # stdio MCP server spawned by the MCP client config (ADR-0002 — no
@@ -28,13 +30,13 @@ platforms = ["linux", "macos", "windows"]
 id = "main"
 title = "MCP: diagnostics"
 description = "Read-only MCP diagnostics: capability report, access levels, session resolution, tool table, plugin availability."
-platforms = ["linux", "macos", "windows"]
+platforms = ["macos"]
 placement = "tab"
-command = ["bun", "run", "src/tui.ts", "main"]
+command = ["./bin/mcp", "tui", "main"]
 
 [[actions]]
 id = "open"
 title = "MCP: open diagnostics UI"
 description = "Open the MCP diagnostics TUI in a new tab."
 contexts = ["pane", "workspace"]
-command = ["bun", "run", "src/tui.ts", "open"]
+command = ["./bin/mcp", "tui", "open"]
