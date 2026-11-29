@@ -469,6 +469,7 @@ fn cmd_capability(options: &CliOptions) -> CliResult<Value> {
     root.insert("command".into(), Value::String("capability".into()));
     root.insert("plugin".into(), Value::String(PLUGIN_ID.into()));
     root.insert("version".into(), Value::String(PLUGIN_VERSION.into()));
+    root.insert("build".into(), hoxay_herdr_client::plugin_build_info!());
     root.insert("integrations".into(), Value::Object(integrations));
     root.insert(
         "credential_boundary".into(),
