@@ -1951,8 +1951,9 @@ pub fn run(args: &[String]) -> i32 {
         "open" => tui_support::run_open(ENTRYPOINT),
         "main" => {
             // Optional `<project|repo>` positional — non-TTY fallback only.
-            let positional = args[1..]
+            let positional = args
                 .iter()
+                .skip(1)
                 .find(|a| !a.starts_with('-'))
                 .cloned();
             tui_main(positional)
