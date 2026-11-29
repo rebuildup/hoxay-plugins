@@ -101,9 +101,16 @@ fn is_socket_failure(err: &ClientError) -> bool {
         return false;
     }
     let message = err.to_string().to_lowercase();
-    ["timed out", "socket closed", "econnrefused", "enoent", "econnreset", "epipe"]
-        .iter()
-        .any(|n| message.contains(n))
+    [
+        "timed out",
+        "socket closed",
+        "econnrefused",
+        "enoent",
+        "econnreset",
+        "epipe",
+    ]
+    .iter()
+    .any(|n| message.contains(n))
 }
 
 /// Map a thrown upstream error to a contract ToolError.
@@ -137,20 +144,12 @@ fn map_upstream_error(err: &ClientError, what: &str) -> ToolError {
             Some(json!({"cause": err.to_string()})),
         );
     }
-    ToolError::new(
-        McpErrorCode::Internal,
-        format!("{}: {}", what, err),
-        None,
-    )
+    ToolError::new(McpErrorCode::Internal, format!("{}: {}", what, err), None)
 }
 
 /// Map hub EventError onto ToolError; pass through everything else.
 fn map_event_error(err: EventError, what: &str) -> ToolError {
-    ToolError::new(
-        err.code,
-        format!("{}: {}", what, err.message),
-        err.details,
-    )
+    ToolError::new(err.code, format!("{}: {}", what, err.message), err.details)
 }
 
 fn request(ctx: &ToolContext, method: &str, params: Value) -> Result<Value, ClientError> {
@@ -178,7 +177,10 @@ struct IdentityFields {
 }
 
 fn str_field(record: &Map<String, Value>, key: &str) -> Option<String> {
-    record.get(key).and_then(|v| v.as_str()).map(|s| s.to_string())
+    record
+        .get(key)
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string())
 }
 
 fn num_field(record: &Map<String, Value>, key: &str) -> Option<f64> {
@@ -187,11 +189,7 @@ fn num_field(record: &Map<String, Value>, key: &str) -> Option<f64> {
 
 /// Build the contract `identity` echo: host + resolved herdr session +
 /// whatever object identity the caller resolved live.
-fn identity_block(
-    ctx: &ToolContext,
-    snapshot: Option<&Value>,
-    fields: &IdentityFields,
-) -> Value {
+fn identity_block(ctx: &ToolContext, snapshot: Option<&Value>, fields: &IdentityFields) -> Value {
     let mut identity = Map::new();
     identity.insert("host".into(), json!(hoxay_herdr_client::target::hostname()));
     let session_name = snapshot
@@ -332,7 +330,6 @@ fn check_expectations(agent: &Value, args: &Map<String, Value>) -> Result<(), To
 
 struct ResolvedAgent {
     agent: Value,
-    snapshot: Value,
     identity: Value,
 }
 
@@ -358,9 +355,9 @@ fn resolve_agent(
         let panes = snapshot.get("panes").and_then(|v| v.as_array());
         if let Some(panes) = panes {
             if !panes.is_empty()
-                && !panes.iter().any(|p| {
-                    p.get("pane_id").and_then(|v| v.as_str()) == Some(pane_id.as_str())
-                })
+                && !panes
+                    .iter()
+                    .any(|p| p.get("pane_id").and_then(|v| v.as_str()) == Some(pane_id.as_str()))
             {
                 return Err(ToolError::new(
                     McpErrorCode::NotFound,
@@ -375,11 +372,7 @@ fn resolve_agent(
     }
     check_expectations(&agent, args)?;
     let identity = identity_block(ctx, Some(&snapshot), &fields);
-    Ok(ResolvedAgent {
-        agent,
-        snapshot,
-        identity,
-    })
+    Ok(ResolvedAgent { agent, identity })
 }
 
 // --- Argument helpers -------------------------------------------------------------
@@ -399,7 +392,10 @@ fn optional_string(args: &Map<String, Value>, key: &str) -> Result<Option<String
         None | Some(Value::Null) => Ok(None),
         Some(v) => match v.as_str() {
             Some(s) => Ok(Some(s.to_string())),
-            None => Err(invalid_params(&format!("argument {} must be a string", key))),
+            None => Err(invalid_params(&format!(
+                "argument {} must be a string",
+                key
+            ))),
         },
     }
 }
@@ -409,7 +405,10 @@ fn optional_number(args: &Map<String, Value>, key: &str) -> Result<Option<f64>, 
         None | Some(Value::Null) => Ok(None),
         Some(v) => match v.as_f64() {
             Some(n) if n.is_finite() => Ok(Some(n)),
-            _ => Err(invalid_params(&format!("argument {} must be a number", key))),
+            _ => Err(invalid_params(&format!(
+                "argument {} must be a number",
+                key
+            ))),
         },
     }
 }
@@ -419,7 +418,10 @@ fn optional_boolean(args: &Map<String, Value>, key: &str) -> Result<Option<bool>
         None | Some(Value::Null) => Ok(None),
         Some(v) => match v.as_bool() {
             Some(b) => Ok(Some(b)),
-            None => Err(invalid_params(&format!("argument {} must be a boolean", key))),
+            None => Err(invalid_params(&format!(
+                "argument {} must be a boolean",
+                key
+            ))),
         },
     }
 }
@@ -529,8 +531,14 @@ fn child_error_envelope(stderr: &str) -> (Option<String>, Option<String>) {
         return (None, None);
     };
     let error = parsed.get("error").cloned().unwrap_or(Value::Null);
-    let kind = error.get("kind").and_then(|v| v.as_str()).map(|s| s.to_string());
-    let message = error.get("message").and_then(|v| v.as_str()).map(|s| s.to_string());
+    let kind = error
+        .get("kind")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string());
+    let message = error
+        .get("message")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string());
     (kind, message)
 }
 
@@ -542,12 +550,7 @@ fn plugin_command(
     plugin_contract: &str,
     args: &[String],
 ) -> Result<Value, ToolError> {
-    let res = plugincli::run_plugin_cli(
-        plugin_id,
-        args,
-        &ctx.socket_path,
-        Some(ctx.timeout_ms),
-    );
+    let res = plugincli::run_plugin_cli(plugin_id, args, &ctx.socket_path, Some(ctx.timeout_ms));
     let PluginRunResult::Ok { source, result } = res else {
         let error = res.error().unwrap_or("plugin unavailable").to_string();
         return Err(ToolError::new(
@@ -580,7 +583,10 @@ fn plugin_command(
     let json_doc = result.json.clone().unwrap();
     if json_doc.get("ok") == Some(&json!(false)) || json_doc.get("error").is_some() {
         let error = json_doc.get("error").cloned().unwrap_or(Value::Null);
-        let kind = error.get("kind").and_then(|v| v.as_str()).map(|s| s.to_string());
+        let kind = error
+            .get("kind")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string());
         let message = error
             .get("message")
             .and_then(|v| v.as_str())
@@ -604,11 +610,7 @@ fn plugin_command(
 }
 
 /// Resolve a pane's workspace/tab/cwd identity from the live snapshot.
-fn pane_identity(
-    ctx: &ToolContext,
-    snapshot: &Value,
-    pane_id: &str,
-) -> Result<Value, ToolError> {
+fn pane_identity(ctx: &ToolContext, snapshot: &Value, pane_id: &str) -> Result<Value, ToolError> {
     let panes = snapshot.get("panes").and_then(|v| v.as_array());
     let pane = panes.and_then(|arr| {
         arr.iter()
@@ -641,12 +643,8 @@ fn pane_identity(
 /// `rebuildup.controls` provider permission modes (controls/v1 launch
 /// table, ADR-0018). Mirrored locally — the MCP plugin consumes
 /// controls only through its CLI contract.
-pub const CONTROLS_PERMISSION_MODES: &[&str] = &[
-    "supervised",
-    "auto-accept-edits",
-    "auto",
-    "full-access",
-];
+pub const CONTROLS_PERMISSION_MODES: &[&str] =
+    &["supervised", "auto-accept-edits", "auto", "full-access"];
 
 fn permission_mode_rank(mode: &str) -> u8 {
     match mode {
@@ -709,10 +707,7 @@ fn plugin_cli_effect(plugin_id: &str, command: &str, detail: Option<Value>) -> V
 /// Identity echo for a just-launched agent: resolve the agent now
 /// occupying `paneId` from a fresh snapshot; fall back to pane-level
 /// identity when the agent record is not yet visible.
-fn launched_agent_identity(
-    ctx: &ToolContext,
-    pane_id: &str,
-) -> Result<Value, ToolError> {
+fn launched_agent_identity(ctx: &ToolContext, pane_id: &str) -> Result<Value, ToolError> {
     let snapshot = live_snapshot(ctx)?;
     let agents = snapshot.get("agents").and_then(|v| v.as_object());
     if let Some(agent) = agents.and_then(|a| a.get(pane_id)) {
@@ -816,9 +811,9 @@ fn merge_props(base: Value, extra: Value) -> Value {
 pub fn all_tool_definitions() -> Vec<ToolDefinition> {
     let mut defs: Vec<ToolDefinition> = Vec::new();
     let push = |name: &'static str,
-                    description: &'static str,
-                    input_schema: Value,
-                    defs: &mut Vec<ToolDefinition>| {
+                description: &'static str,
+                input_schema: Value,
+                defs: &mut Vec<ToolDefinition>| {
         defs.push(ToolDefinition {
             name,
             description,
@@ -911,33 +906,42 @@ pub fn all_tool_definitions() -> Vec<ToolDefinition> {
     push(
         "git_files",
         "Changed-file list for the repository containing a pane's cwd (rebuildup.git files).",
-        schema(json!({
-            "pane_id": {"type": "string"},
-            "path": {"type": "array", "items": {"type": "string"}, "description": "pathspec filters"},
-        }), &["pane_id"]),
+        schema(
+            json!({
+                "pane_id": {"type": "string"},
+                "path": {"type": "array", "items": {"type": "string"}, "description": "pathspec filters"},
+            }),
+            &["pane_id"],
+        ),
         &mut defs,
     );
     push(
         "git_log",
         "Git log for the repository containing a pane's cwd (rebuildup.git log).",
-        schema(json!({
-            "pane_id": {"type": "string"},
-            "limit": {"type": "number"},
-            "skip": {"type": "number"},
-            "all": {"type": "boolean"},
-            "first_parent": {"type": "boolean"},
-            "author": {"type": "string"},
-            "grep": {"type": "string"},
-            "since": {"type": "string"},
-            "until": {"type": "string"},
-            "path": {"type": "array", "items": {"type": "string"}},
-        }), &["pane_id"]),
+        schema(
+            json!({
+                "pane_id": {"type": "string"},
+                "limit": {"type": "number"},
+                "skip": {"type": "number"},
+                "all": {"type": "boolean"},
+                "first_parent": {"type": "boolean"},
+                "author": {"type": "string"},
+                "grep": {"type": "string"},
+                "since": {"type": "string"},
+                "until": {"type": "string"},
+                "path": {"type": "array", "items": {"type": "string"}},
+            }),
+            &["pane_id"],
+        ),
         &mut defs,
     );
     push(
         "projects_list",
         "List registered projects (rebuildup.projects list).",
-        schema(json!({"all": {"type": "boolean", "description": "include archived"}}), &[]),
+        schema(
+            json!({"all": {"type": "boolean", "description": "include archived"}}),
+            &[],
+        ),
         &mut defs,
     );
     push(
@@ -1095,7 +1099,11 @@ pub fn all_tool_definitions() -> Vec<ToolDefinition> {
         }
         let name = spec.name;
         let description: &'static str = Box::leak(
-            format!("{} — planned ({}); lands in a later ticket of #30.", name, spec.status).into_boxed_str(),
+            format!(
+                "{} — planned ({}); lands in a later ticket of #30.",
+                name, spec.status
+            )
+            .into_boxed_str(),
         );
         defs.push(ToolDefinition {
             name,
@@ -1145,8 +1153,8 @@ fn handle_session_snapshot(ctx: &ToolContext) -> Result<Value, ToolError> {
 
 fn handle_agent_list(ctx: &ToolContext) -> Result<Value, ToolError> {
     let snapshot = live_snapshot(ctx)?;
-    let result = request(ctx, "agent.list", json!({}))
-        .map_err(|e| map_upstream_error(&e, "agent.list"))?;
+    let result =
+        request(ctx, "agent.list", json!({})).map_err(|e| map_upstream_error(&e, "agent.list"))?;
     // TS agentList: `{agents}` envelope wins; otherwise the whole result.
     let list = if result.get("agents").is_some() {
         json!({"agents": result.get("agents").cloned().unwrap_or(Value::Null)})
@@ -1204,7 +1212,10 @@ fn handle_agent_read(args: &Map<String, Value>, ctx: &ToolContext) -> Result<Val
 
 fn handle_workspace_list(ctx: &ToolContext) -> Result<Value, ToolError> {
     let snapshot = live_snapshot(ctx)?;
-    let workspaces = snapshot.get("workspaces").cloned().unwrap_or_else(|| json!([]));
+    let workspaces = snapshot
+        .get("workspaces")
+        .cloned()
+        .unwrap_or_else(|| json!([]));
     Ok(json!({
         "workspaces": workspaces,
         "identity": identity_block(ctx, Some(&snapshot), &IdentityFields::default()),
@@ -1213,8 +1224,16 @@ fn handle_workspace_list(ctx: &ToolContext) -> Result<Value, ToolError> {
 
 fn handle_pane_list(ctx: &ToolContext) -> Result<Value, ToolError> {
     let snapshot = live_snapshot(ctx)?;
-    let panes = snapshot.get("panes").and_then(|v| v.as_array()).cloned().unwrap_or_default();
-    let agents = snapshot.get("agents").and_then(|v| v.as_object()).cloned().unwrap_or_default();
+    let panes = snapshot
+        .get("panes")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let agents = snapshot
+        .get("agents")
+        .and_then(|v| v.as_object())
+        .cloned()
+        .unwrap_or_default();
     let mut out = Vec::with_capacity(panes.len());
     for pane in &panes {
         let pane_id = pane.get("pane_id").and_then(|v| v.as_str()).unwrap_or("");
@@ -1251,7 +1270,10 @@ fn handle_pane_list(ctx: &ToolContext) -> Result<Value, ToolError> {
     }))
 }
 
-fn handle_conversations_search(args: &Map<String, Value>, ctx: &ToolContext) -> Result<Value, ToolError> {
+fn handle_conversations_search(
+    args: &Map<String, Value>,
+    ctx: &ToolContext,
+) -> Result<Value, ToolError> {
     let query = require_string(args, "query")?;
     let mut cli_args = vec!["search".to_string(), query];
     let pane = optional_string(args, "pane")?;
@@ -1296,7 +1318,10 @@ fn handle_conversations_search(args: &Map<String, Value>, ctx: &ToolContext) -> 
     )
 }
 
-fn handle_conversations_show(args: &Map<String, Value>, ctx: &ToolContext) -> Result<Value, ToolError> {
+fn handle_conversations_show(
+    args: &Map<String, Value>,
+    ctx: &ToolContext,
+) -> Result<Value, ToolError> {
     let reference = require_string(args, "ref")?;
     let mut cli_args = vec!["show".to_string(), reference];
     let pane = optional_string(args, "pane")?;
@@ -1326,7 +1351,10 @@ fn handle_conversations_show(args: &Map<String, Value>, ctx: &ToolContext) -> Re
     )
 }
 
-fn git_pane_identity(ctx: &ToolContext, args: &Map<String, Value>) -> Result<(String, Value), ToolError> {
+fn git_pane_identity(
+    ctx: &ToolContext,
+    args: &Map<String, Value>,
+) -> Result<(String, Value), ToolError> {
     let pane_id = require_string(args, "pane_id")?;
     let snapshot = live_snapshot(ctx)?;
     let identity = pane_identity(ctx, &snapshot, &pane_id)?;
@@ -1580,7 +1608,10 @@ fn handle_agent_wait(args: &Map<String, Value>, ctx: &ToolContext) -> Result<Val
     Ok(Value::Object(m))
 }
 
-fn handle_agent_interrupt(args: &Map<String, Value>, ctx: &ToolContext) -> Result<Value, ToolError> {
+fn handle_agent_interrupt(
+    args: &Map<String, Value>,
+    ctx: &ToolContext,
+) -> Result<Value, ToolError> {
     let target = require_string(args, "target")?;
     let keys = optional_string_array(args, "keys")?;
     let resolved = resolve_agent(ctx, &target, args)?;
@@ -1684,7 +1715,12 @@ fn handle_agent_start(args: &Map<String, Value>, ctx: &ToolContext) -> Result<Va
     let snapshot = live_snapshot(ctx)?;
     let pane_ident = pane_identity(ctx, &snapshot, &pane_id)?;
 
-    let mut cli_args = vec!["start".to_string(), pane_id.clone(), "--agent".to_string(), kind.clone()];
+    let mut cli_args = vec![
+        "start".to_string(),
+        pane_id.clone(),
+        "--agent".to_string(),
+        kind.clone(),
+    ];
     if let Some(v) = &name {
         cli_args.push("--name".into());
         cli_args.push(v.clone());
@@ -1757,7 +1793,10 @@ fn handle_agent_start(args: &Map<String, Value>, ctx: &ToolContext) -> Result<Va
     Ok(Value::Object(m))
 }
 
-fn handle_workspace_create(args: &Map<String, Value>, ctx: &ToolContext) -> Result<Value, ToolError> {
+fn handle_workspace_create(
+    args: &Map<String, Value>,
+    ctx: &ToolContext,
+) -> Result<Value, ToolError> {
     let cwd = optional_string(args, "cwd")?;
     let label = optional_string(args, "label")?;
     let focus = optional_boolean(args, "focus")?;
@@ -1777,7 +1816,8 @@ fn handle_workspace_create(args: &Map<String, Value>, ctx: &ToolContext) -> Resu
     let ws = as_record(created.get("workspace").unwrap_or(&Value::Null));
     let tab = as_record(created.get("tab").unwrap_or(&Value::Null));
     let root_pane = as_record(created.get("root_pane").unwrap_or(&Value::Null));
-    let str_of = |m: &Map<String, Value>, k: &str| m.get(k).and_then(|v| v.as_str()).map(|s| s.to_string());
+    let str_of =
+        |m: &Map<String, Value>, k: &str| m.get(k).and_then(|v| v.as_str()).map(|s| s.to_string());
     let fields = IdentityFields {
         workspace_id: str_of(&ws, "workspace_id"),
         tab_id: str_of(&tab, "tab_id"),
@@ -1869,7 +1909,11 @@ fn handle_handoff_invoke(args: &Map<String, Value>, ctx: &ToolContext) -> Result
         number: &[("wait_ms", "--wait-ms")],
     };
     let merge_spec = OpSpec {
-        value: &[("task", "--task"), ("link_note", "--link-note"), ("note", "--note")],
+        value: &[
+            ("task", "--task"),
+            ("link_note", "--link-note"),
+            ("note", "--note"),
+        ],
         boolean: &[("no_execute", "--no-execute"), ("dry_run", "--dry-run")],
         array: &[
             ("requirement", "--requirement"),
@@ -1887,7 +1931,13 @@ fn handle_handoff_invoke(args: &Map<String, Value>, ctx: &ToolContext) -> Result
     };
 
     let mut allowed: Vec<&str> = Vec::new();
-    for (arg, _) in spec.value.iter().chain(spec.boolean).chain(spec.array).chain(spec.number) {
+    for (arg, _) in spec
+        .value
+        .iter()
+        .chain(spec.boolean)
+        .chain(spec.array)
+        .chain(spec.number)
+    {
         allowed.push(arg);
     }
     let provided: Vec<&str> = args
@@ -1895,7 +1945,11 @@ fn handle_handoff_invoke(args: &Map<String, Value>, ctx: &ToolContext) -> Result
         .map(|k| k.as_str())
         .filter(|k| *k != "operation" && *k != "id" && !args[*k].is_null())
         .collect();
-    let rejected: Vec<&str> = provided.iter().copied().filter(|k| !allowed.contains(k)).collect();
+    let rejected: Vec<&str> = provided
+        .iter()
+        .copied()
+        .filter(|k| !allowed.contains(k))
+        .collect();
     if !rejected.is_empty() {
         let mut sorted = allowed.clone();
         sorted.sort();
@@ -1979,7 +2033,10 @@ fn handle_handoff_invoke(args: &Map<String, Value>, ctx: &ToolContext) -> Result
 
 // --- Event handlers ------------------------------------------------------------------
 
-fn handle_events_subscribe(args: &Map<String, Value>, ctx: &ToolContext) -> Result<Value, ToolError> {
+fn handle_events_subscribe(
+    args: &Map<String, Value>,
+    ctx: &ToolContext,
+) -> Result<Value, ToolError> {
     let spec = crate::events::parse_subscribe_args(&Value::Object(args.clone()))
         .map_err(|e| map_event_error(e, "events_subscribe"))?;
     let result = ctx
@@ -2029,7 +2086,10 @@ fn handle_events_wait(args: &Map<String, Value>, ctx: &ToolContext) -> Result<Va
     Ok(Value::Object(m))
 }
 
-fn handle_events_unsubscribe(args: &Map<String, Value>, ctx: &ToolContext) -> Result<Value, ToolError> {
+fn handle_events_unsubscribe(
+    args: &Map<String, Value>,
+    ctx: &ToolContext,
+) -> Result<Value, ToolError> {
     let subscription_id = require_string(args, "subscription_id")?;
     let result = ctx
         .events
@@ -2116,35 +2176,33 @@ pub fn call_tool(name: &str, raw_args: Option<&Value>, ctx: &ToolContext) -> Too
     }
     // null arguments normalize to {} (TS: rawArgs == null → {}).
     let args = as_record(&args_value);
-    let result: Result<Value, ToolError> = (|| {
-        match name {
-            "herdr_capability" => handle_herdr_capability(ctx),
-            "session_snapshot" => handle_session_snapshot(ctx),
-            "agent_list" => handle_agent_list(ctx),
-            "agent_get" => handle_agent_get(&args, ctx),
-            "agent_read" => handle_agent_read(&args, ctx),
-            "workspace_list" => handle_workspace_list(ctx),
-            "pane_list" => handle_pane_list(ctx),
-            "conversations_search" => handle_conversations_search(&args, ctx),
-            "conversations_show" => handle_conversations_show(&args, ctx),
-            "git_status" => handle_git_status(&args, ctx),
-            "git_files" => handle_git_files(&args, ctx),
-            "git_log" => handle_git_log(&args, ctx),
-            "projects_list" => handle_projects_list(&args, ctx),
-            "usage_report" => handle_usage_report(&args, ctx),
-            "agent_prompt" => handle_agent_prompt(&args, ctx),
-            "agent_wait" => handle_agent_wait(&args, ctx),
-            "agent_interrupt" => handle_agent_interrupt(&args, ctx),
-            "agent_start" => handle_agent_start(&args, ctx),
-            "workspace_create" => handle_workspace_create(&args, ctx),
-            "handoff_invoke" => handle_handoff_invoke(&args, ctx),
-            "events_subscribe" => handle_events_subscribe(&args, ctx),
-            "events_poll" => handle_events_poll(&args, ctx),
-            "events_wait" => handle_events_wait(&args, ctx),
-            "events_unsubscribe" => handle_events_unsubscribe(&args, ctx),
-            _ => unreachable!("spec status implemented implies handler"),
-        }
-    })();
+    let result: Result<Value, ToolError> = match name {
+        "herdr_capability" => handle_herdr_capability(ctx),
+        "session_snapshot" => handle_session_snapshot(ctx),
+        "agent_list" => handle_agent_list(ctx),
+        "agent_get" => handle_agent_get(&args, ctx),
+        "agent_read" => handle_agent_read(&args, ctx),
+        "workspace_list" => handle_workspace_list(ctx),
+        "pane_list" => handle_pane_list(ctx),
+        "conversations_search" => handle_conversations_search(&args, ctx),
+        "conversations_show" => handle_conversations_show(&args, ctx),
+        "git_status" => handle_git_status(&args, ctx),
+        "git_files" => handle_git_files(&args, ctx),
+        "git_log" => handle_git_log(&args, ctx),
+        "projects_list" => handle_projects_list(&args, ctx),
+        "usage_report" => handle_usage_report(&args, ctx),
+        "agent_prompt" => handle_agent_prompt(&args, ctx),
+        "agent_wait" => handle_agent_wait(&args, ctx),
+        "agent_interrupt" => handle_agent_interrupt(&args, ctx),
+        "agent_start" => handle_agent_start(&args, ctx),
+        "workspace_create" => handle_workspace_create(&args, ctx),
+        "handoff_invoke" => handle_handoff_invoke(&args, ctx),
+        "events_subscribe" => handle_events_subscribe(&args, ctx),
+        "events_poll" => handle_events_poll(&args, ctx),
+        "events_wait" => handle_events_wait(&args, ctx),
+        "events_unsubscribe" => handle_events_unsubscribe(&args, ctx),
+        _ => unreachable!("spec status implemented implies handler"),
+    };
     match result {
         Ok(payload) => ToolOutcome {
             payload: json!({

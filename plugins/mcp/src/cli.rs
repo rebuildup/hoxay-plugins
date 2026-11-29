@@ -15,11 +15,11 @@ use serde_json::{json, Value};
 use std::io::Write;
 use std::process::exit;
 
-struct CliOptions {
-    command: String,
-    session: Option<String>,
-    socket_path: Option<String>,
-    access_level: AccessLevel,
+pub(crate) struct CliOptions {
+    pub(crate) command: String,
+    pub(crate) session: Option<String>,
+    pub(crate) socket_path: Option<String>,
+    pub(crate) access_level: AccessLevel,
 }
 
 fn fail(message: &str, code: i32) -> ! {
@@ -72,7 +72,10 @@ fn parse_args(argv: &[String]) -> CliOptions {
 }
 
 fn emit(document: &Value) {
-    println!("{}", serde_json::to_string_pretty(document).unwrap_or_default());
+    println!(
+        "{}",
+        serde_json::to_string_pretty(document).unwrap_or_default()
+    );
 }
 
 /// Contract-order resolution (ADR-0025 §4): --socket > --session > env > default.
@@ -85,16 +88,16 @@ fn resolved_target(options: &CliOptions) -> ResolvedTarget {
 
 fn probe_session(options: &CliOptions) -> Value {
     let target = resolved_target(options);
-    let result = hoxay_herdr_client::request(
-        &target.socket_path,
-        "session.snapshot",
-        json!({}),
-        2000,
-    );
+    let result =
+        hoxay_herdr_client::request(&target.socket_path, "session.snapshot", json!({}), 2000);
     match result {
         Ok(raw) => {
             let doc = crate::events::normalized_snapshot_doc(&raw);
-            match doc.get("session").and_then(|s| s.get("name")).and_then(|v| v.as_str()) {
+            match doc
+                .get("session")
+                .and_then(|s| s.get("name"))
+                .and_then(|v| v.as_str())
+            {
                 Some(name) => json!({"reachable": true, "session_name": name}),
                 None => json!({"reachable": true}),
             }
@@ -128,10 +131,12 @@ fn plugin_availability_report() -> Vec<Value> {
     entries
 }
 
-fn cmd_capability(options: &CliOptions) {
+/// The `capability` document as a Value — shared by the CLI emit path
+/// and the in-process TUI load (ADR-0036 pattern).
+pub(crate) fn capability_document(options: &CliOptions) -> Value {
     let session = probe_session(options);
     let target = resolved_target(options);
-    emit(&json!({
+    json!({
         "contract": CONTRACT,
         "contract_status": CONTRACT_STATUS,
         "surfaces": surface_status(),
@@ -171,7 +176,21 @@ fn cmd_capability(options: &CliOptions) {
             "note": "no inbound HTTP/OAuth in herdr; local stdio only, no bespoke public server",
         },
         "state": "no durable state in v1 (per-client stdio process; ADR-0025 §5)",
-    }));
+    })
+}
+
+fn cmd_capability(options: &CliOptions) {
+    emit(&capability_document(options));
+}
+
+/// TUI entry: capability document with default resolution (no flags).
+pub(crate) fn capability_payload() -> Value {
+    capability_document(&CliOptions {
+        command: "capability".to_string(),
+        session: None,
+        socket_path: None,
+        access_level: DEFAULT_ACCESS_LEVEL,
+    })
 }
 
 fn cmd_serve(options: &CliOptions) {

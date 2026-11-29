@@ -241,7 +241,12 @@ pub fn parse_subscribe_args(args: &Value) -> Result<SubscribeSpec, EventError> {
                 };
                 *slot = Some(s.to_string());
             }
-            _ => return Err(invalid_params(&format!("filter {} must be a non-empty string", key))),
+            _ => {
+                return Err(invalid_params(&format!(
+                    "filter {} must be a non-empty string",
+                    key
+                )))
+            }
         }
     }
     if let Some(status) = &filters.agent_status {
@@ -265,8 +270,7 @@ pub fn parse_subscribe_args(args: &Value) -> Result<SubscribeSpec, EventError> {
         let match_type = raw_match.get("type").and_then(|v| v.as_str());
         let match_value = raw_match.get("value").and_then(|v| v.as_str());
         match (match_type, match_value) {
-            (Some(mt), Some(mv))
-                if MATCH_TYPES.contains(&mt) && !mv.is_empty() => {}
+            (Some(mt), Some(mv)) if MATCH_TYPES.contains(&mt) && !mv.is_empty() => {}
             _ => {
                 return Err(invalid_params(
                     "match must be {type: substring|regex, value: non-empty string}",
@@ -454,9 +458,16 @@ pub struct SubscribeResult {
 
 fn is_socket_failure_msg(message: &str) -> bool {
     let m = message.to_lowercase();
-    ["timed out", "socket closed", "econnrefused", "enoent", "econnreset", "epipe"]
-        .iter()
-        .any(|needle| m.contains(needle))
+    [
+        "timed out",
+        "socket closed",
+        "econnrefused",
+        "enoent",
+        "econnreset",
+        "epipe",
+    ]
+    .iter()
+    .any(|needle| m.contains(needle))
 }
 
 /// Gap reason + detail for a failed (re)subscribe attempt.
@@ -469,7 +480,10 @@ fn subscribe_failure(err: &hoxay_herdr_client::ClientError) -> (String, Value) {
     }
     let message = err.to_string();
     if is_socket_failure_msg(&message) {
-        return ("socket_unreachable".to_string(), json!({"message": message}));
+        return (
+            "socket_unreachable".to_string(),
+            json!({"message": message}),
+        );
     }
     ("subscribe_failed".to_string(), json!({"message": message}))
 }
@@ -493,7 +507,10 @@ fn as_record(v: &Value) -> Map<String, Value> {
     v.as_object().cloned().unwrap_or_default()
 }
 
-fn snapshot_request(socket_path: &str, timeout_ms: u64) -> Result<Value, hoxay_herdr_client::ClientError> {
+fn snapshot_request(
+    socket_path: &str,
+    timeout_ms: u64,
+) -> Result<Value, hoxay_herdr_client::ClientError> {
     hoxay_herdr_client::request(socket_path, "session.snapshot", json!({}), timeout_ms)
 }
 
@@ -501,7 +518,10 @@ fn snapshot_request(socket_path: &str, timeout_ms: u64) -> Result<Value, hoxay_h
 /// does: unwrap `{snapshot: …}` envelope and fold an agents array into
 /// a pane_id-keyed map (raw items preserved).
 pub fn normalized_snapshot_doc(result: &Value) -> Value {
-    let snapshot = result.get("snapshot").cloned().unwrap_or_else(|| result.clone());
+    let snapshot = result
+        .get("snapshot")
+        .cloned()
+        .unwrap_or_else(|| result.clone());
     let mut doc = snapshot.as_object().cloned().unwrap_or_default();
     if let Some(Value::Array(arr)) = doc.get("agents") {
         let mut map = Map::new();
@@ -546,10 +566,7 @@ impl EventHub {
                 self.inner.lock().unwrap().timeout_ms,
             )
         };
-        if !needs_panes
-            && filters.pane_id.is_none()
-            && filters.workspace_id.is_none()
-        {
+        if !needs_panes && filters.pane_id.is_none() && filters.workspace_id.is_none() {
             entry.lock().unwrap().pane_ids = Vec::new();
             return Ok(Vec::new());
         }
@@ -563,16 +580,24 @@ impl EventHub {
                 ));
             }
         };
-        let panes = snap.get("panes").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        let panes = snap
+            .get("panes")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
         fn pane_id_of(p: &Value) -> Option<String> {
-            p.get("pane_id").and_then(|v| v.as_str()).map(|s| s.to_string())
+            p.get("pane_id")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string())
         }
         fn ws_id_of(p: &Value) -> Option<&str> {
             p.get("workspace_id").and_then(|v| v.as_str())
         }
 
         let result: Vec<String> = if let Some(want) = &filters.pane_id {
-            let found = panes.iter().any(|p| pane_id_of(p).as_deref() == Some(want.as_str()));
+            let found = panes
+                .iter()
+                .any(|p| pane_id_of(p).as_deref() == Some(want.as_str()));
             if !found {
                 return Err(EventError::new(
                     McpErrorCode::NotFound,
@@ -582,10 +607,14 @@ impl EventHub {
             }
             vec![want.clone()]
         } else if let Some(want_ws) = &filters.workspace_id {
-            let workspaces = snap.get("workspaces").and_then(|v| v.as_array()).cloned().unwrap_or_default();
-            let exists = workspaces.iter().any(|w| {
-                w.get("workspace_id").and_then(|v| v.as_str()) == Some(want_ws.as_str())
-            });
+            let workspaces = snap
+                .get("workspaces")
+                .and_then(|v| v.as_array())
+                .cloned()
+                .unwrap_or_default();
+            let exists = workspaces
+                .iter()
+                .any(|w| w.get("workspace_id").and_then(|v| v.as_str()) == Some(want_ws.as_str()));
             if !exists {
                 return Err(EventError::new(
                     McpErrorCode::NotFound,
@@ -596,10 +625,10 @@ impl EventHub {
             panes
                 .iter()
                 .filter(|p| ws_id_of(p) == Some(want_ws.as_str()))
-                .filter_map(|p| pane_id_of(p))
+                .filter_map(pane_id_of)
                 .collect()
         } else {
-            panes.iter().filter_map(|p| pane_id_of(p)).collect()
+            panes.iter().filter_map(pane_id_of).collect()
         };
         entry.lock().unwrap().pane_ids = result.clone();
         Ok(result)
@@ -610,7 +639,11 @@ impl EventHub {
         let (pane_ids, socket_path, timeout_ms) = {
             let e = entry.lock().unwrap();
             let inner = self.inner.lock().unwrap();
-            (e.pane_ids.clone(), inner.socket_path.clone(), inner.timeout_ms)
+            (
+                e.pane_ids.clone(),
+                inner.socket_path.clone(),
+                inner.timeout_ms,
+            )
         };
         let snap = match snapshot_request(&socket_path, timeout_ms) {
             Ok(raw) => normalized_snapshot_doc(&raw),
@@ -622,13 +655,26 @@ impl EventHub {
                 });
             }
         };
-        let wanted: std::collections::HashSet<&str> =
-            pane_ids.iter().map(|s| s.as_str()).collect();
-        let all_panes = snap.get("panes").and_then(|v| v.as_array()).cloned().unwrap_or_default();
-        let agents = snap.get("agents").and_then(|v| v.as_object()).cloned().unwrap_or_default();
+        let wanted: std::collections::HashSet<&str> = pane_ids.iter().map(|s| s.as_str()).collect();
+        let all_panes = snap
+            .get("panes")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+        let agents = snap
+            .get("agents")
+            .and_then(|v| v.as_object())
+            .cloned()
+            .unwrap_or_default();
         let selected: Vec<&Value> = all_panes
             .iter()
-            .filter(|p| wanted.is_empty() || p.get("pane_id").and_then(|v| v.as_str()).map(|s| wanted.contains(s)).unwrap_or(false))
+            .filter(|p| {
+                wanted.is_empty()
+                    || p.get("pane_id")
+                        .and_then(|v| v.as_str())
+                        .map(|s| wanted.contains(s))
+                        .unwrap_or(false)
+            })
             .collect();
         let panes: Vec<Value> = selected
             .iter()
@@ -692,7 +738,7 @@ impl EventHub {
                     detail: Some(json!({"dropped_events": dropped})),
                 });
             }
-            e.waiters.drain(..).collect::<Vec<_>>()
+            std::mem::take(&mut e.waiters)
         };
         for wake in waiters {
             let _ = wake.send(());
@@ -794,10 +840,7 @@ impl EventHub {
 
     /// Reconnect loop: retries with capped exponential backoff until the
     /// entry closes or a resubscribe succeeds.
-    fn reconnect(
-        &self,
-        entry: &Arc<Mutex<SubscriptionEntry>>,
-    ) -> Option<Arc<Subscription>> {
+    fn reconnect(&self, entry: &Arc<Mutex<SubscriptionEntry>>) -> Option<Arc<Subscription>> {
         {
             let mut e = entry.lock().unwrap();
             e.status = SubscriptionStatus::Reconnecting;
@@ -970,11 +1013,7 @@ impl EventHub {
         let id = {
             let mut inner = self.inner.lock().unwrap();
             inner.next_id += 1;
-            format!(
-                "sub-{}-{}",
-                inner.next_id,
-                &uuidish()
-            )
+            format!("sub-{}-{}", inner.next_id, uuidish())
         };
         let entry = Arc::new(Mutex::new(SubscriptionEntry {
             id: id.clone(),
@@ -1010,11 +1049,7 @@ impl EventHub {
             let mut inner = self.inner.lock().unwrap();
             inner.entries.insert(id.clone(), entry.clone());
             let e = entry.lock().unwrap();
-            (
-                e.pane_ids.clone(),
-                subscriptions.len(),
-                e.status.as_str(),
-            )
+            (e.pane_ids.clone(), subscriptions.len(), e.status.as_str())
         };
 
         // Pump in the background on a shared view of the same hub state.
@@ -1136,9 +1171,8 @@ impl EventHub {
         if !timeout.is_finite() || timeout <= 0.0 {
             return Err(invalid_params("timeout_ms must be a positive number"));
         }
-        let wanted: Option<std::collections::HashSet<String>> = types.map(|ts| {
-            ts.iter().map(|t| canonical_event_name(t)).collect()
-        });
+        let wanted: Option<std::collections::HashSet<String>> =
+            types.map(|ts| ts.iter().map(|t| canonical_event_name(t)).collect());
         if let Some(w) = &wanted {
             let type_set = subscription_type_set();
             for t in w {
@@ -1147,17 +1181,13 @@ impl EventHub {
                 }
             }
         }
-        let deadline = Instant::now() + Duration::from_millis(
-            (timeout as u64).min(WAIT_TIMEOUT_CAP_MS),
-        );
+        let deadline =
+            Instant::now() + Duration::from_millis((timeout as u64).min(WAIT_TIMEOUT_CAP_MS));
         let has_match = |e: &SubscriptionEntry| -> bool {
             e.items.iter().any(|item| match item {
                 BufferedItem::Event { seq, event, .. } => {
                     (*seq as f64) > cursor.unwrap_or(0.0)
-                        && wanted
-                            .as_ref()
-                            .map(|w| w.contains(event))
-                            .unwrap_or(true)
+                        && wanted.as_ref().map(|w| w.contains(event)).unwrap_or(true)
                 }
                 _ => false,
             })
@@ -1201,7 +1231,7 @@ impl EventHub {
             let mut e = entry.lock().unwrap();
             e.closed = true;
             e.status = SubscriptionStatus::Closed;
-            let waiters = e.waiters.drain(..).collect::<Vec<_>>();
+            let waiters = std::mem::take(&mut e.waiters);
             for w in waiters {
                 let _ = w.send(());
             }
@@ -1233,7 +1263,7 @@ impl EventHub {
                 let mut e = entry.lock().unwrap();
                 e.closed = true;
                 e.status = SubscriptionStatus::Closed;
-                e.waiters.drain(..).collect::<Vec<_>>()
+                std::mem::take(&mut e.waiters)
             };
             for w in waiters {
                 let _ = w.send(());
@@ -1252,7 +1282,9 @@ fn uuidish() -> String {
     let mut x = nanos ^ 0x9e3779b97f4a7c15;
     let mut out = String::with_capacity(6);
     for _ in 0..6 {
-        x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        x = x
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         let digit = (x >> 33) % 36;
         out.push(std::char::from_digit(digit as u32, 36).unwrap());
     }

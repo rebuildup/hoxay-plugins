@@ -164,7 +164,9 @@ pub fn resolve_plugin_source(plugin_id: &str) -> ResolvePluginResult {
 
     ResolvePluginResult::Ok(PluginSource {
         plugin_root: root.to_string_lossy().to_string(),
-        cli_path: plugin_cli_path(&root, plugin_id).to_string_lossy().to_string(),
+        cli_path: plugin_cli_path(&root, plugin_id)
+            .to_string_lossy()
+            .to_string(),
         state_dir: default_state_dir(plugin_id).to_string_lossy().to_string(),
         config_dir: default_config_dir(plugin_id).to_string_lossy().to_string(),
         resolved_via,
@@ -182,8 +184,13 @@ pub struct PluginCliResult {
 
 #[derive(Debug)]
 pub enum PluginRunResult {
-    Ok { source: PluginSource, result: PluginCliResult },
-    Err { error: String },
+    Ok {
+        source: PluginSource,
+        result: PluginCliResult,
+    },
+    Err {
+        error: String,
+    },
 }
 
 impl PluginRunResult {
@@ -313,8 +320,12 @@ pub fn run_plugin_cli(
 
     // Drain remaining output (pipes close on child exit; on kill the
     // reader threads finish promptly).
-    let stdout = rx_out.recv_timeout(Duration::from_secs(5)).unwrap_or_default();
-    let stderr = rx_err.recv_timeout(Duration::from_secs(5)).unwrap_or_default();
+    let stdout = rx_out
+        .recv_timeout(Duration::from_secs(5))
+        .unwrap_or_default();
+    let stderr = rx_err
+        .recv_timeout(Duration::from_secs(5))
+        .unwrap_or_default();
     let stdout_text = String::from_utf8_lossy(&stdout).to_string();
     let stderr_text = String::from_utf8_lossy(&stderr).to_string();
 

@@ -18,7 +18,6 @@ hoxay-herdr-client = { path = "../../crates/herdr-client" }
 hoxay-tui = { path = "../../crates/tui" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
-rand = "0.8"
 chrono = { version = "0.4", features = ["serde"] }
 ratatui = "0.30"
 crossterm = "0.29"

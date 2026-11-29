@@ -35,7 +35,10 @@ pub fn resolve_target(options: &SessionTargetOptions) -> ResolvedTarget {
             resolved_via: "socket",
         };
     }
-    let session = options.session.clone().or_else(|| env_nonempty("HERDR_SESSION"));
+    let session = options
+        .session
+        .clone()
+        .or_else(|| env_nonempty("HERDR_SESSION"));
     if let Some(session) = session.filter(|s| !s.is_empty()) {
         return ResolvedTarget {
             socket_path: session_socket_path(&session),

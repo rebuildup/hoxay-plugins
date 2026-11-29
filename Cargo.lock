@@ -1104,7 +1104,6 @@ dependencies = [
  "hoxay-herdr-client",
  "hoxay-tui",
  "libc",
- "rand",
  "ratatui",
  "serde",
  "serde_json",

@@ -23,12 +23,8 @@ use std::sync::mpsc;
 use std::sync::Arc;
 
 /// MCP protocol revisions this server can speak (newest first).
-pub const SUPPORTED_PROTOCOL_VERSIONS: &[&str] = &[
-    "2025-06-18",
-    "2025-03-26",
-    "2024-11-05",
-    "2024-10-07",
-];
+pub const SUPPORTED_PROTOCOL_VERSIONS: &[&str] =
+    &["2025-06-18", "2025-03-26", "2024-11-05", "2024-10-07"];
 
 const LATEST_PROTOCOL_VERSION: &str = SUPPORTED_PROTOCOL_VERSIONS[0];
 
@@ -75,10 +71,7 @@ fn tool_result(payload: Value, is_error: bool, error: Option<&ToolError>) -> Val
     };
     let text = serde_json::to_string_pretty(&doc).unwrap_or_else(|_| doc.to_string());
     let mut result = Map::new();
-    result.insert(
-        "content".into(),
-        json!([{"type": "text", "text": text}]),
-    );
+    result.insert("content".into(), json!([{"type": "text", "text": text}]));
     result.insert("structuredContent".into(), doc);
     if is_error {
         result.insert("isError".into(), json!(true));
@@ -154,11 +147,7 @@ fn handle_request(message: &Value, ctx: &ToolContext) -> Option<Value> {
                     let outcome = call_tool(n, args.as_ref(), ctx);
                     Some(ok(
                         &id,
-                        tool_result(
-                            outcome.payload,
-                            outcome.is_error,
-                            outcome.error.as_ref(),
-                        ),
+                        tool_result(outcome.payload, outcome.is_error, outcome.error.as_ref()),
                     ))
                 }
                 _ => Some(rpc_error(

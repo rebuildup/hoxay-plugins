@@ -64,7 +64,13 @@ pub struct ToolSpec {
 
 macro_rules! tool {
     ($name:literal, $access:expr, $ro:expr, $status:literal, $backs:literal) => {
-        ToolSpec { name: $name, access: $access, read_only: $ro, status: $status, backs_onto: $backs }
+        ToolSpec {
+            name: $name,
+            access: $access,
+            read_only: $ro,
+            status: $status,
+            backs_onto: $backs,
+        }
     };
 }
 
