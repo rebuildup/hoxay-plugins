@@ -22,11 +22,13 @@
  */
 
 import { spawn } from "node:child_process";
-import { stat } from "node:fs/promises";
 import path from "node:path";
 import {
+  discoverViaHerdr,
   herdrConfigDir,
   herdrStateDir,
+  isPluginRoot,
+  pluginCliPath,
   pluginPathComponent,
 } from "../../../packages/herdr-client/src/index";
 import type { HandoffPayload, PayloadRef } from "./model";
@@ -98,65 +100,14 @@ const OWNERS: Record<string, OwnerSpec> = {
   },
 };
 
-async function isOwnerRoot(dir: string, pluginId: string, dirName: string): Promise<boolean> {
-  try {
-    // Native distribution (ADR-0035): prefer bin/<name>; src/cli.ts is
-    // the legacy Bun entrypoint fallback.
-    const bin = await stat(path.join(dir, "bin", dirName)).catch(() => null);
-    const cli = bin?.isFile() === true ? bin : await stat(path.join(dir, "src", "cli.ts"));
-    if (!cli.isFile()) return false;
-    const tomlPath = path.join(dir, "herdr-plugin.toml");
-    const toml = await stat(tomlPath).catch(() => null);
-    if (toml === null || !toml.isFile()) return true;
-    const { readFile } = await import("node:fs/promises");
-    const text = await readFile(tomlPath, "utf8");
-    return text.includes(`id = "${pluginId}"`);
-  } catch {
-    return false;
-  }
-}
-
-/** `rebuildup.<name>` → sibling directory/binary name `<name>`. */
-function pluginDirName(pluginId: string): string {
-  const dot = pluginId.indexOf(".");
-  return dot === -1 ? pluginId : pluginId.slice(dot + 1);
-}
-
 /** Sibling plugins/<dir>, then `herdr plugin list --json` discovery. */
 async function ownerRoot(spec: OwnerSpec): Promise<string | null> {
   const sibling = path.resolve(import.meta.dir, "..", "..", spec.dir);
-  if (await isOwnerRoot(sibling, spec.pluginId, spec.dir)) return sibling;
+  if (await isPluginRoot(sibling, spec.pluginId)) return sibling;
 
-  const herdrBin = process.env.HERDR_BIN_PATH || "herdr";
-  const stdout = await new Promise<string | null>((resolve) => {
-    const child = spawn(herdrBin, ["plugin", "list", "--json"], {
-      stdio: ["ignore", "pipe", "ignore"],
-      timeout: 15_000,
-    });
-    let out = "";
-    child.stdout.on("data", (chunk: Buffer) => {
-      out += chunk.toString("utf8");
-    });
-    child.on("error", () => resolve(null));
-    child.on("close", (code) => resolve(code === 0 ? out : null));
-  });
-  if (stdout === null) return null;
-  try {
-    const parsed = JSON.parse(stdout) as unknown;
-    const list = Array.isArray(parsed)
-      ? parsed
-      : ((parsed as { plugins?: unknown[] }).plugins ?? []);
-    for (const entry of list) {
-      if (typeof entry !== "object" || entry === null) continue;
-      const e = entry as Record<string, unknown>;
-      const id = e.plugin_id ?? e.id;
-      const root = e.plugin_root ?? e.root;
-      if (id === spec.pluginId && typeof root === "string" && root !== "") {
-        if (await isOwnerRoot(root, spec.pluginId, spec.dir)) return root;
-      }
-    }
-  } catch {
-    /* fall through */
+  const discovered = await discoverViaHerdr(spec.pluginId);
+  if (discovered !== null && (await isPluginRoot(discovered, spec.pluginId))) {
+    return discovered;
   }
   return null;
 }
@@ -191,13 +142,12 @@ async function runOwnerCli(root: string, pluginId: string, args: string[]): Prom
   env.HERDR_PLUGIN_CONFIG_DIR = path.join(herdrConfigDir(), "plugins", "config", component);
   env.HERDR_PLUGIN_ID = pluginId;
 
-  // Native distribution (ADR-0035): bin/<dir> spawns directly; the
-  // legacy src/cli.ts entrypoint runs under `bun run`.
-  const bin = path.join(root, "bin", pluginDirName(pluginId));
-  const binInfo = await stat(bin).catch(() => null);
-  const useNative = binInfo?.isFile() === true;
-  const command = useNative ? bin : process.execPath;
-  const argv = useNative ? args : ["run", path.join(root, "src", "cli.ts"), ...args];
+  // Platform-aware entrypoint (#337): bin/<name> only when runnable on
+  // this host; src/cli.ts and cargo target outputs are the fallbacks.
+  const cliPath = await pluginCliPath(root, pluginId);
+  const isTs = cliPath.endsWith(".ts");
+  const command = isTs ? process.execPath : cliPath;
+  const argv = isTs ? ["run", cliPath, ...args] : args;
   return new Promise((resolve) => {
     const child = spawn(command, argv, {
       cwd: root,
