@@ -49,19 +49,12 @@
  */
 
 import { spawnSync } from "node:child_process";
-import {
-  chmodSync,
-  mkdirSync,
-  mkdtempSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { textgenBinary } from "../tests/helpers/textgen-bin";
 import { herdrSocketEndpoint, testEnv } from "../tests/helpers/test-env";
+import { textgenBinary } from "../tests/helpers/textgen-bin";
 
 const REPO_ROOT = path.join(import.meta.dir, "..");
 
@@ -324,7 +317,9 @@ interface FakeHerdr {
 
 interface FakeState {
   /** server.agent_manifests payload; "error" → RPC error; null → omit manifests key path handled below. */
-  manifests: { agent: string; source?: string; source_kind?: string; warning?: string | null }[] | "error";
+  manifests:
+    | { agent: string; source?: string; source_kind?: string; warning?: string | null }[]
+    | "error";
   agentReadText: string;
   promptAgentStatus: string;
   promptError: { code: string; message: string } | null;
@@ -497,18 +492,14 @@ async function makeFakeHerdr(sockDir: string): Promise<FakeHerdr> {
         if (message.method === "events.subscribe" && !subscribeHandled) {
           subscribeHandled = true;
           if (state.subscribeError) {
-            conn.write(
-              `${JSON.stringify({ id: message.id, error: state.subscribeError })}\n`,
-            );
+            conn.write(`${JSON.stringify({ id: message.id, error: state.subscribeError })}\n`);
             continue;
           }
           conn.write(`${JSON.stringify({ id: message.id, result: { subscription: "sub-1" } })}\n`);
           const events = state.subscribeEvents;
           setTimeout(() => {
             for (const ev of events) {
-              conn.write(
-                `${JSON.stringify({ event: ev.event, data: ev.data })}\n`,
-              );
+              conn.write(`${JSON.stringify({ event: ev.event, data: ev.data })}\n`);
             }
             // Stream end: watchers that never trigger must still exit.
             setTimeout(() => conn.end(), 200);
@@ -553,8 +544,7 @@ const API_PR = '{"title":"Fixture PR title","body":"Fixture PR body\\n\\nDetails
 function apiContentFor(model: string): { status: number; body: string } {
   const openai = (content: string) =>
     JSON.stringify({ choices: [{ message: { role: "assistant", content } }] });
-  const anthropic = (text: string) =>
-    JSON.stringify({ content: [{ type: "text", text }] });
+  const anthropic = (text: string) => JSON.stringify({ content: [{ type: "text", text }] });
   // The server cannot know which API shape the caller used; serve a
   // body that satisfies BOTH extractors: choices[0].message.content
   // for openai-compatible, content[{type:text,text}] for anthropic.
@@ -570,7 +560,10 @@ function apiContentFor(model: string): { status: number; body: string } {
   if (model === "err500-model") return { status: 500, body: "fixture server error" };
   if (model === "badjson-model") return { status: 200, body: "this is not json" };
   if (model === "empty-model") {
-    return { status: 200, body: JSON.stringify({ choices: [{ message: { content: "" } }], content: [] }) };
+    return {
+      status: 200,
+      body: JSON.stringify({ choices: [{ message: { content: "" } }], content: [] }),
+    };
   }
   let text = API_TEXT;
   if (model === "list-model") text = API_LIST;
@@ -1060,17 +1053,30 @@ const SCENARIOS: Scenario[] = [
       { rs: ["config", "add-api-generator"] },
       {
         rs: [
-          "config", "add-api-generator",
-          "--id", "local", "--kind", "openai",
-          "--endpoint", "http://127.0.0.1:11434/v1",
-          "--model", "qwen-fixture", "--key-env", "TEXTGEN_FAKE_KEY",
+          "config",
+          "add-api-generator",
+          "--id",
+          "local",
+          "--kind",
+          "openai",
+          "--endpoint",
+          "http://127.0.0.1:11434/v1",
+          "--model",
+          "qwen-fixture",
+          "--key-env",
+          "TEXTGEN_FAKE_KEY",
         ],
       },
       {
         rs: [
-          "config", "add-api-generator",
-          "--id", "local", "--kind", "bogus-kind",
-          "--endpoint", "http://127.0.0.1:11434/v1",
+          "config",
+          "add-api-generator",
+          "--id",
+          "local",
+          "--kind",
+          "bogus-kind",
+          "--endpoint",
+          "http://127.0.0.1:11434/v1",
         ],
       },
       { rs: ["config", "show"] },
@@ -1099,24 +1105,63 @@ const SCENARIOS: Scenario[] = [
       },
       // provider resolution failures
       {
-        rs: ["generate", "--task", "thread_title", "--input", "in-title.json", "--provider", "bogus"],
+        rs: [
+          "generate",
+          "--task",
+          "thread_title",
+          "--input",
+          "in-title.json",
+          "--provider",
+          "bogus",
+        ],
       },
       {
-        rs: ["generate", "--task", "review_guide", "--input", "in-review.json", "--provider", "api:fake"],
+        rs: [
+          "generate",
+          "--task",
+          "review_guide",
+          "--input",
+          "in-review.json",
+          "--provider",
+          "api:fake",
+        ],
       },
       {
-        rs: ["generate", "--task", "thread_title", "--input", "in-title.json", "--provider", "agent:gemini"],
+        rs: [
+          "generate",
+          "--task",
+          "thread_title",
+          "--input",
+          "in-title.json",
+          "--provider",
+          "agent:gemini",
+        ],
       },
       // expensive-task opt-in policy
       {
         rs: ["generate", "--task", "review_guide", "--input", "in-review.json"],
       },
       {
-        rs: ["generate", "--task", "review_guide", "--input", "in-review.json", "--allow-expensive"],
+        rs: [
+          "generate",
+          "--task",
+          "review_guide",
+          "--input",
+          "in-review.json",
+          "--allow-expensive",
+        ],
       },
       // git-pane on a non-git task
       {
-        rs: ["generate", "--task", "thread_title", "--input", "in-title.json", "--git-pane", "pane-1"],
+        rs: [
+          "generate",
+          "--task",
+          "thread_title",
+          "--input",
+          "in-title.json",
+          "--git-pane",
+          "pane-1",
+        ],
       },
     ],
   },
@@ -1129,10 +1174,26 @@ const SCENARIOS: Scenario[] = [
       },
       // explicit provider kinds + bare name + api-shaped ref on agent task
       {
-        rs: ["generate", "--task", "thread_title", "--input", "in-title.json", "--provider", "agent:codex"],
+        rs: [
+          "generate",
+          "--task",
+          "thread_title",
+          "--input",
+          "in-title.json",
+          "--provider",
+          "agent:codex",
+        ],
       },
       {
-        rs: ["generate", "--task", "thread_title", "--input", "in-title.json", "--provider", "codex"],
+        rs: [
+          "generate",
+          "--task",
+          "thread_title",
+          "--input",
+          "in-title.json",
+          "--provider",
+          "codex",
+        ],
       },
       // --raw emits the bare validated text
       {
@@ -1140,12 +1201,22 @@ const SCENARIOS: Scenario[] = [
       },
       // model flag on agent path → warning, not silent apply
       {
-        rs: ["generate", "--task", "thread_title", "--input", "in-title.json", "--model", "sonnet-x"],
+        rs: [
+          "generate",
+          "--task",
+          "thread_title",
+          "--input",
+          "in-title.json",
+          "--model",
+          "sonnet-x",
+        ],
       },
       // text_list output via --- separators
       {
         rs: ["generate", "--task", "commit_message", "--input", "in-commit.json"],
-        fake: { agentReadText: marked("feat: add thing\n\nbody text\n---\nfix: repair other\n\nmore") },
+        fake: {
+          agentReadText: marked("feat: add thing\n\nbody text\n---\nfix: repair other\n\nmore"),
+        },
       },
       // text_list via JSON array
       {
@@ -1155,7 +1226,9 @@ const SCENARIOS: Scenario[] = [
       // pr_content JSON shape
       {
         rs: ["generate", "--task", "pr_content", "--input", "in-pr.json"],
-        fake: { agentReadText: marked('{"title":"Fixture title","body":"Fixture body\\n\\nDetails."}') },
+        fake: {
+          agentReadText: marked('{"title":"Fixture title","body":"Fixture body\\n\\nDetails."}'),
+        },
       },
       // pr_content fallback: title line + body
       {
@@ -1223,46 +1296,152 @@ const SCENARIOS: Scenario[] = [
       { rs: ["config", "show"] },
       // openai path success
       {
-        rs: ["generate", "--task", "thread_title", "--input", "in-title.json", "--provider", "api:fake"],
+        rs: [
+          "generate",
+          "--task",
+          "thread_title",
+          "--input",
+          "in-title.json",
+          "--provider",
+          "api:fake",
+        ],
       },
       // anthropic path success (kind drives request shape + headers)
       {
-        rs: ["generate", "--task", "thread_title", "--input", "in-title.json", "--provider", "api:fake-anth"],
+        rs: [
+          "generate",
+          "--task",
+          "thread_title",
+          "--input",
+          "in-title.json",
+          "--provider",
+          "api:fake-anth",
+        ],
       },
       // bare generator id resolves to api candidate
       {
-        rs: ["generate", "--task", "thread_title", "--input", "in-title.json", "--provider", "fake"],
+        rs: [
+          "generate",
+          "--task",
+          "thread_title",
+          "--input",
+          "in-title.json",
+          "--provider",
+          "fake",
+        ],
       },
       // list + pr_content shapes over api
       {
-        rs: ["generate", "--task", "commit_message", "--input", "in-commit.json", "--provider", "api:fake", "--model", "list-model"],
+        rs: [
+          "generate",
+          "--task",
+          "commit_message",
+          "--input",
+          "in-commit.json",
+          "--provider",
+          "api:fake",
+          "--model",
+          "list-model",
+        ],
       },
       {
-        rs: ["generate", "--task", "pr_content", "--input", "in-pr.json", "--provider", "api:fake", "--model", "pr-model"],
+        rs: [
+          "generate",
+          "--task",
+          "pr_content",
+          "--input",
+          "in-pr.json",
+          "--provider",
+          "api:fake",
+          "--model",
+          "pr-model",
+        ],
       },
       // credential + endpoint policy + provider errors
       {
-        rs: ["generate", "--task", "thread_title", "--input", "in-title.json", "--provider", "api:fake-nokey"],
+        rs: [
+          "generate",
+          "--task",
+          "thread_title",
+          "--input",
+          "in-title.json",
+          "--provider",
+          "api:fake-nokey",
+        ],
       },
       {
-        rs: ["generate", "--task", "thread_title", "--input", "in-title.json", "--provider", "api:fake-insecure"],
+        rs: [
+          "generate",
+          "--task",
+          "thread_title",
+          "--input",
+          "in-title.json",
+          "--provider",
+          "api:fake-insecure",
+        ],
       },
       {
-        rs: ["generate", "--task", "thread_title", "--input", "in-title.json", "--provider", "api:fake", "--model", "err500-model"],
+        rs: [
+          "generate",
+          "--task",
+          "thread_title",
+          "--input",
+          "in-title.json",
+          "--provider",
+          "api:fake",
+          "--model",
+          "err500-model",
+        ],
       },
       {
-        rs: ["generate", "--task", "thread_title", "--input", "in-title.json", "--provider", "api:fake", "--model", "badjson-model"],
+        rs: [
+          "generate",
+          "--task",
+          "thread_title",
+          "--input",
+          "in-title.json",
+          "--provider",
+          "api:fake",
+          "--model",
+          "badjson-model",
+        ],
       },
       {
-        rs: ["generate", "--task", "thread_title", "--input", "in-title.json", "--provider", "api:fake", "--model", "empty-model"],
+        rs: [
+          "generate",
+          "--task",
+          "thread_title",
+          "--input",
+          "in-title.json",
+          "--provider",
+          "api:fake",
+          "--model",
+          "empty-model",
+        ],
       },
       // disabled generator is not a candidate
       {
-        rs: ["generate", "--task", "thread_title", "--input", "in-title.json", "--provider", "api:fake-disabled"],
+        rs: [
+          "generate",
+          "--task",
+          "thread_title",
+          "--input",
+          "in-title.json",
+          "--provider",
+          "api:fake-disabled",
+        ],
       },
       // agent-only task rejects api path
       {
-        rs: ["generate", "--task", "next_prompt", "--input", "in-next.json", "--provider", "api:fake"],
+        rs: [
+          "generate",
+          "--task",
+          "next_prompt",
+          "--input",
+          "in-next.json",
+          "--provider",
+          "api:fake",
+        ],
       },
       // defaultProvider api:fake → api path without --provider
       {
@@ -1288,10 +1467,28 @@ const SCENARIOS: Scenario[] = [
       { rs: ["git-context", "--task", "branch_name", "--git-pane", "pane-broken"] },
       { rs: ["git-context", "--task", "branch_name", "--git-pane", "pane-bare"] },
       { rs: ["git-context", "--task", "branch_name", "--git-pane", "pane-badcontract"] },
-      { rs: ["git-context", "--task", "branch_name", "--git-pane", "pane-1", "--git-root", "{missingSock}"] },
+      {
+        rs: [
+          "git-context",
+          "--task",
+          "branch_name",
+          "--git-pane",
+          "pane-1",
+          "--git-root",
+          "{missingSock}",
+        ],
+      },
       // explicit --git-root override → resolved_via "override"
       {
-        rs: ["git-context", "--task", "branch_name", "--git-pane", "pane-1", "--git-root", "{sharedGit}"],
+        rs: [
+          "git-context",
+          "--task",
+          "branch_name",
+          "--git-pane",
+          "pane-1",
+          "--git-root",
+          "{sharedGit}",
+        ],
       },
     ],
   },
@@ -1304,8 +1501,13 @@ const SCENARIOS: Scenario[] = [
       },
       {
         rs: [
-          "generate", "--task", "commit_message", "--git-pane", "pane-1",
-          "--input", "in-commit.json",
+          "generate",
+          "--task",
+          "commit_message",
+          "--git-pane",
+          "pane-1",
+          "--input",
+          "in-commit.json",
         ],
         fake: { agentReadText: marked("feat: staged work\n\nbody\n---\nfix: alt") },
       },
@@ -1321,8 +1523,13 @@ const SCENARIOS: Scenario[] = [
       // explicit input wins over collected fields (diff override)
       {
         rs: [
-          "generate", "--task", "commit_message", "--git-pane", "pane-1",
-          "--input", "in-commit.json",
+          "generate",
+          "--task",
+          "commit_message",
+          "--git-pane",
+          "pane-1",
+          "--input",
+          "in-commit.json",
         ],
         fake: { agentReadText: marked('["only: one"]') },
       },
@@ -1337,15 +1544,23 @@ const SCENARIOS: Scenario[] = [
       // subscribe RPC error → watch.error event, exit 0
       {
         rs: ["watch-next-prompt", "--pane", "pane-1", "--once"],
-        fake: { subscribeError: { code: "subscribe_denied", message: "fixture subscribe failure" } },
+        fake: {
+          subscribeError: { code: "subscribe_denied", message: "fixture subscribe failure" },
+        },
       },
       // happy path: working→idle trigger → context read → generate → metadata
       {
         rs: ["watch-next-prompt", "--pane", "pane-1", "--once"],
         fake: {
           subscribeEvents: [
-            { event: "pane.agent_status_changed", data: { pane_id: "pane-9", agent_status: "idle" } },
-            { event: "pane.agent_status_changed", data: { pane_id: "pane-1", agent_status: "idle" } },
+            {
+              event: "pane.agent_status_changed",
+              data: { pane_id: "pane-9", agent_status: "idle" },
+            },
+            {
+              event: "pane.agent_status_changed",
+              data: { pane_id: "pane-1", agent_status: "idle" },
+            },
           ],
           agentReadText: marked("What would you like to work on next?"),
         },
@@ -1355,7 +1570,10 @@ const SCENARIOS: Scenario[] = [
         rs: ["watch-next-prompt", "--pane", "pane-1", "--once", "--input", "in-next.json"],
         fake: {
           subscribeEvents: [
-            { event: "pane.agent_status_changed", data: { pane_id: "pane-1", agent_status: "done" } },
+            {
+              event: "pane.agent_status_changed",
+              data: { pane_id: "pane-1", agent_status: "done" },
+            },
           ],
           agentReadText: marked("Next step suggestion."),
         },
@@ -1365,7 +1583,10 @@ const SCENARIOS: Scenario[] = [
         rs: ["watch-next-prompt", "--pane", "pane-1", "--once", "--provider", "bogus"],
         fake: {
           subscribeEvents: [
-            { event: "pane.agent_status_changed", data: { pane_id: "pane-1", agent_status: "idle" } },
+            {
+              event: "pane.agent_status_changed",
+              data: { pane_id: "pane-1", agent_status: "idle" },
+            },
           ],
         },
       },
@@ -1374,7 +1595,10 @@ const SCENARIOS: Scenario[] = [
         rs: ["watch-next-prompt", "--pane", "pane-1", "--once"],
         fake: {
           subscribeEvents: [
-            { event: "pane.agent_status_changed", data: { pane_id: "pane-1", agent_status: "working" } },
+            {
+              event: "pane.agent_status_changed",
+              data: { pane_id: "pane-1", agent_status: "working" },
+            },
             { event: "unrelated.event", data: { pane_id: "pane-1" } },
           ],
         },
@@ -1386,20 +1610,39 @@ const SCENARIOS: Scenario[] = [
     steps: [
       // guards.quota.enabled + sibling usage fixture → claude at 80% > 50%
       {
-        rs: ["generate", "--task", "review_guide", "--input", "in-review.json", "--allow-expensive"],
+        rs: [
+          "generate",
+          "--task",
+          "review_guide",
+          "--input",
+          "in-review.json",
+          "--allow-expensive",
+        ],
       },
       // codex at 10% → under threshold → proceeds
       {
         rs: [
-          "generate", "--task", "review_guide", "--input", "in-review.json",
-          "--allow-expensive", "--provider", "agent:codex",
+          "generate",
+          "--task",
+          "review_guide",
+          "--input",
+          "in-review.json",
+          "--allow-expensive",
+          "--provider",
+          "agent:codex",
         ],
       },
       // usage plugin reports non-ok status → soft warning, proceeds
       {
         rs: [
-          "generate", "--task", "review_guide", "--input", "in-review.json",
-          "--allow-expensive", "--provider", "agent:gemini",
+          "generate",
+          "--task",
+          "review_guide",
+          "--input",
+          "in-review.json",
+          "--allow-expensive",
+          "--provider",
+          "agent:gemini",
         ],
         fake: { manifests: [{ agent: "gemini" }, { agent: "codex" }] },
       },
@@ -1430,11 +1673,7 @@ function applyFakePatch(fake: FakeHerdr, patch: Partial<FakeState> | undefined):
   Object.assign(fake.state, defaultFakeState(), patch);
 }
 
-function resolvePlaceholders(
-  value: string,
-  fake: FakeHerdr,
-  dirs: SideDirs,
-): string {
+function resolvePlaceholders(value: string, fake: FakeHerdr, dirs: SideDirs): string {
   return value
     .replaceAll("{sock}", fake.socketPath)
     .replaceAll("{missingSock}", missingSock)
@@ -1459,11 +1698,7 @@ function applyStepEnv(
   return env;
 }
 
-function resolveArgs(
-  argv: string[],
-  fake: FakeHerdr,
-  dirs: SideDirs,
-): string[] {
+function resolveArgs(argv: string[], fake: FakeHerdr, dirs: SideDirs): string[] {
   return argv.map((a) => resolvePlaceholders(a, fake, dirs));
 }
 

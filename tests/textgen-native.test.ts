@@ -1,16 +1,10 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawn, spawnSync } from "node:child_process";
-import {
-  chmodSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { herdrSocketEndpoint, testEnv } from "./helpers/test-env";
 import { textgenBinary } from "./helpers/textgen-bin";
-import { testEnv } from "./helpers/test-env";
 
 /**
  * Contract tests for the NATIVE rebuildup.textgen plugin (Issue #331,
@@ -237,14 +231,10 @@ async function startFakeHerdr(): Promise<FakeHerdr> {
         if (message.method === "events.subscribe" && !subscribeHandled) {
           subscribeHandled = true;
           if (state.subscribeError) {
-            conn.write(
-              `${JSON.stringify({ id: message.id, error: state.subscribeError })}\n`,
-            );
+            conn.write(`${JSON.stringify({ id: message.id, error: state.subscribeError })}\n`);
             continue;
           }
-          conn.write(
-            `${JSON.stringify({ id: message.id, result: { subscription: "sub-1" } })}\n`,
-          );
+          conn.write(`${JSON.stringify({ id: message.id, result: { subscription: "sub-1" } })}\n`);
           const events = state.subscribeEvents;
           setTimeout(() => {
             for (const ev of events) {
@@ -264,15 +254,14 @@ async function startFakeHerdr(): Promise<FakeHerdr> {
   });
   await new Promise<void>((resolveListen, rejectListen) => {
     server.once("error", rejectListen);
-    server.listen(socketPath, () => resolveListen());
+    server.listen(herdrSocketEndpoint(socketPath), () => resolveListen());
   });
 
   const fake: FakeHerdr = {
     socketPath,
     calls,
     state,
-    close: () =>
-      new Promise<void>((resolveClose) => server.close(() => resolveClose())),
+    close: () => new Promise<void>((resolveClose) => server.close(() => resolveClose())),
   };
   cleanups.push(() => fake.close());
   return fake;
@@ -500,10 +489,7 @@ async function rig(config: Record<string, unknown> = {}): Promise<Rig> {
     path.join(gitRepo, "AGENTS.md"),
     "# Fixture conventions\n\n- Use conventional commits.\n",
   );
-  writeFileSync(
-    path.join(configDir, "config.json"),
-    `${JSON.stringify(config, null, 2)}\n`,
-  );
+  writeFileSync(path.join(configDir, "config.json"), `${JSON.stringify(config, null, 2)}\n`);
   return {
     fake,
     cwd: dir,
@@ -573,10 +559,7 @@ describe("generate — agent path", () => {
   test("happy path: workspace→start→prompt→read→close, marked extraction", async () => {
     const r = await rig();
     const input = writeInput(r, "in.json", { context: "hello world" });
-    const res = await runCli(
-      ["generate", "--task", "thread_title", "--input", input],
-      r.env,
-    );
+    const res = await runCli(["generate", "--task", "thread_title", "--input", input], r.env);
     expect(res.status).toBe(0);
     const gen = res.json as Record<string, unknown>;
     expect(gen.ok).toBe(true);
@@ -603,10 +586,7 @@ describe("generate — agent path", () => {
     const r = await rig();
     r.fake.state.promptAgentStatus = "blocked";
     const input = writeInput(r, "in.json", { context: "x" });
-    const res = await runCli(
-      ["generate", "--task", "thread_title", "--input", input],
-      r.env,
-    );
+    const res = await runCli(["generate", "--task", "thread_title", "--input", input], r.env);
     expect(res.status).toBe(1);
     const err = JSON.parse(res.stderr) as {
       error: { code: string; kind?: string; agent?: string };
@@ -620,10 +600,7 @@ describe("generate — agent path", () => {
     const r = await rig();
     r.fake.state.readError = { code: "read_failed", message: "pane gone" };
     const input = writeInput(r, "in.json", { context: "x" });
-    const res = await runCli(
-      ["generate", "--task", "thread_title", "--input", input],
-      r.env,
-    );
+    const res = await runCli(["generate", "--task", "thread_title", "--input", input], r.env);
     expect(res.status).toBe(1);
     const err = JSON.parse(res.stderr) as { error: { code: string; message: string } };
     expect(err.error.code).toBe("agent_read_failed");
@@ -633,10 +610,7 @@ describe("generate — agent path", () => {
   test("missing required input field → input_missing_field", async () => {
     const r = await rig();
     const input = writeInput(r, "in.json", { instruction: "x" });
-    const res = await runCli(
-      ["generate", "--task", "thread_title", "--input", input],
-      r.env,
-    );
+    const res = await runCli(["generate", "--task", "thread_title", "--input", input], r.env);
     expect(res.status).toBe(1);
     const err = JSON.parse(res.stderr) as { error: { code: string; message: string } };
     expect(err.error.code).toBe("input_missing_field");
@@ -646,10 +620,7 @@ describe("generate — agent path", () => {
   test("unknown input field → input_unknown_field", async () => {
     const r = await rig();
     const input = writeInput(r, "in.json", { context: "x", bogus: "y" });
-    const res = await runCli(
-      ["generate", "--task", "thread_title", "--input", input],
-      r.env,
-    );
+    const res = await runCli(["generate", "--task", "thread_title", "--input", input], r.env);
     expect(res.status).toBe(1);
     const err = JSON.parse(res.stderr) as { error: { code: string } };
     expect(err.error.code).toBe("input_unknown_field");
@@ -661,11 +632,7 @@ describe("generate — agent path", () => {
     expect(badTask.status).toBe(2);
     const input = writeInput(r, "in.json", { context: "x" });
     const noProvider = await runCli(
-      [
-        "generate", "--task", "thread_title",
-        "--provider", "agent:nonexistent",
-        "--input", input,
-      ],
+      ["generate", "--task", "thread_title", "--provider", "agent:nonexistent", "--input", input],
       r.env,
     );
     expect(noProvider.status).toBe(1);
@@ -718,10 +685,7 @@ describe("generate — api path", () => {
     });
     const env = { ...r.env, TEXTGEN_TEST_KEY: "sk-test-fixture" };
     const input = writeInput(r, "in.json", { context: "api context" });
-    const res = await runCli(
-      ["generate", "--task", "thread_title", "--input", input],
-      env,
-    );
+    const res = await runCli(["generate", "--task", "thread_title", "--input", input], env);
     expect(res.status).toBe(0);
     const gen = res.json as Record<string, unknown>;
     expect(gen.result).toBe("api generated title");
@@ -745,10 +709,7 @@ describe("generate — api path", () => {
       defaultProvider: "api:bad",
     });
     const input = writeInput(r, "in.json", { context: "x" });
-    const res = await runCli(
-      ["generate", "--task", "thread_title", "--input", input],
-      r.env,
-    );
+    const res = await runCli(["generate", "--task", "thread_title", "--input", input], r.env);
     expect(res.status).toBe(1);
   });
 });
@@ -775,12 +736,7 @@ describe("git-context", () => {
     const r = await rig();
     const badRoot = path.join(tempDir(), "no-such-plugin");
     const res = await runCli(
-      [
-        "git-context",
-        "--task", "commit_message",
-        "--git-pane", "pane-1",
-        "--git-root", badRoot,
-      ],
+      ["git-context", "--task", "commit_message", "--git-pane", "pane-1", "--git-root", badRoot],
       r.env,
     );
     expect(res.status).toBe(1);
@@ -797,10 +753,7 @@ describe("config", () => {
     const shown = show.json?.config as Record<string, unknown>;
     expect(shown.defaultProvider ?? null).toBeNull();
 
-    const set = await runCli(
-      ["config", "set-default-provider", "agent:codex"],
-      r.env,
-    );
+    const set = await runCli(["config", "set-default-provider", "agent:codex"], r.env);
     expect(set.status).toBe(0);
 
     const show2 = await runCli(["config", "show"], r.env);
@@ -814,11 +767,16 @@ describe("config", () => {
     const r = await rig();
     const add = await runCli(
       [
-        "config", "add-api-generator",
-        "--id", "mine",
-        "--kind", "openai",
-        "--endpoint", "https://api.example.com/v1",
-        "--model", "m1",
+        "config",
+        "add-api-generator",
+        "--id",
+        "mine",
+        "--kind",
+        "openai",
+        "--endpoint",
+        "https://api.example.com/v1",
+        "--model",
+        "m1",
       ],
       r.env,
     );
@@ -844,10 +802,7 @@ describe("watch-next-prompt", () => {
         data: { pane_id: "pane-1", agent_status: "idle" },
       },
     ];
-    const res = await runCli(
-      ["watch-next-prompt", "--pane", "pane-1", "--once"],
-      r.env,
-    );
+    const res = await runCli(["watch-next-prompt", "--pane", "pane-1", "--once"], r.env);
     expect(res.status).toBe(0);
     const types = res.lines.map((l) => l.type);
     expect(types).toContain("watch.started");
@@ -869,10 +824,7 @@ describe("watch-next-prompt", () => {
       code: "subscribe_denied",
       message: "fixture subscribe failure",
     };
-    const res = await runCli(
-      ["watch-next-prompt", "--pane", "pane-1", "--once"],
-      r.env,
-    );
+    const res = await runCli(["watch-next-prompt", "--pane", "pane-1", "--once"], r.env);
     expect(res.status).toBe(0);
     const types = res.lines.map((l) => l.type);
     expect(types).toEqual(["watch.started", "watch.error", "watch.stopped"]);
@@ -883,10 +835,7 @@ describe("watch-next-prompt", () => {
   test("target conflict is a synchronous CLI failure", async () => {
     const r = await rig();
     const missing = path.join(tempDir(), "missing", "herdr.sock");
-    const res = await runCli(
-      ["watch-next-prompt", "--pane", "pane-1", "--socket", missing],
-      r.env,
-    );
+    const res = await runCli(["watch-next-prompt", "--pane", "pane-1", "--socket", missing], r.env);
     expect(res.status).toBe(1);
     expect(res.lines).toHaveLength(0);
     const err = JSON.parse(res.stderr) as { error: { message: string } };
@@ -902,11 +851,7 @@ describe("quota guard", () => {
     const input = writeInput(r, "in.json", { context: "x" });
     // Fixture usage plugin: claude → 80% (block), codex → 10% (pass).
     const blocked = await runCli(
-      [
-        "generate", "--task", "thread_title",
-        "--provider", "agent:claude",
-        "--input", input,
-      ],
+      ["generate", "--task", "thread_title", "--provider", "agent:claude", "--input", input],
       r.env,
     );
     expect(blocked.status).toBe(1);
@@ -916,17 +861,11 @@ describe("quota guard", () => {
     expect(err.error.code).toBe("quota_exceeded");
 
     const allowed = await runCli(
-      [
-        "generate", "--task", "thread_title",
-        "--provider", "agent:codex",
-        "--input", input,
-      ],
+      ["generate", "--task", "thread_title", "--provider", "agent:codex", "--input", input],
       r.env,
     );
     expect(allowed.status).toBe(0);
-    expect((allowed.json as Record<string, unknown>).result).toBe(
-      "Fixture generated text.",
-    );
+    expect((allowed.json as Record<string, unknown>).result).toBe("Fixture generated text.");
   });
 });
 
