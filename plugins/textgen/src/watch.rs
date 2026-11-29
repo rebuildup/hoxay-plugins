@@ -300,13 +300,17 @@ pub fn watch_next_prompt(
     let mut last_fired_at: Option<i64> = None;
     let mut stop_requested = false;
 
+    let loop_done = AtomicBool::new(false);
     std::thread::scope(|scope| {
         // A scoped thread watches the signal flag and closes the
         // subscription; the main loop blocks on recv() like the TS
         // async iterator (which interleaves signal delivery the same
-        // way).
+        // way). `loop_done` lets the watcher exit on normal stream
+        // end/once/max_triggers — otherwise scope join would deadlock.
         scope.spawn(|| {
-            while !WATCH_STOP_REQUESTED.load(Ordering::Relaxed) {
+            while !WATCH_STOP_REQUESTED.load(Ordering::Relaxed)
+                && !loop_done.load(Ordering::Relaxed)
+            {
                 std::thread::sleep(Duration::from_millis(50));
             }
             source.close();
@@ -381,6 +385,7 @@ pub fn watch_next_prompt(
                 break;
             }
         }
+        loop_done.store(true, Ordering::Relaxed);
     });
 
     source.close();

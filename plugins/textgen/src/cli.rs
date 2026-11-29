@@ -849,8 +849,20 @@ fn cmd_watch_next_prompt(options: &CliOptions) -> CliResult<()> {
     let transport = agent_transport(options)?;
     let manifests = fetch_manifests(&transport);
     let call = call_options(options);
-    let source = hoxay_herdr_client::commands::subscribe_agent_events(&call)
-        .map_err(|e| CliFail::error(e.to_string()))?;
+    // TS `subscribeAgentEvents` resolves the target synchronously via
+    // `socketFor` — resolution errors are immediate CLI failures,
+    // while subscription ack errors surface later as a `watch.error`
+    // event inside `watchNextPrompt`. Resolve eagerly here, then
+    // defer subscribe failures into the same emit path.
+    hoxay_herdr_client::target::resolve_target(
+        &hoxay_herdr_client::target::ResolveTargetOptions {
+            session: call.session.clone(),
+            socket_path: call.socket_path.clone(),
+            mutation: call.mutation,
+        },
+    )
+    .map_err(|e| CliFail::error(e.message.clone()))?;
+    let subscribe_result = hoxay_herdr_client::commands::subscribe_agent_events(&call);
 
     install_signal_handlers();
 
@@ -862,6 +874,33 @@ fn cmd_watch_next_prompt(options: &CliOptions) -> CliResult<()> {
         m.insert("at".into(), Value::String(now()));
         Value::Object(m)
     });
+
+    let source = match subscribe_result {
+        Ok(source) => source,
+        Err(err) => {
+            emit_line(&{
+                let mut m = Map::new();
+                m.insert("contract".into(), Value::String(CONTRACT.into()));
+                m.insert("type".into(), Value::String("watch.error".into()));
+                m.insert("error".into(), Value::String(command_error_message(&err)));
+                Value::Object(m)
+            });
+            emit_line(&{
+                let mut m = Map::new();
+                m.insert("contract".into(), Value::String(CONTRACT.into()));
+                m.insert("type".into(), Value::String("watch.stopped".into()));
+                m.insert("pane_id".into(), Value::String(pane_id.to_string()));
+                m.insert("triggers".into(), Value::from(0));
+                m.insert("generated".into(), Value::from(0));
+                m.insert("errors".into(), Value::from(0));
+                m.insert("skipped".into(), Value::from(0));
+                m.insert("stopped".into(), Value::String("stream_end".into()));
+                m.insert("at".into(), Value::String(now()));
+                Value::Object(m)
+            });
+            return Ok(());
+        }
+    };
 
     let manifests_ref = manifests.as_deref();
 
@@ -915,7 +954,7 @@ fn cmd_watch_next_prompt(options: &CliOptions) -> CliResult<()> {
             &opts,
         )
         .map(|_| ())
-        .map_err(|e| PipelineError::Raw(e.to_string()))
+        .map_err(|e| PipelineError::Raw(command_error_message(&e)))
     };
     let _ = report_transport;
 
@@ -1290,7 +1329,7 @@ fn run_cli_inner(args: &[String], stdin_text: Option<String>) -> CliResult<CliOu
                  \x20 watch-next-prompt --pane <pane> [--once] [--max-triggers N] [--debounce-ms MS]\n\
                  \x20         [--input <file|->] [--provider <id>] [--model <m>] [--allow-expensive]\n\
                  \x20 config show | set-default-provider | set-default-model | add-api-generator | remove-api-generator\n\
-                 \x20 tasks: {}\n",
+                 tasks: {}\n",
                 task_kinds.join(", ")
             );
             Ok(CliOutput::Json(Value::Null))
@@ -1305,6 +1344,16 @@ fn run_cli_inner(args: &[String], stdin_text: Option<String>) -> CliResult<CliOu
 /// stdin (the TS TUI feeds the child's stdin the same way).
 pub fn run_args(args: &[String], stdin_text: Option<String>) -> Result<CliOutput, CliFail> {
     run_cli_inner(args, stdin_text)
+}
+
+/// TS `err.message` equivalent for `CommandError`: target-resolution
+/// failures carry the bare message (the code travels separately);
+/// client errors keep their `code: message` display.
+fn command_error_message(e: &hoxay_herdr_client::commands::CommandError) -> String {
+    match e {
+        hoxay_herdr_client::commands::CommandError::Target(t) => t.message.clone(),
+        hoxay_herdr_client::commands::CommandError::Client(c) => c.to_string(),
+    }
 }
 
 /// One-line error text for the TUI status line (TS `errorLine`):

@@ -81,14 +81,15 @@ fn js_path_resolve(p: &str) -> String {
             .unwrap_or_else(|_| PathBuf::from("."))
             .join(p)
     };
+    let mut absolute = false;
     let mut out: Vec<String> = Vec::new();
     for comp in abs.components() {
         use std::path::Component;
         match comp {
-            Component::RootDir => out.push("/".to_string()),
+            Component::RootDir => absolute = true,
             Component::CurDir => {}
             Component::ParentDir => {
-                if out.last().is_some_and(|s| s != "/") {
+                if out.last().is_some_and(|s| !s.is_empty()) {
                     out.pop();
                 }
             }
@@ -96,10 +97,17 @@ fn js_path_resolve(p: &str) -> String {
             Component::Prefix(_) => {}
         }
     }
-    if out.is_empty() {
-        "/".to_string()
+    let joined = out.join("/");
+    if absolute {
+        if joined.is_empty() {
+            "/".to_string()
+        } else {
+            format!("/{joined}")
+        }
+    } else if joined.is_empty() {
+        ".".to_string()
     } else {
-        out.join("/")
+        joined
     }
 }
 

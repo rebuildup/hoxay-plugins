@@ -40,16 +40,23 @@ pub struct SocketTransport {
 
 impl SocketTransport {
     /// Resolve the socket eagerly like the TS constructor; returns
-    /// Err with the resolution failure message.
+    /// Err with the resolution failure message. Mirrors
+    /// `options.socketPath ?? resolveSocketPath({ session })`: an
+    /// explicit socket path is used verbatim (no conflict checks),
+    /// otherwise `resolveTarget` runs without the mutation flag.
     pub fn new(options: &CallOptions) -> std::result::Result<Self, String> {
-        let resolved = resolve_target(&ResolveTargetOptions {
-            session: options.session.clone(),
-            socket_path: options.socket_path.clone(),
-            mutation: options.mutation,
-        })
-        .map_err(|e| e.to_string())?;
+        let socket_path = match &options.socket_path {
+            Some(path) => path.clone(),
+            None => resolve_target(&ResolveTargetOptions {
+                session: options.session.clone(),
+                socket_path: None,
+                mutation: false,
+            })
+            .map_err(|e| e.to_string())?
+            .socket_path,
+        };
         Ok(SocketTransport {
-            socket_path: resolved.socket_path,
+            socket_path,
             timeout_ms: options.timeout_ms,
         })
     }
@@ -110,16 +117,19 @@ fn as_record(value: &Value) -> Map<String, Value> {
     value.as_object().cloned().unwrap_or_default()
 }
 
-fn agent_fail(code: &str, message: impl Into<String>) -> PipelineError {
-    PipelineError::Textgen(TextgenError::simple(code, "agent_execution", message))
-}
-
 fn agent_fail_details(
     code: &str,
     message: impl Into<String>,
     details: Map<String, Value>,
 ) -> PipelineError {
     PipelineError::Textgen(TextgenError::new(code, "agent_execution", message, details))
+}
+
+fn agent_detail(pairs: &[(&str, &str)]) -> Map<String, Value> {
+    pairs
+        .iter()
+        .map(|(k, v)| (k.to_string(), Value::String(v.to_string())))
+        .collect()
 }
 
 fn sleep_ms(ms: u64) {
@@ -239,9 +249,10 @@ fn execute_body<T: AgentTransport + ?Sized>(
                     sleep_ms(500);
                     continue;
                 }
-                return Err(agent_fail(
+                return Err(agent_fail_details(
                     "agent_start_failed",
                     format!("agent.start({}) failed: {e}", params.kind),
+                    agent_detail(&[("kind", params.kind.as_str())]),
                 ));
             }
         }
@@ -250,9 +261,10 @@ fn execute_body<T: AgentTransport + ?Sized>(
         Some(s) => s,
         None => {
             let message = last_start_error.unwrap_or_default();
-            return Err(agent_fail(
+            return Err(agent_fail_details(
                 "agent_start_failed",
                 format!("agent.start({}) failed: {message}", params.kind),
+                agent_detail(&[("kind", params.kind.as_str())]),
             ));
         }
     };
@@ -296,9 +308,10 @@ fn execute_body<T: AgentTransport + ?Sized>(
                 } else {
                     "agent_prompt_failed"
                 };
-                return Err(agent_fail(
+                return Err(agent_fail_details(
                     code,
                     format!("agent.prompt failed: {e}"),
+                    agent_detail(&[("agent", reported_name.as_str())]),
                 ));
             }
         }
@@ -306,17 +319,19 @@ fn execute_body<T: AgentTransport + ?Sized>(
     let prompted = match prompted {
         Some(p) => p,
         None => {
-            return Err(agent_fail(
+            return Err(agent_fail_details(
                 "agent_prompt_failed",
                 "agent.prompt failed: agent never became promptable",
+                agent_detail(&[("agent", reported_name.as_str())]),
             ));
         }
     };
     let prompted_agent = as_record(&prompted["agent"]);
     if prompted_agent.get("agent_status").and_then(|s| s.as_str()) == Some("blocked") {
-        return Err(agent_fail(
+        return Err(agent_fail_details(
             "agent_blocked",
             "agent entered blocked state during generation",
+            agent_detail(&[("agent", reported_name.as_str())]),
         ));
     }
 
@@ -328,9 +343,10 @@ fn execute_body<T: AgentTransport + ?Sized>(
         "strip_ansi": true,
     });
     let read = transport.call("agent.read", read_params).map_err(|e| {
-        agent_fail(
+        agent_fail_details(
             "agent_read_failed",
             format!("agent.read failed: {e}"),
+            agent_detail(&[("agent", reported_name.as_str())]),
         )
     })?;
     let read_record = as_record(&read["read"]);
