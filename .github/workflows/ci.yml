@@ -13,7 +13,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - run: bun install --frozen-lockfile
+      # Native contract tests resolve committed bin/ (macOS arm64 only)
+      # then target/{debug,release}; prebuild so the cargo fallback is
+      # warm instead of a cold multi-minute download+compile inside a
+      # 20s test timeout.
+      - run: cargo build --workspace
       - run: bun run validate:fast
 
   # Rust workspace gate (#322): the native plugins' crates were

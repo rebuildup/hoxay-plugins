@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import net from "node:net";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import path from "node:path";
 import { mcpBinary } from "./helpers/mcp-bin";
 import { herdrSocketEndpoint, testEnv } from "./helpers/test-env";
@@ -532,7 +532,7 @@ describe("rebuildup.mcp stdio server", () => {
     const snapshot = snap.snapshot as Record<string, unknown>;
     expect((snapshot.session as Record<string, unknown>).name).toBe("mcp-native-session");
     const identity = snap.identity as Record<string, unknown>;
-    expect(identity.host).toBe("mac");
+    expect(identity.host).toBe(hostname());
 
     const agents = toolResult(await callTool(client, "agent_list"));
     expect((agents.agents as unknown[]).length).toBe(1);
