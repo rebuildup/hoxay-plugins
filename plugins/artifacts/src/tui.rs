@@ -1052,16 +1052,13 @@ impl App {
                 }
             }
             ConfirmAction::GcApply { older_than } => {
-                match self.run_op(&format!("gc {}", older_than), &["gc", "--older-than", &older_than]) {
-                    Some(payload) => {
-                        self.push(Screen::ScrollDetail {
-                            title: format!("gc applied — older than {}", older_than),
-                            lines: format_gc_payload(&payload),
-                            scroll: 0,
-                        });
-                        self.load_list();
-                    }
-                    None => {}
+                if let Some(payload) = self.run_op(&format!("gc {}", older_than), &["gc", "--older-than", &older_than]) {
+                    self.push(Screen::ScrollDetail {
+                        title: format!("gc applied — older than {}", older_than),
+                        lines: format_gc_payload(&payload),
+                        scroll: 0,
+                    });
+                    self.load_list();
                 }
             }
             ConfirmAction::RevalidateAccept { fresh, mut resume } => {
@@ -1198,15 +1195,12 @@ impl App {
             args.push(flow.note.clone());
         }
         let arg_refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
-        match self.run_op_detailed("deliver", &arg_refs, false) {
-            Ok(payload) => {
-                self.push(Screen::ScrollDetail {
-                    title: format!("deliver — {}", flow.artifact_id),
-                    lines: format_deliver_result(&payload),
-                    scroll: 0,
-                });
-            }
-            Err(_) => {}
+        if let Ok(payload) = self.run_op_detailed("deliver", &arg_refs, false) {
+            self.push(Screen::ScrollDetail {
+                title: format!("deliver — {}", flow.artifact_id),
+                lines: format_deliver_result(&payload),
+                scroll: 0,
+            });
         }
     }
 
@@ -1339,69 +1333,69 @@ impl App {
         match ev_key(ev) {
             Some(Key::Up) | Some(Key::Char('k')) => {
                 self.move_cursor(-1);
-                return true;
+                true
             }
             Some(Key::Down) | Some(Key::Char('j')) => {
                 self.move_cursor(1);
-                return true;
+                true
             }
             Some(Key::PageUp) => {
                 for _ in 0..10 {
                     self.move_cursor(-1);
                 }
-                return true;
+                true
             }
             Some(Key::PageDown) => {
                 for _ in 0..10 {
                     self.move_cursor(1);
                 }
-                return true;
+                true
             }
             Some(Key::Home) => {
                 self.cursor = 0;
-                return true;
+                true
             }
             Some(Key::End) => {
                 let n = self.filtered_indices().len();
                 self.cursor = n.saturating_sub(1);
-                return true;
+                true
             }
             Some(Key::Char('/')) => {
                 self.filter_mode = true;
                 self.filter_draft = self.committed_filter.clone();
-                return true;
+                true
             }
             Some(Key::Enter) => {
                 if let Some(a) = self.current_artifact() {
                     self.open_detail(&a);
                 }
-                return true;
+                true
             }
             Some(Key::Esc) | Some(Key::Char('q')) => {
                 // SelectList.onCancel → close the whole UI.
-                return false; // handled by caller as app exit
+                false // handled by caller as app exit
             }
             Some(Key::Char('s')) => {
                 self.search_flow();
-                return true;
+                true
             }
             Some(Key::Char('n')) => {
                 self.register_flow();
-                return true;
+                true
             }
             Some(Key::Char('g')) => {
                 self.gc_flow();
-                return true;
+                true
             }
             Some(Key::Char('v')) => {
                 self.verify_all_flow();
-                return true;
+                true
             }
             Some(Key::Char('r')) | Some(Key::Char('R')) => {
                 self.load_list();
-                return true;
+                true
             }
-            _ => return false,
+            _ => false,
         }
     }
 
@@ -1844,7 +1838,6 @@ impl App {
         }
         let Some(Screen::Confirm {
             focus_confirm,
-            danger: _,
             ..
         }) = self.screens.last_mut()
         else {
@@ -2401,17 +2394,11 @@ fn render_confirm(app: &App, area: Rect) -> Vec<Line<'static>> {
     };
     let mut out: Vec<Line<'static>> = Vec::new();
     // Centered box.
-    let box_w = width.saturating_sub(4).min(72).max(20);
-    let box_h = (target_lines.len() + 8).min(height.saturating_sub(2)).max(6);
+    let box_w = width.saturating_sub(4).clamp(20, 72);
+    let box_h = (target_lines.len() + 8).clamp(6, height.saturating_sub(2).max(6));
     let top = height.saturating_sub(box_h) / 2;
     let left = width.saturating_sub(box_w) / 2;
     let mut canvas = vec![vec![' '; width]; height];
-    // border
-    for r in top..top + box_h {
-        for c in left..left + box_w {
-            canvas[r][c] = ' ';
-        }
-    }
     let mut put = |r: usize, c: usize, s: &str| {
         if r < height && c < width {
             for (i, ch) in s.chars().enumerate() {
@@ -2452,8 +2439,8 @@ fn render_confirm(app: &App, area: Rect) -> Vec<Line<'static>> {
     put(top + box_h - 1, left + 2, "Tab/←/→ switch · Enter activate · y/n · Esc cancel");
 
     // Convert canvas rows to Lines; apply inverse on focused button.
-    for r in 0..height {
-        let text: String = canvas[r].iter().collect();
+    for (r, row) in canvas.iter().enumerate() {
+        let text: String = row.iter().collect();
         let trimmed = text.trim_end();
         if r == btn_row {
             // Rebuild spans for inverse focus.

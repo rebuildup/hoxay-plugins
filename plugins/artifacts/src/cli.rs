@@ -486,9 +486,9 @@ fn cmd_register(options: &CliOptions) -> Result<Value, RunError> {
     }))
 }
 
-fn filter_from_flags(
-    parsed: &ParsedFlags,
-) -> Result<(ListFilter, Option<String>, Option<String>, Option<usize>), RunError> {
+type FilterFlags = (ListFilter, Option<String>, Option<String>, Option<usize>);
+
+fn filter_from_flags(parsed: &ParsedFlags) -> Result<FilterFlags, RunError> {
     Ok((
         ListFilter {
             kind: parse_kind(flag_value(&parsed.flags, "kind"))?,

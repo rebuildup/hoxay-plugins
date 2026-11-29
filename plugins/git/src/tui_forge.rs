@@ -1604,10 +1604,10 @@ enum IssueCreateStage {
 /// The single active flow (mutations are sequential; one modal at a time).
 #[derive(Debug)]
 enum Flow {
-    PrMut(PrMutFlow),
-    IssueMut(IssueMutFlow),
-    PrCreate(PrCreateFlow),
-    IssueCreate(IssueCreateFlow),
+    PrMut(Box<PrMutFlow>),
+    IssueMut(Box<IssueMutFlow>),
+    PrCreate(Box<PrCreateFlow>),
+    IssueCreate(Box<IssueCreateFlow>),
 }
 
 // ===========================================================================
@@ -3872,7 +3872,7 @@ impl ForgeTui {
             spec.input_steps()
         };
         let inputs = BTreeMap::new();
-        self.start_flow(Flow::PrMut(PrMutFlow {
+        self.start_flow(Flow::PrMut(Box::new(PrMutFlow {
             number,
             inputs,
             steps,
@@ -3897,7 +3897,7 @@ impl ForgeTui {
             pr_review_decision,
             owner_screen_id: Some(owner_id),
             pending_confirm: None,
-        }));
+        })));
     }
 
     fn start_pr_comment_flow(&mut self, number: i64, owner_id: u64) {
@@ -3972,7 +3972,7 @@ impl ForgeTui {
         let (opened_updated_at, opened_head_sha) = self.list_freshness(owner_id);
         let (pr_title, pr_state, pr_is_draft, pr_merge_state, pr_review_decision) =
             self.detail_pr_meta_for_reply(number);
-        self.start_flow(Flow::PrMut(PrMutFlow {
+        self.start_flow(Flow::PrMut(Box::new(PrMutFlow {
             number,
             inputs: BTreeMap::new(),
             steps: PrMutSpec::Reply {
@@ -4000,7 +4000,7 @@ impl ForgeTui {
             pr_review_decision,
             owner_screen_id: Some(owner_id),
             pending_confirm: None,
-        }));
+        })));
     }
 
     fn list_freshness(&self, screen_id: u64) -> (Option<String>, Option<String>) {
@@ -4045,7 +4045,7 @@ impl ForgeTui {
         edit_current_title: Option<String>,
     ) {
         let (opened_updated_at, _) = self.detail_freshness(owner_id);
-        self.start_flow(Flow::IssueMut(IssueMutFlow {
+        self.start_flow(Flow::IssueMut(Box::new(IssueMutFlow {
             number,
             inputs: BTreeMap::new(),
             steps,
@@ -4057,7 +4057,7 @@ impl ForgeTui {
             edit_current_title,
             owner_screen_id: Some(owner_id),
             pending_confirm: None,
-        }));
+        })));
     }
 
     fn start_issue_comment_flow(&mut self, number: i64, owner_id: u64) {
@@ -4138,22 +4138,22 @@ impl ForgeTui {
     // ---- Create starters --------------------------------------------------------
 
     fn start_pr_create(&mut self) {
-        self.start_flow(Flow::PrCreate(PrCreateFlow {
+        self.start_flow(Flow::PrCreate(Box::new(PrCreateFlow {
             inputs: BTreeMap::new(),
             steps: pr_create_steps(),
             step_idx: 0,
             stage: PrCreateStage::Inputs,
             draft: false,
-        }));
+        })));
     }
 
     fn start_issue_create(&mut self) {
-        self.start_flow(Flow::IssueCreate(IssueCreateFlow {
+        self.start_flow(Flow::IssueCreate(Box::new(IssueCreateFlow {
             inputs: BTreeMap::new(),
             steps: issue_create_steps(),
             step_idx: 0,
             stage: IssueCreateStage::Inputs,
-        }));
+        })));
     }
 
     // ===========================================================================

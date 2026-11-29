@@ -367,7 +367,7 @@ pub fn register_artifact(options: &RegisterOptions) -> Result<ArtifactRecord, Re
             ));
         }
         let dir = artifact_dir(&artifact_id)
-            .map_err(|m| RegError::Plain(m))?;
+            .map_err(RegError::Plain)?;
         fs::create_dir_all(&dir).map_err(|e| {
             RegError::Plain(format!("cannot create artifact dir: {}", e))
         })?;
@@ -738,7 +738,7 @@ pub fn list_artifacts(
     options: &ListFilter,
     snapshot: Option<&SessionSnapshot>,
 ) -> Result<ListResult, RegError> {
-    let state = load_state().map_err(|m| RegError::Plain(m))?;
+    let state = load_state().map_err(RegError::Plain)?;
     let annotated = annotate_all(&state, snapshot);
     let filtered = sort_newest_first(apply_filters(annotated, options));
     let total = filtered.len();
