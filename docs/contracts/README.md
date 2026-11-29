@@ -9,6 +9,32 @@ data live here too: `tui-v1.md` (`herdr-plugins.tui/v1`) is the shared
 interactive-terminal-surface contract for program #228 (ADRs
 0031–0033).
 
+## Shared conventions
+
+### Session key (`hostname + canonical socket path`)
+
+Plugins that namespace per-session state (inbox organize marks,
+projects run records, handoff staleness, automations schedules, …)
+discriminate sessions by `<hostname> <canonical socket path>`, where
+the canonical socket path resolves every symlink in the path
+(`std::fs::canonicalize` semantics: `/var/tmp/…` and
+`/private/var/tmp/…` are the same key on macOS). A socket path that
+does not exist falls back to lexical absolute normalization.
+
+Runtime note (#321): Bun's `realpathSync` rejects unix-socket inodes
+(`EOPNOTSUPP`), so the shared `canonicalSocketPath`
+(`packages/herdr-client`) canonicalizes the parent directory and
+re-appends the basename — byte-identical output for socket paths,
+which are never symlinks themselves.
+
+Consequence: session-keyed state is only visible to implementations
+that canonicalize identically. The frozen `release-0-12-0` TS rollback
+target predates this fix and keeps the lexical spelling on symlinked
+prefixes, so organize/tracker state written there is not visible to
+canonicalizing implementations (and vice versa) in those environments.
+Normal `~/.config`/`~/.local/state` prefixes without symlinks are
+unaffected.
+
 ## Capability advertisement policy
 
 Every CLI plugin's `capability` document advertises its command

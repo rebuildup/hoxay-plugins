@@ -1,14 +1,24 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
   ambientIdentity,
   assertAmbientPaneIdentity,
+  canonicalSocketPath,
   defaultSocketPath,
   resolveTarget,
+  sessionKeyFor,
   sessionSocketPath,
   socketPathForSession,
   type TargetErrorCode,
@@ -266,6 +276,49 @@ describe("assertAmbientPaneIdentity", () => {
       () => assertAmbientPaneIdentity({ pane_id: "w1:p1" }, { workspaceId: "w1" }),
       "ambient_identity_mismatch",
     );
+  });
+});
+
+describe("canonicalSocketPath / sessionKeyFor (#321)", () => {
+  // Bun's realpathSync rejects unix-socket inodes (EOPNOTSUPP), which used
+  // to drop every socket path to the lexical fallback and diverge from the
+  // native binaries' std::fs::canonicalize — splitting plugin state across
+  // session keys on symlinked prefixes (/var → /private/var).
+  const posixOnly = process.platform === "win32" ? test.skip : test;
+
+  posixOnly("resolves symlinked prefixes on a live socket path", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "sock-canon-"));
+    const realDir = path.join(dir, "real");
+    const aliasDir = path.join(dir, "alias");
+    mkdirSync(realDir);
+    try {
+      symlinkSync(realDir, aliasDir);
+    } catch {
+      rmSync(dir, { recursive: true, force: true });
+      return; // no symlink privilege on this platform
+    }
+    const sockPath = path.join(realDir, "herdr.sock");
+    const server = net.createServer();
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(sockPath, () => resolve());
+    });
+    try {
+      const viaAlias = path.join(aliasDir, "herdr.sock");
+      // The socket inode is never a symlink, so canonicalizing the parent
+      // dir and re-appending the basename is exact.
+      expect(canonicalSocketPath(viaAlias)).toBe(canonicalSocketPath(sockPath));
+      expect(canonicalSocketPath(sockPath)).toBe(path.join(realpathSync(realDir), "herdr.sock"));
+      setEnv({});
+      expect(sessionKeyFor({ socketPath: viaAlias })).toBe(sessionKeyFor({ socketPath: sockPath }));
+      // Nonexistent paths keep the lexical fallback — matching Rust
+      // canonicalize, which also fails on missing paths.
+      const missing = path.join(aliasDir, "missing.sock");
+      expect(canonicalSocketPath(missing)).toBe(path.resolve(missing));
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
