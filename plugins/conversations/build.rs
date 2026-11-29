@@ -12,8 +12,15 @@ fn main() {
         .or_else(|| git(&["rev-parse", "HEAD"]))
         .unwrap_or_else(|| "unknown".to_string());
     println!("cargo:rustc-env=PLUGIN_GIT_SHA={sha}");
-    if let Some(dir) = git(&["rev-parse", "--absolute-git-dir"]) {
-        println!("cargo:rerun-if-changed={dir}/HEAD");
+    // Watch the resolved ref (worktrees keep refs in the common dir) so
+    // a new commit re-runs this script and refreshes PLUGIN_GIT_SHA.
+    if let Some(head) = git(&["rev-parse", "--git-path", "HEAD"]) {
+        println!("cargo:rerun-if-changed={head}");
+    }
+    if let Some(branch) = git(&["symbolic-ref", "--short", "-q", "HEAD"]) {
+        if let Some(reference) = git(&["rev-parse", "--git-path", &format!("refs/heads/{branch}")]) {
+            println!("cargo:rerun-if-changed={reference}");
+        }
     }
     let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".to_string());
     let version = Command::new(rustc)
