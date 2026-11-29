@@ -686,6 +686,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "handoff"
+version = "0.7.0"
+dependencies = [
+ "chrono",
+ "crossterm",
+ "hoxay-herdr-client",
+ "hoxay-tui",
+ "libc",
+ "rand",
+ "ratatui",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "unicode-width",
+]
+
+[[package]]
 name = "hashbrown"
 version = "0.14.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
