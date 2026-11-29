@@ -3,7 +3,7 @@ name = "MCP"
 version = "0.7.0"
 min_herdr_version = "0.9.0"
 description = "Local stdio MCP server exposing herdr sessions and sibling plugin contracts to outside agents (contract herdr-plugins.mcp/v1, stable)."
-platforms = ["macos"]
+platforms = ["linux", "macos"]
 
 # No build step for normal installs: the plugin ships a committed
 # prebuilt binary at ./bin/mcp (see plugins/mcp/README.md).
@@ -30,7 +30,7 @@ platforms = ["macos"]
 id = "main"
 title = "MCP: diagnostics"
 description = "Read-only MCP diagnostics: capability report, access levels, session resolution, tool table, plugin availability."
-platforms = ["macos"]
+platforms = ["linux", "macos"]
 placement = "tab"
 command = ["./bin/mcp", "tui", "main"]
 

@@ -3,7 +3,7 @@ name = "Conversations"
 version = "0.7.0"
 min_herdr_version = "0.9.0"
 description = "Provider transcript indexer: normalizes claude/codex/opencode session transcripts into structured conversation events (turn/user/assistant/tool/usage) under herdr-plugins.conversations/v1."
-platforms = ["macos"]
+platforms = ["linux", "macos"]
 
 # No build step for normal installs: the plugin ships a committed
 # prebuilt native binary (ADR-0035). Verified platform: macOS arm64 only;
@@ -17,7 +17,7 @@ platforms = ["macos"]
 [[panes]]
 id = "main"
 title = "Conversations"
-platforms = ["macos"]
+platforms = ["linux", "macos"]
 placement = "tab"
 command = ["./bin/conversations", "tui", "main"]
 

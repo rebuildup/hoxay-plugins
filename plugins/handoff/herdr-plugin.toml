@@ -3,7 +3,7 @@ name = "Handoff"
 version = "0.7.0"
 min_herdr_version = "0.9.0"
 description = "Handoff / delegation foundation: versioned handoff records binding a source pane/agent generation to a payload of references (conversations, checkpoints, excerpts) plus a status lifecycle."
-platforms = ["macos"]
+platforms = ["linux", "macos"]
 
 # No build step for normal installs: the plugin ships a committed
 # prebuilt native binary (ADR-0035, native port #330). Verified
@@ -29,7 +29,7 @@ platforms = ["macos"]
 id = "main"
 title = "Handoff: records"
 description = "Handoff record browser: list/status/lineage, resume-info, execute/delegate/merge-back with target selection, remote machines, and return-to-origin focus."
-platforms = ["macos"]
+platforms = ["linux", "macos"]
 placement = "tab"
 command = ["./bin/handoff", "tui", "main"]
 

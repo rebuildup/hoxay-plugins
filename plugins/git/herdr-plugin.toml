@@ -3,7 +3,7 @@ name = "Git"
 version = "0.7.0"
 min_herdr_version = "0.9.0"
 description = "Git status/diff for agent panes: branch, change counts, per-file changes, bounded patches, pane metadata projection, GitHub PR/issue forge surface, and interactive TUIs (contracts herdr-plugins.git/v1, herdr-plugins.tui/v1)."
-platforms = ["macos"]
+platforms = ["linux", "macos"]
 
 # No build step for normal installs: the plugin ships a committed
 # prebuilt native binary (ADR-0035). Verified platform: macOS arm64 only;
@@ -21,7 +21,7 @@ platforms = ["macos"]
 [[panes]]
 id = "main"
 title = "Git: repository"
-platforms = ["macos"]
+platforms = ["linux", "macos"]
 placement = "tab"
 command = ["./bin/git", "tui", "main"]
 
@@ -36,7 +36,7 @@ command = ["./bin/git", "tui", "--open"]
 id = "forge"
 title = "Git: forge"
 description = "GitHub PR/issue browser: open PRs, branch status, issue lists, detail views with comments/reviews/checks/logs, and confirm-gated review/comment/merge/issue mutations."
-platforms = ["macos"]
+platforms = ["linux", "macos"]
 placement = "tab"
 command = ["./bin/git", "tui", "forge"]
 

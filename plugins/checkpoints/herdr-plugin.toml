@@ -3,7 +3,7 @@ name = "Checkpoints"
 version = "0.4.0"
 min_herdr_version = "0.9.0"
 description = "Worktree checkpoints as hidden git refs: capture, list, show, diff, plan, safe restore, multi-repo save/restore groups, and retention GC."
-platforms = ["macos"]
+platforms = ["linux", "macos"]
 
 # No build step for normal installs: the plugin ships a committed
 # prebuilt native binary (ADR-0035). Verified platform: macOS arm64
@@ -27,7 +27,7 @@ platforms = ["macos"]
 id = "main"
 title = "Checkpoints: browser"
 description = "Checkpoint browser: list/search, show/diff/plan preview, guarded create/save/restore/delete, groups, gc/prune dry-run-first."
-platforms = ["macos"]
+platforms = ["linux", "macos"]
 placement = "tab"
 command = ["./bin/checkpoints", "tui", "main"]
 
