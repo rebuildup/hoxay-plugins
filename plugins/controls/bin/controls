@@ -20,14 +20,15 @@ esac
 if [ -n "$target" ] && [ -x "$here/$name-$target" ]; then
   exec "$here/$name-$target" "$@"
 fi
-# Fallback: probe committed payloads; wrong-platform binaries fail
-# exec with 126/127 and the next candidate is tried.
+# Fallback (no uname / unknown platform / missing payload): probe the
+# committed payloads with `capability`. A wrong-platform binary either
+# fails exec (126/127) or — when the shell falls back to interpreting
+# it after ENOEXEC — exits non-zero on the syntax error, so only a
+# genuinely runnable payload passes the probe and is exec'd.
 for p in "$here/$name"-*; do
   [ -f "$p" ] && [ -x "$p" ] || continue
-  "$p" "$@"
-  rc=$?
-  if [ "$rc" -ne 126 ] && [ "$rc" -ne 127 ]; then
-    exit "$rc"
+  if "$p" capability >/dev/null 2>&1; then
+    exec "$p" "$@"
   fi
 done
 printf '%s: no runnable binary for %s/%s\n' "$name" "${os:-unknown}" "${arch:-unknown}" >&2
