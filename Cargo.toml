@@ -14,6 +14,7 @@ members = [
     "plugins/checkpoints",
     "plugins/automations",
     "plugins/handoff",
+    "plugins/textgen",
 ]
 
 [workspace.package]

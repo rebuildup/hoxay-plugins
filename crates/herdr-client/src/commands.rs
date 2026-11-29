@@ -168,11 +168,14 @@ fn now_millis() -> u64 {
 }
 
 fn next_metadata_seq() -> u64 {
-    LAST_METADATA_SEQ
-        .try_update(Ordering::Relaxed, Ordering::Relaxed, |cur| {
-            Some(now_millis().max(cur.saturating_add(1)))
-        })
-        .unwrap_or_else(|_| now_millis())
+    // `try_update` resolves to the *previous* value; load the stored
+    // (new) value afterwards so callers get the seq just reserved.
+    let _ = LAST_METADATA_SEQ.try_update(
+        Ordering::Relaxed,
+        Ordering::Relaxed,
+        |cur| Some(now_millis().max(cur.saturating_add(1))),
+    );
+    LAST_METADATA_SEQ.load(Ordering::Relaxed)
 }
 
 /// `pane.report_metadata` — write plugin-owned metadata tokens onto a
