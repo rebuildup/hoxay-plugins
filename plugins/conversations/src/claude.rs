@@ -295,7 +295,7 @@ fn parse_claude_line(
     line_number: u64,
     ctx: &mut ParseContext,
 ) -> Vec<ConversationEvent> {
-    let parsed: Value = match serde_json::from_str(line) {
+    let parsed: Value = match jiter::serde::from_str(line) {
         Ok(v) => v,
         Err(_) => return Vec::new(),
     };
@@ -458,7 +458,7 @@ fn parse_assistant_line(
                         .unwrap_or_else(|_| "null".to_string());
                 let (input_text, truncated) = bounded(&input_json, MAX_INPUT_CHARS);
                 event.tool_input = Some(
-                    serde_json::from_str::<Value>(&input_text)
+                    jiter::serde::from_str::<Value>(&input_text)
                         .unwrap_or_else(|_| Value::String(input_text.clone())),
                 );
                 if truncated {

@@ -317,7 +317,7 @@ fn parse_codex_line(
     parser: &mut CodexLineParser,
     out: &mut Vec<ConversationEvent>,
 ) {
-    let parsed: Value = match serde_json::from_str(line) {
+    let parsed: Value = match jiter::serde::from_str(line) {
         Ok(v) => v,
         Err(_) => return,
     };

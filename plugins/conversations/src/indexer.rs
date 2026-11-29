@@ -105,7 +105,7 @@ fn looks_like_json(line: &str) -> bool {
 }
 
 fn parses_as_json(line: &str) -> bool {
-    serde_json::from_str::<Value>(line).is_ok()
+    jiter::serde::from_str::<Value>(line).is_ok()
 }
 
 /// Scan `file_path` incrementally. `cursor` is the previously persisted
