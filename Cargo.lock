@@ -1096,6 +1096,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcp"
+version = "0.7.0"
+dependencies = [
+ "chrono",
+ "crossterm",
+ "hoxay-herdr-client",
+ "hoxay-tui",
+ "libc",
+ "rand",
+ "ratatui",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "unicode-width",
+]
+
+[[package]]
 name = "memchr"
 version = "2.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
