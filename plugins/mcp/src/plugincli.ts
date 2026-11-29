@@ -19,11 +19,14 @@
  */
 
 import { spawn } from "node:child_process";
-import { open, stat } from "node:fs/promises";
 import path from "node:path";
 import {
+  discoverViaHerdr,
   herdrConfigDir,
   herdrStateDir,
+  isPluginRoot,
+  pluginCliPath,
+  pluginDirName,
   pluginPathComponent,
 } from "../../../packages/herdr-client/src/index";
 
@@ -42,11 +45,6 @@ export const MUTATION_PLUGIN_CONTRACTS = {
 } as const;
 
 export type PluginId = keyof typeof READ_PLUGIN_CONTRACTS | keyof typeof MUTATION_PLUGIN_CONTRACTS;
-
-/** `rebuildup.<name>` → sibling directory `plugins/<name>`. */
-function pluginDirName(pluginId: string): string {
-  return pluginId.startsWith("rebuildup.") ? pluginId.slice("rebuildup.".length) : pluginId;
-}
 
 /** Env override for tests/managed installs: `HERDR_MCP_ROOT_GIT` etc. */
 function overrideEnvVar(pluginId: string): string {
@@ -67,136 +65,6 @@ function defaultStateDir(pluginId: string): string {
 
 function defaultConfigDir(pluginId: string): string {
   return path.join(herdrConfigDir(), "plugins", "config", pluginPathComponent(pluginId));
-}
-
-async function isPluginRoot(dir: string, pluginId: string): Promise<boolean> {
-  try {
-    // Native distribution (ADR-0035): prefer bin/<name>; src/cli.ts is
-    // the legacy Bun entrypoint fallback.
-    const bin = await stat(path.join(dir, "bin", pluginDirName(pluginId))).catch(() => null);
-    const cli = bin?.isFile() === true ? bin : await stat(path.join(dir, "src", "cli.ts"));
-    if (!cli.isFile()) return false;
-    const tomlPath = path.join(dir, "herdr-plugin.toml");
-    const toml = await stat(tomlPath).catch(() => null);
-    if (toml === null || !toml.isFile()) return true; // cli.ts is enough signal
-    const { readFile } = await import("node:fs/promises");
-    const text = await readFile(tomlPath, "utf8");
-    return text.includes(`id = "${pluginId}"`);
-  } catch {
-    return false;
-  }
-}
-
-/** `herdr plugin list --json` → plugin_root for the plugin id. */
-async function discoverViaHerdr(pluginId: string): Promise<string | null> {
-  const herdrBin = process.env.HERDR_BIN_PATH || "herdr";
-  const stdout = await new Promise<string | null>((resolve) => {
-    const child = spawn(herdrBin, ["plugin", "list", "--json"], {
-      stdio: ["ignore", "pipe", "ignore"],
-      timeout: 15_000,
-    });
-    let out = "";
-    child.stdout.on("data", (chunk: Buffer) => {
-      out += chunk.toString("utf8");
-    });
-    child.on("error", () => resolve(null));
-    child.on("close", (code) => resolve(code === 0 ? out : null));
-  });
-  if (stdout === null) return null;
-  try {
-    const parsed = JSON.parse(stdout) as unknown;
-    const list = Array.isArray(parsed)
-      ? parsed
-      : ((parsed as { plugins?: unknown[] }).plugins ?? []);
-    for (const entry of list) {
-      if (typeof entry !== "object" || entry === null) continue;
-      const e = entry as Record<string, unknown>;
-      const id = e.plugin_id ?? e.id;
-      const root = e.plugin_root ?? e.root;
-      if (id === pluginId && typeof root === "string" && root !== "") {
-        return root;
-      }
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
-
-type NativeFormat = "elf" | "macho" | "pe" | "other";
-
-/** Classify a file's executable format from its magic bytes. */
-async function nativeFormat(file: string): Promise<NativeFormat> {
-  const handle = await open(file, "r").catch(() => null);
-  if (handle === null) return "other";
-  try {
-    const buf = Buffer.alloc(4);
-    const { bytesRead } = await handle.read(buf, 0, 4, 0);
-    if (bytesRead < 4) return "other";
-    // ELF (Linux/BSD): 7f 45 4c 46
-    if (buf[0] === 0x7f && buf[1] === 0x45 && buf[2] === 0x4c && buf[3] === 0x46) {
-      return "elf";
-    }
-    // Mach-O 32/64 both endiannesses + fat binaries.
-    const be = buf.readUInt32BE(0);
-    const le = buf.readUInt32LE(0);
-    if (
-      be === 0xfeedface ||
-      be === 0xfeedfacf ||
-      be === 0xcafebabe ||
-      be === 0xcafebabf ||
-      le === 0xfeedface ||
-      le === 0xfeedfacf ||
-      le === 0xbebafeca
-    ) {
-      return "macho";
-    }
-    // PE/COFF (Windows): 'MZ'.
-    if (buf[0] === 0x4d && buf[1] === 0x5a) return "pe";
-    return "other";
-  } finally {
-    await handle.close();
-  }
-}
-
-/**
- * A committed `bin/<name>` is only usable when its format matches the
- * host OS — the repo ships per-verified-platform binaries (ADR-0035),
- * so e.g. a macOS arm64 Mach-O must not be spawned on Linux (ENOEXEC).
- * Scripts/launchers (`other`) dispatch themselves and stay runnable.
- */
-async function isRunnableNative(file: string): Promise<boolean> {
-  const info = await stat(file).catch(() => null);
-  if (info?.isFile() !== true) return false;
-  const format = await nativeFormat(file);
-  if (format === "other") return true;
-  if (process.platform === "darwin") return format === "macho";
-  if (process.platform === "win32") return format === "pe";
-  return format === "elf";
-}
-
-/**
- * Entrypoint selection for a resolved plugin root:
- *   1. `bin/<name>` when it is a native binary for this platform (or a
- *      self-dispatching launcher script),
- *   2. `src/cli.ts` (legacy Bun entrypoint),
- *   3. cargo `target/{debug,release}/<name>` — repo-checkouts only,
- *      host-built, used on platforms where no prebuilt binary exists
- *      yet (e.g. Linux CI consuming a macOS-only `bin/`).
- */
-async function pluginCliPath(root: string, pluginId: string): Promise<string> {
-  const name = pluginDirName(pluginId);
-  const bin = path.join(root, "bin", name);
-  if (await isRunnableNative(bin)) return bin;
-  const tsCli = path.join(root, "src", "cli.ts");
-  const tsInfo = await stat(tsCli).catch(() => null);
-  if (tsInfo?.isFile() === true) return tsCli;
-  const targetRoot = path.resolve(root, "..", "..", "target");
-  for (const profile of ["debug", "release"]) {
-    const candidate = path.join(targetRoot, profile, name);
-    if (await isRunnableNative(candidate)) return candidate;
-  }
-  return tsCli;
 }
 
 export interface PluginSource {

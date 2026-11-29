@@ -12,10 +12,16 @@
  */
 
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
-import { pluginDirs } from "../../../packages/herdr-client/src/index";
+import {
+  discoverViaHerdr,
+  isPluginRoot,
+  pluginCliPath,
+  pluginDirName,
+  pluginDirs,
+} from "../../../packages/herdr-client/src/index";
+
+export { pluginDirName };
 
 /** This plugin's own root (plugins/textgen). */
 function pluginRoot(): string {
@@ -29,64 +35,9 @@ export type PluginRootResolution =
   | { ok: true; root: string; via: "override" | "sibling" | "herdr-plugin-list" }
   | { ok: false; error: string };
 
-/** Directory name of a plugin id: `rebuildup.git` → `git`. */
-export function pluginDirName(pluginId: string): string {
-  const dot = pluginId.indexOf(".");
-  return dot === -1 ? pluginId : pluginId.slice(dot + 1);
-}
-
-async function isPluginRoot(dir: string, pluginId: string): Promise<boolean> {
-  try {
-    const tomlPath = path.join(dir, "herdr-plugin.toml");
-    const toml = await stat(tomlPath);
-    if (!toml.isFile()) return false;
-    // Native layout (ADR-0035): committed bin/<plugin>; legacy TS layout:
-    // src/cli.ts run under bun. Either marks a usable plugin root.
-    const nativeBin = await stat(path.join(dir, "bin", pluginDirName(pluginId))).catch(() => null);
-    const tsCli = await stat(path.join(dir, "src", "cli.ts")).catch(() => null);
-    if (nativeBin?.isFile() !== true && tsCli?.isFile() !== true) return false;
-    const text = await readFile(tomlPath, "utf8");
-    return text.includes(`id = "${pluginId}"`);
-  } catch {
-    return false;
-  }
-}
-
-/** `herdr plugin list --json` → plugin_root for the given plugin id. */
-async function discoverViaHerdr(pluginId: string): Promise<string | null> {
-  const herdrBin = process.env.HERDR_BIN_PATH || "herdr";
-  const stdout = await new Promise<string | null>((resolve) => {
-    const child = spawn(herdrBin, ["plugin", "list", "--json"], {
-      stdio: ["ignore", "pipe", "ignore"],
-      timeout: 15_000,
-    });
-    let out = "";
-    child.stdout.on("data", (chunk: Buffer) => {
-      out += chunk.toString("utf8");
-    });
-    child.on("error", () => resolve(null));
-    child.on("close", (code) => resolve(code === 0 ? out : null));
-  });
-  if (stdout === null) return null;
-  try {
-    const parsed = JSON.parse(stdout) as unknown;
-    const list = Array.isArray(parsed)
-      ? parsed
-      : ((parsed as { plugins?: unknown[] }).plugins ?? []);
-    for (const entry of list) {
-      if (typeof entry !== "object" || entry === null) continue;
-      const e = entry as Record<string, unknown>;
-      const id = e.plugin_id ?? e.id;
-      const root = e.plugin_root ?? e.root;
-      if (id === pluginId && typeof root === "string" && root !== "") {
-        return root;
-      }
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
+// Native layout (ADR-0035) and legacy TS layout both mark a usable plugin
+// root; the manifest is mandatory for this consumer (#337 shared check).
+const ROOT_CHECK = { requireManifest: true } as const;
 
 /**
  * Resolve a sibling plugin's root. Never throws — failures are reported
@@ -98,7 +49,7 @@ export async function resolvePluginRoot(
 ): Promise<PluginRootResolution> {
   if (explicit !== undefined && explicit !== "") {
     const candidate = path.resolve(explicit);
-    if (await isPluginRoot(candidate, pluginId)) {
+    if (await isPluginRoot(candidate, pluginId, ROOT_CHECK)) {
       return { ok: true, root: candidate, via: "override" };
     }
     return {
@@ -107,11 +58,11 @@ export async function resolvePluginRoot(
     };
   }
   const sibling = path.resolve(pluginRoot(), "..", pluginDirName(pluginId));
-  if (await isPluginRoot(sibling, pluginId)) {
+  if (await isPluginRoot(sibling, pluginId, ROOT_CHECK)) {
     return { ok: true, root: sibling, via: "sibling" };
   }
   const discovered = await discoverViaHerdr(pluginId);
-  if (discovered !== null && (await isPluginRoot(discovered, pluginId))) {
+  if (discovered !== null && (await isPluginRoot(discovered, pluginId, ROOT_CHECK))) {
     return { ok: true, root: discovered, via: "herdr-plugin-list" };
   }
   return {
@@ -150,11 +101,12 @@ export async function runPluginCli(
   args: string[],
   call: PluginCliCallOptions,
 ): Promise<PluginCliRunResult> {
-  // Native plugins (#291/#292) ship bin/<name> and are spawned directly;
-  // legacy TS plugins keep running src/cli.ts under bun.
-  const nativeBin = path.join(root, "bin", pluginDirName(pluginId));
-  const useNative = existsSync(nativeBin);
-  const cliArgs = useNative ? [...args] : [path.join(root, "src", "cli.ts"), ...args];
+  // Platform-aware entrypoint (#337): committed bin/<name> only when its
+  // format matches the host; src/cli.ts and cargo target outputs are the
+  // fallbacks. `.ts` entrypoints run under bun.
+  const cliPath = await pluginCliPath(root, pluginId);
+  const isTs = cliPath.endsWith(".ts");
+  const cliArgs = isTs ? [cliPath, ...args] : [...args];
   if (call.session !== undefined) cliArgs.push("--session", call.session);
   if (call.socketPath !== undefined) cliArgs.push("--socket", call.socketPath);
   if (call.timeoutMs !== undefined) cliArgs.push("--timeout", String(call.timeoutMs));
@@ -180,7 +132,7 @@ export async function runPluginCli(
   env.HERDR_PLUGIN_ID = pluginId;
 
   return new Promise((resolve, reject) => {
-    const child = spawn(useNative ? nativeBin : process.execPath, cliArgs, {
+    const child = spawn(isTs ? process.execPath : cliPath, cliArgs, {
       cwd: root,
       env,
       stdio: ["ignore", "pipe", "pipe"],

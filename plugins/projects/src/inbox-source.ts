@@ -17,11 +17,13 @@
  */
 
 import { spawn } from "node:child_process";
-import { stat } from "node:fs/promises";
 import path from "node:path";
 import {
+  discoverViaHerdr,
   herdrConfigDir,
   herdrStateDir,
+  isPluginRoot,
+  pluginCliPath,
   pluginPathComponent,
 } from "../../../packages/herdr-client/src/index";
 
@@ -44,66 +46,11 @@ function defaultInboxConfigDir(): string {
 }
 
 async function isInboxRoot(dir: string): Promise<boolean> {
-  try {
-    // Native distribution (ADR-0035): the plugin ships bin/inbox; the
-    // legacy Bun entrypoint src/cli.ts remains a fallback for pre-#291
-    // TS-only checkouts (independent plugin lifecycle).
-    const bin = await stat(path.join(dir, "bin", "inbox")).catch(() => null);
-    const cli =
-      bin?.isFile() === true ? bin : await stat(path.join(dir, "src", "cli.ts")).catch(() => null);
-    if (cli === null || !cli.isFile()) return false;
-    const tomlPath = path.join(dir, "herdr-plugin.toml");
-    const toml = await stat(tomlPath).catch(() => null);
-    if (toml === null || !toml.isFile()) return true; // cli entrypoint is enough signal
-    const { readFile } = await import("node:fs/promises");
-    const text = await readFile(tomlPath, "utf8");
-    return text.includes(`id = "${INBOX_PLUGIN_ID}"`);
-  } catch {
-    return false;
-  }
-}
-
-/** Prefer the native `bin/inbox`; fall back to `src/cli.ts` (pre-#291 checkouts). */
-async function inboxCliPath(root: string): Promise<string> {
-  const bin = path.join(root, "bin", "inbox");
-  const info = await stat(bin).catch(() => null);
-  return info?.isFile() === true ? bin : path.join(root, "src", "cli.ts");
-}
-
-/** `herdr plugin list --json` → plugin_root for rebuildup.inbox. */
-async function discoverViaHerdr(): Promise<string | null> {
-  const herdrBin = process.env.HERDR_BIN_PATH || "herdr";
-  const stdout = await new Promise<string | null>((resolve) => {
-    const child = spawn(herdrBin, ["plugin", "list", "--json"], {
-      stdio: ["ignore", "pipe", "ignore"],
-      timeout: 15_000,
-    });
-    let out = "";
-    child.stdout.on("data", (chunk: Buffer) => {
-      out += chunk.toString("utf8");
-    });
-    child.on("error", () => resolve(null));
-    child.on("close", (code) => resolve(code === 0 ? out : null));
-  });
-  if (stdout === null) return null;
-  try {
-    const parsed = JSON.parse(stdout) as unknown;
-    const list = Array.isArray(parsed)
-      ? parsed
-      : ((parsed as { plugins?: unknown[] }).plugins ?? []);
-    for (const entry of list) {
-      if (typeof entry !== "object" || entry === null) continue;
-      const e = entry as Record<string, unknown>;
-      const id = e.plugin_id ?? e.id;
-      const root = e.plugin_root ?? e.root;
-      if (id === INBOX_PLUGIN_ID && typeof root === "string" && root !== "") {
-        return root;
-      }
-    }
-  } catch {
-    return null;
-  }
-  return null;
+  // Native distribution (ADR-0035): the plugin ships bin/inbox; the
+  // legacy Bun entrypoint src/cli.ts remains a fallback for pre-#291
+  // TS-only checkouts (independent plugin lifecycle). A missing manifest
+  // is tolerated — the CLI entrypoint alone is enough signal.
+  return isPluginRoot(dir, INBOX_PLUGIN_ID);
 }
 
 export interface InboxSource {
@@ -144,7 +91,7 @@ export async function resolveInboxSource(overrideRoot?: string): Promise<Resolve
       root = sibling;
       resolvedVia = "sibling";
     } else {
-      const discovered = await discoverViaHerdr();
+      const discovered = await discoverViaHerdr(INBOX_PLUGIN_ID);
       if (discovered !== null && (await isInboxRoot(discovered))) {
         root = discovered;
         resolvedVia = "herdr-plugin-list";
@@ -165,7 +112,7 @@ export async function resolveInboxSource(overrideRoot?: string): Promise<Resolve
     ok: true,
     source: {
       plugin_root: root,
-      cli_path: await inboxCliPath(root),
+      cli_path: await pluginCliPath(root, INBOX_PLUGIN_ID),
       state_dir: defaultInboxStateDir(),
       config_dir: defaultInboxConfigDir(),
       resolved_via: resolvedVia,

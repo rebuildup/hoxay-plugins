@@ -18,12 +18,14 @@
  */
 
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import {
+  discoverViaHerdr,
   herdrConfigDir,
   herdrStateDir,
+  isPluginRoot,
+  pluginCliPath,
+  pluginDirName,
   pluginPathComponent,
 } from "../../../packages/herdr-client/src/index";
 
@@ -41,62 +43,12 @@ function projectsPluginRoot(): string {
   return path.resolve(import.meta.dir, "..");
 }
 
-function pluginDirName(pluginId: string): string {
-  const dot = pluginId.indexOf(".");
-  return dot === -1 ? pluginId : pluginId.slice(dot + 1);
-}
+// Native layout (ADR-0035, #292) and legacy TS layout both mark a usable
+// plugin root; the manifest is mandatory for this consumer.
+const ROOT_CHECK = { requireManifest: true } as const;
 
-async function isPluginRoot(dir: string, pluginId: string): Promise<boolean> {
-  try {
-    const tomlPath = path.join(dir, "herdr-plugin.toml");
-    const toml = await stat(tomlPath);
-    if (!toml.isFile()) return false;
-    // Native layout (ADR-0035, #292): committed bin/git. Legacy TS layout:
-    // src/cli.ts run under bun. Either marks a usable plugin root.
-    const nativeBin = await stat(path.join(dir, "bin", "git")).catch(() => null);
-    const tsCli = await stat(path.join(dir, "src", "cli.ts")).catch(() => null);
-    if (nativeBin?.isFile() !== true && tsCli?.isFile() !== true) return false;
-    const text = await readFile(tomlPath, "utf8");
-    return text.includes(`id = "${pluginId}"`);
-  } catch {
-    return false;
-  }
-}
-
-/** `herdr plugin list --json` → plugin_root for the given plugin id. */
-async function discoverViaHerdr(pluginId: string): Promise<string | null> {
-  const herdrBin = process.env.HERDR_BIN_PATH || "herdr";
-  const stdout = await new Promise<string | null>((resolve) => {
-    const child = spawn(herdrBin, ["plugin", "list", "--json"], {
-      stdio: ["ignore", "pipe", "ignore"],
-      timeout: 15_000,
-    });
-    let out = "";
-    child.stdout.on("data", (chunk: Buffer) => {
-      out += chunk.toString("utf8");
-    });
-    child.on("error", () => resolve(null));
-    child.on("close", (code) => resolve(code === 0 ? out : null));
-  });
-  if (stdout === null) return null;
-  try {
-    const parsed = JSON.parse(stdout) as unknown;
-    const list = Array.isArray(parsed)
-      ? parsed
-      : ((parsed as { plugins?: unknown[] }).plugins ?? []);
-    for (const entry of list) {
-      if (typeof entry !== "object" || entry === null) continue;
-      const e = entry as Record<string, unknown>;
-      const id = e.plugin_id ?? e.id;
-      const root = e.plugin_root ?? e.root;
-      if (id === pluginId && typeof root === "string" && root !== "") {
-        return root;
-      }
-    }
-  } catch {
-    return null;
-  }
-  return null;
+async function isGitPluginRoot(dir: string): Promise<boolean> {
+  return isPluginRoot(dir, GIT_PLUGIN_ID, ROOT_CHECK);
 }
 
 export type GitPluginRootResolution =
@@ -111,7 +63,7 @@ export async function resolveGitPluginRoot(): Promise<GitPluginRootResolution> {
   const override = process.env[GIT_ROOT_ENV];
   if (override !== undefined && override !== "") {
     const candidate = path.resolve(override);
-    if (await isPluginRoot(candidate, GIT_PLUGIN_ID)) {
+    if (await isGitPluginRoot(candidate)) {
       return { ok: true, root: candidate, via: "override" };
     }
     return {
@@ -120,11 +72,11 @@ export async function resolveGitPluginRoot(): Promise<GitPluginRootResolution> {
     };
   }
   const sibling = path.resolve(projectsPluginRoot(), "..", pluginDirName(GIT_PLUGIN_ID));
-  if (await isPluginRoot(sibling, GIT_PLUGIN_ID)) {
+  if (await isGitPluginRoot(sibling)) {
     return { ok: true, root: sibling, via: "sibling" };
   }
   const discovered = await discoverViaHerdr(GIT_PLUGIN_ID);
-  if (discovered !== null && (await isPluginRoot(discovered, GIT_PLUGIN_ID))) {
+  if (discovered !== null && (await isGitPluginRoot(discovered))) {
     return { ok: true, root: discovered, via: "herdr-plugin-list" };
   }
   return {
@@ -147,22 +99,24 @@ export interface GitPluginCliResult {
 }
 
 /**
- * Spawn the git plugin CLI (`bun <root>/src/cli.ts …`) with a fully
- * scrubbed env. Only read-only git-v1 commands may be passed — the
- * association surface never invokes mutations.
+ * Spawn the git plugin CLI (platform-aware `bin/git` → `src/cli.ts` →
+ * cargo target, #337) with a fully scrubbed env. Only read-only git-v1
+ * commands may be passed — the association surface never invokes
+ * mutations.
  */
-export function runGitPluginCli(
+export async function runGitPluginCli(
   root: string,
   args: string[],
   call: { socketPath: string; timeoutMs: number },
 ): Promise<GitPluginCliResult> {
-  // Native plugin (#292) ships bin/git and is spawned directly; the legacy
-  // TS layout keeps running under bun for older installs.
-  const nativeBin = path.join(root, "bin", "git");
-  const useNative = existsSync(nativeBin);
-  const cliArgs = useNative
-    ? [...args, "--socket", call.socketPath]
-    : [path.join(root, "src", "cli.ts"), ...args, "--socket", call.socketPath];
+  // Platform-aware entrypoint (#337): a committed bin/git is only used
+  // when its format matches the host; src/cli.ts and cargo target outputs
+  // are the fallbacks. `.ts` entrypoints run under Bun.
+  const cliPath = await pluginCliPath(root, GIT_PLUGIN_ID);
+  const isTs = cliPath.endsWith(".ts");
+  const cliArgs = isTs
+    ? [cliPath, ...args, "--socket", call.socketPath]
+    : [...args, "--socket", call.socketPath];
 
   // Strip every ambient HERDR_* value (socket/session/plugin context
   // belongs to the CALLER, never the child), then pin the git plugin's
@@ -180,7 +134,7 @@ export function runGitPluginCli(
   env.HERDR_SOCKET_PATH = call.socketPath;
 
   return new Promise((resolvePromise, reject) => {
-    const child = spawn(useNative ? nativeBin : process.execPath, cliArgs, {
+    const child = spawn(isTs ? process.execPath : cliPath, cliArgs, {
       cwd: root,
       env,
       stdio: ["ignore", "pipe", "pipe"],
