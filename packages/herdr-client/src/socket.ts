@@ -8,7 +8,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { realpathSync } from "node:fs";
+import { lstatSync, realpathSync } from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -358,17 +358,29 @@ export function isValidSessionName(name: string): boolean {
  * Canonicalize a socket path for equality checks: resolve symlinks when the
  * path exists (herdr state dirs are often symlinked, e.g. /var → /private/var
  * on macOS), otherwise normalize lexically.
+ *
+ * Bun's `realpathSync` rejects unix-socket inodes with EOPNOTSUPP even
+ * though the path exists, which silently dropped every socket path to the
+ * lexical fallback and diverged from the native binaries'
+ * `std::fs::canonicalize` (#321). When the path itself exists but
+ * realpath fails, canonicalize the parent directory and re-append the
+ * basename — equivalent for socket files, which are never symlinks.
  */
-function canonicalPath(p: string): string {
+export function canonicalSocketPath(p: string): string {
   try {
     return realpathSync(p);
   } catch {
-    return path.resolve(p);
+    try {
+      lstatSync(p);
+      return path.join(realpathSync(path.dirname(p)), path.basename(p));
+    } catch {
+      return path.resolve(p);
+    }
   }
 }
 
 function samePath(a: string, b: string): boolean {
-  return canonicalPath(a) === canonicalPath(b);
+  return canonicalSocketPath(a) === canonicalSocketPath(b);
 }
 
 function nonEmpty(value: string | undefined | null): string | undefined {
@@ -535,13 +547,7 @@ export function sessionKeyFor(options: {
     socketPath: options.socketPath,
     mutation: options.mutation,
   }).socketPath;
-  let canonical = socketPath;
-  try {
-    canonical = realpathSync(socketPath);
-  } catch {
-    canonical = path.resolve(socketPath);
-  }
-  return `${os.hostname()} ${canonical}`;
+  return `${os.hostname()} ${canonicalSocketPath(socketPath)}`;
 }
 
 /** herdr config dir: $XDG_CONFIG_HOME/herdr or ~/.config/herdr (win32: %APPDATA%\herdr etc.). */

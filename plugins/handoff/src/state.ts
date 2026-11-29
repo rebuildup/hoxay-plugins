@@ -14,11 +14,14 @@
  * namespace.
  */
 
-import { realpathSync } from "node:fs";
 import { mkdir, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { pluginDirs, resolveSocketPath } from "../../../packages/herdr-client/src/socket";
+import {
+  canonicalSocketPath,
+  pluginDirs,
+  resolveSocketPath,
+} from "../../../packages/herdr-client/src/socket";
 import {
   type HandoffRecord,
   PLUGIN_ID as MODEL_PLUGIN_ID,
@@ -59,13 +62,7 @@ export function sessionKeyFor(options: {
   socketPath?: string | undefined;
 }): string {
   const socketPath = options.socketPath ?? resolveSocketPath({ session: options.session });
-  let canonical = socketPath;
-  try {
-    canonical = realpathSync(socketPath);
-  } catch {
-    canonical = path.resolve(socketPath);
-  }
-  return `${os.hostname()} ${canonical}`;
+  return `${os.hostname()} ${canonicalSocketPath(socketPath)}`;
 }
 
 function lockPath(): string {
