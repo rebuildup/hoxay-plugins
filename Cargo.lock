@@ -739,6 +739,9 @@ dependencies = [
 [[package]]
 name = "hoxay-tui"
 version = "0.1.0"
+dependencies = [
+ "unicode-width",
+]
 
 [[package]]
 name = "iana-time-zone"

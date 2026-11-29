@@ -6,3 +6,4 @@ license.workspace = true
 description = "Shared ratatui/crossterm TUI helpers (stub)"
 
 [dependencies]
+unicode-width = "0.2"
