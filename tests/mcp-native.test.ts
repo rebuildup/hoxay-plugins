@@ -1,11 +1,11 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { spawnSync, type Subprocess } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { herdrSocketEndpoint, testEnv } from "./helpers/test-env";
 import { mcpBinary } from "./helpers/mcp-bin";
+import { herdrSocketEndpoint, testEnv } from "./helpers/test-env";
 
 /**
  * Contract tests for the NATIVE rebuildup.mcp plugin (Issue #332,
@@ -65,11 +65,7 @@ process.stdout.write(JSON.stringify({ ok: true, fixture: name, argv }) + "\\n");
 `;
 }
 
-function writeFixturePlugin(
-  pluginsDir: string,
-  dir: string,
-  pluginId: string,
-): void {
+function writeFixturePlugin(pluginsDir: string, dir: string, pluginId: string): void {
   const root = path.join(pluginsDir, dir);
   mkdirSync(path.join(root, "src"), { recursive: true });
   writeFileSync(
@@ -174,14 +170,10 @@ async function fakeHerdr(): Promise<FakeHerdr> {
         if (message.method === "events.subscribe") {
           subs.push({
             id: message.id ?? "",
-            subscriptions: (params.subscriptions ?? []) as Array<
-              Record<string, unknown>
-            >,
+            subscriptions: (params.subscriptions ?? []) as Array<Record<string, unknown>>,
             conn,
           });
-          conn.write(
-            `${JSON.stringify({ id: message.id, result: { started: true } })}\n`,
-          );
+          conn.write(`${JSON.stringify({ id: message.id, result: { started: true } })}\n`);
           continue;
         }
         calls.push({ method: message.method ?? "", params });
@@ -247,7 +239,7 @@ async function fakeHerdr(): Promise<FakeHerdr> {
     // Long-lived events.subscribe connections keep server.close()
     // pending; destroy them first.
     for (const conn of conns) conn.destroy();
-    await new Promise((r) => server.close(() => r()));
+    await new Promise<void>((r) => server.close(() => r()));
   });
   return {
     socketPath,
@@ -265,9 +257,7 @@ async function fakeHerdr(): Promise<FakeHerdr> {
     sendSubscriptionError(code, message) {
       for (const sub of subs) {
         if (!sub.conn.destroyed) {
-          sub.conn.write(
-            `${JSON.stringify({ id: sub.id, error: { code, message } })}\n`,
-          );
+          sub.conn.write(`${JSON.stringify({ id: sub.id, error: { code, message } })}\n`);
         }
       }
     },
@@ -326,7 +316,7 @@ function serveClient(
   args: string[],
   env: Record<string, string> = {},
 ): {
-  proc: Subprocess;
+  proc: Bun.PipedSubprocess;
   stdin: StdinSink;
   request: (method: string, params?: unknown, id?: number | string) => Promise<RpcResponse>;
   notify: (method: string, params?: unknown) => void;
@@ -377,9 +367,7 @@ function serveClient(
       const promise = new Promise<RpcResponse>((resolvePromise) => {
         waiters.set(requestId, resolvePromise);
       });
-      stdin.write(
-        `${JSON.stringify({ jsonrpc: "2.0", id: requestId, method, params })}\n`,
-      );
+      stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: requestId, method, params })}\n`);
       return promise;
     },
     notify(method, params) {
@@ -510,9 +498,7 @@ describe("rebuildup.mcp stdio server", () => {
     });
     const initResult = init.result as Record<string, unknown>;
     expect(initResult.protocolVersion).toBe("2025-06-18");
-    expect((initResult.serverInfo as Record<string, unknown>).name).toBe(
-      "rebuildup.mcp",
-    );
+    expect((initResult.serverInfo as Record<string, unknown>).name).toBe("rebuildup.mcp");
     expect(typeof initResult.instructions).toBe("string");
 
     client.notify("notifications/initialized");
@@ -544,25 +530,19 @@ describe("rebuildup.mcp stdio server", () => {
 
     const snap = toolResult(await callTool(client, "session_snapshot"));
     const snapshot = snap.snapshot as Record<string, unknown>;
-    expect((snapshot.session as Record<string, unknown>).name).toBe(
-      "mcp-native-session",
-    );
+    expect((snapshot.session as Record<string, unknown>).name).toBe("mcp-native-session");
     const identity = snap.identity as Record<string, unknown>;
     expect(identity.host).toBe("mac");
 
     const agents = toolResult(await callTool(client, "agent_list"));
     expect((agents.agents as unknown[]).length).toBe(1);
 
-    const got = toolResult(
-      await callTool(client, "agent_get", { target: "pane-1" }),
-    );
+    const got = toolResult(await callTool(client, "agent_get", { target: "pane-1" }));
     const agent = got.agent as Record<string, unknown>;
     expect(agent.pane_id).toBe("pane-1");
     expect(agent.state_change_seq).toBe(7);
 
-    const missing = toolError(
-      await callTool(client, "agent_get", { target: "ghost" }),
-    );
+    const missing = toolError(await callTool(client, "agent_get", { target: "ghost" }));
     expect(missing.code).toBe("not_found");
 
     const stale = toolError(
@@ -583,9 +563,7 @@ describe("rebuildup.mcp stdio server", () => {
     );
     expect((fresh.agent as Record<string, unknown>).pane_id).toBe("pane-1");
 
-    const read = toolResult(
-      await callTool(client, "agent_read", { target: "pane-1" }),
-    );
+    const read = toolResult(await callTool(client, "agent_read", { target: "pane-1" }));
     expect(JSON.stringify(read)).toContain("fake scrollback");
 
     const workspaces = toolResult(await callTool(client, "workspace_list"));
@@ -621,15 +599,11 @@ describe("rebuildup.mcp stdio server", () => {
     const argv = searchDoc.argv as string[];
     expect(argv).toContain("sess-1");
 
-    const git = toolResult(
-      await callTool(client, "git_status", { pane_id: "pane-1" }),
-    );
+    const git = toolResult(await callTool(client, "git_status", { pane_id: "pane-1" }));
     expect((git.result as Record<string, unknown>).fixture).toBe("git");
 
     const projects = toolResult(await callTool(client, "projects_list"));
-    expect((projects.result as Record<string, unknown>).fixture).toBe(
-      "projects",
-    );
+    expect((projects.result as Record<string, unknown>).fixture).toBe("projects");
 
     const usage = toolResult(await callTool(client, "usage_report"));
     expect((usage.result as Record<string, unknown>).fixture).toBe("usage");
@@ -644,9 +618,7 @@ describe("rebuildup.mcp stdio server", () => {
       HERDR_FIXTURE_FAIL: "git",
     });
     cleanups.push(() => client.close());
-    const err = toolError(
-      await callTool(client, "git_status", { pane_id: "pane-1" }),
-    );
+    const err = toolError(await callTool(client, "git_status", { pane_id: "pane-1" }));
     expect(err.code).toBeTruthy();
     expect(err.message).toContain("git");
   });
@@ -660,9 +632,7 @@ describe("rebuildup.mcp stdio server", () => {
       HERDR_MCP_ROOT_GIT: "/nonexistent/mcp-fixture-root",
     });
     cleanups.push(() => client.close());
-    const err = toolError(
-      await callTool(client, "git_status", { pane_id: "pane-1" }),
-    );
+    const err = toolError(await callTool(client, "git_status", { pane_id: "pane-1" }));
     expect(err.code).toBeTruthy();
   });
 
@@ -675,27 +645,20 @@ describe("rebuildup.mcp stdio server", () => {
       HERDR_PLUGIN_ROOT: plugroot,
     });
     cleanups.push(() => ro.close());
-    const denied = toolError(
-      await callTool(ro, "agent_prompt", { target: "pane-1", text: "hi" }),
-    );
+    const denied = toolError(await callTool(ro, "agent_prompt", { target: "pane-1", text: "hi" }));
     expect(denied.code).toBe("capability_denied");
-    const deniedWs = toolError(
-      await callTool(ro, "workspace_create", { cwd: "/tmp/x" }),
-    );
+    const deniedWs = toolError(await callTool(ro, "workspace_create", { cwd: "/tmp/x" }));
     expect(deniedWs.code).toBe("capability_denied");
 
-    const sup = serveClient(
-      ["--socket", fake.socketPath, "--access-level", "supervised"],
-      { HERDR_PLUGIN_ROOT: plugroot },
-    );
+    const sup = serveClient(["--socket", fake.socketPath, "--access-level", "supervised"], {
+      HERDR_PLUGIN_ROOT: plugroot,
+    });
     cleanups.push(() => sup.close());
     const prompted = toolResult(
       await callTool(sup, "agent_prompt", { target: "pane-1", text: "hi" }),
     );
     expect(prompted.plugin).toBe("rebuildup.controls");
-    expect((prompted.result as Record<string, unknown>).fixture).toBe(
-      "controls",
-    );
+    expect((prompted.result as Record<string, unknown>).fixture).toBe("controls");
 
     const handoff = toolResult(
       await callTool(sup, "handoff_invoke", {
@@ -703,9 +666,7 @@ describe("rebuildup.mcp stdio server", () => {
         id: "ho-1",
       }),
     );
-    expect((handoff.result as Record<string, unknown>).fixture).toBe(
-      "handoff",
-    );
+    expect((handoff.result as Record<string, unknown>).fixture).toBe("handoff");
   });
 
   test("malformed lines and unknown tools produce protocol errors", async () => {
@@ -776,11 +737,9 @@ describe("rebuildup.mcp events hub", () => {
     expect(baseline.pane_count).toBe(3);
     expect(fake.subs.length).toBe(1);
     // Parameterized expansion: one upstream sub per pane.
-    expect(fake.subs[0].subscriptions.length).toBe(3);
+    expect(fake.subs[0]!.subscriptions.length).toBe(3);
 
-    const empty = toolResult(
-      await callTool(client, "events_poll", { subscription_id: subId }),
-    );
+    const empty = toolResult(await callTool(client, "events_poll", { subscription_id: subId }));
     expect(empty.events).toEqual([]);
     expect(empty.notices).toEqual([]);
 
@@ -792,13 +751,11 @@ describe("rebuildup.mcp events hub", () => {
     // Push is async over the socket; give the pump a beat.
     await new Promise((r) => setTimeout(r, 150));
 
-    const polled = toolResult(
-      await callTool(client, "events_poll", { subscription_id: subId }),
-    );
+    const polled = toolResult(await callTool(client, "events_poll", { subscription_id: subId }));
     const events = polled.events as Array<Record<string, unknown>>;
     expect(events.length).toBe(1);
-    expect(events[0].event).toBe("pane.agent_status_changed");
-    expect((events[0].data as Record<string, unknown>).pane_id).toBe("pane-1");
+    expect(events[0]!.event).toBe("pane.agent_status_changed");
+    expect((events[0]!.data as Record<string, unknown>).pane_id).toBe("pane-1");
 
     fake.push("pane.created", { pane_id: "pane-9" });
     await new Promise((r) => setTimeout(r, 150));
@@ -817,9 +774,7 @@ describe("rebuildup.mcp events hub", () => {
     );
     expect(unsub.closed).toBe(true);
 
-    const gone = toolError(
-      await callTool(client, "events_poll", { subscription_id: subId }),
-    );
+    const gone = toolError(await callTool(client, "events_poll", { subscription_id: subId }));
     expect(gone.code).toBe("not_found");
   });
 
@@ -845,9 +800,7 @@ describe("rebuildup.mcp events hub", () => {
     );
     expect(badFilter.code).toBe("invalid_params");
 
-    const missingPane = toolError(
-      await callTool(client, "events_subscribe", { pane_id: "ghost" }),
-    );
+    const missingPane = toolError(await callTool(client, "events_subscribe", { pane_id: "ghost" }));
     expect(missingPane.code).toBe("not_found");
 
     const outputNoMatch = toolError(
@@ -891,9 +844,7 @@ describe("rebuildup.mcp events hub", () => {
     expect(kinds).toContain("gap:events_lost");
     const lost = notices.find((n) => n.reason === "events_lost");
     const detail = lost?.detail as Record<string, unknown> | undefined;
-    expect((detail?.upstream as Record<string, unknown>)?.code).toBe(
-      "events_lost",
-    );
+    expect((detail?.upstream as Record<string, unknown>)?.code).toBe("events_lost");
   });
 });
 

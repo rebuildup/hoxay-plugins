@@ -84,9 +84,16 @@ their declared `herdr-plugins.<name>/v1` contracts enforced.
 3. **Transport-failure text**: node `connect ENOENT <path>` vs Rust
    `io:`/`os error 2` wording — runtime-specific, normalized; RPC
    error codes pass through verbatim.
-4. **Timestamp normalizer**: per-path value versioning (same approach
-   as the handoff harness) — TS emits a fresh `new Date()` per field,
-   so cross-field timestamp equality is incidental, not contractual.
+4. **Timestamp normalizer**: timestamps are occurrence-indexed per
+   JSON path (`<ts:path#n>`), not value-versioned. Both runtimes emit
+   a fresh `new Date()`/`Utc::now()` per field (verified in
+   `events.ts`/`events.rs` — `resync.at` and `baseline.captured_at`
+   are independent calls), so cross-field timestamp equality is
+   incidental and millisecond collisions in burst-emitted notice
+   timestamps are timing noise. Counting occurrences keeps the real
+   semantics — the nth emission at a path must carry the nth label —
+   immune to clock granularity while still catching missing, extra,
+   or reordered emissions.
 5. **`state_change_seq` serialization**: TS emits the raw snapshot
    JSON value (`7`, not `7.0`); the Rust port keeps the raw `Value`
    through `build_baseline` rather than round-tripping `as_f64`.
@@ -119,7 +126,13 @@ their declared `herdr-plugins.<name>/v1` contracts enforced.
    `TargetResolutionError`/`ClientError` kinds verbatim in the error
    envelope; the port now maps them identically instead of flattening
    to a generic `transport` kind.
-7. **Harness-side fixes (not port bugs)**: `{sub}` placeholder
+7. **`hostname()` Linux build failure** (shared `crates/herdr-client`):
+   the `gethostname` buffer was `[0i8; 256]`, which only matches
+   `libc::c_char` on platforms where char is signed (macOS); Linux
+   defines `c_char = u8` and failed to compile. The buffer is now
+   `[u8; 256]` with a pointer cast — portable across signedness —
+   benefiting every plugin calling `session_key_for`/`hostname`.
+8. **Harness-side fixes (not port bugs)**: `{sub}` placeholder
    resolution for subscription ids (random per side); TS-side TUI
    `HERDR_PLUGIN_ROOT` pinned to the extracted snapshot root (the TS
    `pluginRoot()` honors the env var, so the fixture plugroot broke

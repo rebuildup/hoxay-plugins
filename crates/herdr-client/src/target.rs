@@ -364,12 +364,11 @@ pub fn hostname() -> String {
         // SAFETY: gethostname writes at most buf.len() bytes into buf and
         // reports the length via rc; the buffer is only read when rc==0.
         unsafe {
-            let mut buf = [0i8; 256];
-            let rc = libc::gethostname(buf.as_mut_ptr(), buf.len());
+            let mut buf = [0u8; 256];
+            let rc = libc::gethostname(buf.as_mut_ptr() as *mut libc::c_char, buf.len());
             if rc == 0 {
                 let end = buf.iter().position(|&b| b == 0).unwrap_or(buf.len());
-                let bytes: Vec<u8> = buf[..end].iter().map(|&b| b as u8).collect();
-                if let Ok(s) = String::from_utf8(bytes) {
+                if let Ok(s) = std::str::from_utf8(&buf[..end]) {
                     let t = s.trim().to_string();
                     if !t.is_empty() {
                         return t;

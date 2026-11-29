@@ -405,9 +405,7 @@ async function makeFakeHerdr(sockDir: string): Promise<FakeHerdr> {
     sendSubscriptionError(code, message) {
       for (const sub of subs) {
         if (!sub.conn.destroyed) {
-          sub.conn.write(
-            `${JSON.stringify({ id: sub.id, error: { code, message } })}\n`,
-          );
+          sub.conn.write(`${JSON.stringify({ id: sub.id, error: { code, message } })}\n`);
         }
       }
     },
@@ -492,8 +490,13 @@ type SideNormalizer = (value: unknown, path?: string) => unknown;
 
 function makeNormalizer(): SideNormalizer {
   const subMap = new Map<string, string>();
-  const tsVersions = new Map<string, Map<string, string>>();
-  const tsVersionCount = new Map<string, number>();
+  // Timestamps are occurrence-indexed per path, not value-versioned:
+  // both runtimes emit a fresh `new Date()`/`Utc::now()` per field, so
+  // cross-field equality is incidental and millisecond collisions are
+  // timing noise. Counting occurrences (not distinct values) keeps the
+  // real semantics — the nth timestamp emission at a path must carry
+  // the nth label — immune to clock granularity.
+  const tsCount = new Map<string, number>();
   const mapSub = (id: string): string => {
     let v = subMap.get(id);
     if (v === undefined) {
@@ -502,20 +505,10 @@ function makeNormalizer(): SideNormalizer {
     }
     return v;
   };
-  const tsLabel = (path: string, value: string): string => {
-    let versions = tsVersions.get(path);
-    if (versions === undefined) {
-      versions = new Map();
-      tsVersions.set(path, versions);
-    }
-    let label = versions.get(value);
-    if (label === undefined) {
-      const n = (tsVersionCount.get(path) ?? 0) + 1;
-      tsVersionCount.set(path, n);
-      label = `<ts:${path}#${n}>`;
-      versions.set(value, label);
-    }
-    return label;
+  const tsLabel = (path: string, _value: string): string => {
+    const n = (tsCount.get(path) ?? 0) + 1;
+    tsCount.set(path, n);
+    return `<ts:${path}#${n}>`;
   };
   const normString = (s: string, path: string): string => {
     let out = scrubString(s);
@@ -615,7 +608,7 @@ async function runProc(
  * notifications/stray writes are compared too.
  */
 class McpSession {
-  private proc: ReturnType<typeof Bun.spawn>;
+  private proc: Bun.PipedSubprocess;
   private buffer = "";
   private lines: string[] = [];
   private waiters = new Map<string, (line: string) => void>();
@@ -624,16 +617,17 @@ class McpSession {
   readonly transcript: Array<{ sent: string; response: string | null }> = [];
 
   constructor(cmd: string[], env: Record<string, string>, cwd: string) {
-    this.proc = Bun.spawn(cmd, {
+    const proc = Bun.spawn(cmd, {
       env,
       cwd,
       stdout: "pipe",
       stderr: "pipe",
       stdin: "pipe",
     });
-    this.exited = this.proc.exited;
+    this.proc = proc;
+    this.exited = proc.exited;
     void (async () => {
-      const reader = this.proc.stdout.getReader();
+      const reader = proc.stdout.getReader();
       const decoder = new TextDecoder();
       for (;;) {
         const { done, value } = await reader.read();
@@ -879,6 +873,7 @@ async function runServeSide(
   const fullCmd = script !== undefined ? ["bun", script, ...spawnCmd] : spawnCmd;
   const session = new McpSession(fullCmd, env, cwd);
   const transcript: Array<Record<string, unknown>> = [];
+  let returnValue: { result: ProcResult; transcript: unknown } | undefined;
   // Successful events_subscribe responses yield per-side random
   // subscription ids; ops reference them as "{sub}" (latest) or
   // "{sub<N>}" (Nth successful subscribe, 1-based).
@@ -922,7 +917,12 @@ async function runServeSide(
         case "request": {
           const resolvedParams = resolveSubs(op.params);
           const sent = await session.request(op.method, resolvedParams, op.timeoutMs ?? 15_000);
-          transcript.push({ op: "request", method: op.method, params: resolvedParams ?? null, response: sent });
+          transcript.push({
+            op: "request",
+            method: op.method,
+            params: resolvedParams ?? null,
+            response: sent,
+          });
           harvestSubId(sent, op.method, resolvedParams);
           break;
         }
@@ -973,8 +973,12 @@ async function runServeSide(
     const result = await session.close();
     // Merge transcript responses already recorded; append raw stdout
     // lines not tied to requests for stray-write comparison.
-    return { result, transcript };
+    returnValue = { result, transcript };
   }
+  if (returnValue === undefined) {
+    throw new Error("unreachable: serve session produced no result");
+  }
+  return returnValue;
 }
 
 function compareOutputs(label: string, ts: SideOutput, rs: SideOutput): void {
@@ -983,8 +987,28 @@ function compareOutputs(label: string, ts: SideOutput, rs: SideOutput): void {
     comparisons -= 1;
     return;
   }
-  const tsJson = JSON.stringify({ status: ts.status, stdout: ts.stdout, stderr: ts.stderr, calls: ts.calls, transcript: ts.transcript ?? null }, null, 2);
-  const rsJson = JSON.stringify({ status: rs.status, stdout: rs.stdout, stderr: rs.stderr, calls: rs.calls, transcript: rs.transcript ?? null }, null, 2);
+  const tsJson = JSON.stringify(
+    {
+      status: ts.status,
+      stdout: ts.stdout,
+      stderr: ts.stderr,
+      calls: ts.calls,
+      transcript: ts.transcript ?? null,
+    },
+    null,
+    2,
+  );
+  const rsJson = JSON.stringify(
+    {
+      status: rs.status,
+      stdout: rs.stdout,
+      stderr: rs.stderr,
+      calls: rs.calls,
+      transcript: rs.transcript ?? null,
+    },
+    null,
+    2,
+  );
   if (tsJson !== rsJson) {
     failures += 1;
     console.log(`DIFF ${label}`);
@@ -1125,7 +1149,15 @@ const SCENARIOS: Scenario[] = [
         kind: "serve",
         argv: [],
         ops: [
-          { op: "request", method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "diff", version: "0" } } },
+          {
+            op: "request",
+            method: "initialize",
+            params: {
+              protocolVersion: "2025-06-18",
+              capabilities: {},
+              clientInfo: { name: "diff", version: "0" },
+            },
+          },
           { op: "notify", method: "notifications/initialized" },
           { op: "request", method: "initialize", params: { protocolVersion: "1999-01-01" } },
           { op: "request", method: "ping" },
@@ -1140,46 +1172,206 @@ const SCENARIOS: Scenario[] = [
           { op: "request", method: "tools/call", params: { name: "" } },
           { op: "request", method: "tools/call", params: { name: 42 } },
           { op: "request", method: "tools/call", params: { name: "no_such_tool" } },
-          { op: "request", method: "tools/call", params: { name: "herdr_capability", arguments: "not-an-object" } },
-          { op: "request", method: "tools/call", params: { name: "herdr_capability", arguments: [1] } },
-          { op: "request", method: "tools/call", params: { name: "herdr_capability", arguments: null } },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "herdr_capability", arguments: "not-an-object" },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "herdr_capability", arguments: [1] },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "herdr_capability", arguments: null },
+          },
           { op: "request", method: "tools/call", params: { name: "herdr_capability" } },
           { op: "request", method: "tools/call", params: { name: "session_snapshot" } },
           { op: "request", method: "tools/call", params: { name: "agent_list" } },
-          { op: "request", method: "tools/call", params: { name: "agent_get", arguments: { target: "pane-1" } } },
-          { op: "request", method: "tools/call", params: { name: "agent_get", arguments: { target: "pane-1", expect_state_seq: 7, expect_agent_session: "sess-fixture-1", expect_pane: "pane-1" } } },
-          { op: "request", method: "tools/call", params: { name: "agent_get", arguments: { target: "pane-1", expect_state_seq: 8 } } },
-          { op: "request", method: "tools/call", params: { name: "agent_get", arguments: { target: "pane-1", expect_agent_session: "other" } } },
-          { op: "request", method: "tools/call", params: { name: "agent_get", arguments: { target: "pane-1", expect_pane: "pane-9" } } },
-          { op: "request", method: "tools/call", params: { name: "agent_get", arguments: { target: "ghost" } } },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "agent_get", arguments: { target: "pane-1" } },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "agent_get",
+              arguments: {
+                target: "pane-1",
+                expect_state_seq: 7,
+                expect_agent_session: "sess-fixture-1",
+                expect_pane: "pane-1",
+              },
+            },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "agent_get", arguments: { target: "pane-1", expect_state_seq: 8 } },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "agent_get",
+              arguments: { target: "pane-1", expect_agent_session: "other" },
+            },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "agent_get", arguments: { target: "pane-1", expect_pane: "pane-9" } },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "agent_get", arguments: { target: "ghost" } },
+          },
           { op: "request", method: "tools/call", params: { name: "agent_get" } },
-          { op: "request", method: "tools/call", params: { name: "agent_read", arguments: { target: "pane-1" } } },
-          { op: "request", method: "tools/call", params: { name: "agent_read", arguments: { target: "pane-1", source: "recent", format: "text" } } },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "agent_read", arguments: { target: "pane-1" } },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "agent_read",
+              arguments: { target: "pane-1", source: "recent", format: "text" },
+            },
+          },
           { op: "request", method: "tools/call", params: { name: "agent_read" } },
           { op: "request", method: "tools/call", params: { name: "workspace_list" } },
           { op: "request", method: "tools/call", params: { name: "pane_list" } },
           // Sibling-plugin read tools (fixture argv echo).
-          { op: "request", method: "tools/call", params: { name: "conversations_search", arguments: {} } },
-          { op: "request", method: "tools/call", params: { name: "conversations_search", arguments: { pane: "pane-1", session_id: "sess-fixture-1", provider: "claude", type: "user", limit: 5, cursor: "cur-1" } } },
-          { op: "request", method: "tools/call", params: { name: "conversations_show", arguments: { ref: "sess-fixture-1" } } },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "conversations_search", arguments: {} },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "conversations_search",
+              arguments: {
+                pane: "pane-1",
+                session_id: "sess-fixture-1",
+                provider: "claude",
+                type: "user",
+                limit: 5,
+                cursor: "cur-1",
+              },
+            },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "conversations_show", arguments: { ref: "sess-fixture-1" } },
+          },
           { op: "request", method: "tools/call", params: { name: "conversations_show" } },
-          { op: "request", method: "tools/call", params: { name: "git_status", arguments: { pane_id: "pane-1" } } },
-          { op: "request", method: "tools/call", params: { name: "git_status", arguments: { pane_id: "ghost" } } },
-          { op: "request", method: "tools/call", params: { name: "git_files", arguments: { pane_id: "pane-1", path: ["src", "docs"] } } },
-          { op: "request", method: "tools/call", params: { name: "git_log", arguments: { pane_id: "pane-1", limit: 10, skip: 2, all: true, first_parent: true, author: "me", grep: "fix", since: "2026-01-01", until: "2026-02-01", path: ["a.rs"] } } },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "git_status", arguments: { pane_id: "pane-1" } },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "git_status", arguments: { pane_id: "ghost" } },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "git_files", arguments: { pane_id: "pane-1", path: ["src", "docs"] } },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "git_log",
+              arguments: {
+                pane_id: "pane-1",
+                limit: 10,
+                skip: 2,
+                all: true,
+                first_parent: true,
+                author: "me",
+                grep: "fix",
+                since: "2026-01-01",
+                until: "2026-02-01",
+                path: ["a.rs"],
+              },
+            },
+          },
           { op: "request", method: "tools/call", params: { name: "projects_list", arguments: {} } },
-          { op: "request", method: "tools/call", params: { name: "projects_list", arguments: { all: true } } },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "projects_list", arguments: { all: true } },
+          },
           { op: "request", method: "tools/call", params: { name: "usage_report", arguments: {} } },
-          { op: "request", method: "tools/call", params: { name: "usage_report", arguments: { from: "2026-01-01", to: "2026-02-01", pane: "pane-1", session_id: "s", provider: "claude" } } },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "usage_report",
+              arguments: {
+                from: "2026-01-01",
+                to: "2026-02-01",
+                pane: "pane-1",
+                session_id: "s",
+                provider: "claude",
+              },
+            },
+          },
           // Read-only mutation gate.
-          { op: "request", method: "tools/call", params: { name: "agent_prompt", arguments: { target: "pane-1", text: "hi" } } },
-          { op: "request", method: "tools/call", params: { name: "agent_interrupt", arguments: { target: "pane-1" } } },
-          { op: "request", method: "tools/call", params: { name: "agent_start", arguments: { pane_id: "pane-3", agent: "claude" } } },
-          { op: "request", method: "tools/call", params: { name: "workspace_create", arguments: { cwd: "/tmp/x" } } },
-          { op: "request", method: "tools/call", params: { name: "handoff_invoke", arguments: { operation: "execute", id: "ho-1" } } },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "agent_prompt", arguments: { target: "pane-1", text: "hi" } },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "agent_interrupt", arguments: { target: "pane-1" } },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "agent_start", arguments: { pane_id: "pane-3", agent: "claude" } },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "workspace_create", arguments: { cwd: "/tmp/x" } },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "handoff_invoke", arguments: { operation: "execute", id: "ho-1" } },
+          },
           // agent_wait is read-only (blocking observation).
-          { op: "request", method: "tools/call", params: { name: "agent_wait", arguments: { target: "pane-1" } }, timeoutMs: 20_000 },
-          { op: "request", method: "tools/call", params: { name: "agent_wait", arguments: { target: "pane-1", until: ["idle", "done"], timeout_ms: 5000 } }, timeoutMs: 20_000 },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "agent_wait", arguments: { target: "pane-1" } },
+            timeoutMs: 20_000,
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "agent_wait",
+              arguments: { target: "pane-1", until: ["idle", "done"], timeout_ms: 5000 },
+            },
+            timeoutMs: 20_000,
+          },
         ],
       },
       // Plugin failure modes at read-only (controls fixture fails).
@@ -1188,7 +1380,12 @@ const SCENARIOS: Scenario[] = [
         argv: [],
         env: { HERDR_FIXTURE_FAIL: "controls" },
         ops: [
-          { op: "request", method: "tools/call", params: { name: "agent_wait", arguments: { target: "pane-1" } }, timeoutMs: 20_000 },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "agent_wait", arguments: { target: "pane-1" } },
+            timeoutMs: 20_000,
+          },
         ],
       },
       {
@@ -1196,7 +1393,11 @@ const SCENARIOS: Scenario[] = [
         argv: [],
         env: { HERDR_FIXTURE_FAIL_JSON: "git" },
         ops: [
-          { op: "request", method: "tools/call", params: { name: "git_status", arguments: { pane_id: "pane-1" } } },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "git_status", arguments: { pane_id: "pane-1" } },
+          },
         ],
       },
       // Unreachable socket: every tool surfaces session_unreachable-ish errors.
@@ -1220,34 +1421,228 @@ const SCENARIOS: Scenario[] = [
         ops: [
           { op: "request", method: "initialize", params: {} },
           { op: "request", method: "tools/list" },
-          { op: "request", method: "tools/call", params: { name: "agent_prompt", arguments: { target: "pane-1", text: "do the thing" } } },
-          { op: "request", method: "tools/call", params: { name: "agent_prompt", arguments: { target: "pane-1", text: "--flag-like" } } },
-          { op: "request", method: "tools/call", params: { name: "agent_prompt", arguments: { target: "pane-1", text: "wait for it", wait: true, wait_until: ["idle"], timeout_ms: 3000 } } },
-          { op: "request", method: "tools/call", params: { name: "agent_prompt", arguments: { target: "pane-1", text: "guarded", expect_state_seq: 7, expect_agent_session: "sess-fixture-1" } } },
-          { op: "request", method: "tools/call", params: { name: "agent_prompt", arguments: { target: "pane-1", text: "stale", expect_state_seq: 99 } } },
-          { op: "request", method: "tools/call", params: { name: "agent_prompt", arguments: { text: "no target" } } },
-          { op: "request", method: "tools/call", params: { name: "agent_wait", arguments: { target: "pane-2", until: ["done"], timeout_ms: 100 } } },
-          { op: "request", method: "tools/call", params: { name: "agent_interrupt", arguments: { target: "pane-1" } } },
-          { op: "request", method: "tools/call", params: { name: "agent_interrupt", arguments: { target: "pane-1", keys: ["ctrl-c", "enter"] } } },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "agent_prompt", arguments: { target: "pane-1", text: "do the thing" } },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "agent_prompt", arguments: { target: "pane-1", text: "--flag-like" } },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "agent_prompt",
+              arguments: {
+                target: "pane-1",
+                text: "wait for it",
+                wait: true,
+                wait_until: ["idle"],
+                timeout_ms: 3000,
+              },
+            },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "agent_prompt",
+              arguments: {
+                target: "pane-1",
+                text: "guarded",
+                expect_state_seq: 7,
+                expect_agent_session: "sess-fixture-1",
+              },
+            },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "agent_prompt",
+              arguments: { target: "pane-1", text: "stale", expect_state_seq: 99 },
+            },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "agent_prompt", arguments: { text: "no target" } },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "agent_wait",
+              arguments: { target: "pane-2", until: ["done"], timeout_ms: 100 },
+            },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "agent_interrupt", arguments: { target: "pane-1" } },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "agent_interrupt",
+              arguments: { target: "pane-1", keys: ["ctrl-c", "enter"] },
+            },
+          },
           // agent_start permission-mode cap: supervised caps at supervised.
-          { op: "request", method: "tools/call", params: { name: "agent_start", arguments: { pane_id: "pane-3", agent: "claude" } } },
-          { op: "request", method: "tools/call", params: { name: "agent_start", arguments: { pane_id: "pane-3", agent: "claude", permission_mode: "supervised" } } },
-          { op: "request", method: "tools/call", params: { name: "agent_start", arguments: { pane_id: "pane-3", agent: "claude", permission_mode: "full-access" } } },
-          { op: "request", method: "tools/call", params: { name: "agent_start", arguments: { pane_id: "pane-3", agent: "claude", permission_mode: "bogus" } } },
-          { op: "request", method: "tools/call", params: { name: "agent_start", arguments: { pane_id: "pane-3", agent: "claude", name: "bot", model: "opus", reasoning: "high", resume: "sess-x", resume_from: "pane-9" } } },
-          { op: "request", method: "tools/call", params: { name: "agent_start", arguments: { pane_id: "pane-3", agent: "claude", extra_args: ["--verbose"], wait: true, wait_until: ["idle"], wait_timeout_ms: 5000, timeout_ms: 10000 } } },
-          { op: "request", method: "tools/call", params: { name: "agent_start", arguments: { pane_id: "ghost", agent: "claude" } } },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "agent_start", arguments: { pane_id: "pane-3", agent: "claude" } },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "agent_start",
+              arguments: { pane_id: "pane-3", agent: "claude", permission_mode: "supervised" },
+            },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "agent_start",
+              arguments: { pane_id: "pane-3", agent: "claude", permission_mode: "full-access" },
+            },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "agent_start",
+              arguments: { pane_id: "pane-3", agent: "claude", permission_mode: "bogus" },
+            },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "agent_start",
+              arguments: {
+                pane_id: "pane-3",
+                agent: "claude",
+                name: "bot",
+                model: "opus",
+                reasoning: "high",
+                resume: "sess-x",
+                resume_from: "pane-9",
+              },
+            },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "agent_start",
+              arguments: {
+                pane_id: "pane-3",
+                agent: "claude",
+                extra_args: ["--verbose"],
+                wait: true,
+                wait_until: ["idle"],
+                wait_timeout_ms: 5000,
+                timeout_ms: 10000,
+              },
+            },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "agent_start", arguments: { pane_id: "ghost", agent: "claude" } },
+          },
           // workspace_create via herdr RPC.
-          { op: "request", method: "tools/call", params: { name: "workspace_create", arguments: {} } },
-          { op: "request", method: "tools/call", params: { name: "workspace_create", arguments: { cwd: "/tmp/ws", label: "lbl", focus: true } } },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "workspace_create", arguments: {} },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "workspace_create",
+              arguments: { cwd: "/tmp/ws", label: "lbl", focus: true },
+            },
+          },
           // handoff_invoke flag mapping.
-          { op: "request", method: "tools/call", params: { name: "handoff_invoke", arguments: { operation: "execute", id: "ho-seed-1", dry_run: true, target_pane: "pane-5", worktree: true, worktree_branch: "b", wait_ms: 1000 } } },
-          { op: "request", method: "tools/call", params: { name: "handoff_invoke", arguments: { operation: "delegate", id: "ho-seed-1", task: "t", note: "n", requirement: ["r1", "r2"], conversation: ["c"], checkpoint: ["cp"], external: ["e"], handoff: ["h"], no_execute: true } } },
-          { op: "request", method: "tools/call", params: { name: "handoff_invoke", arguments: { operation: "merge-back", id: "ho-seed-1", task: "t", dry_run: true } } },
-          { op: "request", method: "tools/call", params: { name: "handoff_invoke", arguments: { operation: "bogus", id: "ho-1" } } },
-          { op: "request", method: "tools/call", params: { name: "handoff_invoke", arguments: { operation: "execute", id: "ho-1", bogus_flag: true } } },
-          { op: "request", method: "tools/call", params: { name: "handoff_invoke", arguments: { operation: "delegate", id: "ho-1", worktree_branch: "x" } } },
-          { op: "request", method: "tools/call", params: { name: "handoff_invoke", arguments: { operation: "execute" } } },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "handoff_invoke",
+              arguments: {
+                operation: "execute",
+                id: "ho-seed-1",
+                dry_run: true,
+                target_pane: "pane-5",
+                worktree: true,
+                worktree_branch: "b",
+                wait_ms: 1000,
+              },
+            },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "handoff_invoke",
+              arguments: {
+                operation: "delegate",
+                id: "ho-seed-1",
+                task: "t",
+                note: "n",
+                requirement: ["r1", "r2"],
+                conversation: ["c"],
+                checkpoint: ["cp"],
+                external: ["e"],
+                handoff: ["h"],
+                no_execute: true,
+              },
+            },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "handoff_invoke",
+              arguments: { operation: "merge-back", id: "ho-seed-1", task: "t", dry_run: true },
+            },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "handoff_invoke", arguments: { operation: "bogus", id: "ho-1" } },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "handoff_invoke",
+              arguments: { operation: "execute", id: "ho-1", bogus_flag: true },
+            },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "handoff_invoke",
+              arguments: { operation: "delegate", id: "ho-1", worktree_branch: "x" },
+            },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "handoff_invoke", arguments: { operation: "execute" } },
+          },
         ],
       },
       // full access passes permission_mode through.
@@ -1255,9 +1650,27 @@ const SCENARIOS: Scenario[] = [
         kind: "serve",
         argv: ["--access-level", "full"],
         ops: [
-          { op: "request", method: "tools/call", params: { name: "agent_start", arguments: { pane_id: "pane-3", agent: "claude", permission_mode: "full-access" } } },
-          { op: "request", method: "tools/call", params: { name: "agent_start", arguments: { pane_id: "pane-3", agent: "claude", permission_mode: "auto" } } },
-          { op: "request", method: "tools/call", params: { name: "agent_start", arguments: { pane_id: "pane-3", agent: "claude" } } },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "agent_start",
+              arguments: { pane_id: "pane-3", agent: "claude", permission_mode: "full-access" },
+            },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "agent_start",
+              arguments: { pane_id: "pane-3", agent: "claude", permission_mode: "auto" },
+            },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "agent_start", arguments: { pane_id: "pane-3", agent: "claude" } },
+          },
         ],
       },
       // Fixture failure mapping under supervised.
@@ -1266,7 +1679,11 @@ const SCENARIOS: Scenario[] = [
         argv: ["--access-level", "supervised"],
         env: { HERDR_FIXTURE_FAIL: "controls" },
         ops: [
-          { op: "request", method: "tools/call", params: { name: "agent_prompt", arguments: { target: "pane-1", text: "hi" } } },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "agent_prompt", arguments: { target: "pane-1", text: "hi" } },
+          },
         ],
       },
       {
@@ -1274,7 +1691,11 @@ const SCENARIOS: Scenario[] = [
         argv: ["--access-level", "supervised"],
         env: { HERDR_FIXTURE_FAIL_JSON: "handoff" },
         ops: [
-          { op: "request", method: "tools/call", params: { name: "handoff_invoke", arguments: { operation: "execute", id: "ho-1" } } },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "handoff_invoke", arguments: { operation: "execute", id: "ho-1" } },
+          },
         ],
       },
       // Plugin unavailable: bogus override for controls.
@@ -1283,7 +1704,11 @@ const SCENARIOS: Scenario[] = [
         argv: ["--access-level", "supervised"],
         env: { HERDR_MCP_ROOT_CONTROLS: "/nonexistent/mcp-fixture-root" },
         ops: [
-          { op: "request", method: "tools/call", params: { name: "agent_prompt", arguments: { target: "pane-1", text: "hi" } } },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "agent_prompt", arguments: { target: "pane-1", text: "hi" } },
+          },
         ],
       },
     ],
@@ -1297,31 +1722,141 @@ const SCENARIOS: Scenario[] = [
         ops: [
           { op: "request", method: "initialize", params: {} },
           // Default subscribe: pane.agent_status_changed across panes.
-          { op: "request", method: "tools/call", params: { name: "events_subscribe", arguments: {} } },
-          { op: "request", method: "tools/call", params: { name: "events_poll", arguments: { subscription_id: "{sub}" } } },
-          { op: "push", event: "pane.agent_status_changed", data: { pane_id: "pane-1", agent_status: "working", state_change_seq: 8 } },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "events_subscribe", arguments: {} },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "events_poll", arguments: { subscription_id: "{sub}" } },
+          },
+          {
+            op: "push",
+            event: "pane.agent_status_changed",
+            data: { pane_id: "pane-1", agent_status: "working", state_change_seq: 8 },
+          },
           { op: "sleep", ms: 200 },
-          { op: "request", method: "tools/call", params: { name: "events_poll", arguments: { subscription_id: "{sub}" } } },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "events_poll", arguments: { subscription_id: "{sub}" } },
+          },
           // wait with pushed event.
-          { op: "push", event: "pane.agent_status_changed", data: { pane_id: "pane-2", agent_status: "idle", state_change_seq: 10 } },
-          { op: "request", method: "tools/call", params: { name: "events_wait", arguments: { subscription_id: "{sub}", timeout_ms: 3000 } }, timeoutMs: 10_000 },
+          {
+            op: "push",
+            event: "pane.agent_status_changed",
+            data: { pane_id: "pane-2", agent_status: "idle", state_change_seq: 10 },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "events_wait",
+              arguments: { subscription_id: "{sub}", timeout_ms: 3000 },
+            },
+            timeoutMs: 10_000,
+          },
           // wait timeout → timed_out.
-          { op: "request", method: "tools/call", params: { name: "events_wait", arguments: { subscription_id: "{sub}", timeout_ms: 60 } }, timeoutMs: 10_000 },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "events_wait",
+              arguments: { subscription_id: "{sub}", timeout_ms: 60 },
+            },
+            timeoutMs: 10_000,
+          },
           // cursor semantics.
-          { op: "request", method: "tools/call", params: { name: "events_poll", arguments: { subscription_id: "{sub}", cursor: 1 } } },
-          { op: "request", method: "tools/call", params: { name: "events_unsubscribe", arguments: { subscription_id: "{sub}" } } },
-          { op: "request", method: "tools/call", params: { name: "events_poll", arguments: { subscription_id: "{sub}" } } },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "events_poll", arguments: { subscription_id: "{sub}", cursor: 1 } },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "events_unsubscribe", arguments: { subscription_id: "{sub}" } },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "events_poll", arguments: { subscription_id: "{sub}" } },
+          },
           // Second subscription: type filters + pane/workspace filters.
-          { op: "request", method: "tools/call", params: { name: "events_subscribe", arguments: { types: ["pane.agent_status_changed", "pane.created"], pane_id: "pane-1" } } },
-          { op: "request", method: "tools/call", params: { name: "events_subscribe", arguments: { types: ["agent.status_changed"], workspace_id: "ws-2", agent_status: "idle", agent: "claude" } } },
-          { op: "request", method: "tools/call", params: { name: "events_subscribe", arguments: { types: ["pane.output_matched"], pane_id: "pane-1", match: { type: "regex", value: "ERROR" }, source: "recent", lines: 50, strip_ansi: true } } },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "events_subscribe",
+              arguments: {
+                types: ["pane.agent_status_changed", "pane.created"],
+                pane_id: "pane-1",
+              },
+            },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "events_subscribe",
+              arguments: {
+                types: ["agent.status_changed"],
+                workspace_id: "ws-2",
+                agent_status: "idle",
+                agent: "claude",
+              },
+            },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "events_subscribe",
+              arguments: {
+                types: ["pane.output_matched"],
+                pane_id: "pane-1",
+                match: { type: "regex", value: "ERROR" },
+                source: "recent",
+                lines: 50,
+                strip_ansi: true,
+              },
+            },
+          },
           // Invalid subscribe args.
-          { op: "request", method: "tools/call", params: { name: "events_subscribe", arguments: { types: ["bogus.type"] } } },
-          { op: "request", method: "tools/call", params: { name: "events_subscribe", arguments: { types: ["pane.output_matched"] } } },
-          { op: "request", method: "tools/call", params: { name: "events_subscribe", arguments: { types: ["pane.agent_status_changed"], pane_id: "ghost" } } },
-          { op: "request", method: "tools/call", params: { name: "events_subscribe", arguments: { types: ["pane.agent_status_changed"], workspace_id: "ghost-ws" } } },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "events_subscribe", arguments: { types: ["bogus.type"] } },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "events_subscribe", arguments: { types: ["pane.output_matched"] } },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "events_subscribe",
+              arguments: { types: ["pane.agent_status_changed"], pane_id: "ghost" },
+            },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "events_subscribe",
+              arguments: { types: ["pane.agent_status_changed"], workspace_id: "ghost-ws" },
+            },
+          },
           { op: "request", method: "tools/call", params: { name: "events_poll" } },
-          { op: "request", method: "tools/call", params: { name: "events_unsubscribe", arguments: { subscription_id: "sub-9-zzzzzz" } } },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "events_unsubscribe", arguments: { subscription_id: "sub-9-zzzzzz" } },
+          },
         ],
       },
       // Socket drop → gap/resync notices on the next poll.
@@ -1329,16 +1864,36 @@ const SCENARIOS: Scenario[] = [
         kind: "serve",
         argv: [],
         ops: [
-          { op: "request", method: "tools/call", params: { name: "events_subscribe", arguments: {} } },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "events_subscribe", arguments: {} },
+          },
           { op: "dropSubs" },
           { op: "waitSubs", count: 2, timeoutMs: 10_000 },
           { op: "sleep", ms: 300 },
-          { op: "request", method: "tools/call", params: { name: "events_poll", arguments: { subscription_id: "{sub}" } } },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "events_poll", arguments: { subscription_id: "{sub}" } },
+          },
           // events_lost error frame → terminal error surfaces on poll/wait.
           { op: "subError", code: "events_lost", message: "upstream lost events" },
           { op: "sleep", ms: 300 },
-          { op: "request", method: "tools/call", params: { name: "events_poll", arguments: { subscription_id: "{sub}" } } },
-          { op: "request", method: "tools/call", params: { name: "events_wait", arguments: { subscription_id: "{sub}", timeout_ms: 100 } }, timeoutMs: 10_000 },
+          {
+            op: "request",
+            method: "tools/call",
+            params: { name: "events_poll", arguments: { subscription_id: "{sub}" } },
+          },
+          {
+            op: "request",
+            method: "tools/call",
+            params: {
+              name: "events_wait",
+              arguments: { subscription_id: "{sub}", timeout_ms: 100 },
+            },
+            timeoutMs: 10_000,
+          },
         ],
       },
     ],
