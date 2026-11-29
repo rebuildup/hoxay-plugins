@@ -55,6 +55,9 @@ struct CliOptions {
     debounce_ms: Option<u64>,
     read_lines: Option<u64>,
     allow_expensive: bool,
+    /// In-process stdin payload (TUI bridge); behaves like piped
+    /// stdin for `read_input_text`.
+    stdin_text: Option<String>,
 }
 
 /// JS `Number(str)` → f64 (NaN when unparseable).
@@ -243,7 +246,7 @@ fn fetch_manifests(transport: &SocketTransport) -> Option<Vec<AgentManifestEntry
 
 // --- capability ---------------------------------------------------------------
 
-fn cmd_capability(options: &CliOptions) -> CliResult<()> {
+fn cmd_capability(options: &CliOptions) -> CliResult<Value> {
     let (config, warnings) = load_config_with_warnings(options.config_dir.as_deref());
     let transport = agent_transport(options)?;
     let manifests = fetch_manifests(&transport);
@@ -515,8 +518,7 @@ fn cmd_capability(options: &CliOptions) -> CliResult<()> {
         ),
     );
     root.insert("generated_at".into(), Value::String(now()));
-    emit(&Value::Object(root));
-    Ok(())
+    Ok(Value::Object(root))
 }
 
 fn output_shape_str(shape: &crate::model::OutputShape) -> &'static str {
@@ -551,13 +553,19 @@ fn read_input_text(options: &CliOptions) -> CliResult<String> {
             };
         }
     }
-    if options.input_file.as_deref() == Some("-") || !std::io::stdin().is_terminal() {
+    if options.input_file.as_deref() == Some("-")
+        || options.stdin_text.is_some()
+        || !std::io::stdin().is_terminal()
+    {
+        if let Some(text) = &options.stdin_text {
+            return Ok(text.clone());
+        }
         return Ok(read_stdin());
     }
     Ok(String::new())
 }
 
-fn cmd_generate(options: &CliOptions) -> CliResult<()> {
+fn cmd_generate(options: &CliOptions) -> CliResult<CliOutput> {
     let task_str = options.task.as_deref().unwrap_or("");
     if task_str.is_empty() {
         return usage_error("generate requires --task <kind>");
@@ -683,15 +691,15 @@ fn cmd_generate(options: &CliOptions) -> CliResult<()> {
     }
 
     if options.raw {
-        match &result.result {
+        return match &result.result {
             crate::model::GenerationResult::Text(s) => {
-                println!("{s}");
+                Ok(CliOutput::Raw(format!("{s}\n")))
             }
-            other => {
-                println!("{}", serde_json::to_string(&other.to_value()).unwrap_or_default());
-            }
-        }
-        return Ok(());
+            other => Ok(CliOutput::Raw(format!(
+                "{}\n",
+                serde_json::to_string(&other.to_value()).unwrap_or_default()
+            ))),
+        };
     }
 
     let mut payload = result.to_value();
@@ -714,13 +722,12 @@ fn cmd_generate(options: &CliOptions) -> CliResult<()> {
             obj.insert("git_context".into(), Value::Object(git_ctx));
         }
     }
-    emit(&payload);
-    Ok(())
+    Ok(CliOutput::Json(payload))
 }
 
 // --- git-context -----------------------------------------------------------------
 
-fn cmd_git_context(options: &CliOptions) -> CliResult<()> {
+fn cmd_git_context(options: &CliOptions) -> CliResult<CliOutput> {
     let task_str = options.task.as_deref().unwrap_or("");
     if task_str.is_empty() {
         return usage_error("git-context requires --task <kind>");
@@ -803,8 +810,7 @@ fn cmd_git_context(options: &CliOptions) -> CliResult<()> {
         Value::Array(collected.warnings.iter().map(|w| Value::String(w.clone())).collect()),
     );
     root.insert("generated_at".into(), Value::String(now()));
-    emit(&Value::Object(root));
-    Ok(())
+    Ok(CliOutput::Json(Value::Object(root)))
 }
 
 // --- watch-next-prompt -----------------------------------------------------------
@@ -979,7 +985,7 @@ fn read_raw_config(config_dir: Option<&str>) -> Value {
     }
 }
 
-fn config_subcommand(options: &CliOptions) -> CliResult<()> {
+fn config_subcommand(options: &CliOptions) -> CliResult<CliOutput> {
     let sub = options.args.first().map(|s| s.as_str()).unwrap_or("");
     let rest = &options.args[1.min(options.args.len())..];
     match sub {
@@ -998,8 +1004,7 @@ fn config_subcommand(options: &CliOptions) -> CliResult<()> {
                 Value::Array(warnings.iter().map(|w| Value::String(w.clone())).collect()),
             );
             root.insert("generated_at".into(), Value::String(now()));
-            emit(&Value::Object(root));
-            Ok(())
+            Ok(CliOutput::Json(Value::Object(root)))
         }
         "set-default-provider" | "set-default-model" => {
             let value = rest.first().map(|s| s.as_str()).unwrap_or("");
@@ -1026,8 +1031,7 @@ fn config_subcommand(options: &CliOptions) -> CliResult<()> {
                 "config_file".into(),
                 Value::String(config_file_path(options.config_dir.as_deref()).to_string_lossy().to_string()),
             );
-            emit(&Value::Object(root));
-            Ok(())
+            Ok(CliOutput::Json(Value::Object(root)))
         }
         "add-api-generator" => {
             // Flags: --id --kind --endpoint --model --key-env
@@ -1149,8 +1153,7 @@ fn config_subcommand(options: &CliOptions) -> CliResult<()> {
                 "config_file".into(),
                 Value::String(config_file_path(options.config_dir.as_deref()).to_string_lossy().to_string()),
             );
-            emit(&Value::Object(root));
-            Ok(())
+            Ok(CliOutput::Json(Value::Object(root)))
         }
         "remove-api-generator" => {
             let id = rest.first().map(|s| s.as_str()).unwrap_or("");
@@ -1189,8 +1192,7 @@ fn config_subcommand(options: &CliOptions) -> CliResult<()> {
                 "config_file".into(),
                 Value::String(config_file_path(options.config_dir.as_deref()).to_string_lossy().to_string()),
             );
-            emit(&Value::Object(root));
-            Ok(())
+            Ok(CliOutput::Json(Value::Object(root)))
         }
         _ => usage_error(
             "config requires a subcommand: show | set-default-provider <id> | set-default-model <m> | add-api-generator ... | remove-api-generator <id>",
@@ -1258,13 +1260,23 @@ fn print_fail(fail: &CliFail) {
     let _ = writeln!(std::io::stderr(), "{text}");
 }
 
-fn run_cli_inner(args: &[String]) -> CliResult<()> {
-    let options = parse_args(args);
+/// CLI output: a JSON payload document, or raw text for `--raw`.
+pub enum CliOutput {
+    Json(Value),
+    Raw(String),
+}
+
+fn run_cli_inner(args: &[String], stdin_text: Option<String>) -> CliResult<CliOutput> {
+    let mut options = parse_args(args);
+    options.stdin_text = stdin_text;
     match options.command.as_str() {
-        "capability" => cmd_capability(&options),
+        "capability" => cmd_capability(&options).map(CliOutput::Json),
         "generate" => cmd_generate(&options),
         "git-context" => cmd_git_context(&options),
-        "watch-next-prompt" => cmd_watch_next_prompt(&options),
+        "watch-next-prompt" => {
+            cmd_watch_next_prompt(&options)?;
+            Ok(CliOutput::Json(Value::Null))
+        }
         "config" => config_subcommand(&options),
         "help" | "--help" | "-h" => {
             let task_kinds: Vec<String> =
@@ -1281,16 +1293,43 @@ fn run_cli_inner(args: &[String]) -> CliResult<()> {
                  \x20 tasks: {}\n",
                 task_kinds.join(", ")
             );
-            Ok(())
+            Ok(CliOutput::Json(Value::Null))
         }
         other => usage_error(format!("unknown command: {other}")),
     }
 }
 
+/// In-process CLI entry for the TUI bridge: same argv parsing and
+/// command dispatch as the process entry, returning the payload
+/// instead of printing it. `stdin_text` plays the role of piped
+/// stdin (the TS TUI feeds the child's stdin the same way).
+pub fn run_args(args: &[String], stdin_text: Option<String>) -> Result<CliOutput, CliFail> {
+    run_cli_inner(args, stdin_text)
+}
+
+/// One-line error text for the TUI status line (TS `errorLine`):
+/// `kind: message`, where kind is the envelope's `kind` or `code`.
+pub fn cli_error_line(fail: &CliFail) -> String {
+    let kind = fail
+        .kind
+        .clone()
+        .or_else(|| fail.extra.as_ref().and_then(|e| e.get("code")).and_then(|c| c.as_str()).map(|s| s.to_string()))
+        .unwrap_or_else(|| if fail.code == 2 { "usage".to_string() } else { "error".to_string() });
+    format!("{kind}: {}", fail.message)
+}
+
 /// CLI entry — returns the process exit code.
 pub fn run_cli(args: &[String]) -> i32 {
-    match run_cli_inner(args) {
-        Ok(()) => 0,
+    match run_cli_inner(args, None) {
+        Ok(CliOutput::Json(v)) if !v.is_null() => {
+            emit(&v);
+            0
+        }
+        Ok(CliOutput::Raw(text)) => {
+            print!("{text}");
+            0
+        }
+        Ok(CliOutput::Json(_)) => 0,
         Err(f) => {
             print_fail(&f);
             f.code
