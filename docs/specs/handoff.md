@@ -10,6 +10,14 @@ plugins, simplified for herdr's weaker "thread" concept: the handoff
 record itself is the lineage node (T1–T3: #103/#104/#105; lineage +
 worktree + #30/#32 boundaries: T4 / #106 — see ADR-0021).
 
+**Coordination boundary (2026-12):** handoff is an individual-operation
+capability — an explicit, user/agent-invoked record transfer. It is
+not autonomous coordination: marker ownership, terms/leases, and
+self-driving multi-agent orchestration are owned by rebuildup/mace
+(Concept v1.0 / Technical Design v1.0). Any future mace↔handoff
+interop is an optional contract proposal, never a dependency of this
+feature or of any release.
+
 ## Sources
 
 - T3 Code ContextHandoff: `fromProviderThreadIds → toProviderThreadId`,

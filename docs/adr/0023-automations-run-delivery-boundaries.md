@@ -2,6 +2,12 @@
 
 Status: Accepted (release-0-7-0 candidate, Issue #137 / parent #32 T1)
 
+> Boundary note (2026-12, Issue #348): automations are scheduled or
+> triggered individual operations. Autonomous, self-driving
+> multi-agent coordination is owned by rebuildup/mace; any
+> mace↔automations interop is an optional contract, never a
+> dependency.
+
 ## Context
 
 T3 Code scheduled tasks deliver each run's prompt into a thread whose

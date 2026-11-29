@@ -80,6 +80,11 @@ only for agents herdr does not already host, (c) reports ACP session
 state *through* herdr's agent model rather than beside it, and (d) is
 compiled/loaded only when configured (zero load when unused). Until
 herdr core sanctions such a channel, this boundary is theoretical.
+**Update (2026-12): autonomous coordination/orchestration over ACP is
+owned by rebuildup/mace (Concept v1.0 / Technical Design v1.0, issues
+#6/#8). This repo keeps individual operation capabilities and public
+contracts only; mace↔plugin interop, if ever proposed, is an optional
+contract and never a dependency of existing features or releases.**
 
 **Decision owner:** the adopt/reject decision belongs to the
 **maintainer via ADR** in this repo for the plugin/hoxay surface, with
