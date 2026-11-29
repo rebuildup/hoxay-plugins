@@ -388,8 +388,7 @@ pub fn sniff_mime(head: &[u8]) -> String {
     // the first 1024 chars is the closest char-faithful bound.
     let lower: String = body.chars().take(1024).collect::<String>().to_lowercase();
     let trimmed = lower.trim_start();
-    if trimmed.starts_with("<?xml") {
-        let after = &trimmed[5..];
+    if let Some(after) = trimmed.strip_prefix("<?xml") {
         if after
             .chars()
             .next()
