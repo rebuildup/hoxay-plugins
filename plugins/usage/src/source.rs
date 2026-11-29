@@ -524,10 +524,15 @@ pub fn export_usage_events(
                 contract,
             });
         }
+        // `--all` (#314): current conversations binaries drain every
+        // page in one call; pre-#314 binaries ignore the unknown flag
+        // and return the first page — the cursor loop below still
+        // terminates correctly either way.
         let mut args: Vec<String> = vec![
             "usage".to_string(),
             "--limit".to_string(),
             EXPORT_PAGE_LIMIT.to_string(),
+            "--all".to_string(),
         ];
         if let Some(c) = &cursor {
             args.push("--cursor".to_string());

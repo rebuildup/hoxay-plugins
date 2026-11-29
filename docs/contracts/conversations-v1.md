@@ -444,6 +444,13 @@ surface #28 consumes; aggregation stays consumer-side). Same
 selectors, cursor, and envelope as `search`, minus `query`/`filters.type`;
 `matched_fields` is always `["usage"]`.
 
+`--all` (additive, #314): drains every page in-process and returns a
+single unpaged envelope — `page.limit` is `null` and `has_more` is
+always `false`. Pre-#314 binaries ignore the unknown flag and return
+the first page, so paged consumers degrade gracefully; it exists so
+`rebuildup.usage` can export with one CLI spawn instead of one per
+page.
+
 ## `show`
 
 Resolves a stable structured reference to the underlying event(s):

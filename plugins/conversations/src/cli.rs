@@ -1756,7 +1756,14 @@ fn cmd_usage(options: &CliOptions) -> Result<Value, RunError> {
             _ => None,
         }
     };
-    run_paged_read(
+    // `--all` (#314): drain every page in-process and return a single
+    // unpaged envelope — `page.limit` is null and `has_more` is always
+    // false. Additive v1 flag: pre-#314 binaries ignore it and return
+    // the first page, so paged consumers degrade gracefully. Lets
+    // `rebuildup.usage` export with ONE CLI spawn instead of one per
+    // page (opencode exports paged ~10+ times).
+    let all = has_flag(&options.args, "--all");
+    let mut out = run_paged_read(
         options,
         "usage",
         json!({
@@ -1767,8 +1774,18 @@ fn cmd_usage(options: &CliOptions) -> Result<Value, RunError> {
             },
         }),
         &matcher,
-        read_limit(options, DEFAULT_SEARCH_LIMIT, MAX_SEARCH_LIMIT),
-    )
+        if all {
+            usize::MAX
+        } else {
+            read_limit(options, DEFAULT_SEARCH_LIMIT, MAX_SEARCH_LIMIT)
+        },
+    )?;
+    if all {
+        if let Some(page) = out.get_mut("page").and_then(|p| p.as_object_mut()) {
+            page.insert("limit".to_string(), Value::Null);
+        }
+    }
+    Ok(out)
 }
 
 fn cmd_show(options: &CliOptions) -> Result<Value, RunError> {
@@ -1951,7 +1968,7 @@ pub fn run_domain(args: &[String]) -> Result<Value, RunError> {
             "plugin": PLUGIN_ID,
             "version": PLUGIN_VERSION,
             "build": hoxay_herdr_client::plugin_build_info!(),
-            "usage": "conversations <capability|index|refresh|sessions|history|search|show|usage> [--session NAME] [--session-id ID] [--pane PANE] [--provider ID] [--type TYPE] [--limit N] [--cursor CUR] [--socket PATH] [--timeout MS] [--offline]",
+            "usage": "conversations <capability|index|refresh|sessions|history|search|show|usage> [--session NAME] [--session-id ID] [--pane PANE] [--provider ID] [--type TYPE] [--limit N] [--all] [--cursor CUR] [--socket PATH] [--timeout MS] [--offline]",
         })),
         other => Err(RunError::new(format!("unknown command: {}", other), 2)),
     }
