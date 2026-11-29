@@ -13,6 +13,7 @@
 
 pub mod commands;
 pub mod dirs;
+pub mod pluginroot;
 pub mod snapshot;
 pub mod socket;
 pub mod target;

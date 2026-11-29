@@ -70,8 +70,8 @@ pub struct PaneInfo {
     pub title: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cwd: Option<String>,
-    #[serde(default)]
-    pub focused: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub focused: Option<bool>,
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
 }

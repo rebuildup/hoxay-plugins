@@ -3,10 +3,12 @@ name = "Handoff"
 version = "0.7.0"
 min_herdr_version = "0.9.0"
 description = "Handoff / delegation foundation: versioned handoff records binding a source pane/agent generation to a payload of references (conversations, checkpoints, excerpts) plus a status lifecycle."
-platforms = ["linux", "macos", "windows"]
+platforms = ["macos"]
 
-# No build step: the plugin is dependency-free TypeScript executed by Bun
-# (runtime prerequisite, see plugins/handoff/README.md).
+# No build step for normal installs: the plugin ships a committed
+# prebuilt native binary (ADR-0035, native port #330). Verified
+# platform: macOS arm64 only; Linux/Windows binaries are declared
+# honestly once they exist (#315).
 #
 # Interactive TUI surface (#245, contract docs/contracts/tui-v1.md,
 # ADR-0031/0032/0033): one tab-placed pane entrypoint plus an `open`
@@ -27,13 +29,13 @@ platforms = ["linux", "macos", "windows"]
 id = "main"
 title = "Handoff: records"
 description = "Handoff record browser: list/status/lineage, resume-info, execute/delegate/merge-back with target selection, remote machines, and return-to-origin focus."
-platforms = ["linux", "macos", "windows"]
+platforms = ["macos"]
 placement = "tab"
-command = ["bun", "run", "src/tui.ts", "main"]
+command = ["./bin/handoff", "tui", "main"]
 
 [[actions]]
 id = "open"
 title = "Handoff: open records UI"
 description = "Open the handoff record TUI in a new tab."
 contexts = ["pane", "workspace"]
-command = ["bun", "run", "src/tui.ts", "open"]
+command = ["./bin/handoff", "tui", "open"]

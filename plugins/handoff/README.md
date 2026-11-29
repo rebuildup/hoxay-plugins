@@ -1,5 +1,12 @@
 # rebuildup.handoff
 
+- Plugin ID: `rebuildup.handoff`
+- Install: `herdr plugin install rebuildup/hoxay-plugins/plugins/handoff`
+  (pre-release: append `--ref release-0-13-0` or a commit SHA)
+- Runtime: ships a committed prebuilt native binary
+  (`bin/handoff`, ADR-0035). Verified platform: macOS arm64 —
+  Linux/Windows binaries are declared once they ship (#315).
+
 Handoff / delegation plugin for herdr (issues #103–#106; parent #6).
 
 Records versioned **handoff records** that bind a source pane/agent
@@ -29,20 +36,20 @@ delegation boundaries).
 ## Commands
 
 ```bash
-bun run src/cli.ts create <pane_id> [--strategy S] [--note TEXT] \
+./bin/handoff create <pane_id> [--strategy S] [--note TEXT] \
     [--conversation KEY] [--checkpoint ID] [--handoff ID] [--external VALUE] \
     [--parent ID --relationship KIND] [--link-note TEXT] [--dry-run]
-bun run src/cli.ts list [--status S] [--limit N]
-bun run src/cli.ts status <handoff-id> [--no-resolve-refs]
-bun run src/cli.ts execute <handoff-id> [--target-pane ID | \
+./bin/handoff list [--status S] [--limit N]
+./bin/handoff status <handoff-id> [--no-resolve-refs]
+./bin/handoff execute <handoff-id> [--target-pane ID | \
     --target-workspace ID | --new-workspace | --worktree] \
     [--worktree-branch B] [--worktree-base R] [--provider HINT] \
     [--model M] [--wait-ms MS] [--cleanup-on-failure] [--dry-run]
-bun run src/cli.ts delegate <parent-id> [delegate/execute flags]
-bun run src/cli.ts merge-back <child-id> [--task TEXT] [--wait-ms MS] \
+./bin/handoff delegate <parent-id> [delegate/execute flags]
+./bin/handoff merge-back <child-id> [--task TEXT] [--wait-ms MS] \
     [--link-note TEXT] [payload flags] [--no-execute] [--dry-run]
-bun run src/cli.ts resume-info [--provider KIND]
-bun run src/cli.ts capability
+./bin/handoff resume-info [--provider KIND]
+./bin/handoff capability
 ```
 
 All commands emit one JSON document on stdout; errors go to stderr
@@ -50,8 +57,8 @@ All commands emit one JSON document on stdout; errors go to stderr
 
 ## Runtime prerequisite
 
-[Bun](https://bun.sh) — the plugin is dependency-free TypeScript executed
-directly; there is no build step.
+Prebuilt native binary (`bin/handoff`) — no runtime dependency beyond
+herdr itself on verified platforms (macOS arm64).
 
 ## State
 
