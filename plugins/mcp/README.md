@@ -29,9 +29,9 @@ auto-resubscribe, and structured `gap`/`resync` notices; see
 {
   "mcpServers": {
     "herdr": {
-      "command": "bun",
+      "command": "/path/to/herdr-plugins/plugins/mcp/bin/mcp",
       "args": [
-        "run", "/path/to/herdr-plugins/plugins/mcp/src/cli.ts", "serve",
+        "serve",
         "--session", "my-session",
         "--access-level", "read-only"
       ]
@@ -62,9 +62,9 @@ on stdin EOF.
 ## Commands
 
 ```bash
-bun run src/cli.ts capability [--session NAME] [--socket PATH] [--access-level L]
-bun run src/cli.ts serve [--session NAME] [--socket PATH] [--access-level L]
-bun run src/cli.ts help
+./bin/mcp capability [--session NAME] [--socket PATH] [--access-level L]
+./bin/mcp serve [--session NAME] [--socket PATH] [--access-level L]
+./bin/mcp help
 ```
 
 `capability`/`help` emit one JSON document / text on stdout; `serve`
@@ -88,8 +88,8 @@ The plugin ships a tab-placed pane entrypoint plus an `open` action
 
 ```toml
 # herdr-plugin.toml (already declared)
-[[panes]] id = "main"  placement = "tab"  command = ["bun","run","src/tui.ts","main"]
-[[actions]] id = "open" contexts = ["pane","workspace"]  command = ["bun","run","src/tui.ts","open"]
+[[panes]] id = "main"  placement = "tab"  command = ["./bin/mcp","tui","main"]
+[[actions]] id = "open" contexts = ["pane","workspace"]  command = ["./bin/mcp","tui","open"]
 ```
 
 - **Diagnostics only.** The stdio MCP server is never screen-ified
@@ -130,4 +130,6 @@ description = "open mcp diagnostics TUI"
 
 ## Runtime prerequisite
 
-Bun (same as every plugin in this repo; see root README / AGENTS.md).
+herdr ≥ 0.9.0 and the prebuilt `./bin/mcp` binary shipped with the
+plugin (built from `plugins/mcp/src/*.rs`; only macOS is declared
+until the remaining platform binaries land with #315/#316).

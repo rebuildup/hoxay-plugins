@@ -1,0 +1,28 @@
+[package]
+name = "mcp"
+version = "0.7.0"
+edition.workspace = true
+license.workspace = true
+description = "rebuildup.mcp — stdio MCP server for herdr sessions (native Rust port)"
+
+[lib]
+name = "mcp"
+path = "src/lib.rs"
+
+[[bin]]
+name = "mcp"
+path = "src/main.rs"
+
+[dependencies]
+hoxay-herdr-client = { path = "../../crates/herdr-client" }
+hoxay-tui = { path = "../../crates/tui" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+chrono = { version = "0.4", features = ["serde"] }
+ratatui = "0.30"
+crossterm = "0.29"
+unicode-width = "0.2"
+libc = "0.2"
+
+[dev-dependencies]
+tempfile = "3"
