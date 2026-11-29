@@ -41,14 +41,11 @@ use std::time::Duration;
 
 use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::layout::Rect;
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::Terminal;
 use serde_json::{json, Value};
-use unicode_width::UnicodeWidthStr;
-
-use hoxay_tui::safety::sanitize_display;
-use hoxay_tui::text::{clip, wrap_text};
+use hoxay_tui::text::clip;
 
 use crate::cli;
 use crate::state::{Project, SETTINGS_ALLOW_LIST};
@@ -1906,7 +1903,7 @@ impl App {
                 placeholder,
                 label,
             }) => {
-                render_prompt_modal(frame, area, &label, &draft, &placeholder);
+                tui_support::render_prompt_box(frame, area, &label, &draft, &placeholder);
                 self.modal = Some(Modal::Prompt {
                     kind,
                     draft,
@@ -1937,7 +1934,17 @@ impl App {
                 self.modal = Some(Modal::Select(sel));
             }
             Some(Modal::Confirm(c)) => {
-                render_confirm_modal(frame, area, &c);
+                tui_support::render_confirm_box(
+                    frame,
+                    area,
+                    &c.title,
+                    &c.target_lines,
+                    &c.consequence,
+                    c.danger,
+                    &c.confirm_label,
+                    &c.cancel_label,
+                    c.focus_confirm,
+                );
                 self.modal = Some(Modal::Confirm(c));
             }
             None => {}
@@ -2068,25 +2075,13 @@ impl App {
                 placeholder,
                 label,
             }) => {
-                match ev.code {
-                    KeyCode::Char(c)
-                        if !ev
-                            .modifiers
-                            .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) =>
-                    {
-                        draft.push(c);
-                    }
-                    KeyCode::Backspace => {
-                        draft.pop();
-                    }
-                    KeyCode::Enter => {
+                match tui_support::prompt_key(ev, &mut draft) {
+                    tui_support::PromptKey::Submit => {
                         self.prompt_submit(kind, draft);
                         return;
                     }
-                    KeyCode::Esc => {
-                        return;
-                    }
-                    _ => {}
+                    tui_support::PromptKey::Cancel => return,
+                    tui_support::PromptKey::Edited => {}
                 }
                 self.modal = Some(Modal::Prompt {
                     kind,
@@ -2119,49 +2114,19 @@ impl App {
                 }
             }
             Some(Modal::Confirm(mut c)) => {
-                // Port of packages/tui ConfirmView.handleKey:
-                // y always confirms; n/q/Esc cancel; Enter/Space
-                // activates the focused button; Tab/arrows/h/l toggle.
-                let plain = !ev
-                    .modifiers
-                    .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
-                let mut decided: Option<bool> = None;
-                match ev.code {
-                    KeyCode::Char('y') | KeyCode::Char('Y') if plain => decided = Some(true),
-                    KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Char('q')
-                        if plain =>
-                    {
-                        decided = Some(false)
-                    }
-                    KeyCode::Enter | KeyCode::Char(' ') if plain => {
-                        decided = Some(c.focus_confirm);
-                    }
-                    KeyCode::Tab
-                    | KeyCode::Left
-                    | KeyCode::Right
-                    | KeyCode::BackTab
-                    | KeyCode::Char('h')
-                    | KeyCode::Char('l')
-                        if plain =>
-                    {
-                        c.focus_confirm = !c.focus_confirm;
-                    }
-                    KeyCode::Esc => decided = Some(false),
-                    _ => {}
-                }
-                match decided {
-                    Some(true) => {
+                match tui_support::confirm_key(ev, &mut c.focus_confirm) {
+                    tui_support::ConfirmKey::Confirm => {
                         let action = c.action;
                         self.confirm_accepted(action);
                     }
-                    Some(false) => {
+                    tui_support::ConfirmKey::Cancel => {
                         let on_cancel = c.on_cancel;
                         self.modal = None;
                         if let Some(CancelAct::ReloadTop) = on_cancel {
                             self.reload_top(TaskDone::ScreenLoad);
                         }
                     }
-                    None => {
+                    tui_support::ConfirmKey::Pending => {
                         self.modal = Some(Modal::Confirm(c));
                     }
                 }
@@ -2505,192 +2470,6 @@ fn as_record_value(v: Option<&Value>) -> Option<&serde_json::Map<String, Value>>
 }
 
 // --- modal renderers ------------------------------------------------------------------
-
-fn render_prompt_modal(
-    frame: &mut ratatui::Frame,
-    area: Rect,
-    label: &str,
-    draft: &str,
-    placeholder: &str,
-) {
-    let w = (area.width as usize * 3 / 5).clamp(30, 72);
-    let h = 7usize;
-    let x = area.x + (area.width.saturating_sub(w as u16)) / 2;
-    let y = area.y + (area.height.saturating_sub(h as u16)) / 2;
-    let lines = vec![
-        Line::from(Span::styled(
-            format!(" {label}"),
-            Style::default().add_modifier(Modifier::BOLD),
-        )),
-        Line::from(""),
-        Line::from(Span::styled(
-            format!("❯ {draft}▌"),
-            Style::default().fg(Color::Cyan),
-        )),
-        Line::from(Span::styled(
-            format!("  {placeholder}"),
-            Style::default().add_modifier(Modifier::DIM),
-        )),
-        Line::from(""),
-        Line::from(Span::styled(
-            "Enter — submit · Esc — cancel",
-            Style::default().add_modifier(Modifier::DIM),
-        )),
-    ];
-    let mut all: Vec<Line> = vec![Line::from(Span::raw(
-        "┌".to_string() + &"─".repeat(w.saturating_sub(2)) + "┐",
-    ))];
-    for l in &lines {
-        let text: String = l.spans.iter().map(|s| s.content.clone()).collect();
-        all.push(Line::from(vec![
-            Span::raw("│".to_string()),
-            Span::raw(format!(
-                " {:<width$} ",
-                clip(&sanitize_display(&text), w.saturating_sub(4)),
-                width = w.saturating_sub(4)
-            )),
-            Span::raw("│".to_string()),
-        ]));
-    }
-    all.push(Line::from(Span::raw(
-        "└".to_string() + &"─".repeat(w.saturating_sub(2)) + "┘",
-    )));
-    frame.render_widget(
-        ratatui::widgets::Paragraph::new(all),
-        Rect::new(x, y, w as u16, (h + 2) as u16),
-    );
-}
-
-fn render_confirm_modal(
-    frame: &mut ratatui::Frame,
-    area: Rect,
-    c: &ConfirmModal,
-) {
-    // Port of packages/tui ConfirmView.render: centered bordered box,
-    // title, rule, target lines, consequence, two labeled buttons.
-    // `cw` is the content width between the "│ " and " │" borders;
-    // the rendered box is cw + 4 cells wide.
-    let cw = (area.width as usize * 3 / 5).clamp(30, 76);
-    let wrap_w = cw.saturating_sub(4).max(10);
-    let mut target_lines: Vec<String> = Vec::new();
-    for t in &c.target_lines {
-        target_lines.extend(wrap_text(t, wrap_w));
-    }
-    let cons_lines: Vec<String> = c
-        .consequence
-        .lines()
-        .flat_map(|l| wrap_text(l, wrap_w))
-        .collect();
-    let box_h = (6 + target_lines.len() + cons_lines.len())
-        .min(area.height as usize)
-        .max(6);
-    let left = area.x + (area.width.saturating_sub((cw + 4) as u16)) / 2;
-    let top = area.y + (area.height.saturating_sub((box_h + 2) as u16)) / 2;
-    let border = Style::default().add_modifier(Modifier::DIM);
-    // One bordered row: "│ " + content padded to cw + " │".
-    let row = |content: Vec<Span<'static>>| -> Line<'static> {
-        let used: usize = content
-            .iter()
-            .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
-            .sum();
-        let mut spans = vec![Span::styled("│", border), Span::raw(" ")];
-        spans.extend(content);
-        spans.push(Span::raw(" ".repeat(cw.saturating_sub(used))));
-        spans.push(Span::raw(" "));
-        spans.push(Span::styled("│", border));
-        Line::from(spans)
-    };
-    let centered = |text: &str, style: Style| -> Line<'static> {
-        let clean = sanitize_display(text);
-        let w = UnicodeWidthStr::width(clean.as_str());
-        let pad = cw.saturating_sub(w) / 2;
-        row(vec![
-            Span::raw(" ".repeat(pad)),
-            Span::styled(clean, style),
-        ])
-    };
-    let mut lines: Vec<Line> = Vec::new();
-    lines.push(centered(
-        &c.title,
-        Style::default().add_modifier(Modifier::BOLD),
-    ));
-    lines.push(row(vec![Span::styled(
-        "─".repeat(cw),
-        border,
-    )]));
-    for t in &target_lines {
-        lines.push(row(vec![Span::raw(clip(
-            &sanitize_display(t),
-            cw,
-        ))]));
-    }
-    if !cons_lines.is_empty() {
-        lines.push(row(vec![]));
-        for cl in &cons_lines {
-            let mut style = Style::default().add_modifier(Modifier::BOLD);
-            if c.danger {
-                style = style.fg(Color::Red);
-            }
-            lines.push(row(vec![Span::styled(
-                clip(&sanitize_display(cl), cw),
-                style,
-            )]));
-        }
-    }
-    lines.push(row(vec![]));
-    let c_label = format!("[ {} ]", c.confirm_label);
-    let x_label = format!("[ {} ]", c.cancel_label);
-    let btns = UnicodeWidthStr::width(c_label.as_str())
-        + 2
-        + UnicodeWidthStr::width(x_label.as_str());
-    let btn_start = cw.saturating_sub(btns) / 2;
-    let c_style = if c.focus_confirm {
-        if c.danger {
-            Style::default()
-                .fg(Color::Red)
-                .add_modifier(Modifier::BOLD | Modifier::REVERSED)
-        } else {
-            Style::default().add_modifier(Modifier::BOLD | Modifier::REVERSED)
-        }
-    } else if c.danger {
-        Style::default().fg(Color::Red)
-    } else {
-        Style::default()
-    };
-    let x_style = if !c.focus_confirm {
-        Style::default().add_modifier(Modifier::BOLD | Modifier::REVERSED)
-    } else {
-        Style::default().add_modifier(Modifier::DIM)
-    };
-    lines.push(row(vec![
-        Span::raw(" ".repeat(btn_start)),
-        Span::styled(c_label, c_style),
-        Span::raw("  "),
-        Span::styled(x_label, x_style),
-    ]));
-    lines.push(centered(
-        "Esc — cancel · Enter — confirm",
-        Style::default().add_modifier(Modifier::DIM),
-    ));
-    while lines.len() < box_h {
-        lines.push(row(vec![]));
-    }
-    lines.truncate(box_h);
-    let mut all: Vec<Line> = Vec::new();
-    all.push(Line::from(Span::styled(
-        format!("┌{}┐", "─".repeat(cw + 2)),
-        border,
-    )));
-    all.extend(lines);
-    all.push(Line::from(Span::styled(
-        format!("└{}┘", "─".repeat(cw + 2)),
-        border,
-    )));
-    frame.render_widget(
-        ratatui::widgets::Paragraph::new(all),
-        Rect::new(left, top, (cw + 4) as u16, (box_h + 2) as u16),
-    );
-}
 
 // --- entry points -------------------------------------------------------------------
 

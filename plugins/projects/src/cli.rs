@@ -238,7 +238,7 @@ fn parse_command_args(args: &[String], value_flags: &HashSet<&str>) -> Result<Pa
 }
 
 fn value_flags(names: &[&'static str]) -> HashSet<&'static str> {
-    names.iter().map(|s| *s).collect()
+    names.iter().copied().collect()
 }
 
 /// TS `positionals`: naive filter — flag VALUES still count as
@@ -972,14 +972,11 @@ fn cmd_repos_list(cli: &Cli, config: &PluginConfig) -> Result<Value, CliFailure>
                 skipped.push(json!({"root": member.root, "reason": err.kind.as_str()}));
             }
         }
-        match load_t3_project_file(&member.root) {
-            Ok(t3) => {
-                entry.insert(
-                    "worktree_submodules".into(),
-                    t3.and_then(|t| t.worktree_submodules).map(Value::from).unwrap_or(Value::Null),
-                );
-            }
-            Err(_) => {}
+        if let Ok(t3) = load_t3_project_file(&member.root) {
+            entry.insert(
+                "worktree_submodules".into(),
+                t3.and_then(|t| t.worktree_submodules).map(Value::from).unwrap_or(Value::Null),
+            );
         }
         if let Some(err) = &dead_socket_error {
             entry.insert("worktrees_error".into(), err.clone());

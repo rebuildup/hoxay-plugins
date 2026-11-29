@@ -264,36 +264,38 @@ pub fn parse_t3_project_file(value: &Value, file: &Path) -> Result<T3ProjectFile
             ))
         }
     };
-    let mut result = T3ProjectFile::default();
-    result.schema = opt_trimmed_string(obj, "$schema", file, "(root)", None)?;
-    result.icon_path = opt_trimmed_string(
-        obj,
-        "iconPath",
-        file,
-        "(root)",
-        Some(T3_PROJECT_FILE_PATH_MAX_LENGTH),
-    )?;
-    result.default_thread_env_mode = opt_enum(
-        obj,
-        "defaultThreadEnvMode",
-        THREAD_ENV_MODES,
-        file,
-        "(root)",
-    )?;
-    result.worktree_submodules = opt_enum(
-        obj,
-        "worktreeSubmodules",
-        WORKTREE_SUBMODULES,
-        file,
-        "(root)",
-    )?;
-    result.worktree_sparse_patterns_path = opt_trimmed_string(
-        obj,
-        "worktreeSparsePatternsPath",
-        file,
-        "(root)",
-        Some(T3_PROJECT_FILE_PATH_MAX_LENGTH),
-    )?;
+    let mut result = T3ProjectFile {
+        schema: opt_trimmed_string(obj, "$schema", file, "(root)", None)?,
+        icon_path: opt_trimmed_string(
+            obj,
+            "iconPath",
+            file,
+            "(root)",
+            Some(T3_PROJECT_FILE_PATH_MAX_LENGTH),
+        )?,
+        default_thread_env_mode: opt_enum(
+            obj,
+            "defaultThreadEnvMode",
+            THREAD_ENV_MODES,
+            file,
+            "(root)",
+        )?,
+        worktree_submodules: opt_enum(
+            obj,
+            "worktreeSubmodules",
+            WORKTREE_SUBMODULES,
+            file,
+            "(root)",
+        )?,
+        worktree_sparse_patterns_path: opt_trimmed_string(
+            obj,
+            "worktreeSparsePatternsPath",
+            file,
+            "(root)",
+            Some(T3_PROJECT_FILE_PATH_MAX_LENGTH),
+        )?,
+        ..Default::default()
+    };
 
     if let Some(raw_scripts) = obj.get("scripts") {
         result.has_scripts_key = true;

@@ -207,7 +207,7 @@ pub struct SettleCursorInfo {
     pub cursor_expired: bool,
 }
 
-#[derive(Debug, Clone, serde::Serialize)]
+#[derive(Debug, Clone, Default, serde::Serialize)]
 pub struct TriggerDrainReport {
     pub fired: Vec<TriggerFire>,
     pub skipped: Vec<TriggerSkip>,
@@ -221,21 +221,6 @@ pub struct TriggerDrainReport {
     pub settle: Option<SettleCursorInfo>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stopped: Option<Vec<SettleStop>>,
-}
-
-impl Default for TriggerDrainReport {
-    fn default() -> Self {
-        Self {
-            fired: Vec::new(),
-            skipped: Vec::new(),
-            duplicates: 0,
-            pending_remaining: 0,
-            session_unreachable: None,
-            inbox_unavailable: None,
-            settle: None,
-            stopped: None,
-        }
-    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -300,15 +285,12 @@ fn resolve_scripts_safe(
 ) -> ScriptResolution {
     let mut override_value: Option<Value> = None;
     if let Some(pid) = project_id {
-        match load_settings(pid) {
-            Ok(settings) => {
-                if let Some(v) = settings.get("defaultProjectScripts") {
-                    if let Some(s) = v.as_str() {
-                        override_value = Some(Value::String(s.to_string()));
-                    }
+        if let Ok(settings) = load_settings(pid) {
+            if let Some(v) = settings.get("defaultProjectScripts") {
+                if let Some(s) = v.as_str() {
+                    override_value = Some(Value::String(s.to_string()));
                 }
             }
-            Err(_) => {}
         }
     }
     let t3 = match load_t3_project_file(root) {

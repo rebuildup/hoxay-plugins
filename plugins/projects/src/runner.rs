@@ -204,6 +204,7 @@ impl HerdrTransport {
 
     /// `pane.wait_for_output` — the client timeout must outlive the
     /// server-side wait or the client gives up first.
+    #[allow(clippy::too_many_arguments)]
     pub fn pane_wait_for_output(
         &self,
         pane_id: &str,
@@ -494,7 +495,7 @@ fn process_name_candidates(proc: &PaneProcessProc) -> Vec<String> {
     }
     if let Some(cmdline) = &proc.cmdline {
         if !cmdline.is_empty() {
-            let first = cmdline.trim().split_whitespace().next().unwrap_or("");
+            let first = cmdline.split_whitespace().next().unwrap_or("");
             out.push(base_name(first));
         }
     }
@@ -738,7 +739,7 @@ pub fn build_command_line(
     family: ShellFamily,
 ) -> Result<CommandLine, TransportError> {
     let marker = marker_line(family, run_id);
-    if !command.contains('\n') && command.chars().count() + marker.chars().count() + 1 <= MAX_INLINE_COMMAND_CHARS {
+    if !command.contains('\n') && command.chars().count() + marker.chars().count() < MAX_INLINE_COMMAND_CHARS {
         return Ok(CommandLine {
             lines: vec![command.to_string(), marker],
             script_path: None,
@@ -1895,14 +1896,11 @@ fn reconcile_stop_state(
     run: &ScriptRun,
     transport: &HerdrTransport,
 ) -> Option<&'static str> {
-    match transport.pane_get(&run.pane_id) {
-        Err(err) => {
-            if is_pane_gone_error(&err) {
-                return Some(RUN_RESULT_STOPPED);
-            }
-            return None; // unreachable: liveness unknown
+    if let Err(err) = transport.pane_get(&run.pane_id) {
+        if is_pane_gone_error(&err) {
+            return Some(RUN_RESULT_STOPPED);
         }
-        Ok(_) => {}
+        return None; // unreachable: liveness unknown
     }
     match transport.pane_process_info(&run.pane_id) {
         Ok(info) => {
@@ -2231,19 +2229,19 @@ pub fn run_log(run_id: &str, deps: &RunnerDeps) -> Result<RunLogResult, Transpor
                     kind: None,
                 })?
                 .or(Some(text));
-            return Ok(RunLogResult {
+            Ok(RunLogResult {
                 run: fresh.clone(),
                 log,
                 log_path: fresh.log_path.clone(),
-            });
+            })
         }
         ScrollbackScan::Gone => {
             let updated = mark_pane_gone(&run, &d, "pane gone before log capture")?;
-            return Ok(RunLogResult {
+            Ok(RunLogResult {
                 run: updated.clone(),
                 log: None,
                 log_path: updated.log_path.clone(),
-            });
+            })
         }
         ScrollbackScan::Unreachable => {
             let stored = read_run_log(&run.run_id).map_err(|e| TransportError {
@@ -2253,11 +2251,11 @@ pub fn run_log(run_id: &str, deps: &RunnerDeps) -> Result<RunLogResult, Transpor
                 is_rpc: false,
                 kind: None,
             })?;
-            return Ok(RunLogResult {
+            Ok(RunLogResult {
                 run,
                 log: stored,
                 log_path: run_log_path.clone(),
-            });
+            })
         }
         ScrollbackScan::NoMarker { text } => {
             let stored = read_run_log(&run.run_id).map_err(|e| TransportError {
@@ -2316,11 +2314,11 @@ pub fn run_log(run_id: &str, deps: &RunnerDeps) -> Result<RunLogResult, Transpor
                 .get(&run.run_id)
                 .cloned()
                 .unwrap_or(run);
-            return Ok(RunLogResult {
+            Ok(RunLogResult {
                 run: updated.clone(),
                 log: fresh_log,
                 log_path: updated.log_path.clone(),
-            });
+            })
         }
     }
 }

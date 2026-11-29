@@ -283,7 +283,7 @@ pub fn resolve_scripts(layers: &ScriptLayers) -> Result<Vec<ResolvedScript>, Scr
             source: "t3.json",
             entries: match layers.t3_scripts {
                 None => None,
-                Some(scripts) if scripts.is_empty() => None,
+                Some([]) => None,
                 Some(scripts) => Some(
                     scripts
                         .iter()
@@ -299,7 +299,7 @@ pub fn resolve_scripts(layers: &ScriptLayers) -> Result<Vec<ResolvedScript>, Scr
             source: "builtin",
             entries: match layers.builtin {
                 None => None,
-                Some(defs) if defs.is_empty() => None,
+                Some([]) => None,
                 Some(defs) => Some(
                     defs.iter()
                         .map(|d| ScriptListEntry::Def(d.clone()))
