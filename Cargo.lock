@@ -1491,6 +1491,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "projects"
+version = "0.4.0"
+dependencies = [
+ "chrono",
+ "crossterm",
+ "hoxay-herdr-client",
+ "hoxay-tui",
+ "indexmap",
+ "libc",
+ "rand",
+ "ratatui",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "unicode-width",
+]
+
+[[package]]
 name = "psm"
 version = "0.1.32"
 source = "registry+https://github.com/rust-lang/crates.io-index"
