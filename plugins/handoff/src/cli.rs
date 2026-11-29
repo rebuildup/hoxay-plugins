@@ -206,7 +206,7 @@ fn positional(args: &[String]) -> Vec<String> {
     while i < args.len() {
         let arg = &args[i];
         if VALUE_FLAGS.contains(&arg.as_str()) {
-            i += 1;
+            i += 2;
             continue;
         }
         if arg.starts_with("--") {
@@ -515,12 +515,14 @@ fn cmd_list(options: &CliOptions) -> Result<Value, CliFail> {
                 json!(child_counts.get(&record.id).copied().unwrap_or(0)),
             );
             item.insert("transfer".into(), Value::Object(transfer));
-            if let Some(target) = &record.target {
-                item.insert(
-                    "target".into(),
-                    serde_json::to_value(target).unwrap_or(Value::Null),
-                );
-            }
+            item.insert(
+                "target".into(),
+                record
+                    .target
+                    .as_ref()
+                    .and_then(|t| serde_json::to_value(t).ok())
+                    .unwrap_or(Value::Null),
+            );
             item.insert(
                 "target_pane_id".into(),
                 json!(record
@@ -1312,7 +1314,7 @@ fn cmd_capability(options: &CliOptions) -> Result<Value, CliFail> {
         "remote": {
             "mechanism": "herdr saved machines + `herdr --machine <label-or-id>` CLI bridge (SSH → remote-api-bridge)",
             "machine_source": "`herdr machine list --json` profiles (id/label/target/session)",
-            "probe": "remote-probe [selector|--all]; execute --remote <machine>",
+            "probe": "remote-probe [selector|--all]; execute --remote <label-or-id>",
             "portable_bundle": "herdr-plugins.handoff/bundle/v1 written to <state>/bundles/<id>.json",
             "unsupported": "herdr --remote (TUI-only) and server.ssh_agent.register (agent forwarding) are NOT remote control surfaces",
         },
