@@ -507,11 +507,20 @@ fn as_record(v: &Value) -> Map<String, Value> {
     v.as_object().cloned().unwrap_or_default()
 }
 
-fn snapshot_request(
-    socket_path: &str,
-    timeout_ms: u64,
-) -> Result<Value, hoxay_herdr_client::ClientError> {
-    hoxay_herdr_client::request(socket_path, "session.snapshot", json!({}), timeout_ms)
+fn snapshot_request(socket_path: &str, timeout_ms: u64) -> Result<Value, String> {
+    // TS routes sessionSnapshot through socketFor→resolveTarget: the
+    // resolved socket is re-validated against ambient HERDR_* env and
+    // contradictions fail closed (TargetResolutionError.message).
+    let resolved = hoxay_herdr_client::target::resolve_target(
+        &hoxay_herdr_client::target::ResolveTargetOptions {
+            socket_path: Some(socket_path.to_string()),
+            session: None,
+            mutation: false,
+        },
+    )
+    .map_err(|e| e.message.clone())?;
+    hoxay_herdr_client::request(&resolved.socket_path, "session.snapshot", json!({}), timeout_ms)
+        .map_err(|e| e.to_string())
 }
 
 /// Normalize a `session.snapshot` wire doc the way TS sessionSnapshot
@@ -559,11 +568,12 @@ impl EventHub {
     ) -> Result<Vec<String>, EventError> {
         let (needs_panes, filters, socket_path, timeout_ms) = {
             let e = entry.lock().unwrap();
+            let inner = self.inner.lock().unwrap();
             (
                 e.spec.types.iter().any(|t| is_parameterized(t)),
                 e.spec.filters.clone(),
-                self.inner.lock().unwrap().socket_path.clone(),
-                self.inner.lock().unwrap().timeout_ms,
+                inner.socket_path.clone(),
+                inner.timeout_ms,
             )
         };
         if !needs_panes && filters.pane_id.is_none() && filters.workspace_id.is_none() {
@@ -683,22 +693,24 @@ impl EventHub {
                 let pane_id = p.get("pane_id").and_then(|v| v.as_str()).unwrap_or("");
                 let agent = agents.get(pane_id);
                 let pane_status = p.get("agent_status").and_then(|v| v.as_str());
-                let pane_seq = p.get("state_change_seq").and_then(|v| v.as_f64());
+                let pane_seq = p.get("state_change_seq").filter(|v| !v.is_null());
                 let agent_status = agent
                     .and_then(|a| a.get("agent_status"))
                     .and_then(|v| v.as_str())
                     .map(|s| s.to_string())
                     .or_else(|| pane_status.map(|s| s.to_string()));
+                // TS passes the raw wire number through; keep the JSON
+                // value so integer seqs serialize as `7`, not `7.0`.
                 let agent_seq = agent
                     .and_then(|a| a.get("state_change_seq"))
-                    .and_then(|v| v.as_f64())
+                    .filter(|v| !v.is_null())
                     .or(pane_seq);
                 json!({
                     "pane_id": pane_id,
                     "workspace_id": p.get("workspace_id").cloned().unwrap_or(Value::Null),
                     "tab_id": p.get("tab_id").cloned().unwrap_or(Value::Null),
                     "agent_status": agent_status.map(Value::String).unwrap_or(Value::Null),
-                    "state_change_seq": agent_seq.map(|n| json!(n)).unwrap_or(Value::Null),
+                    "state_change_seq": agent_seq.cloned().unwrap_or(Value::Null),
                     "agent": agent.and_then(|a| a.get("agent").cloned()).unwrap_or(Value::Null),
                 })
             })
@@ -815,14 +827,29 @@ impl EventHub {
                 Some(Ok(ev)) => {
                     Self::push_event(entry, &ev.event, &ev.data);
                 }
-                Some(Err(_err)) => {
+                Some(Err(err)) => {
                     if !Self::is_closed(entry) {
-                        Self::push_notice(
-                            entry,
-                            "gap",
-                            "stream_closed",
-                            Some(json!({"message": _err.to_string()})),
-                        );
+                        match err {
+                            // EOF and terminal error frames end the TS
+                            // events iterator; streamGapReason classifies
+                            // them via terminalError (events_lost →
+                            // events_lost, other terminal → stream_closed +
+                            // upstream detail, clean EOF → bare
+                            // stream_closed).
+                            hoxay_herdr_client::ClientError::Closed(_)
+                            | hoxay_herdr_client::ClientError::Rpc(_) => {
+                                let (reason, detail) = stream_gap_reason(&sub);
+                                Self::push_notice(entry, "gap", &reason, detail);
+                            }
+                            _ => {
+                                Self::push_notice(
+                                    entry,
+                                    "gap",
+                                    "stream_closed",
+                                    Some(json!({"message": err.to_string()})),
+                                );
+                            }
+                        }
                     }
                     break;
                 }

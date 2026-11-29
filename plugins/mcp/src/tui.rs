@@ -169,20 +169,30 @@ fn build_pane_open_params(target: &PinnedTarget) -> Value {
 /// `plugin.pane.open` is a herdr-state mutation: target resolution runs
 /// with `mutation: true` so an implicit default-session fallback fails
 /// closed (`target_required`).
-fn open_mcp_pane(params: &Value) -> Result<Value, String> {
+/// `(kind, message)` pair matching TS `runOpen`'s `err.code`/`err.message`
+/// extraction: RPC errors keep the upstream code with the `"code: message"`
+/// display as the message; transport failures surface a stable kind (TS
+/// leaks the Node errno code — a runtime-specific transport diagnostic).
+fn open_mcp_pane(params: &Value) -> Result<Value, (String, String)> {
     let target = resolve_target(&ResolveTargetOptions {
         session: None,
         socket_path: None,
         mutation: true,
     })
-    .map_err(|e| e.to_string())?;
+    .map_err(|e| (e.code.as_str().to_string(), e.message.clone()))?;
     socket::request(
         &target.socket_path,
         "plugin.pane.open",
         params.clone(),
         10_000,
     )
-    .map_err(|e| e.to_string())
+    .map_err(|e| match e {
+        socket::ClientError::Rpc(r) => (r.code.clone(), format!("{}: {}", r.code, r.message)),
+        socket::ClientError::Io(m) => ("TRANSPORT".to_string(), m),
+        socket::ClientError::Timeout(m)
+        | socket::ClientError::Closed(m)
+        | socket::ClientError::Malformed(m) => ("pane_open_failed".to_string(), m),
+    })
 }
 
 // --- capability payload → view formatting (pure) ------------------------------
@@ -1194,12 +1204,7 @@ fn run_open() -> i32 {
             );
             0
         }
-        Err(e) => {
-            // HerdrRpcError Display is "code: message"; split kind/message.
-            let (kind, message) = match e.split_once(": ") {
-                Some((k, m)) => (k.to_string(), m.to_string()),
-                None => ("pane_open_failed".to_string(), e),
-            };
+        Err((kind, message)) => {
             eprintln!(
                 "{}",
                 json!({"ok": false, "error": {"kind": kind, "message": message}})

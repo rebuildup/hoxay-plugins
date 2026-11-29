@@ -15,6 +15,7 @@ use crate::events::{normalized_snapshot_doc, EventError, EventHub};
 use crate::model::*;
 use crate::plugincli::{self, PluginRunResult};
 use crate::session::ResolvedTarget;
+use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions, TargetResolutionError};
 use hoxay_herdr_client::ClientError;
 use serde_json::{json, Map, Value};
 use std::sync::Arc;
@@ -113,27 +114,47 @@ fn is_socket_failure(err: &ClientError) -> bool {
     .any(|n| message.contains(n))
 }
 
+/// Upstream call failure: a socket RPC/transport error or a
+/// target-resolution conflict (TS `TargetResolutionError`, which is not
+/// a `HerdrRpcError` and maps to `internal` in `mapUpstreamError`).
+#[derive(Debug)]
+enum UpstreamError {
+    Client(ClientError),
+    Target(TargetResolutionError),
+}
+
 /// Map a thrown upstream error to a contract ToolError.
-fn map_upstream_error(err: &ClientError, what: &str) -> ToolError {
+fn map_upstream_error(err: &UpstreamError, what: &str) -> ToolError {
+    if let UpstreamError::Target(target_err) = err {
+        return ToolError::new(
+            McpErrorCode::Internal,
+            format!("{}: {}", what, target_err.message),
+            None,
+        );
+    }
+    let err = match err {
+        UpstreamError::Client(e) => e,
+        UpstreamError::Target(_) => unreachable!(),
+    };
     if let ClientError::Rpc(rpc) = err {
         let code = rpc.code.to_lowercase();
         if code.contains("not_found") || code.contains("unknown") {
             return ToolError::new(
                 McpErrorCode::NotFound,
-                format!("{}: {}", what, rpc.message),
+                format!("{}: {}", what, rpc),
                 Some(json!({"upstream": rpc.code})),
             );
         }
         if code.contains("timeout") {
             return ToolError::new(
                 McpErrorCode::SessionUnreachable,
-                format!("{}: {}", what, rpc.message),
+                format!("{}: {}", what, rpc),
                 Some(json!({"upstream": rpc.code})),
             );
         }
         return ToolError::new(
             McpErrorCode::Internal,
-            format!("{}: {}", what, rpc.message),
+            format!("{}: {}", what, rpc),
             Some(json!({"upstream": rpc.code})),
         );
     }
@@ -152,8 +173,18 @@ fn map_event_error(err: EventError, what: &str) -> ToolError {
     ToolError::new(err.code, format!("{}: {}", what, err.message), err.details)
 }
 
-fn request(ctx: &ToolContext, method: &str, params: Value) -> Result<Value, ClientError> {
-    hoxay_herdr_client::request(&ctx.socket_path, method, params, ctx.timeout_ms)
+fn request(ctx: &ToolContext, method: &str, params: Value) -> Result<Value, UpstreamError> {
+    // TS routes every herdr-client call through socketFor→resolveTarget:
+    // the resolved socket is re-validated against ambient HERDR_* env
+    // and contradictions fail closed (target_conflict → internal).
+    let resolved = resolve_target(&ResolveTargetOptions {
+        socket_path: Some(ctx.socket_path.clone()),
+        session: None,
+        mutation: false,
+    })
+    .map_err(UpstreamError::Target)?;
+    hoxay_herdr_client::request(&resolved.socket_path, method, params, ctx.timeout_ms)
+        .map_err(UpstreamError::Client)
 }
 
 /// Live `session.snapshot`, normalized to the TS doc shape (agents map).
@@ -173,7 +204,7 @@ struct IdentityFields {
     tab_id: Option<String>,
     agent: Option<String>,
     agent_session: Option<Value>,
-    state_change_seq: Option<f64>,
+    state_change_seq: Option<Value>,
 }
 
 fn str_field(record: &Map<String, Value>, key: &str) -> Option<String> {
@@ -183,9 +214,7 @@ fn str_field(record: &Map<String, Value>, key: &str) -> Option<String> {
         .map(|s| s.to_string())
 }
 
-fn num_field(record: &Map<String, Value>, key: &str) -> Option<f64> {
-    record.get(key).and_then(|v| v.as_f64())
-}
+
 
 /// Build the contract `identity` echo: host + resolved herdr session +
 /// whatever object identity the caller resolved live.
@@ -227,8 +256,8 @@ fn identity_block(ctx: &ToolContext, snapshot: Option<&Value>, fields: &Identity
             }
         }
     }
-    if let Some(seq) = fields.state_change_seq {
-        identity.insert("state_change_seq".into(), json!(seq));
+    if let Some(seq) = &fields.state_change_seq {
+        identity.insert("state_change_seq".into(), seq.clone());
     }
     Value::Object(identity)
 }
@@ -241,7 +270,10 @@ fn agent_identity_fields(agent: &Value) -> IdentityFields {
         tab_id: str_field(&record, "tab_id"),
         agent: str_field(&record, "agent"),
         agent_session: record.get("agent_session").cloned(),
-        state_change_seq: num_field(&record, "state_change_seq"),
+        state_change_seq: record
+            .get("state_change_seq")
+            .filter(|v| v.is_number())
+            .cloned(),
     }
 }
 
@@ -250,33 +282,36 @@ fn agent_identity_fields(agent: &Value) -> IdentityFields {
 fn check_expectations(agent: &Value, args: &Map<String, Value>) -> Result<(), ToolError> {
     let fields = agent_identity_fields(agent);
     if let Some(expect_seq) = args.get("expect_state_seq") {
-        if !expect_seq.is_null() {
-            match expect_seq.as_f64() {
-                Some(n) if n.is_finite() => {
-                    if fields.state_change_seq != Some(n) {
-                        return Err(ToolError::new(
-                            McpErrorCode::StaleGeneration,
-                            format!(
-                                "state_change_seq mismatch: expected {}, live {}",
-                                n,
-                                fields
-                                    .state_change_seq
-                                    .map(|v| v.to_string())
-                                    .unwrap_or_else(|| "unknown".into())
-                            ),
-                            Some(json!({
-                                "expected": n,
-                                "live": fields.state_change_seq,
-                            })),
-                        ));
-                    }
+        match expect_seq.as_f64() {
+            Some(n) if n.is_finite() => {
+                let live_seq = fields
+                    .state_change_seq
+                    .as_ref()
+                    .and_then(|v| v.as_f64());
+                if live_seq != Some(n) {
+                    return Err(ToolError::new(
+                        McpErrorCode::StaleGeneration,
+                        format!(
+                            "state_change_seq mismatch: expected {}, live {}",
+                            expect_seq,
+                            fields
+                                .state_change_seq
+                                .as_ref()
+                                .map(|v| v.to_string())
+                                .unwrap_or_else(|| "unknown".into())
+                        ),
+                        Some(json!({
+                            "expected": expect_seq,
+                            "live": fields.state_change_seq.clone().unwrap_or(Value::Null),
+                        })),
+                    ));
                 }
-                _ => return Err(invalid_params("expect_state_seq must be a number")),
             }
+            _ => return Err(invalid_params("expect_state_seq must be a number")),
         }
     }
     if let Some(expect_session) = args.get("expect_agent_session") {
-        if !expect_session.is_null() {
+        {
             match expect_session.as_str() {
                 Some(expected) => {
                     let live = agent
@@ -303,7 +338,7 @@ fn check_expectations(agent: &Value, args: &Map<String, Value>) -> Result<(), To
         }
     }
     if let Some(expect_pane) = args.get("expect_pane") {
-        if !expect_pane.is_null() {
+        {
             match expect_pane.as_str() {
                 Some(expected) => {
                     if fields.pane_id.as_deref() != Some(expected) {
@@ -1241,7 +1276,10 @@ fn handle_pane_list(ctx: &ToolContext) -> Result<Value, ToolError> {
         // The wire carries agent_status on the pane itself; the
         // normalized agents map may have no entry for agent-less panes.
         let pane_status = pane.get("agent_status").and_then(|v| v.as_str());
-        let pane_seq = pane.get("state_change_seq").and_then(|v| v.as_f64());
+        let pane_seq = pane
+            .get("state_change_seq")
+            .filter(|v| v.is_number())
+            .cloned();
         let mut item = pane.as_object().cloned().unwrap_or_default();
         let agent_status = agent
             .and_then(|a| a.get("agent_status"))
@@ -1253,7 +1291,7 @@ fn handle_pane_list(ctx: &ToolContext) -> Result<Value, ToolError> {
             .and_then(|a| a.get("state_change_seq"))
             .filter(|v| !v.is_null())
             .cloned()
-            .or_else(|| pane_seq.map(|n| json!(n)))
+            .or_else(|| pane_seq.clone())
             .unwrap_or(Value::Null);
         let agent_session = agent
             .and_then(|a| a.get("agent_session"))
@@ -2162,7 +2200,11 @@ pub fn call_tool(name: &str, raw_args: Option<&Value>, ctx: &ToolContext) -> Too
             )),
         };
     }
-    let args_value = raw_args.cloned().unwrap_or_else(|| json!({}));
+    // undefined/null arguments normalize to {} (TS: rawArgs == null → {}).
+    let args_value = match raw_args {
+        None | Some(Value::Null) => json!({}),
+        Some(v) => v.clone(),
+    };
     if !args_value.is_object() {
         return ToolOutcome {
             payload: Value::Null,

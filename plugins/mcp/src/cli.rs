@@ -88,8 +88,23 @@ fn resolved_target(options: &CliOptions) -> ResolvedTarget {
 
 fn probe_session(options: &CliOptions) -> Value {
     let target = resolved_target(options);
+    // TS probeSession goes through sessionSnapshot→socketFor→resolveTarget:
+    // an explicit target contradicting ambient HERDR_* fails closed, and
+    // String(err) renders "TargetResolutionError: <message>".
+    let socket = match hoxay_herdr_client::target::resolve_target(
+        &hoxay_herdr_client::target::ResolveTargetOptions {
+            socket_path: Some(target.socket_path.clone()),
+            session: None,
+            mutation: false,
+        },
+    ) {
+        Ok(t) => t.socket_path,
+        Err(e) => {
+            return json!({"reachable": false, "error": format!("TargetResolutionError: {}", e.message)})
+        }
+    };
     let result =
-        hoxay_herdr_client::request(&target.socket_path, "session.snapshot", json!({}), 2000);
+        hoxay_herdr_client::request(&socket, "session.snapshot", json!({}), 2000);
     match result {
         Ok(raw) => {
             let doc = crate::events::normalized_snapshot_doc(&raw);
