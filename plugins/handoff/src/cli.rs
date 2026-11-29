@@ -425,13 +425,13 @@ fn cmd_create(options: &CliOptions) -> Result<Value, CliFail> {
     })
     .map_err(state_fail)?;
 
-    return Ok(json!({
+    Ok(json!({
         "contract": CONTRACT,
         "command": "create",
         "dry_run": false,
         "handoff": record_json(&record),
         "state_file": state_file_path().to_string_lossy(),
-    }));
+    }))
 }
 
 // --- list ---------------------------------------------------------------------
@@ -543,7 +543,7 @@ fn cmd_list(options: &CliOptions) -> Result<Value, CliFail> {
         })
         .collect();
 
-    return Ok(json!({
+    Ok(json!({
         "contract": CONTRACT,
         "command": "list",
         "total": total,
@@ -552,7 +552,7 @@ fn cmd_list(options: &CliOptions) -> Result<Value, CliFail> {
         "items": items,
         "state_file": state_file_path().to_string_lossy(),
         "generated_at": now_iso_chrono(),
-    }));
+    }))
 }
 
 fn transfer_check_value(check: TransferCheck) -> Value {
@@ -912,7 +912,7 @@ fn cmd_execute(options: &CliOptions) -> Result<Value, CliFail> {
 
     match result.outcome {
         ExecuteOutcome::DryRun => {
-            return Ok(json!({
+            Ok(json!({
                 "contract": CONTRACT,
                 "command": "execute",
                 "dry_run": true,
@@ -921,7 +921,7 @@ fn cmd_execute(options: &CliOptions) -> Result<Value, CliFail> {
                 "decision": result.decision,
                 "prompt_text": result.prompt_text,
                 "generated_at": now_iso_chrono(),
-            }));
+            }))
         }
         ExecuteOutcome::Failed => {
             let error = result.error.clone();
@@ -931,7 +931,7 @@ fn cmd_execute(options: &CliOptions) -> Result<Value, CliFail> {
                 .map(|e| e.message.clone())
                 .unwrap_or_else(|| "unknown".to_string());
             let step_label = step.clone().unwrap_or_else(|| "?".to_string());
-            return Err(CliFail {
+            Err(CliFail {
                 code: 1,
                 kind: Some("execution_failed".to_string()),
                 message: format!(
@@ -941,7 +941,7 @@ fn cmd_execute(options: &CliOptions) -> Result<Value, CliFail> {
                     "handoff": record_json(&result.record),
                     "step": step,
                 })),
-            });
+            })
         }
         _ => {
             let mut m = Map::new();
@@ -963,10 +963,9 @@ fn cmd_execute(options: &CliOptions) -> Result<Value, CliFail> {
                 json!(state_file_path().to_string_lossy()),
             );
             m.insert("generated_at".into(), json!(now_iso_chrono()));
-            return Ok(Value::Object(m));
+            Ok(Value::Object(m))
         }
     }
-    unreachable!("execute outcome arms all return")
 }
 
 // --- delegate / merge-back -------------------------------------------------------
@@ -1074,9 +1073,9 @@ fn cmd_delegate(options: &CliOptions) -> Result<Value, CliFail> {
         }
     }
     let outcome = exec
-        .map(|e| serde_json::to_value(&e.outcome).unwrap_or(json!("recorded")))
+        .map(|e| serde_json::to_value(e.outcome).unwrap_or(json!("recorded")))
         .unwrap_or_else(|| json!("recorded"));
-    return Ok(json!({
+    Ok(json!({
         "contract": CONTRACT,
         "command": "delegate",
         "outcome": outcome,
@@ -1084,7 +1083,7 @@ fn cmd_delegate(options: &CliOptions) -> Result<Value, CliFail> {
         "parent": result.parent.id,
         "state_file": state_file_path().to_string_lossy(),
         "generated_at": now_iso_chrono(),
-    }));
+    }))
 }
 
 fn cmd_merge_back(options: &CliOptions) -> Result<Value, CliFail> {
@@ -1160,16 +1159,16 @@ fn cmd_merge_back(options: &CliOptions) -> Result<Value, CliFail> {
             })),
         });
     }
-    return Ok(json!({
+    Ok(json!({
         "contract": CONTRACT,
         "command": "merge-back",
-        "outcome": serde_json::to_value(&result.outcome).unwrap_or(json!("recorded")),
+        "outcome": serde_json::to_value(result.outcome).unwrap_or(json!("recorded")),
         "handoff": record_json(&result.record),
         "child": result.child.id,
         "parent": result.parent.id,
         "state_file": state_file_path().to_string_lossy(),
         "generated_at": now_iso_chrono(),
-    }));
+    }))
 }
 
 // --- remote-probe -----------------------------------------------------------------
@@ -1252,13 +1251,13 @@ fn cmd_remote_probe(options: &CliOptions) -> Result<Value, CliFail> {
         }
     }
 
-    return Ok(json!({
+    Ok(json!({
         "contract": CONTRACT,
         "command": "remote-probe",
         "mode": if probe_all { "probe_all" } else { "probe" },
         "results": results,
         "generated_at": now_iso_chrono(),
-    }));
+    }))
 }
 
 fn cmd_resume_info(options: &CliOptions) -> Result<Value, CliFail> {
@@ -1271,7 +1270,7 @@ fn cmd_resume_info(options: &CliOptions) -> Result<Value, CliFail> {
             .map(|p| serde_json::to_value(p).unwrap_or(Value::Null))
             .collect()
     };
-    return Ok(json!({
+    Ok(json!({
         "contract": CONTRACT,
         "command": "resume-info",
         "providers": providers,
@@ -1281,13 +1280,13 @@ fn cmd_resume_info(options: &CliOptions) -> Result<Value, CliFail> {
             "agent_session_path-dependent providers are a known upstream gap (#5 survey, #89); they report unsupported until the path is public.",
         ],
         "generated_at": now_iso_chrono(),
-    }));
+    }))
 }
 
 // --- capability / help ------------------------------------------------------------
 
 fn cmd_capability(options: &CliOptions) -> Result<Value, CliFail> {
-    return Ok(json!({
+    Ok(json!({
         "contract": CONTRACT,
         "plugin": PLUGIN_ID,
         "version": "0.7.0",
@@ -1345,7 +1344,7 @@ fn cmd_capability(options: &CliOptions) -> Result<Value, CliFail> {
             "max_requirements": MAX_REQUIREMENTS,
             "max_prompt_chars": MAX_PROMPT_CHARS,
         },
-    }));
+    }))
 }
 
 fn usage_text() -> String {

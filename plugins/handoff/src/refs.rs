@@ -272,27 +272,22 @@ fn run_owner_cli(root: &Path, plugin_id: &str, args: &[&str]) -> CliJson {
 
 // --- resolution ---------------------------------------------------------------
 
+/// Injectable seam shapes for tests (kept as aliases for readability).
+type IdSetFn = Box<dyn Fn() -> Option<BTreeSet<String>> + Send + Sync>;
+type CheckpointIdsFn = Box<dyn Fn() -> Option<(BTreeSet<String>, bool)> + Send + Sync>;
+
 /// Injectable seams for tests; defaults hit the real owner CLIs/state.
+#[derive(Default)]
 pub struct RefDeps {
     /// Addressable conversation session keys; None = index unavailable.
-    pub conversation_keys: Option<Box<dyn Fn() -> Option<BTreeSet<String>> + Send + Sync>>,
+    pub conversation_keys: Option<IdSetFn>,
     /// Checkpoint ids + listing completeness; None = unavailable.
-    pub checkpoint_ids:
-        Option<Box<dyn Fn() -> Option<(BTreeSet<String>, bool)> + Send + Sync>>,
+    pub checkpoint_ids: Option<CheckpointIdsFn>,
     /// Handoff record ids in this plugin's own state (#106
     /// `handoff_record` refs); None = state unreadable.
-    pub handoff_ids: Option<Box<dyn Fn() -> Option<BTreeSet<String>> + Send + Sync>>,
+    pub handoff_ids: Option<IdSetFn>,
 }
 
-impl Default for RefDeps {
-    fn default() -> Self {
-        Self {
-            conversation_keys: None,
-            checkpoint_ids: None,
-            handoff_ids: None,
-        }
-    }
-}
 
 /// Result of asking an owner plugin for its addressable id set.
 enum OwnerSet {

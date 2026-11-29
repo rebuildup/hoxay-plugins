@@ -23,6 +23,7 @@
 //! (ADR-0017); no socket-protocol reimplementation — the plugin speaks
 //! only the official `herdr` CLI.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -404,43 +405,60 @@ pub struct RemoteProbe {
 /// `session.snapshot` normalizes `agents` array → pane_id map (same as
 /// herdr-client).
 fn normalize_snapshot(raw: &Value) -> SessionSnapshot {
-    let mut snap = SessionSnapshot::default();
-    snap.session = raw.get("session").cloned();
-    snap.workspaces = raw
-        .get("workspaces")
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|w| serde_json::from_value::<hoxay_herdr_client::snapshot::WorkspaceInfo>(w.clone()).ok())
-                .collect()
-        })
-        .unwrap_or_default();
-    snap.tabs = raw
-        .get("tabs")
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|t| serde_json::from_value::<hoxay_herdr_client::snapshot::TabInfo>(t.clone()).ok())
-                .collect()
-        })
-        .unwrap_or_default();
-    snap.panes = raw
-        .get("panes")
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|p| serde_json::from_value::<PaneInfo>(p.clone()).ok())
-                .collect()
-        })
-        .unwrap_or_default();
-    // agents: array (wire) or object (already normalized) → map keyed by
-    // pane_id, mirroring TS `normalizeSnapshot`.
-    match raw.get("agents") {
+    SessionSnapshot {
+        session: raw.get("session").cloned(),
+        workspaces: raw
+            .get("workspaces")
+            .and_then(|v| v.as_array())
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|w| {
+                        serde_json::from_value::<hoxay_herdr_client::snapshot::WorkspaceInfo>(
+                            w.clone(),
+                        )
+                        .ok()
+                    })
+                    .collect()
+            })
+            .unwrap_or_default(),
+        tabs: raw
+            .get("tabs")
+            .and_then(|v| v.as_array())
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|t| {
+                        serde_json::from_value::<hoxay_herdr_client::snapshot::TabInfo>(
+                            t.clone(),
+                        )
+                        .ok()
+                    })
+                    .collect()
+            })
+            .unwrap_or_default(),
+        panes: raw
+            .get("panes")
+            .and_then(|v| v.as_array())
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|p| serde_json::from_value::<PaneInfo>(p.clone()).ok())
+                    .collect()
+            })
+            .unwrap_or_default(),
+        agents: normalize_agents(raw.get("agents")),
+        raw: raw.clone(),
+    }
+}
+
+/// agents: array (wire) or object (already normalized) → map keyed by
+/// pane_id, mirroring TS `normalizeSnapshot`.
+fn normalize_agents(raw: Option<&Value>) -> BTreeMap<String, AgentInfo> {
+    let mut agents = BTreeMap::new();
+    match raw {
         Some(Value::Array(arr)) => {
             for agent in arr {
                 if let Ok(info) = serde_json::from_value::<AgentInfo>(agent.clone()) {
                     if let Some(pid) = info.pane_id.clone() {
-                        snap.agents.insert(pid, info);
+                        agents.insert(pid, info);
                     }
                 }
             }
@@ -448,14 +466,13 @@ fn normalize_snapshot(raw: &Value) -> SessionSnapshot {
         Some(Value::Object(map)) => {
             for (pid, agent) in map {
                 if let Ok(info) = serde_json::from_value::<AgentInfo>(agent.clone()) {
-                    snap.agents.insert(pid.clone(), info);
+                    agents.insert(pid.clone(), info);
                 }
             }
         }
         _ => {}
     }
-    snap.raw = raw.clone();
-    snap
+    agents
 }
 
 /// Probe a saved machine: resolve the selector, then fetch the remote
