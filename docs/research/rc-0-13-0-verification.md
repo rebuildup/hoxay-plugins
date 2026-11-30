@@ -190,8 +190,13 @@ adds only raw-mode/alt-screen setup (~µs) before first frame.
 - Idle soak (post-merge addition): 4 representative TUIs (inbox,
   conversations, usage, git) held 90 s under PTY — RSS flat
   (~7–8 MB each, no growth), CPU 0.0 % after settle. Raw:
-  `native-performance-baseline/idle-soak.json`. Scope: 90 s idle on
-  macOS arm64; multi-hour soak and Windows leg not run.
+  `native-performance-baseline/idle-soak.json`.
+- Long-run soak (post-#378 candidate): same 4 TUIs held **30 min**
+  under PTY via `scripts/perf/idle-soak-probe.py`, 30 samples @ 60 s —
+  RSS stable at ~5.8–6.8 MB after startup (max delta within startup
+  noise, no monotonic growth), mean CPU 0.18–0.40 %, max 0.51 %.
+  Raw: `native-performance-baseline/idle-soak-30m.json`. Scope:
+  30 min idle on macOS arm64; multi-hour and Windows legs not run.
 
 ## Verdict
 
