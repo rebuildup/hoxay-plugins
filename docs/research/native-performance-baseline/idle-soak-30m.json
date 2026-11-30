@@ -1,0 +1,619 @@
+{
+  "duration_s": 1800.0,
+  "interval_s": 60.0,
+  "pty": "40x120",
+  "summary": {
+    "inbox": {
+      "rss_first_kb": 5904,
+      "rss_last_kb": 5984,
+      "rss_min_kb": 5904,
+      "rss_max_kb": 6832,
+      "rss_growth_kb": 80,
+      "cpu_pct_mean": 0.27,
+      "cpu_pct_max": 0.35,
+      "samples": 30
+    },
+    "conversations": {
+      "rss_first_kb": 384,
+      "rss_last_kb": 5840,
+      "rss_min_kb": 384,
+      "rss_max_kb": 6416,
+      "rss_growth_kb": 5456,
+      "cpu_pct_mean": 0.18,
+      "cpu_pct_max": 0.23,
+      "samples": 30
+    },
+    "usage": {
+      "rss_first_kb": 176,
+      "rss_last_kb": 5904,
+      "rss_min_kb": 176,
+      "rss_max_kb": 6272,
+      "rss_growth_kb": 5728,
+      "cpu_pct_mean": 0.37,
+      "cpu_pct_max": 0.48,
+      "samples": 30
+    },
+    "git": {
+      "rss_first_kb": 0,
+      "rss_last_kb": 5936,
+      "rss_min_kb": 0,
+      "rss_max_kb": 6208,
+      "rss_growth_kb": 5936,
+      "cpu_pct_mean": 0.4,
+      "cpu_pct_max": 0.51,
+      "samples": 30
+    }
+  },
+  "samples": [
+    {
+      "t": 0.0,
+      "inbox": {
+        "rss_kb": 5904,
+        "cpu_pct": null
+      },
+      "conversations": {
+        "rss_kb": 384,
+        "cpu_pct": null
+      },
+      "usage": {
+        "rss_kb": 176,
+        "cpu_pct": null
+      },
+      "git": {
+        "rss_kb": 0,
+        "cpu_pct": null
+      }
+    },
+    {
+      "t": 60.5,
+      "inbox": {
+        "rss_kb": 6832,
+        "cpu_pct": 0.2
+      },
+      "conversations": {
+        "rss_kb": 6416,
+        "cpu_pct": 0.13
+      },
+      "usage": {
+        "rss_kb": 6272,
+        "cpu_pct": 0.26
+      },
+      "git": {
+        "rss_kb": 6208,
+        "cpu_pct": 0.3
+      }
+    },
+    {
+      "t": 120.5,
+      "inbox": {
+        "rss_kb": 6672,
+        "cpu_pct": 0.25
+      },
+      "conversations": {
+        "rss_kb": 6336,
+        "cpu_pct": 0.17
+      },
+      "usage": {
+        "rss_kb": 6208,
+        "cpu_pct": 0.35
+      },
+      "git": {
+        "rss_kb": 6160,
+        "cpu_pct": 0.38
+      }
+    },
+    {
+      "t": 181.0,
+      "inbox": {
+        "rss_kb": 6672,
+        "cpu_pct": 0.22
+      },
+      "conversations": {
+        "rss_kb": 6336,
+        "cpu_pct": 0.15
+      },
+      "usage": {
+        "rss_kb": 6208,
+        "cpu_pct": 0.3
+      },
+      "git": {
+        "rss_kb": 6160,
+        "cpu_pct": 0.31
+      }
+    },
+    {
+      "t": 241.5,
+      "inbox": {
+        "rss_kb": 6672,
+        "cpu_pct": 0.18
+      },
+      "conversations": {
+        "rss_kb": 6336,
+        "cpu_pct": 0.12
+      },
+      "usage": {
+        "rss_kb": 6208,
+        "cpu_pct": 0.25
+      },
+      "git": {
+        "rss_kb": 6160,
+        "cpu_pct": 0.26
+      }
+    },
+    {
+      "t": 301.5,
+      "inbox": {
+        "rss_kb": 6672,
+        "cpu_pct": 0.17
+      },
+      "conversations": {
+        "rss_kb": 6336,
+        "cpu_pct": 0.13
+      },
+      "usage": {
+        "rss_kb": 6208,
+        "cpu_pct": 0.25
+      },
+      "git": {
+        "rss_kb": 6160,
+        "cpu_pct": 0.27
+      }
+    },
+    {
+      "t": 361.5,
+      "inbox": {
+        "rss_kb": 6000,
+        "cpu_pct": 0.28
+      },
+      "conversations": {
+        "rss_kb": 5856,
+        "cpu_pct": 0.18
+      },
+      "usage": {
+        "rss_kb": 5920,
+        "cpu_pct": 0.38
+      },
+      "git": {
+        "rss_kb": 5952,
+        "cpu_pct": 0.43
+      }
+    },
+    {
+      "t": 421.6,
+      "inbox": {
+        "rss_kb": 6000,
+        "cpu_pct": 0.32
+      },
+      "conversations": {
+        "rss_kb": 5856,
+        "cpu_pct": 0.22
+      },
+      "usage": {
+        "rss_kb": 5920,
+        "cpu_pct": 0.43
+      },
+      "git": {
+        "rss_kb": 5952,
+        "cpu_pct": 0.47
+      }
+    },
+    {
+      "t": 482.0,
+      "inbox": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.3
+      },
+      "conversations": {
+        "rss_kb": 5840,
+        "cpu_pct": 0.2
+      },
+      "usage": {
+        "rss_kb": 5904,
+        "cpu_pct": 0.41
+      },
+      "git": {
+        "rss_kb": 5936,
+        "cpu_pct": 0.43
+      }
+    },
+    {
+      "t": 542.1,
+      "inbox": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.28
+      },
+      "conversations": {
+        "rss_kb": 5840,
+        "cpu_pct": 0.2
+      },
+      "usage": {
+        "rss_kb": 5904,
+        "cpu_pct": 0.4
+      },
+      "git": {
+        "rss_kb": 5936,
+        "cpu_pct": 0.43
+      }
+    },
+    {
+      "t": 602.6,
+      "inbox": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.28
+      },
+      "conversations": {
+        "rss_kb": 5840,
+        "cpu_pct": 0.18
+      },
+      "usage": {
+        "rss_kb": 5904,
+        "cpu_pct": 0.38
+      },
+      "git": {
+        "rss_kb": 5936,
+        "cpu_pct": 0.43
+      }
+    },
+    {
+      "t": 662.9,
+      "inbox": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.27
+      },
+      "conversations": {
+        "rss_kb": 5840,
+        "cpu_pct": 0.18
+      },
+      "usage": {
+        "rss_kb": 5904,
+        "cpu_pct": 0.36
+      },
+      "git": {
+        "rss_kb": 5936,
+        "cpu_pct": 0.38
+      }
+    },
+    {
+      "t": 723.4,
+      "inbox": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.35
+      },
+      "conversations": {
+        "rss_kb": 5840,
+        "cpu_pct": 0.2
+      },
+      "usage": {
+        "rss_kb": 5904,
+        "cpu_pct": 0.45
+      },
+      "git": {
+        "rss_kb": 5936,
+        "cpu_pct": 0.48
+      }
+    },
+    {
+      "t": 783.7,
+      "inbox": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.2
+      },
+      "conversations": {
+        "rss_kb": 5840,
+        "cpu_pct": 0.15
+      },
+      "usage": {
+        "rss_kb": 5904,
+        "cpu_pct": 0.28
+      },
+      "git": {
+        "rss_kb": 5936,
+        "cpu_pct": 0.3
+      }
+    },
+    {
+      "t": 844.1,
+      "inbox": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.26
+      },
+      "conversations": {
+        "rss_kb": 5840,
+        "cpu_pct": 0.17
+      },
+      "usage": {
+        "rss_kb": 5904,
+        "cpu_pct": 0.35
+      },
+      "git": {
+        "rss_kb": 5936,
+        "cpu_pct": 0.4
+      }
+    },
+    {
+      "t": 904.4,
+      "inbox": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.27
+      },
+      "conversations": {
+        "rss_kb": 5840,
+        "cpu_pct": 0.18
+      },
+      "usage": {
+        "rss_kb": 5904,
+        "cpu_pct": 0.36
+      },
+      "git": {
+        "rss_kb": 5936,
+        "cpu_pct": 0.41
+      }
+    },
+    {
+      "t": 964.9,
+      "inbox": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.26
+      },
+      "conversations": {
+        "rss_kb": 5840,
+        "cpu_pct": 0.18
+      },
+      "usage": {
+        "rss_kb": 5904,
+        "cpu_pct": 0.35
+      },
+      "git": {
+        "rss_kb": 5936,
+        "cpu_pct": 0.36
+      }
+    },
+    {
+      "t": 1025.3,
+      "inbox": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.27
+      },
+      "conversations": {
+        "rss_kb": 5840,
+        "cpu_pct": 0.18
+      },
+      "usage": {
+        "rss_kb": 5904,
+        "cpu_pct": 0.38
+      },
+      "git": {
+        "rss_kb": 5936,
+        "cpu_pct": 0.41
+      }
+    },
+    {
+      "t": 1085.6,
+      "inbox": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.33
+      },
+      "conversations": {
+        "rss_kb": 5840,
+        "cpu_pct": 0.22
+      },
+      "usage": {
+        "rss_kb": 5904,
+        "cpu_pct": 0.43
+      },
+      "git": {
+        "rss_kb": 5936,
+        "cpu_pct": 0.48
+      }
+    },
+    {
+      "t": 1146.0,
+      "inbox": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.3
+      },
+      "conversations": {
+        "rss_kb": 5840,
+        "cpu_pct": 0.18
+      },
+      "usage": {
+        "rss_kb": 5904,
+        "cpu_pct": 0.4
+      },
+      "git": {
+        "rss_kb": 5936,
+        "cpu_pct": 0.43
+      }
+    },
+    {
+      "t": 1206.4,
+      "inbox": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.28
+      },
+      "conversations": {
+        "rss_kb": 5840,
+        "cpu_pct": 0.18
+      },
+      "usage": {
+        "rss_kb": 5904,
+        "cpu_pct": 0.38
+      },
+      "git": {
+        "rss_kb": 5936,
+        "cpu_pct": 0.41
+      }
+    },
+    {
+      "t": 1266.8,
+      "inbox": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.25
+      },
+      "conversations": {
+        "rss_kb": 5840,
+        "cpu_pct": 0.18
+      },
+      "usage": {
+        "rss_kb": 5904,
+        "cpu_pct": 0.35
+      },
+      "git": {
+        "rss_kb": 5936,
+        "cpu_pct": 0.38
+      }
+    },
+    {
+      "t": 1327.1,
+      "inbox": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.35
+      },
+      "conversations": {
+        "rss_kb": 5840,
+        "cpu_pct": 0.23
+      },
+      "usage": {
+        "rss_kb": 5904,
+        "cpu_pct": 0.48
+      },
+      "git": {
+        "rss_kb": 5936,
+        "cpu_pct": 0.51
+      }
+    },
+    {
+      "t": 1387.5,
+      "inbox": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.31
+      },
+      "conversations": {
+        "rss_kb": 5840,
+        "cpu_pct": 0.2
+      },
+      "usage": {
+        "rss_kb": 5904,
+        "cpu_pct": 0.41
+      },
+      "git": {
+        "rss_kb": 5936,
+        "cpu_pct": 0.45
+      }
+    },
+    {
+      "t": 1447.8,
+      "inbox": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.33
+      },
+      "conversations": {
+        "rss_kb": 5840,
+        "cpu_pct": 0.22
+      },
+      "usage": {
+        "rss_kb": 5936,
+        "cpu_pct": 0.43
+      },
+      "git": {
+        "rss_kb": 5936,
+        "cpu_pct": 0.46
+      }
+    },
+    {
+      "t": 1508.2,
+      "inbox": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.23
+      },
+      "conversations": {
+        "rss_kb": 5840,
+        "cpu_pct": 0.15
+      },
+      "usage": {
+        "rss_kb": 5904,
+        "cpu_pct": 0.33
+      },
+      "git": {
+        "rss_kb": 5936,
+        "cpu_pct": 0.35
+      }
+    },
+    {
+      "t": 1568.6,
+      "inbox": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.3
+      },
+      "conversations": {
+        "rss_kb": 5840,
+        "cpu_pct": 0.2
+      },
+      "usage": {
+        "rss_kb": 5904,
+        "cpu_pct": 0.38
+      },
+      "git": {
+        "rss_kb": 5936,
+        "cpu_pct": 0.43
+      }
+    },
+    {
+      "t": 1629.0,
+      "inbox": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.33
+      },
+      "conversations": {
+        "rss_kb": 5840,
+        "cpu_pct": 0.2
+      },
+      "usage": {
+        "rss_kb": 5904,
+        "cpu_pct": 0.45
+      },
+      "git": {
+        "rss_kb": 5936,
+        "cpu_pct": 0.5
+      }
+    },
+    {
+      "t": 1689.4,
+      "inbox": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.33
+      },
+      "conversations": {
+        "rss_kb": 5840,
+        "cpu_pct": 0.23
+      },
+      "usage": {
+        "rss_kb": 5904,
+        "cpu_pct": 0.43
+      },
+      "git": {
+        "rss_kb": 5936,
+        "cpu_pct": 0.48
+      }
+    },
+    {
+      "t": 1749.8,
+      "inbox": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.26
+      },
+      "conversations": {
+        "rss_kb": 5840,
+        "cpu_pct": 0.17
+      },
+      "usage": {
+        "rss_kb": 5904,
+        "cpu_pct": 0.35
+      },
+      "git": {
+        "rss_kb": 5936,
+        "cpu_pct": 0.4
+      }
+    }
+  ]
+}
