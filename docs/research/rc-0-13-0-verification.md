@@ -92,11 +92,20 @@ Post-fix interaction evidence (`pane send-keys` + `pane read`):
 
 Text-frame captures for all 14 plugins: `docs/research/rc-0-13-0-tui/`
 (some files predate the #371 fix and show the literal-key defect —
-kept as defect evidence). An independent subagent review of the
-capture set is recorded in the PR/issue trail; pixel screenshots and
-video were not captured headlessly (no attached herdr client → no
-pixel surface exists) — flagged for the human-acceptance pass, which
-is a separate step per #298.
+kept as defect evidence; `fullwidth/` holds tab-placement recaptures
+at normal width). An independent review of the capture set: all
+list/detail/overlay patterns coherent, no garbled escapes or broken
+box-drawing; the only findings were the expected pre-fix key echoes,
+narrow-pane truncation in the original git/git-forge captures
+(resolved by the `fullwidth/` recaptures), and absent always-visible
+footer hints on machines/secrets/textgen/projects-scripts (help remains
+available via `?`; minor inconsistency, not a contract violation —
+tui-v1 §6 mandates the help surface, not a persistent footer). One
+cosmetic artifact noted: git-forge leaves a stray ` Git Forge`
+fragment on the bottom row. Pixel screenshots and video were not
+captured headlessly (no attached herdr client → no pixel surface
+exists) — flagged for the human-acceptance pass, which is a separate
+step per #298.
 
 ### Windows spawn path (#373)
 

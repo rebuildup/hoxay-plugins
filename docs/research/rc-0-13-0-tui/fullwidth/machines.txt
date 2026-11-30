@@ -1,0 +1,40 @@
+Machines v0.1.0 — session rc298t · ws w1 · pane w1:p1A · cwd /Users/rebui/work/herdr-plugin/plugins/textgen
+  no saved machines — add via `herdr machine add` (CLI)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+no saved machines
