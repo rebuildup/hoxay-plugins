@@ -451,7 +451,6 @@ fn run_stream_bounded(
     }
     let mut stdout_pipe = child.stdout.take().expect("stdout piped");
     let mut stderr_pipe = child.stderr.take().expect("stderr piped");
-    let child_id = child.id();
 
     // Chunked stdout reader: sends chunks until EOF.
     let (tx, rx) = std::sync::mpsc::channel::<Vec<u8>>();
@@ -497,9 +496,7 @@ fn run_stream_bounded(
                     let keep = max_bytes.saturating_sub(bytes - chunk.len());
                     chunks.extend_from_slice(&chunk[..keep.min(chunk.len())]);
                     truncated = true;
-                    unsafe {
-                        libc::kill(child_id as i32, libc::SIGKILL);
-                    }
+                    let _ = child.kill();
                     break;
                 }
                 chunks.extend_from_slice(&chunk);
@@ -526,9 +523,7 @@ fn run_stream_bounded(
                             .map(|c| c.load(Ordering::SeqCst))
                             .unwrap_or(false)
                         {
-                            unsafe {
-                                libc::kill(child_id as i32, libc::SIGKILL);
-                            }
+                            let _ = child.kill();
                             let _ = child.wait();
                             return Err(GitError::new(
                                 GitErrorKind::Cancelled,
@@ -537,9 +532,7 @@ fn run_stream_bounded(
                         }
                         if Instant::now() >= deadline {
                             timed_out = true;
-                            unsafe {
-                                libc::kill(child_id as i32, libc::SIGKILL);
-                            }
+                            let _ = child.kill();
                         }
                     }
                     Err(_) => break,

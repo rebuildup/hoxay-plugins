@@ -42,15 +42,18 @@ use hoxay_herdr_client::socket::Subscription;
 /// equivalent).
 pub static WATCH_STOP_REQUESTED: AtomicBool = AtomicBool::new(false);
 
-extern "C" fn on_stop_signal(_sig: i32) {
-    WATCH_STOP_REQUESTED.store(true, Ordering::Relaxed);
-}
-
 /// Install the SIGINT/SIGTERM handlers once. Idempotent.
+/// `low_level::register` is the cross-platform surface (libc::signal
+/// is unix-only); actions run on the registry's dispatcher, so the
+/// atomic store is safe.
 pub fn install_signal_handlers() {
     unsafe {
-        libc::signal(libc::SIGINT, on_stop_signal as *const () as usize);
-        libc::signal(libc::SIGTERM, on_stop_signal as *const () as usize);
+        let _ = signal_hook::low_level::register(signal_hook::consts::SIGINT, || {
+            WATCH_STOP_REQUESTED.store(true, Ordering::Relaxed);
+        });
+        let _ = signal_hook::low_level::register(signal_hook::consts::SIGTERM, || {
+            WATCH_STOP_REQUESTED.store(true, Ordering::Relaxed);
+        });
     }
 }
 
