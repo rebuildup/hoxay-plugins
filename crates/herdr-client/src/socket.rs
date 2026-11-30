@@ -6,7 +6,9 @@
 //! `events.subscribe` stays open and streams `{event, data}` envelopes.
 //! Mirrors `packages/herdr-client/src/socket.ts` request/subscribe.
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::Write;
+#[cfg(unix)]
+use std::io::{BufRead, BufReader};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver};
 use std::sync::Arc;
@@ -100,7 +102,10 @@ enum Conn {
     #[cfg(unix)]
     Unix(std::os::unix::net::UnixStream),
     #[cfg(windows)]
-    Pipe(std::fs::File),
+    Pipe {
+        file: std::fs::File,
+        read_timeout: Option<Duration>,
+    },
 }
 
 impl Conn {
@@ -122,16 +127,22 @@ impl Conn {
                 .write(true)
                 .open(&endpoint)
                 .map_err(|e| ClientError::Io(format!("connect {}: {}", endpoint, e)))?;
-            Ok(Conn::Pipe(file))
+            Ok(Conn::Pipe {
+                file,
+                read_timeout: None,
+            })
         }
     }
 
-    fn set_read_timeout(&self, dur: Option<Duration>) -> Result<(), ClientError> {
+    fn set_read_timeout(&mut self, dur: Option<Duration>) -> Result<(), ClientError> {
         match self {
             #[cfg(unix)]
             Conn::Unix(s) => Ok(s.set_read_timeout(dur)?),
             #[cfg(windows)]
-            Conn::Pipe(_) => Ok(()), // no portable pipe read timeout
+            Conn::Pipe { read_timeout, .. } => {
+                *read_timeout = dur;
+                Ok(())
+            }
         }
     }
 
@@ -144,10 +155,10 @@ impl Conn {
                 s.flush()?;
             }
             #[cfg(windows)]
-            Conn::Pipe(f) => {
-                (&*f).write_all(line.as_bytes())?;
-                (&*f).write_all(b"\n")?;
-                (&*f).flush()?;
+            Conn::Pipe { file, .. } => {
+                (&*file).write_all(line.as_bytes())?;
+                (&*file).write_all(b"\n")?;
+                (&*file).flush()?;
             }
         }
         Ok(())
@@ -167,14 +178,175 @@ impl Conn {
                 ))
             }
             #[cfg(windows)]
-            Conn::Pipe(f) => {
-                let read = f.try_clone()?;
+            Conn::Pipe { file, read_timeout } => {
+                let read = file.try_clone()?;
                 Ok((
-                    SockReader::Pipe(BufReader::new(read)),
-                    Box::new(f) as Box<dyn Write + Send>,
+                    SockReader::Pipe(WinPipeReader::new(read, read_timeout)),
+                    Box::new(file) as Box<dyn Write + Send>,
                 ))
             }
         }
+    }
+}
+
+/// Read half of a Windows named pipe opened as a file. `File` reads have
+/// no timeout, so bounded reads poll `PeekNamedPipe` for available bytes
+/// and only call `ReadFile` when data is (or may be) present (#378).
+#[cfg(windows)]
+struct WinPipeReader {
+    file: std::fs::File,
+    buf: Vec<u8>,
+    pos: usize,
+    timeout: Option<Duration>,
+}
+
+#[cfg(windows)]
+impl WinPipeReader {
+    fn new(file: std::fs::File, timeout: Option<Duration>) -> Self {
+        WinPipeReader {
+            file,
+            buf: Vec::new(),
+            pos: 0,
+            timeout,
+        }
+    }
+
+    fn set_read_timeout(&mut self, dur: Option<Duration>) {
+        self.timeout = dur;
+    }
+
+    /// Bytes currently available on the pipe: `Ok(None)` on EOF/close.
+    fn available(&self) -> std::io::Result<Option<u32>> {
+        use std::os::windows::io::AsRawHandle;
+        let mut avail: u32 = 0;
+        let ok = unsafe {
+            windows_sys::Win32::System::Pipes::PeekNamedPipe(
+                self.file.as_raw_handle() as _,
+                std::ptr::null_mut(),
+                0,
+                std::ptr::null_mut(),
+                &mut avail,
+                std::ptr::null_mut(),
+            )
+        };
+        if ok != 0 {
+            return Ok(Some(avail));
+        }
+        let e = std::io::Error::last_os_error();
+        match e.raw_os_error() {
+            Some(c)
+                if c == windows_sys::Win32::Foundation::ERROR_BROKEN_PIPE as i32
+                    || c == windows_sys::Win32::Foundation::ERROR_PIPE_NOT_CONNECTED as i32 =>
+            {
+                Ok(None)
+            }
+            _ => Err(e),
+        }
+    }
+
+    /// One `ReadFile` of up to `dst.len()` bytes; `Ok(0)` on pipe close.
+    fn read_chunk(&mut self, dst: &mut [u8]) -> std::io::Result<usize> {
+        use std::os::windows::io::AsRawHandle;
+        let mut n: u32 = 0;
+        let ok = unsafe {
+            windows_sys::Win32::Storage::FileSystem::ReadFile(
+                self.file.as_raw_handle() as _,
+                dst.as_mut_ptr() as *mut _,
+                dst.len() as u32,
+                &mut n,
+                std::ptr::null_mut(),
+            )
+        };
+        if ok != 0 {
+            return Ok(n as usize);
+        }
+        let e = std::io::Error::last_os_error();
+        match e.raw_os_error() {
+            Some(c)
+                if c == windows_sys::Win32::Foundation::ERROR_BROKEN_PIPE as i32
+                    || c == windows_sys::Win32::Foundation::ERROR_PIPE_NOT_CONNECTED as i32 =>
+            {
+                Ok(0)
+            }
+            _ => Err(e),
+        }
+    }
+
+    /// Append at least one chunk to `buf`; `Ok(false)` at pipe EOF.
+    /// Honors `self.timeout` while waiting for the first bytes.
+    fn fill(&mut self) -> std::io::Result<bool> {
+        let deadline = self.timeout.map(|d| std::time::Instant::now() + d);
+        loop {
+            match self.available()? {
+                None => return Ok(false),
+                Some(0) => {
+                    if let Some(dl) = deadline {
+                        if std::time::Instant::now() >= dl {
+                            return Err(std::io::Error::new(
+                                std::io::ErrorKind::TimedOut,
+                                "named pipe read timed out",
+                            ));
+                        }
+                        std::thread::sleep(Duration::from_millis(1));
+                        continue;
+                    }
+                    // No timeout: block in ReadFile until data or close.
+                    let mut tmp = [0u8; 8192];
+                    return match self.read_chunk(&mut tmp)? {
+                        0 => Ok(false),
+                        n => {
+                            self.buf.extend_from_slice(&tmp[..n]);
+                            Ok(true)
+                        }
+                    };
+                }
+                Some(n) => {
+                    let want = (n as usize).min(8192);
+                    let mut tmp = vec![0u8; want];
+                    return match self.read_chunk(&mut tmp)? {
+                        0 => Ok(false),
+                        m => {
+                            self.buf.extend_from_slice(&tmp[..m]);
+                            Ok(true)
+                        }
+                    };
+                }
+            }
+        }
+    }
+
+    /// `BufRead::read_line` equivalent: appends through the next `\n`
+    /// (or EOF) and returns the bytes appended.
+    fn read_line(&mut self, out: &mut String) -> std::io::Result<usize> {
+        let start = out.len();
+        loop {
+            if let Some(nl) = self.buf[self.pos..].iter().position(|&b| b == b'\n') {
+                let end = self.pos + nl + 1;
+                let s = std::str::from_utf8(&self.buf[self.pos..end]).map_err(|_| {
+                    std::io::Error::new(std::io::ErrorKind::InvalidData, "invalid utf-8")
+                })?;
+                out.push_str(s);
+                self.pos = end;
+                if self.pos > 65536 {
+                    self.buf.drain(..self.pos);
+                    self.pos = 0;
+                }
+                return Ok(out.len() - start);
+            }
+            if !self.fill()? {
+                break;
+            }
+        }
+        if self.pos < self.buf.len() {
+            let s = std::str::from_utf8(&self.buf[self.pos..]).map_err(|_| {
+                std::io::Error::new(std::io::ErrorKind::InvalidData, "invalid utf-8")
+            })?;
+            out.push_str(s);
+            let n = out.len() - start;
+            self.pos = self.buf.len();
+            return Ok(n);
+        }
+        Ok(out.len() - start)
     }
 }
 
@@ -183,7 +355,7 @@ enum SockReader {
     #[cfg(unix)]
     Unix(BufReader<std::os::unix::net::UnixStream>),
     #[cfg(windows)]
-    Pipe(BufReader<std::fs::File>),
+    Pipe(WinPipeReader),
 }
 
 impl SockReader {
@@ -196,12 +368,15 @@ impl SockReader {
         }
     }
 
-    fn set_read_timeout(&self, dur: Option<Duration>) -> std::io::Result<()> {
+    fn set_read_timeout(&mut self, dur: Option<Duration>) -> std::io::Result<()> {
         match self {
             #[cfg(unix)]
             SockReader::Unix(r) => r.get_ref().set_read_timeout(dur),
             #[cfg(windows)]
-            SockReader::Pipe(_) => Ok(()),
+            SockReader::Pipe(r) => {
+                r.set_read_timeout(dur);
+                Ok(())
+            }
         }
     }
 }
@@ -249,24 +424,12 @@ pub fn request(
         .map_err(|e| ClientError::Malformed(e.to_string()))?;
     conn.write_line(&line)?;
 
-    match conn {
-        #[cfg(unix)]
-        Conn::Unix(stream) => {
-            let mut reader = BufReader::new(stream);
-            read_response(&mut reader, &id, method, timeout_ms)
-        }
-        #[cfg(windows)]
-        Conn::Pipe(file) => {
-            // &File implements Read on Windows; the write half already
-            // flushed. Read through a shared reference.
-            let mut reader = BufReader::new(&file);
-            read_response(&mut reader, &id, method, timeout_ms)
-        }
-    }
+    let (mut reader, _writer) = conn.split()?;
+    read_response(&mut reader, &id, method, timeout_ms)
 }
 
-fn read_response<R: BufRead>(
-    reader: &mut R,
+fn read_response(
+    reader: &mut SockReader,
     id: &str,
     method: &str,
     timeout_ms: u64,
@@ -370,7 +533,7 @@ pub fn subscribe(
     subscriptions: Value,
     timeout_ms: u64,
 ) -> Result<Subscription, ClientError> {
-    let conn = Conn::connect(socket_path)?;
+    let mut conn = Conn::connect(socket_path)?;
     conn.set_read_timeout(Some(Duration::from_millis(timeout_ms)))?;
     let id = next_id("hp-sub");
     let line = serde_json::to_string(&json!({

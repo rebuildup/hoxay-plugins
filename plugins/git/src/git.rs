@@ -92,6 +92,30 @@ pub struct RunOptions {
 const DEFAULT_TIMEOUT_MS: u64 = 10_000;
 const DEFAULT_MAX_BUFFER: usize = 16 * 1024 * 1024;
 
+/// Drain a pipe into memory with a hard byte cap. Bytes beyond `cap`
+/// are still read (so the child never blocks on a full pipe) but
+/// discarded; the returned flag reports whether the cap was exceeded.
+/// Prevents unbounded `read_to_end` accumulation before the post-hoc
+/// size check runs (#378).
+pub(crate) fn read_capped<R: Read>(mut pipe: R, cap: usize) -> (Vec<u8>, bool) {
+    let mut buf = Vec::new();
+    let mut chunk = [0u8; 8192];
+    let mut total = 0usize;
+    loop {
+        match pipe.read(&mut chunk) {
+            Ok(0) | Err(_) => break,
+            Ok(n) => {
+                total += n;
+                if buf.len() < cap {
+                    let take = (cap - buf.len()).min(n);
+                    buf.extend_from_slice(&chunk[..take]);
+                }
+            }
+        }
+    }
+    (buf, total > cap)
+}
+
 fn git_env(extra: &[(String, String)]) -> HashMap<String, String> {
     let mut overrides: Vec<(String, String)> = extra.to_vec();
     overrides.push(("GIT_TERMINAL_PROMPT".into(), "0".into()));
@@ -151,17 +175,17 @@ fn spawn_bounded(
 
     let mut stdout_pipe = child.stdout.take().expect("stdout piped");
     let mut stderr_pipe = child.stderr.take().expect("stderr piped");
-    let (tx, rx) = std::sync::mpsc::channel::<(Vec<u8>, Vec<u8>)>();
+    // Bounded drains: cap+drain so a pathological child cannot exhaust
+    // memory before the post-hoc size check (#378).
+    let (tx, rx) = std::sync::mpsc::channel::<(Vec<u8>, bool)>();
     std::thread::spawn(move || {
-        let mut out = Vec::new();
-        let _ = stdout_pipe.read_to_end(&mut out);
-        tx.send((out, Vec::new())).ok();
+        let (out, overflow) = read_capped(&mut stdout_pipe, max_buffer);
+        tx.send((out, overflow)).ok();
     });
-    let (tx_err, rx_err) = std::sync::mpsc::channel::<Vec<u8>>();
+    let (tx_err, rx_err) = std::sync::mpsc::channel::<(Vec<u8>, bool)>();
     std::thread::spawn(move || {
-        let mut err = Vec::new();
-        let _ = stderr_pipe.read_to_end(&mut err);
-        tx_err.send(err).ok();
+        let (err, _) = read_capped(&mut stderr_pipe, max_buffer);
+        tx_err.send((err, false)).ok();
     });
 
     let deadline = Instant::now() + Duration::from_millis(timeout_ms);
@@ -200,13 +224,13 @@ fn spawn_bounded(
             }
         }
     };
-    let stdout_bytes = rx.recv().unwrap_or_default().0;
-    let stderr_bytes = rx_err.recv().unwrap_or_default();
+    let (stdout_bytes, stdout_overflow) = rx.recv().unwrap_or_default();
+    let stderr_bytes = rx_err.recv().unwrap_or_default().0;
     let code = status.code().unwrap_or(-1);
 
     let mut stdout = String::from_utf8_lossy(&stdout_bytes).to_string();
     let stderr = String::from_utf8_lossy(&stderr_bytes).to_string();
-    if stdout.len() > max_buffer {
+    if stdout_overflow || stdout.len() > max_buffer {
         stdout.truncate(max_buffer);
         return Err(GitError::new(GitErrorKind::GitError, overflow_msg));
     }
@@ -467,12 +491,11 @@ fn run_stream_bounded(
             }
         }
     });
-    // stderr reader into a shared buffer.
+    // stderr reader into a shared buffer, byte-capped like stdout (#378).
     let stderr_shared = std::sync::Arc::new(std::sync::Mutex::new(Vec::<u8>::new()));
     let stderr_shared2 = stderr_shared.clone();
     std::thread::spawn(move || {
-        let mut buf = Vec::new();
-        let _ = stderr_pipe.read_to_end(&mut buf);
+        let (buf, _) = read_capped(&mut stderr_pipe, max_bytes);
         if let Ok(mut guard) = stderr_shared2.lock() {
             *guard = buf;
         }
