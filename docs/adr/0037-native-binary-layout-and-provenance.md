@@ -42,11 +42,20 @@ Facts established during #315/#316 design:
    `aarch64-unknown-linux-gnu`, and Windows (`<name>.exe` — see below)
    are added only when built AND verified.
 2. **Windows**: manifest argv stays `./bin/<name>`; the Windows payload
-   is committed as `bin/<name>.exe` (x86_64-pc-windows-msvc) relying on
-   CreateProcess `.exe` appending — **unverified** until a Windows host
-   runs the install path; `platforms` stays `"macos"`/`"linux"` only
-   until then. A Windows ARM64 payload would require a compiled
-   launcher (deferred; no demand evidence).
+   is committed as `bin/<name>.exe` (x86_64-pc-windows-msvc).
+   **Correction (#373, verified on device-windows / herdr 0.9.5)**: the
+   original assumption that CreateProcess appends `.exe` is WRONG —
+   the extensionless `bin/<name>` sh launcher exists in the checkout
+   and shadows the search, so every manifest command fails with
+   `os error 193` before `.exe` resolution is ever attempted. The fix
+   is a per-plugin `[[build]]` entry scoped `platforms=["windows"]`
+   that runs `cmd /c copy /y bin\<name>.exe bin\<name>` at install
+   time, replacing the launcher with the real Win32 binary inside the
+   managed checkout (unix installs are untouched — the build item is
+   platform-filtered). `plugin link` never runs build commands, so
+   linked checkouts on Windows need the copy performed manually.
+   A Windows ARM64 payload would require a compiled launcher
+   (deferred; no demand evidence).
 3. **Provenance (#316)**: every plugin has an identical `build.rs`
    emitting `PLUGIN_GIT_SHA` (CI `GITHUB_SHA` → `git rev-parse HEAD` →
    `"unknown"`) and `PLUGIN_RUSTC_VERSION`; the `capability` envelope
@@ -65,7 +74,8 @@ Facts established during #315/#316 design:
    impossible by construction).
 5. **Honest platforms**: `platforms` lists only OSes whose payload is
    committed AND install-path-verified on real hardware (WSL2 for
-   linux; lab Windows pending). Arch gaps inside a declared OS are
+   linux; device-windows for windows — install + pane/action
+   invocation verified per #373). Arch gaps inside a declared OS are
    covered by the launcher's explicit 127, documented here.
 
 ## Consequences
