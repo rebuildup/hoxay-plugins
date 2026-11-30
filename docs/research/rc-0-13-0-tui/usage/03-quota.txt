@@ -1,0 +1,40 @@
+ quota — provider: all
+  cache ttl=300s · providers=3 · f — refresh sources
+❯ claude  credential_expired · Claude OAuth token expired at 2026-11-25T13:31:20.781Z; token refresh is out of scope
+  codex  ok · Session 94%, Weekly 30%
+  opencode  unsupported · opencode auth.json stores per-provider API keys; no subscription quota artifact exists
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ ↑↓/jk scroll · r reload · p provider · f refresh · esc back

@@ -1,0 +1,38 @@
+repo: /private/var/tmp/np287-fixtures/git-repo
+diff (worktree) — src/module-000/file-000.ts
+─────────────────────────────────────────────────────────
+scope: worktree · path: src/module-000/file-000.ts
+
+diff --git a/src/module-000/file-000.ts
+b/src/module-000/file-000.ts
+index 9720033..1c1ade1 100644
+--- a/src/module-000/file-000.ts
++++ b/src/module-000/file-000.ts
+@@ -1,3 +1,4 @@
+-// generated fixture file 0
+-export const value0 = 0;
++// generated fixture file 9000
++export const value9000 = 9000;
+ //
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxx
++// dirty edit 0
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ main (no upstream) · unstaged 120 · untracked 60 · esc b

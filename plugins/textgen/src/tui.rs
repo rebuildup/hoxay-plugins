@@ -2605,20 +2605,23 @@ fn tui_main(_args: &[String]) -> i32 {
         "TextGen v{PLUGIN_VERSION} — {}",
         format_target_label(&target)
     );
+    if crossterm::terminal::enable_raw_mode().is_err() {
+        eprintln!("textgen tui failed: could not enable raw mode");
+        return 1;
+    }
+    let _ = crossterm::execute!(io::stdout(), crossterm::terminal::EnterAlternateScreen);
+
     let mut terminal = match Terminal::new(ratatui::backend::CrosstermBackend::new(
         io::stdout(),
     )) {
         Ok(t) => t,
         Err(e) => {
+            let _ = crossterm::execute!(io::stdout(), crossterm::terminal::LeaveAlternateScreen);
+            crossterm::terminal::disable_raw_mode().ok();
             eprintln!("textgen tui: {e}");
             return 1;
         }
     };
-    if let Err(e) = terminal.clear() {
-        eprintln!("textgen tui: {e}");
-        return 1;
-    }
-
     let result = (|| -> io::Result<()> {
         loop {
             terminal.draw(|f| app.render(f, f.area()))?;
@@ -2637,7 +2640,8 @@ fn tui_main(_args: &[String]) -> i32 {
         Ok(())
     })();
 
-    let _ = terminal.clear();
+    let _ = crossterm::execute!(io::stdout(), crossterm::terminal::LeaveAlternateScreen);
+    crossterm::terminal::disable_raw_mode().ok();
     let _ = writeln!(io::stdout(), "{title}");
     let _ = writeln!(io::stdout(), "textgen tui exited");
     match result {

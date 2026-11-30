@@ -1,0 +1,40 @@
+automations — session rc298t · ws w1 · pane w1:pH · cwd /Users/rebui/work/herdr-plugin/plugins/checkpoints
+  no automation tasks — n create · d drivers
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+        ?

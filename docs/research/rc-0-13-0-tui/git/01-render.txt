@@ -1,0 +1,38 @@
+⎇ main (no upstream)   unstaged 120 · untracked 60   repo
+❯ Changed files
+  Diff
+  Commit history
+  Compare
+  Branches
+  Remotes
+  Stage all changes
+  Unstage all changes (nothing staged)
+  Commit… (nothing staged)
+  Fetch…
+  Push…
+  Set upstream…
+  Refresh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ main (no upstream) · unstaged 120 · untracked 60 · ? hel

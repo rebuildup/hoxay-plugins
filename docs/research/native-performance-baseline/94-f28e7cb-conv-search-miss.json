@@ -1,0 +1,17 @@
+{
+  "label": "94-f28e7cb-conv-search-miss",
+  "command": "./plugins/conversations/bin/conversations search zzzqqq-nomatch --offline",
+  "runs": 40,
+  "warmup": 5,
+  "failures": 0,
+  "wall_ms": {
+    "n": 40,
+    "min": 11,
+    "p50": 13,
+    "p95": 15,
+    "p99": 18,
+    "max": 18,
+    "mean": 12.8,
+    "stdev": 1.4
+  }
+}

@@ -1,0 +1,15 @@
+contract: herdr-plugins.mcp/v1 (stable)
+plugin: rebuildup.mcp v0.7.0
+surfaces: read stable · mutation stable · events stable
+session: reachable
+socket: /tmp/herdr-rc298t/xdg-config/herdr/sessions/rc298t/herdr.sock
+resolved via: session (--session rc298t)
+access levels: read-only < supervised < full (default read-only)
+negotiated: read-only
+tools: 24 declared (24 implemented)
+plugins: 6 available / 0 unavailable
+remote: excluded_v1 (herdrdev/herdr#6199)
+state: no durable state in v1 (per-client stdio process; ADR-0025 §5)
+config dir: /tmp/herdr-rc298t/xdg-config/herdr/plugins/config/rebuildup.mcp
+
+t — tools · p — plugins · i — reference · j — raw · r — refresh · ? — help?

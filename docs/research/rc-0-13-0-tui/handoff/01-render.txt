@@ -1,0 +1,2 @@
+all statuses · session rc298t · ws w1 · pane w1:pK
+  no handoff records — c create one from a pane
