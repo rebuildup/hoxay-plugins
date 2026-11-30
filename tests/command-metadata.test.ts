@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { testEnv } from "./helpers/test-env";
 import { artifactsBinary } from "./helpers/artifacts-bin";
 import { automationsBinary } from "./helpers/automations-bin";
 import { checkpointsBinary } from "./helpers/checkpoints-bin";
@@ -12,6 +11,7 @@ import { inboxBinary } from "./helpers/inbox-bin";
 import { machinesBinary } from "./helpers/machines-bin";
 import { projectsBinary } from "./helpers/projects-bin";
 import { secretsBinary } from "./helpers/secrets-bin";
+import { testEnv } from "./helpers/test-env";
 import { textgenBinary } from "./helpers/textgen-bin";
 import { usageBinary } from "./helpers/usage-bin";
 
@@ -101,7 +101,7 @@ describe("command_metadata coverage (#263)", () => {
 
       // Mutations are never coalesced; every entry declares a kind.
       for (const [key, entry] of entries) {
-        expect(["read", "mutation"]).toContain(entry.kind);
+        expect(entry.kind === "read" || entry.kind === "mutation").toBe(true);
         if (mutations.has(key)) {
           expect(entry.coalesce).not.toBe(true);
         }
