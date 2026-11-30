@@ -23,6 +23,18 @@ platforms = ["linux", "macos", "windows"]
 # register/deliver/delete/gc with confirmation; gc dry-run first);
 # `open` action opens it in a tab. CLI behavior is unchanged.
 
+
+# Windows spawn shim (#373): herdr runs manifest argv via
+# CreateProcessW, which cannot exec the POSIX `bin/artifacts` launcher —
+# the extensionless file shadows CreateProcess's `.exe` appending
+# (error 193). Copy the committed `artifacts.exe` over it at install time
+# so `./bin/artifacts` resolves to a real Win32 binary. `platforms` scopes
+# this to Windows installs only; `plugin link` skips build commands,
+# so linked checkouts on Windows need the copy done manually.
+[[build]]
+platforms = ["windows"]
+command = ["cmd", "/c", "copy /y bin\\artifacts.exe bin\\artifacts"]
+
 [[panes]]
 id = "main"
 title = "Artifacts: registry"
