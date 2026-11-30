@@ -14,23 +14,23 @@
   "note": "first_byte = key write -> first response byte; settled = key write -> last byte of the post-key burst (gap > burst_ms ends it; periodic UI ticks excluded). misses = keypresses with no output within key_timeout (boundary/empty-list no-ops).",
   "first_byte_ms": {
     "n": 60,
-    "min": 0.19,
-    "p50": 0.21,
-    "p95": 0.34,
-    "p99": 0.47,
-    "max": 0.47,
-    "mean": 0.24,
-    "stdev": 0.06
+    "min": 0.39,
+    "p50": 0.48,
+    "p95": 1.11,
+    "p99": 1.17,
+    "max": 1.17,
+    "mean": 0.6,
+    "stdev": 0.24
   },
   "settled_ms": {
     "n": 60,
-    "min": 0.2,
-    "p50": 0.23,
-    "p95": 0.4,
-    "p99": 0.68,
-    "max": 0.68,
-    "mean": 0.26,
-    "stdev": 0.08
+    "min": 0.41,
+    "p50": 0.51,
+    "p95": 1.17,
+    "p99": 1.21,
+    "max": 1.21,
+    "mean": 0.63,
+    "stdev": 0.25
   },
   "misses": 0,
   "samples": 60,
@@ -40,25 +40,25 @@
       "misses": 0,
       "first_byte_ms": {
         "n": 60,
-        "min": 0.19,
-        "p50": 0.21,
-        "p95": 0.34,
-        "p99": 0.47,
-        "max": 0.47,
-        "mean": 0.24,
-        "stdev": 0.06
+        "min": 0.39,
+        "p50": 0.48,
+        "p95": 1.11,
+        "p99": 1.17,
+        "max": 1.17,
+        "mean": 0.6,
+        "stdev": 0.24
       },
       "settled_ms": {
         "n": 60,
-        "min": 0.2,
-        "p50": 0.23,
-        "p95": 0.4,
-        "p99": 0.68,
-        "max": 0.68,
-        "mean": 0.26,
-        "stdev": 0.08
+        "min": 0.41,
+        "p50": 0.51,
+        "p95": 1.17,
+        "p99": 1.21,
+        "max": 1.21,
+        "mean": 0.63,
+        "stdev": 0.25
       },
-      "output_bytes": 101662
+      "output_bytes": 99427
     }
   ]
 }
