@@ -30,12 +30,14 @@ for launcher in plugins/*/bin/*; do
   fi
   # Binary-relevant sources only: plugin src/build.rs/Cargo.toml,
   # shared crates, workspace manifests, toolchain pin. bin/ payloads,
-  # the manifest itself, and docs do not affect binary content.
+  # the manifest itself, docs, and vestigial package.json stubs do not
+  # affect binary content.
   drift=$(git diff --name-only "$sha" HEAD -- \
     "plugins/$name/" "crates/" "Cargo.toml" "Cargo.lock" "rust-toolchain.toml" \
     ":(exclude)plugins/$name/bin/**" \
     ":(exclude)plugins/$name/herdr-plugin.toml" \
-    ":(exclude)plugins/$name/README.md" || true)
+    ":(exclude)plugins/$name/README.md" \
+    ":(exclude)plugins/$name/package.json" || true)
   if [ -n "$drift" ]; then
     echo "FAIL $name: source drift since binary build ($sha):"; echo "$drift" | sed 's/^/    /'
     fail=1; continue
