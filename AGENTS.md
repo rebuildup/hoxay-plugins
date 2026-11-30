@@ -37,8 +37,11 @@ upstream initialization prompt here.
 - `plugins/<name>/` — one installable plugin per directory, each with an
   official `herdr-plugin.toml`. Install path:
   `herdr plugin install rebuildup/hoxay-plugins/plugins/<name>`.
-- `packages/` — libraries actually shared by two or more plugins. Do not
-  create empty or speculative packages.
+- `crates/` — Rust libraries actually shared by two or more plugins
+  (`herdr-client`, `tui`). Do not create empty or speculative crates.
+  (The legacy `packages/` TypeScript tree was retired in #376; pinned
+  TS implementations remain reachable only through the diff harnesses'
+  `git archive` of their historical commits.)
 - `docs/` — specifications, ADRs, research, contracts.
 - `.agents/skills/` — project-local Agent Skills vendored from
   `rebuildup/aude-skills` (and evaluated externals); `skills-lock.json` is

@@ -5,7 +5,6 @@
   "description": "Independent herdr plugins extending the herdr ecosystem (rebuildup) \u2014 Hoxay Plugins",
   "type": "module",
   "workspaces": [
-    "packages/*",
     "plugins/*"
   ],
   "scripts": {

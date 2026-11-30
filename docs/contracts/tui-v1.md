@@ -153,8 +153,10 @@ Every TUI surface MUST satisfy all of:
 
 ## 6. Keymap and help conventions
 
-- Keys are defined per-surface in the plugin's TUI module; `packages/tui`
-  supplies the keymap table component. Reserved: `q`/`Esc` = back/close,
+- Keys are defined per-surface in the plugin's TUI module; shared
+  helpers live in `crates/tui` (the legacy `packages/tui` TS library
+  was retired in #376 — TUIs are native Rust/ratatui). Reserved:
+  `q`/`Esc` = back/close,
   `?`/`h` = help, `Ctrl-C` = cancel current op (second press exits where
   safe), `/` = search/filter where a list exists.
 - Plugins ship **no** `[[keys.command]]` entries and never write herdr
@@ -182,7 +184,7 @@ actions/panes. Contract:
 - discovery-only; removing/disabling it affects nothing else;
 - lists unavailable plugins (platform/`min_herdr_version`/missing
   entrypoint) with reasons, never silently;
-- is itself a plugin or `packages/tui`-based entry — never a required
+- is itself a plugin or a `crates/tui`-based entry — never a required
   dependency of any plugin.
 
 ## 8. Versioning
