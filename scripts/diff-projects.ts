@@ -705,6 +705,12 @@ function normalizeValue(
       if (!idVersions.has(v)) idVersions.set(v, idVersions.size + 1);
       return `<id${idVersions.get(v)}>`;
     }
+    // `session_unreachable` message wording is runtime-specific; the
+    // structured kind/code fields are the contract.
+    v = v.replace(
+      /herdr session unreachable:[^\n"\\]*/g,
+      "herdr session unreachable: connect <err>",
+    );
     return v;
   }
   if (Array.isArray(value)) {
@@ -714,6 +720,10 @@ function normalizeValue(
     const sortedKeys = Object.keys(value as Record<string, unknown>).sort();
     const obj: Record<string, unknown> = {};
     for (const k of sortedKeys) {
+      // Additive capability fields (`build` provenance ADR-0037,
+      // `command_metadata` #263) postdate the pinned TS snapshot;
+      // covered by dedicated contract tests.
+      if (k === "build" || k === "command_metadata") continue;
       obj[k] = normalizeValue(
         (value as Record<string, unknown>)[k],
         `${p}.${k}`,
@@ -748,6 +758,9 @@ function normalizeText(text: string, side: Side): string {
   // `bun run src/cli.ts` (TS) vs `projects` (shipped binary). Intentional,
   // self-referential difference; normalize rather than force false parity.
   v = v.replace(/CLI: (?:bun run src\/cli\.ts|projects) <cmd>/g, "CLI: <cli> <cmd>");
+  // `session_unreachable` message wording is runtime-specific; the
+  // structured kind/code fields are the contract.
+  v = v.replace(/herdr session unreachable:[^\n"\\]*/g, "herdr session unreachable: connect <err>");
   return v;
 }
 

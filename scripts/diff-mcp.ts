@@ -480,6 +480,9 @@ function scrubString(s: string): string {
       .replace(/Executable not found in \$PATH: "bun"/g, "spawn <err>")
       // Plugin CLI timeout phrasing.
       .replace(/plugin CLI timed out after \d+ms/g, "plugin CLI timed out")
+      // `session_unreachable` message wording is runtime-specific; the
+      // structured kind/code fields are the contract.
+      .replace(/herdr session unreachable:[^\n"\\]*/g, "herdr session unreachable: connect <err>")
   );
 }
 
@@ -530,6 +533,10 @@ function makeNormalizer(): SideNormalizer {
       const keys = Object.keys(src).sort();
       const out: Record<string, unknown> = {};
       for (const k of keys) {
+        // Additive capability fields (`build` provenance ADR-0037,
+        // `command_metadata` #263) postdate the pinned TS snapshot;
+        // covered by dedicated contract tests.
+        if (k === "build" || k === "command_metadata") continue;
         out[scrubString(k)] = norm(src[k], path === "" ? k : `${path}.${k}`);
       }
       return out;

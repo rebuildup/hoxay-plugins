@@ -435,6 +435,9 @@ function scrubString(s: string): string {
       // `kind: session_unreachable` is what callers branch on.
       .replace(/connect ENOENT \S+/g, "connect <err>")
       .replace(/io: No such file or directory \(os error 2\)/g, "connect <err>")
+      // `session_unreachable` message wording is runtime-specific; the
+      // structured kind/code fields are the contract.
+      .replace(/herdr session unreachable:[^\n"\\]*/g, "herdr session unreachable: connect <err>")
   );
 }
 
@@ -453,6 +456,10 @@ function normalize(value: unknown, key?: string): unknown {
     const keys = Object.keys(src).sort();
     const out: Record<string, unknown> = {};
     for (const k of keys) {
+      // Additive capability fields (`build` provenance ADR-0037,
+      // `command_metadata` #263) postdate the pinned TS snapshot;
+      // covered by dedicated contract tests.
+      if (k === "build" || k === "command_metadata") continue;
       out[scrubString(k)] = normalize(src[k], k);
     }
     return out;

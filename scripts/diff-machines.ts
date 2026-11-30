@@ -427,6 +427,9 @@ function scrubString(s: string): string {
       // nonexistent path; keep the shape, scrub the tail detail.
       .replace(/Error: spawn \S+ ENOENT/g, "Error: spawn <bin> ENOENT")
       .replace(/Error: spawn \S+ [^\s]+/g, "Error: spawn <bin> <err>")
+      // `session_unreachable` message wording is runtime-specific; the
+      // structured kind/code fields are the contract.
+      .replace(/herdr session unreachable:[^\n"\\]*/g, "herdr session unreachable: connect <err>")
   );
 }
 
@@ -444,6 +447,10 @@ function normalize(value: unknown, key?: string, strip?: ReadonlySet<string>): u
     const keys = Object.keys(src).sort();
     const out: Record<string, unknown> = {};
     for (const k of keys) {
+      // Additive capability fields (`build` provenance ADR-0037,
+      // `command_metadata` #263) postdate the pinned TS snapshot;
+      // covered by dedicated contract tests.
+      if (k === "build" || k === "command_metadata") continue;
       if (strip?.has(k)) continue;
       out[scrubString(k)] = normalize(src[k], k, strip);
     }

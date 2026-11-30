@@ -592,6 +592,9 @@ function scrubString(s: string): string {
       .replace(/is not valid JSON: .*/g, "is not valid JSON: <json-err>")
       // git error text may embed runtime-specific spawn detail.
       .replace(/failed to spawn git: .*/g, "spawn <err>")
+      // `session_unreachable` message wording is runtime-specific; the
+      // structured kind/code fields are the contract.
+      .replace(/herdr session unreachable:[^\n"\\]*/g, "herdr session unreachable: connect <err>")
   );
 }
 
@@ -623,6 +626,10 @@ function normalize(value: unknown, key?: string): unknown {
     const keys = Object.keys(src).sort();
     const out: Record<string, unknown> = {};
     for (const k of keys) {
+      // Additive capability fields (`build` provenance ADR-0037,
+      // `command_metadata` #263) postdate the pinned TS snapshot;
+      // covered by dedicated contract tests.
+      if (k === "build" || k === "command_metadata") continue;
       out[scrubString(k)] = normalize(src[k], k);
     }
     return out;
