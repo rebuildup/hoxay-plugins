@@ -1,0 +1,10 @@
+{
+  "command": "<repo>/plugins/mcp/bin/mcp",
+  "args": ["serve", "--access-level", "read-only"],
+  "env": {
+    "HERDR_SOCKET_PATH": "/absolute/path/to/herdr.sock",
+    "HERDR_SESSION": "<session-name>"
+  },
+  "protocol": "newline-jsonrpc-2.0",
+  "notes": "Generic MCP stdio client shape. Wire protocol: newline-delimited JSON-RPC 2.0 on stdin/stdout. Supported MCP revisions: 2024-10-07, 2024-11-05, 2025-03-26, 2025-06-18 (negotiated down from anything newer). Tool catalog: ../tool-catalog.json. Contract: docs/contracts/mcp-v1.md."
+}

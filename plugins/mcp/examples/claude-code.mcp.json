@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "rebuildup": {
+      "command": "<repo>/plugins/mcp/bin/mcp",
+      "args": ["serve", "--access-level", "read-only"],
+      "env": {
+        "HERDR_SOCKET_PATH": "/absolute/path/to/herdr.sock",
+        "HERDR_SESSION": "<session-name>"
+      }
+    }
+  }
+}

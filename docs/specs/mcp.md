@@ -112,3 +112,9 @@ client process.
   `events.subscribe` streams, drops, and `events_lost` frames) +
   isolated-session live verification recorded in
   `docs/research/mcp-v1-live-verification.md`.
+- #297/C2: black-box stdio conformance harness
+  (`tests/mcp-conformance.test.ts`) + generated tool catalog
+  (`plugins/mcp/tool-catalog.json` via
+  `scripts/mcp-tool-catalog.ts`) + per-client config examples
+  (`plugins/mcp/examples/`). Official
+  `modelcontextprotocol/conformance` runner remains Phase B.
