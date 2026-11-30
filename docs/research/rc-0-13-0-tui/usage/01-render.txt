@@ -1,0 +1,40 @@
+ rebuildup.usage
+❯ usage  token totals by provider/model/host/project/session/pane
+  quota  subscription quota & reset windows (direct + hubs)
+  cost  estimated API cost (list-price estimate, never a bill)
+  divergence  quota vs measured usage, side by side
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ ↑↓/jk move · enter open

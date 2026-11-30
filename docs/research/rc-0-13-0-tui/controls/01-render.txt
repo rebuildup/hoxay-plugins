@@ -1,0 +1,40 @@
+ Controls v0.6.0 — session rc298t · ws w1 · pane w1:pF
+  (empty)
+  no agents reported — s start an agent on a shell pane
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  · ? help · q quit
