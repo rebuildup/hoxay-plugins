@@ -6,7 +6,6 @@
 //! user's existing `gh auth` configuration — the plugin never handles
 //! tokens itself.
 
-use std::io::Read;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -126,16 +125,16 @@ pub fn run_gh(cwd: &Path, args: &[String], opts: &GhOptions) -> Result<GhResult,
     }
     let mut stdout_pipe = child.stdout.take().expect("stdout piped");
     let mut stderr_pipe = child.stderr.take().expect("stderr piped");
-    let (tx_out, rx_out) = std::sync::mpsc::channel::<Vec<u8>>();
+    // Bounded drains: cap+drain so a pathological child cannot exhaust
+    // memory before the post-hoc size check (#378).
+    let (tx_out, rx_out) = std::sync::mpsc::channel::<(Vec<u8>, bool)>();
     std::thread::spawn(move || {
-        let mut buf = Vec::new();
-        let _ = stdout_pipe.read_to_end(&mut buf);
-        tx_out.send(buf).ok();
+        let (buf, overflow) = crate::git::read_capped(&mut stdout_pipe, max_buffer);
+        tx_out.send((buf, overflow)).ok();
     });
     let (tx_err, rx_err) = std::sync::mpsc::channel::<Vec<u8>>();
     std::thread::spawn(move || {
-        let mut buf = Vec::new();
-        let _ = stderr_pipe.read_to_end(&mut buf);
+        let (buf, _) = crate::git::read_capped(&mut stderr_pipe, max_buffer);
         tx_err.send(buf).ok();
     });
 
@@ -160,10 +159,10 @@ pub fn run_gh(cwd: &Path, args: &[String], opts: &GhOptions) -> Result<GhResult,
             Err(e) => return Err(GhError::new(GhErrorKind::GhError, e.to_string())),
         }
     };
-    let stdout_bytes = rx_out.recv().unwrap_or_default();
+    let (stdout_bytes, stdout_overflow) = rx_out.recv().unwrap_or_default();
     let stderr = String::from_utf8_lossy(&rx_err.recv().unwrap_or_default()).to_string();
     let stdout = String::from_utf8_lossy(&stdout_bytes).to_string();
-    if stdout.len() > max_buffer {
+    if stdout_overflow || stdout.len() > max_buffer {
         return Err(GhError::new(
             GhErrorKind::GhError,
             "gh output exceeded buffer limit",

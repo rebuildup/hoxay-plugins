@@ -62,9 +62,7 @@ fn discover_via_herdr(plugin_id: &str) -> Option<String> {
     let (tx, rx) = std::sync::mpsc::channel();
     let mut stdout = child.stdout.take()?;
     std::thread::spawn(move || {
-        use std::io::Read;
-        let mut buf = Vec::new();
-        let _ = stdout.read_to_end(&mut buf);
+        let (buf, _) = crate::git::read_capped(&mut stdout, 8 * 1024 * 1024);
         let _ = tx.send(buf);
     });
     let deadline = std::time::Instant::now() + Duration::from_millis(15_000);
@@ -263,16 +261,12 @@ pub fn run_inbox_cli(
     let mut stderr_pipe = child.stderr.take().expect("stderr piped");
     let (tx_out, rx_out) = std::sync::mpsc::channel::<Vec<u8>>();
     std::thread::spawn(move || {
-        use std::io::Read;
-        let mut buf = Vec::new();
-        let _ = stdout_pipe.read_to_end(&mut buf);
+        let (buf, _) = crate::git::read_capped(&mut stdout_pipe, 16 * 1024 * 1024);
         tx_out.send(buf).ok();
     });
     let (tx_err, rx_err) = std::sync::mpsc::channel::<Vec<u8>>();
     std::thread::spawn(move || {
-        use std::io::Read;
-        let mut buf = Vec::new();
-        let _ = stderr_pipe.read_to_end(&mut buf);
+        let (buf, _) = crate::git::read_capped(&mut stderr_pipe, 16 * 1024 * 1024);
         tx_err.send(buf).ok();
     });
 

@@ -203,11 +203,24 @@ pub(crate) fn run_with_timeout(
     timeout: Duration,
 ) -> Option<std::process::Output> {
     use std::io::Read;
-    fn drain<R: Read + Send + 'static>(pipe: Option<R>) -> Option<std::thread::JoinHandle<Vec<u8>>> {
+    /// Drain a pipe with a hard byte cap (#378): bytes beyond the cap are
+    /// still read so the child never blocks, but discarded.
+    fn drain<R: Read + Send + 'static>(
+        pipe: Option<R>,
+    ) -> Option<std::thread::JoinHandle<Vec<u8>>> {
         pipe.map(|mut p| {
             std::thread::spawn(move || {
                 let mut buf = Vec::new();
-                let _ = p.read_to_end(&mut buf);
+                let mut chunk = [0u8; 8192];
+                while let Ok(n) = p.read(&mut chunk) {
+                    if n == 0 {
+                        break;
+                    }
+                    if buf.len() < 16 * 1024 * 1024 {
+                        let take = (16 * 1024 * 1024 - buf.len()).min(n);
+                        buf.extend_from_slice(&chunk[..take]);
+                    }
+                }
                 buf
             })
         })
@@ -413,11 +426,20 @@ pub fn run_conversations_cli(
     args: &[String],
     call: &CliCallOptions,
 ) -> Result<CliRunResult, String> {
-    // Child env: process env minus the two plugin-dir overrides, then
-    // pinned to the conversations dirs + plugin id.
+    // Child env: process env minus the plugin-identity overrides, then
+    // pinned to the conversations dirs + plugin id. The scrub set matches
+    // inbox/git so no ambient plugin identity leaks into the child (#378).
+    const SCRUBBED_ENV_VARS: &[&str] = &[
+        "HERDR_PLUGIN_STATE_DIR",
+        "HERDR_PLUGIN_CONFIG_DIR",
+        "HERDR_PLUGIN_ID",
+        "HERDR_PLUGIN_ROOT",
+        "HERDR_PLUGIN_CONTEXT_JSON",
+        "HERDR_PANE_ID",
+    ];
     let mut env: HashMap<String, String> = HashMap::new();
     for (key, value) in std::env::vars() {
-        if key == "HERDR_PLUGIN_STATE_DIR" || key == "HERDR_PLUGIN_CONFIG_DIR" {
+        if SCRUBBED_ENV_VARS.contains(&key.as_str()) {
             continue;
         }
         env.insert(key, value);
