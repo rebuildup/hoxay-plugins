@@ -888,6 +888,9 @@ function scrubString(s: string): string {
       .replace(/unable to connect[^\n]*/gi, "<connerr>")
       .replace(/fetch failed[^\n]*/gi, "<connerr>")
       .replace(/ECONNREFUSED[^\n]*/g, "<connerr>")
+      // `session_unreachable` message wording is runtime-specific; the
+      // structured kind/code fields are the contract.
+      .replace(/herdr session unreachable:[^\n"\\]*/g, "herdr session unreachable: connect <err>")
   );
 }
 
@@ -949,6 +952,10 @@ function makeNormalizer(): SideNormalizer {
       const keys = Object.keys(src).sort();
       const out: Record<string, unknown> = {};
       for (const k of keys) {
+        // Additive capability fields (`build` provenance ADR-0037,
+        // `command_metadata` #263) postdate the pinned TS snapshot;
+        // covered by dedicated contract tests.
+        if (k === "build" || k === "command_metadata") continue;
         out[scrubString(k)] = norm(src[k], path === "" ? k : `${path}.${k}`);
       }
       return out;

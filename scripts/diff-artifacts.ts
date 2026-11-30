@@ -373,6 +373,9 @@ function scrubString(s: string): string {
       // unix-socket limit in deep tmp dirs; both sides fail to connect,
       // with runtime-specific wording.
       .replace(/path must be shorter than SUN_LEN/g, "connect <err>")
+      // `session_unreachable` message wording is runtime-specific; the
+      // structured kind/code fields are the contract.
+      .replace(/herdr session unreachable:[^\n"\\]*/g, "herdr session unreachable: connect <err>")
   );
 }
 
@@ -409,6 +412,10 @@ function makeNormalizer() {
       const keys = Object.keys(src).sort();
       const out: Record<string, unknown> = {};
       for (const k of keys) {
+        // Additive capability fields (`build` provenance ADR-0037,
+        // `command_metadata` #263) postdate the pinned TS snapshot;
+        // covered by dedicated contract tests.
+        if (k === "build" || k === "command_metadata") continue;
         out[scrubString(k)] = normalize(src[k], k);
       }
       return out;
