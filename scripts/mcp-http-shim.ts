@@ -32,16 +32,24 @@ const accessLevel = arg("--access-level", "read-only");
 // One persistent serve process = one MCP "session". The server is
 // stateless across requests (session target fixed at start), so a
 // single process covers the whole conformance run.
-const child = Bun.spawn([PLUGIN_BIN, "serve", "--access-level", accessLevel, ...(socketPath ? ["--socket", socketPath] : [])], {
-  stdin: "pipe",
-  stdout: "pipe",
-  stderr: "inherit",
-});
+const child = Bun.spawn(
+  [
+    PLUGIN_BIN,
+    "serve",
+    "--access-level",
+    accessLevel,
+    ...(socketPath ? ["--socket", socketPath] : []),
+  ],
+  {
+    stdin: "pipe",
+    stdout: "pipe",
+    stderr: "inherit",
+  },
+);
 
 // Response correlation: JSON-RPC ids may be string or number.
 type Pending = { resolve: (v: unknown) => void; timer: Timer };
 const pending = new Map<string, Pending>();
-let nextLineId = 0;
 
 const reader = child.stdout.getReader();
 const decoder = new TextDecoder();
@@ -56,8 +64,9 @@ function keyOf(id: unknown): string {
     const { done, value } = await reader.read();
     if (done) break;
     buf += decoder.decode(value, { stream: true });
-    let nl: number;
-    while ((nl = buf.indexOf("\n")) >= 0) {
+    for (;;) {
+      const nl = buf.indexOf("\n");
+      if (nl < 0) break;
       const line = buf.slice(0, nl).trim();
       buf = buf.slice(nl + 1);
       if (!line) continue;
@@ -82,7 +91,11 @@ function keyOf(id: unknown): string {
   for (const [k, p] of pending) {
     pending.delete(k);
     clearTimeout(p.timer);
-    p.resolve({ jsonrpc: "2.0", id: null, error: { code: -32603, message: "serve process exited" } });
+    p.resolve({
+      jsonrpc: "2.0",
+      id: null,
+      error: { code: -32603, message: "serve process exited" },
+    });
   }
 })();
 
@@ -140,7 +153,10 @@ Bun.serve({
     try {
       payload = await req.json();
     } catch {
-      return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "parse error" } }, 400);
+      return json(
+        { jsonrpc: "2.0", id: null, error: { code: -32700, message: "parse error" } },
+        400,
+      );
     }
 
     const messages = Array.isArray(payload) ? payload : [payload];
