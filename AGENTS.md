@@ -72,7 +72,10 @@ upstream initialization prompt here.
   against `docs/contracts/tui-v1.md` (ADRs 0031–0033). CLI or GUI
   completion alone never counts as TUI coverage.
 - Real-herdr verification uses an isolated named session only; never touch
-  the user's live session, agents, or worktrees.
+  the user's live session, agents, or worktrees. Use
+  `scripts/herdr-isolated.sh <session> -- <cmd>` for every real-herdr
+  invocation; it strips ambient `HERDR_*` and pins the socket under a
+  dedicated root.
 
 ## 5. Bootstrap and validation
 
