@@ -2703,6 +2703,33 @@ pub fn cmd_capability(options: &mut CliOptions) -> Result<Value, RunError> {
             "stage", "unstage", "commit", "branch", "upstream", "fetch",
             "push", "pr", "issue",
         ],
+        // Additive per-command metadata (#263 shared policy,
+        // docs/contracts/README.md). status/files/diff/log/compare/
+        // remote are live git reads; `project` is declared read but
+        // also projects pane metadata, so it is not coalesce-marked.
+        // pr/issue multiplex read and mutation subcommands under one
+        // declared mutation name — idempotency is subcommand-dependent
+        // and stays unclaimed.
+        "command_metadata": {
+            "capability": {"kind": "read", "idempotent": true, "coalesce": true},
+            "help": {"kind": "read", "idempotent": true, "coalesce": true},
+            "status": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "files": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "diff": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "log": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "compare": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "remote": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "project": {"kind": "read", "idempotent": true, "freshness": "snapshot-consistent"},
+            "stage": {"kind": "mutation", "idempotent": true},
+            "unstage": {"kind": "mutation", "idempotent": true},
+            "commit": {"kind": "mutation", "idempotent": false},
+            "branch": {"kind": "mutation"},
+            "upstream": {"kind": "mutation", "idempotent": true},
+            "fetch": {"kind": "mutation", "idempotent": true},
+            "push": {"kind": "mutation", "idempotent": true},
+            "pr": {"kind": "mutation"},
+            "issue": {"kind": "mutation"},
+        },
         "requires": { "git": true },
         "defaults": {
             "timeoutMs": config.timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS),

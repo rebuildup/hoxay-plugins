@@ -1682,6 +1682,36 @@ fn cmd_capability(config: &PluginConfig) -> Value {
             "unarchive", "pin", "unpin", "settings set", "settings unset",
             "scripts run", "scripts stop", "scripts tick",
         ],
+        // Additive per-command metadata (#263 shared policy,
+        // docs/contracts/README.md). `settings`/`scripts`/`repos` are
+        // command groups multiplexing read and mutation subcommands —
+        // the group key stays `read` (bare invocations are reads or
+        // usage errors) and is not coalesce-marked because `scripts
+        // results|logs` drain pending trigger marks. Flag-style
+        // mutations converge on repeat; `scripts run` spawns a process.
+        "command_metadata": {
+            "capability": {"kind": "read", "idempotent": true, "coalesce": true},
+            "help": {"kind": "read", "idempotent": true, "coalesce": true},
+            "list": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "show": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "discover": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "settings": {"kind": "read", "idempotent": true, "freshness": "snapshot-consistent"},
+            "scripts": {"kind": "read", "idempotent": true, "freshness": "snapshot-consistent"},
+            "repos": {"kind": "read", "idempotent": true, "freshness": "snapshot-consistent"},
+            "register": {"kind": "mutation"},
+            "update": {"kind": "mutation", "idempotent": true},
+            "archive": {"kind": "mutation", "idempotent": true},
+            "unarchive": {"kind": "mutation", "idempotent": true},
+            "pin": {"kind": "mutation", "idempotent": true},
+            "unpin": {"kind": "mutation", "idempotent": true},
+            "repos add": {"kind": "mutation", "idempotent": true},
+            "repos remove": {"kind": "mutation", "idempotent": true},
+            "settings set": {"kind": "mutation", "idempotent": true},
+            "settings unset": {"kind": "mutation", "idempotent": true},
+            "scripts run": {"kind": "mutation", "idempotent": false},
+            "scripts stop": {"kind": "mutation"},
+            "scripts tick": {"kind": "mutation"},
+        },
         "triggers": [
             {
                 "event": "worktree.created",

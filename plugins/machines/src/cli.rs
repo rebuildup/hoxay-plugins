@@ -128,6 +128,16 @@ pub fn capability_value() -> Value {
         "read_only": true,
         "mutation_commands": [],
         "commands": IMPLEMENTED_COMMANDS,
+        // Additive per-command metadata (#263 shared policy,
+        // docs/contracts/README.md). Contract-declared read-only
+        // inventory; `probe` performs a remote SSH round-trip and
+        // records last-known metadata, so it is not coalesce-marked.
+        "command_metadata": {
+            "capability": {"kind": "read", "idempotent": true, "coalesce": true},
+            "help": {"kind": "read", "idempotent": true, "coalesce": true},
+            "list": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "probe": {"kind": "read", "idempotent": true, "freshness": "snapshot-consistent"},
+        },
         "implemented_commands": IMPLEMENTED_COMMANDS,
         "probe_states": PROBE_STATES,
         "plugin_surfaces": PLUGIN_SURFACES,

@@ -504,6 +504,20 @@ fn cmd_capability() -> Result<Value, RunError> {
         "read_only": true,
         "mutation_commands": [],
         "commands": ["capability", "usage", "quota", "divergence", "cost"],
+        // Additive per-command metadata (#263 shared policy,
+        // docs/contracts/README.md). All surfaces are pure reads over
+        // the conversations index, provider quota caches, and the
+        // pricing table — the expensive aggregations are the coalesce
+        // target. `quota` additionally honors the ADR-0014/0015 TTL
+        // caches, so concurrent identical calls share one probe.
+        "command_metadata": {
+            "capability": {"kind": "read", "idempotent": true, "coalesce": true},
+            "help": {"kind": "read", "idempotent": true, "coalesce": true},
+            "usage": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "quota": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "divergence": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "cost": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+        },
         "sources": [
             source_entry,
             {

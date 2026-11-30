@@ -393,6 +393,24 @@ fn cmd_capability() -> Value {
         "build": hoxay_herdr_client::plugin_build_info!(),
         "read_only": false,
         "mutation_commands": ["register", "delete", "deliver", "gc"],
+        // Additive per-command metadata (#263 shared policy,
+        // docs/contracts/README.md). Registry reads are pure state-file
+        // reads; mutations keep conservative defaults (no idempotent
+        // claim — register/delete/deliver have external or
+        // not-found-sensitive side effects).
+        "command_metadata": {
+            "capability": {"kind": "read", "idempotent": true, "coalesce": true},
+            "help": {"kind": "read", "idempotent": true, "coalesce": true},
+            "list": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "get": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "search": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "verify": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "export": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "register": {"kind": "mutation"},
+            "delete": {"kind": "mutation"},
+            "deliver": {"kind": "mutation"},
+            "gc": {"kind": "mutation"},
+        },
         "commands": IMPLEMENTED_COMMANDS.iter().chain(PLANNED_COMMANDS.iter()).collect::<Vec<_>>(),
         "implemented_commands": IMPLEMENTED_COMMANDS,
         "planned_commands": PLANNED_COMMANDS,
