@@ -622,6 +622,20 @@ fn cmd_capability(options: &CliOptions) -> Result<Value, CliFailure> {
         // --init` writes the starter config file (plain `config` is a
         // metadata read). `capability`/`resolve` are read-only.
         "mutation_commands": ["run", "inject", "config"],
+        // Additive per-command metadata (#263 shared policy,
+        // docs/contracts/README.md). `config` is declared mutation
+        // conservatively (`config --init` writes the starter file;
+        // plain `config` is a metadata read). `run` spawns a child with
+        // resolved env and `inject` creates herdr surfaces — neither is
+        // idempotent; `resolve` is the metadata-only read (ADR-0027).
+        "command_metadata": {
+            "capability": {"kind": "read", "idempotent": true, "coalesce": true},
+            "help": {"kind": "read", "idempotent": true, "coalesce": true},
+            "resolve": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "run": {"kind": "mutation", "idempotent": false},
+            "inject": {"kind": "mutation", "idempotent": false},
+            "config": {"kind": "mutation"},
+        },
         "generated_at": now(),
     }))
 }

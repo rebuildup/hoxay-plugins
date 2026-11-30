@@ -165,6 +165,21 @@ pub fn capability_payload(plugin_version: &str, generated_at: &str) -> Value {
         "read_only": false,
         "mutation_commands": ["send", "command", "interrupt", "rename", "start"],
         "commands": ["capability", "send", "command", "wait", "interrupt", "read", "rename", "start"],
+        // Additive per-command metadata (#263 shared policy,
+        // docs/contracts/README.md). send/command inject prompts and
+        // interrupt/start have provider-dependent side effects — none
+        // are idempotent; rename converges to the same agent name.
+        "command_metadata": {
+            "capability": {"kind": "read", "idempotent": true, "coalesce": true},
+            "help": {"kind": "read", "idempotent": true, "coalesce": true},
+            "wait": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "read": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "send": {"kind": "mutation", "idempotent": false},
+            "command": {"kind": "mutation", "idempotent": false},
+            "interrupt": {"kind": "mutation", "idempotent": false},
+            "rename": {"kind": "mutation", "idempotent": true},
+            "start": {"kind": "mutation", "idempotent": false},
+        },
         "operations": Value::Object(operations),
         "providers": providers,
         "dialogs": Value::Object(dialogs),

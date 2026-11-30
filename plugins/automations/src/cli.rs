@@ -59,6 +59,31 @@ pub fn capability_document() -> Value {
             "reconcile", "fire", "tick", "watch", "schedule install",
             "schedule uninstall", "schedule status",
         ],
+        // Additive per-command metadata (#263 shared policy,
+        // docs/contracts/README.md). `schedule` bare only validates the
+        // subcommand (install|uninstall|status — all mutations, keyed
+        // below); `tick`/`watch`/`fire` are daemon-class driver commands
+        // and omit `idempotent` (excluded from retry semantics).
+        "command_metadata": {
+            "capability": {"kind": "read", "idempotent": true, "coalesce": true},
+            "help": {"kind": "read", "idempotent": true, "coalesce": true},
+            "list": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "get": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "runs": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "schedule": {"kind": "read", "idempotent": true, "coalesce": true},
+            "create": {"kind": "mutation"},
+            "update": {"kind": "mutation", "idempotent": true},
+            "set-enabled": {"kind": "mutation", "idempotent": true},
+            "delete": {"kind": "mutation"},
+            "run-now": {"kind": "mutation"},
+            "reconcile": {"kind": "mutation", "idempotent": true},
+            "fire": {"kind": "mutation"},
+            "tick": {"kind": "mutation"},
+            "watch": {"kind": "mutation"},
+            "schedule install": {"kind": "mutation", "idempotent": true},
+            "schedule uninstall": {"kind": "mutation", "idempotent": true},
+            "schedule status": {"kind": "mutation"},
+        },
         "planned_commands": [],
         "schedules": ["interval", "fixed_time", "once", "event"],
         "reserved_schedules": ["webhook"],

@@ -1988,6 +1988,21 @@ fn cmd_capability() -> Result<Value, RunError> {
         "read_only": false,
         "mutation_commands": ["index", "refresh"],
         "commands": ["capability", "index", "refresh", "sessions", "history", "search", "show", "usage"],
+        // Additive per-command metadata (#263 shared policy,
+        // docs/contracts/README.md). Index reads are pure derived-data
+        // reads — the expensive ones (#263's coalesce target); index/
+        // refresh rebuild derived state and converge on repeat.
+        "command_metadata": {
+            "capability": {"kind": "read", "idempotent": true, "coalesce": true},
+            "help": {"kind": "read", "idempotent": true, "coalesce": true},
+            "sessions": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "history": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "search": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "show": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "usage": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "index": {"kind": "mutation", "idempotent": true},
+            "refresh": {"kind": "mutation", "idempotent": true},
+        },
         "providers": PROVIDERS,
         "event_types": EVENT_TYPES,
         "notes": [

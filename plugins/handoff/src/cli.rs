@@ -1298,6 +1298,24 @@ fn cmd_capability(options: &CliOptions) -> Result<Value, CliFail> {
             "remote-probe", "delegate", "merge-back", "capability",
         ],
         "mutation_commands": ["create", "status", "execute", "delegate", "merge-back"],
+        // Additive per-command metadata (#263 shared policy,
+        // docs/contracts/README.md). `status` reconciles delivered
+        // records (declared mutation, convergent → idempotent);
+        // execute/delegate/merge-back spawn agents or deliver prompts —
+        // never idempotent; remote-probe is a remote SSH read that is
+        // not coalesce-marked.
+        "command_metadata": {
+            "capability": {"kind": "read", "idempotent": true, "coalesce": true},
+            "help": {"kind": "read", "idempotent": true, "coalesce": true},
+            "list": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "resume-info": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+            "remote-probe": {"kind": "read", "idempotent": true, "freshness": "snapshot-consistent"},
+            "create": {"kind": "mutation"},
+            "status": {"kind": "mutation", "idempotent": true},
+            "execute": {"kind": "mutation", "idempotent": false},
+            "delegate": {"kind": "mutation", "idempotent": false},
+            "merge-back": {"kind": "mutation", "idempotent": false},
+        },
         "actions": [],
         "events": [],
         "startup": [],

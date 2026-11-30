@@ -2182,6 +2182,26 @@ fn cmd_capability(config: &PluginConfig) -> Value {
         ],
         "read_only": false,
         "mutation_commands": ["create", "save", "delete", "restore", "restore-group", "gc", "prune"],
+        // Additive per-command metadata (#263 shared policy,
+        // docs/contracts/README.md). Read commands still drain
+        // capture-pending marks (auto checkpoints) unless --no-drain,
+        // so they are NOT marked coalesce; gc/prune converge to the
+        // same retention end-state and are idempotent.
+        "command_metadata": {
+            "capability": {"kind": "read", "idempotent": true, "coalesce": true},
+            "help": {"kind": "read", "idempotent": true, "coalesce": true},
+            "list": {"kind": "read", "idempotent": true, "freshness": "snapshot-consistent"},
+            "show": {"kind": "read", "idempotent": true, "freshness": "snapshot-consistent"},
+            "diff": {"kind": "read", "idempotent": true, "freshness": "snapshot-consistent"},
+            "plan": {"kind": "read", "idempotent": true, "freshness": "snapshot-consistent"},
+            "create": {"kind": "mutation"},
+            "save": {"kind": "mutation"},
+            "delete": {"kind": "mutation"},
+            "restore": {"kind": "mutation"},
+            "restore-group": {"kind": "mutation"},
+            "gc": {"kind": "mutation", "idempotent": true},
+            "prune": {"kind": "mutation", "idempotent": true},
+        },
         "requires": { "git": true, "bun": true },
         "defaults": {
             "timeoutMs": config.timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS),

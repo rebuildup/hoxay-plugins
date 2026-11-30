@@ -11,7 +11,7 @@
 
 use std::io::{IsTerminal, Read, Write};
 
-use serde_json::{Map, Value};
+use serde_json::{json, Map, Value};
 
 use hoxay_herdr_client::commands::CallOptions;
 
@@ -518,6 +518,24 @@ fn cmd_capability(options: &CliOptions) -> CliResult<Value> {
             .collect(),
         ),
     );
+    // Additive per-command metadata (#263 shared policy,
+    // docs/contracts/README.md). `config` bare is a settings read —
+    // its mutating subcommands are keyed separately; `generate` calls
+    // a provider API (cost per call → not idempotent);
+    // `watch-next-prompt` is daemon-class and omits `idempotent`.
+    let command_metadata = json!({
+        "capability": {"kind": "read", "idempotent": true, "coalesce": true},
+        "help": {"kind": "read", "idempotent": true, "coalesce": true},
+        "git-context": {"kind": "read", "idempotent": true, "coalesce": true, "freshness": "snapshot-consistent"},
+        "config": {"kind": "read", "idempotent": true, "freshness": "snapshot-consistent"},
+        "generate": {"kind": "mutation", "idempotent": false},
+        "watch-next-prompt": {"kind": "mutation"},
+        "config set-default-provider": {"kind": "mutation", "idempotent": true},
+        "config set-default-model": {"kind": "mutation", "idempotent": true},
+        "config add-api-generator": {"kind": "mutation", "idempotent": true},
+        "config remove-api-generator": {"kind": "mutation", "idempotent": true},
+    });
+    root.insert("command_metadata".into(), command_metadata);
     root.insert("generated_at".into(), Value::String(now()));
     Ok(Value::Object(root))
 }
