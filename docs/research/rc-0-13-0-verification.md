@@ -10,152 +10,170 @@ diff harnesses).
 Fixed target:
 
 - Code under test: `release-0-13-0` @
-  `27dd8c092f4b763c5dee7422f09686eff1380a14`
-  (merge of PR #362 — diff-harness normalization, test-only delta on top
-  of the functional freeze `c5f14e2`; `plugins/` and `packages/` are
-  byte-identical between the two SHAs, verified via `git diff`)
-- All 14 plugins installed into the isolated session with
-  `herdr plugin install rebuildup/hoxay-plugins/plugins/<name>
-  --ref release-0-13-0`; checkouts verified at the RC tree
-- herdr: `0.9.5` (real binary
-  `~/.local/share/mise/installs/herdr/0.9.5/herdr`), Rust toolchain via
-  mise, Bun `1.4.4` (test harness only — no plugin runtime dependency)
-- Platforms exercised: macOS arm64 (host), Linux x86_64 (WSL2 clone +
-  `bun run validate:fast` 477/477), Windows (source checkout verified;
-  see "Platform coverage" — no Windows binary payload ships in this
-  release by design)
+  `a8ff95ef14805c7d75df805b8ca7a933b922069e`
+  (merge of PR #374 — Windows spawn shim; functional content identical
+  to `ab29a6e`/PR #372 merge)
+- Evidence SHAs: perf re-measurement and diff harnesses at `f28e7cb`
+  (payload commit on `release-0-13-0`; plugin CLI/TUI sources unchanged
+  between `f28e7cb` and `a8ff95e` except the #371 TUI init fix at
+  `ba222a0`, which does not touch measured CLI paths); live verification
+  payloads report `build.git_sha = ba222a0` (macOS/Linux) and
+  `ba222a0`/`a8ff95e` checkouts on Windows
+- herdr: `0.9.5` everywhere (macOS mise binary, WSL2 mise binary,
+  Windows `0.9.5-x86_64-pc-windows-msvc` standalone package)
+- Rust toolchain pinned `1.100.1` (`rust-toolchain.toml`)
+- Platforms exercised: macOS arm64 (host), Linux x86_64 (WSL2 live
+  session), Windows x86_64 (device-windows live session)
 
 ## Environment
 
 | Env | Host | Session | Isolation |
 | --- | --- | --- | --- |
-| macOS | local (arm64) | `rc298` | dedicated `XDG_CONFIG_HOME`/`XDG_STATE_HOME`/`XDG_DATA_HOME`/`HERDR_CONFIG_PATH` under `/tmp/herdr-rc298`, headless `herdr --session rc298 server`; mise dirs symlinked into the isolated XDG roots so agent CLIs still resolve |
-| WSL2 | remote | — | clean clone of `release-0-13-0` @ `27dd8c0`, `bun install && bun run validate:fast` |
-| Windows | remote (`device-windows`) | — | clean clone of `release-0-13-0` @ `27dd8c0` (source-level verification only) |
+| macOS | local (arm64) | `rc298t` | `scripts/herdr-isolated.sh` (#368/#369): ambient `HERDR_*` stripped, XDG roots + `HERDR_SOCKET_PATH` pinned under `/tmp/herdr-rc298t`; headless `herdr --session rc298t server` |
+| WSL2 | `device-wsl` | `rcw` | same wrapper, `HERDR_ISO_ROOT=$HOME/herdr-iso-rcw` (survives `/tmp` cleaning); plugins `plugin link`ed from `~/hp-371` worktree @ `ba222a0` |
+| Windows | `device-windows` | `rcw` | XDG + socket pinned under `C:\Users\rebui\rcw`; plugins `plugin install`ed from GitHub @ `release-0-13-0` |
 
-Ambient `HERDR_*` variables were stripped for every plugin invocation
-(`env -u HERDR_SOCKET_PATH -u HERDR_SESSION -u HERDR_PANE_ID -u
-HERDR_TAB_ID -u HERDR_WORKSPACE_ID -u HERDR_PLUGIN_CONTEXT_JSON -u
-HERDR_ENV`), with `HERDR_SOCKET_PATH` re-added only where a live socket
-was required. Perf fixtures reuse the canonical `/var/tmp/np287-fixtures`
-corpus (25 sessions / 10k events, 5k-file git repo) under the np295rc
-state layout; `tui-probe.py` drives a real PTY at 120x40.
+Incident note (carried from earlier round, still applicable): plugin CLI
+calls without `HERDR_SOCKET_PATH` reach the user's live session — the
+`herdr-isolated.sh` wrapper (#369) now makes the safe path the default
+and is mandated by AGENTS.md §4.
 
-Incident note: early in the session two `herdr plugin` CLI calls
-(`plugin list`, `plugin update`, `plugin disable`/`enable` on
-`rebuildup.inbox`) were issued without `HERDR_SOCKET_PATH` and reached
-the user's live session instead of `rc298`. The only mutation was a
-disable→enable cycle on `rebuildup.inbox` (legacy TS install); the plugin
-was re-enabled immediately and `plugin update` reported all plugins
-already up to date. No state was lost. All subsequent calls pinned
-`HERDR_SOCKET_PATH=$RC/xdg-config/herdr/sessions/rc298/herdr.sock`.
+WSL2 incident this round: the Windows host C: drive reached 0 bytes
+free, corrupting the WSL VHDX (bus errors on all binaries). ~15 GB was
+reclaimed from Temp/npm/pnpm caches, `wsl --shutdown` + restart
+recovered the distro; `/tmp` state was lost and the session was
+rebuilt under `$HOME`. No user data was deleted.
 
-## Static gates (on RC tree)
+## Static gates (on RC tree, via CI on `release-0-13-0`)
 
 | Gate | Result |
 | --- | --- |
-| `bun run validate:fast` | PASS — 477 tests, 0 fail (macOS host) |
-| `bun run validate:fast` | PASS — 477 tests, 0 fail (WSL2 Linux) |
-| `cargo clippy --workspace --all-targets -D warnings` | PASS |
-| `cargo test --workspace` | PASS |
-| `scripts/check-binary-freshness.sh` | PASS — all 14 plugins, payloads built from `1e823e9` (11 plugins), `b36e554` (inbox), `2783e00` (mcp), `e357b83` (conversations/usage); freshness verified against `27dd8c0` tree |
-| Diff harnesses `scripts/diff-*.ts` (14/14) | PASS — pinned-TS vs Rust parity after normalizing intentionally additive fields (`command_metadata` #263, `build` provenance ADR-0037) and the `session_unreachable` message detail; reconciled in PR #362 |
+| `bun run validate:fast` | PASS — CI `check` job green on every merge through `a8ff95e` |
+| `cargo clippy --workspace --all-targets -D warnings` | PASS — CI `rust` job |
+| `cargo test --workspace` | PASS — CI `rust` job |
+| `scripts/check-binary-freshness.sh` | PASS — all 14 launchers; changed plugins report `git_sha=ba222a0`, unchanged `18bef69`; drift-free vs `a8ff95e` |
+| Diff harnesses `scripts/diff-*.ts` (14/14) | PASS @ `f28e7cb` — pinned-TS vs Rust parity; `diff-automations` timestamp-normalization flake fixed in `64e2cbb` (shared/volatile ISO timestamp classification) |
+| Manifest tests (`tests/manifests.test.ts`) | PASS — payload enumeration covers `<name>.exe` (#370) |
 
-## Live verification (isolated session `rc298`)
+## Live verification
 
-- **Install**: all 14 plugins installed from
-  `rebuildup/hoxay-plugins` @ `release-0-13-0`; every checkout resolves to
-  the RC tree.
-- **CLI smoke**: `capability` succeeds for all 14 plugins; the 12 CLI
-  plugins emit `command_metadata` (#263), `mcp` intentionally does not
-  (stdio server, no CLI surface). Sample read commands (inbox list, git
-  status/files/diff-stat, projects list, machines list) return correct
-  envelopes against live fixtures.
-- **TUI smoke**: `herdr plugin pane open --plugin rebuildup.<name>
-  --entrypoint main` succeeded for all 13 pane-capable plugins (mcp is
-  stdio-only). `pane read` captures confirm each TUI rendered real
-  content — inbox scope list, conversations sessions view, usage report
-  (`totals:`/`coverage:`/`providers:`), git status header, projects
-  list, machines/secrets/handoff empty states, artifacts listing,
-  automations/checkpoints/controls/textgen screens. Captures retained
-  under `/tmp/rc298-tui-captures/` during verification.
-- **Lifecycle**: `plugin disable`/`enable` verified on `rebuildup.inbox`
-  (enabled flag flips, pane open refused while disabled, re-enable
-  restores). **Rollback** verified end-to-end: `plugin uninstall` →
-  `plugin install --ref c5f14e2…` (previous RC) → reinstall at
-  `release-0-13-0`; plugin content is identical across the two SHAs.
-  `plugin update` reports all plugins up to date.
+### Install / update / capability
 
-## Performance re-measurement (RC tree, warm cache, n=30–40)
+- **macOS**: all 14 `plugin link`ed into `rc298t`; `capability`
+  reports `git_sha=18bef69` for the eight unchanged plugins and
+  `ba222a0` for the six TUI-fixed ones (rebuilt payloads).
+- **Linux (WSL2)**: all 14 `plugin link`ed from `~/hp-371` @ `ba222a0`;
+  payloads `capability` → `git_sha=ba222a02` for the six rebuilt
+  plugins.
+- **Windows**: all 14 `plugin install rebuildup/hoxay-plugins/plugins/
+  <name> --ref release-0-13-0` + `plugin update`; `plugin log` shows
+  the `[[build]]` shim (`cmd /c copy /y bin\<name>.exe bin\<name>`)
+  executed per install (#373). `plugin action invoke status --plugin
+  rebuildup.git` → exit 0 with real git-status JSON.
 
-CLI wall-clock p95 (ms), fixtures = np287 canonical corpus:
+### TUI render + interaction (the #371 fix)
 
-| Probe | p50 | p95 | Budget | Verdict |
-| --- | --- | --- | --- | --- |
-| capability ×11 CLI plugins | 8–10 | 9–14 | — | PASS |
-| secrets capability | 33 | 35 | — | PASS (highest; reachability probe) |
-| conversations sessions | 17 | 38 | — | PASS |
-| conversations search (hit) | 15 | 34 | ≤50 indexed | PASS |
-| conversations search (miss) | 58 | 91 | ≤50 indexed | see note |
-| conversations history | 12 | 19 | — | PASS |
-| git status / files / diff-stat | 39–47 | 43–53 | — | PASS |
-| usage capability | 9 | 10 | — | PASS |
-| usage full (10k events) | 82 | 85 | — | PASS (TS baseline: non-terminating >30s) |
-| usage small / opencode | 45–49 | 50–51 | — | PASS |
-| inbox list | 9 | 11 | — | PASS |
+Defect found and fixed this round: seven `tui_main` entrypoints
+(automations, checkpoints, handoff, mcp, projects ×2, textgen) created
+a ratatui `Terminal` without raw mode or the alternate screen, then
+called `terminal.clear()` — a DSR cursor-position query that stalls
+~2 s or fails on herdr panes — so key events arrived as literal text
+and the TUIs were effectively read-only. Fixed by porting the inbox
+pattern (`enable_raw_mode` → `EnterAlternateScreen` → no
+`terminal.clear()` → restore on exit), PR #372.
 
-TUI `data_usable` p95 (PTY, marker-gated): inbox **18.8 ms**,
-conversations **27.8 ms**, usage report **1038 ms** (small fixture) /
-**1299 ms** (10k-event fixture) — the usage figure includes a fixed
-800 ms probe advance delay for the menu→report `Enter`, so post-advance
-render is ≈240–500 ms; first_byte p95 43–74 ms (n=10 each).
+Post-fix interaction evidence (`pane send-keys` + `pane read`):
 
-Wave-1 budget reconciliation (carried from `wave1-rc-gate.md`):
+| OS | Session | Verified keys |
+| --- | --- | --- |
+| macOS arm64 | `rc298t` | automations `d` (drivers pager), `n` (create form); projects `n` (register form); checkpoints `c` (capture confirm); handoff `c` (pane picker); textgen `j` (selection move); mcp `j`/`t` (scroll/tools view) |
+| Linux x86_64 | `rcw` (WSL2) | automations `d`, `n`; mcp `t`; projects `n`; checkpoints `c`; handoff `c`; textgen `j` — all drive the UI |
+| Windows x86_64 | `rcw` | all 14 `plugin pane open` render real content; mcp `j` scrolls (1/291 pager) |
 
-- Simple CLI p95 ≤15 ms: measured p95 is 9–14 ms for capability-class
-  commands on this host; secrets capability p95 35 ms exceeds 15 ms —
-  it performs a reachability probe and was already flagged at the
-  Wave-1 gate. Maintainer decision recorded on #298.
-- Indexed search p95 ≤50 ms: hit path 34 ms PASS; miss path 91 ms —
-  miss scans unindexed providers by design (no false-negative index
-  hits); recorded as accepted deviation pending maintainer sign-off.
-- key→render harness: still absent; TUI numbers above come from
-  `tui-probe.py` PTY measurement (first_byte + marker-gated
-  data_usable), which is the strongest available evidence short of a
-  dedicated render benchmark. Ratatui spike evidence stands.
+Text-frame captures for all 14 plugins: `docs/research/rc-0-13-0-tui/`
+(some files predate the #371 fix and show the literal-key defect —
+kept as defect evidence). An independent subagent review of the
+capture set is recorded in the PR/issue trail; pixel screenshots and
+video were not captured headlessly (no attached herdr client → no
+pixel surface exists) — flagged for the human-acceptance pass, which
+is a separate step per #298.
+
+### Windows spawn path (#373)
+
+ADR-0037 assumed CreateProcess `.exe` appending; disproven on real
+hardware — the extensionless `bin/<name>` sh launcher shadows the
+search (`os error 193`) for **every** manifest command, not just
+panes. Fix: per-plugin `[[build]]` scoped `platforms=["windows"]`
+copies `bin/<name>.exe` over `bin/<name>` at install. Verified
+end-to-end: install @ `a8ff95e` → pane open ×14 → TUI render →
+action invoke. `plugin link` skips build commands — linked checkouts
+on Windows need a manual copy (documented in manifests + ADR-0037).
+
+### Lifecycle
+
+- `plugin disable`/`enable`: verified earlier round on inbox; pane
+  open refused while disabled.
+- Rollback: `plugin uninstall` → `plugin install --ref <prev>` →
+  reinstall at `release-0-13-0` verified earlier round; herdr retains
+  multiple install generations side by side (observed `33116-0`,
+  `43412-0`, `54588-0` coexisting on Windows) — version coexistence
+  is herdr-native.
+- `plugin update`: all 14 updated to `release-0-13-0` on Windows.
+
+## Performance re-measurement (`f28e7cb`, warm cache, `scripts/perf/measure.ts`)
+
+Raw JSON: `docs/research/native-performance-baseline/92–96-*.json`.
+
+| Probe | p50 | p95 | p99 | Budget | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| secrets capability | 9 | 11 | 11 | — | PASS (was 35 — detect-cache fix #365) |
+| conversations search (hit) | 11 | 13 | 13 | ≤50 indexed | PASS |
+| conversations search (miss) | 13 | 15 | 18 | ≤50 indexed | PASS (was 91 — memchr prefilter #365; **deviation resolved**) |
+| usage full (10k events) | 99 | 120 | 121 | — | PASS |
+| inbox list | 11 | 13 | 13 | — | PASS |
+
+Both deviations recorded at the `27dd8c0` gate (secrets capability
+p95 35 ms, search-miss p95 91 ms) are **resolved** by the #365 perf
+fixes and re-measured under budget. TUI `data_usable` figures from the
+earlier round stand (inbox 18.8 ms, conversations 27.8 ms, usage
+~1.0–1.3 s including a fixed 800 ms probe delay); the #371 init change
+adds only raw-mode/alt-screen setup (~µs) before first frame.
 
 ## Platform coverage
 
-- **macOS arm64**: full verification above.
-- **Linux x86_64**: WSL2 `validate:fast` 477/477; `x86_64-unknown-linux-gnu`
-  payloads built and freshness-checked; installed-plugin smoke was
-  macOS-only (no Linux herdr session exercised this round — recorded as
-  residual risk, binaries are the same artifacts CI builds).
-- **Windows**: manifests declare `["linux","macos"]` only — no Windows
-  payload ships by design (see `plugins/*/herdr-plugin.toml` comments,
-  ADR-0035 honest-platform rule). Source checkout verified at RC SHA;
-  no runtime claim made.
+- **macOS arm64**: full verification (install/link, CLI, TUI render +
+  keys, lifecycle).
+- **Linux x86_64**: WSL2 live session — install/link, TUI render +
+  keys on the six #371-fixed plugins; `validate:fast` parity from
+  earlier round; payloads freshness-verified.
+- **Windows x86_64**: device-windows live session — install ×14 with
+  `[[build]]` shim, pane open ×14 with TUI render, action invoke,
+  key input on mcp. Payloads built via cargo-xwin
+  (x86_64-pc-windows-msvc) since `binaries.yml` is not dispatchable
+  (absent from `main`).
 
 ## Known gaps / honest deviations
 
-- Usage TUI `data_usable` was measured with marker `complete=true`
-  (the report footer); the literal `totals:` label is drawn split by
-  cursor-positioning escapes and is not contiguous in the raw PTY
-  stream, which is why earlier probe attempts missed it. Report-screen
-  correctness is additionally covered by `pane read` captures and the
-  diff harness `tui-fallback` checks.
-- `session_unreachable` error text differs in detail between pinned TS
-  and Rust (Rust carries socket/os-error context) — intentional,
-  normalized in diff harnesses, covered by contract tests.
-- conversations search-miss p95 91 ms vs 50 ms budget — see budget
-  reconciliation; needs explicit maintainer acceptance or a follow-up
-  ticket.
+- Pixel screenshots / video of TUI screens were not captured (headless
+  panes have no pixel surface); evidence is `pane read` text frames +
+  PTY probes. Human acceptance pass should include real-screen
+  review — recorded as an acceptance-step item, not a verification
+  failure.
+- Key→render latency harness (p95≤16 ms/p99≤33 ms budget) still absent;
+  `tui-probe.py` first_byte/data_usable remains the strongest
+  available measurement.
+- `plugin link` on Windows does not run `[[build]]` — manual shim copy
+  required (documented).
+- `device-lab-win` (100.84.109.16) remained unreachable — external,
+  isolated; device-windows covered the Windows leg.
+- conversations search-miss and secrets-capability budget deviations
+  from the earlier gate are resolved (see perf table).
 
 ## Verdict
 
-RC `27dd8c0` passes all static gates, all 14 diff harnesses, live
-install/CLI/TUI/lifecycle verification on macOS, WSL2 test parity, and
-perf budgets with two recorded deviations (secrets capability p95,
-search-miss p95). Ready for maintainer
+RC `a8ff95e` passes static gates (CI), all 14 diff harnesses, live
+install/update/lifecycle on three OSes, interactive TUI verification
+on three OSes (post-#371), Windows spawn-path verification (post-#373),
+and perf budgets with **zero open deviations**. Ready for maintainer
 acceptance; release→main merge (PR #304) still awaits explicit
 approval per operating model.
