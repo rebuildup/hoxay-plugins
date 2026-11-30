@@ -1634,22 +1634,14 @@ fn cmd_watch(options: &mut CliOptions) {
         "at": model::iso_millis(Utc::now()),
     }));
 
-    // Signal handling: SIGINT/SIGTERM set the stop flag.
+    // Signal handling: SIGINT/SIGTERM set the stop flag. flag::register
+    // is the cross-platform surface (signal-hook's iterator module is
+    // unix-only); the main loop polls the flag each iteration.
     let stop_flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-    {
-        let flag = stop_flag.clone();
-        let mut signals = signal_hook::iterator::Signals::new([
-            signal_hook::consts::SIGINT,
-            signal_hook::consts::SIGTERM,
-        ])
+    signal_hook::flag::register(signal_hook::consts::SIGINT, stop_flag.clone())
         .expect("signal hook");
-        std::thread::spawn(move || {
-            // Blocks until the first SIGINT/SIGTERM, then trips the flag.
-            if signals.forever().next().is_some() {
-                flag.store(true, std::sync::atomic::Ordering::Relaxed);
-            }
-        });
-    }
+    signal_hook::flag::register(signal_hook::consts::SIGTERM, stop_flag.clone())
+        .expect("signal hook");
 
     // Reader thread: blocking recv() forwards each envelope (or stream
     // end) into a channel so the main loop can multiplex events, the
@@ -2318,20 +2310,10 @@ fn cmd_watch_pr(options: &mut CliOptions) {
 
     // Signal handling.
     let stop_flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-    {
-        let flag = stop_flag.clone();
-        let mut signals = signal_hook::iterator::Signals::new([
-            signal_hook::consts::SIGINT,
-            signal_hook::consts::SIGTERM,
-        ])
+    signal_hook::flag::register(signal_hook::consts::SIGINT, stop_flag.clone())
         .expect("signal hook");
-        std::thread::spawn(move || {
-            // Blocks until the first SIGINT/SIGTERM, then trips the flag.
-            if signals.forever().next().is_some() {
-                flag.store(true, std::sync::atomic::Ordering::Relaxed);
-            }
-        });
-    }
+    signal_hook::flag::register(signal_hook::consts::SIGTERM, stop_flag.clone())
+        .expect("signal hook");
 
     // Every loop exit assigns `stop_reason` before breaking.
     let stop_reason: Option<String>;
