@@ -3,11 +3,13 @@ name = "Conversations"
 version = "0.7.0"
 min_herdr_version = "0.9.0"
 description = "Provider transcript indexer: normalizes claude/codex/opencode session transcripts into structured conversation events (turn/user/assistant/tool/usage) under herdr-plugins.conversations/v1."
-platforms = ["linux", "macos"]
+platforms = ["linux", "macos", "windows"]
 
 # No build step for normal installs: the plugin ships a committed
-# prebuilt native binary (ADR-0035). Verified platform: macOS arm64 only;
-# other platforms are declared honestly once their binaries exist.
+# prebuilt native binary (ADR-0035).
+# Verified platforms: macOS arm64, Linux x86_64, Windows x86_64 —
+# payloads committed and install-path verified on real hardware (#315,
+# #366). Other platforms are declared honestly once their binaries exist.
 #
 # Interactive TUI (contract docs/contracts/tui-v1.md, ADR-0031/0032/0033):
 # `main` is the session/history/search browser pane; `open` asks herdr to
@@ -17,7 +19,7 @@ platforms = ["linux", "macos"]
 [[panes]]
 id = "main"
 title = "Conversations"
-platforms = ["linux", "macos"]
+platforms = ["linux", "macos", "windows"]
 placement = "tab"
 command = ["./bin/conversations", "tui", "main"]
 

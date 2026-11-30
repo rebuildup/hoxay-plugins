@@ -3,12 +3,13 @@ name = "Machines"
 version = "0.1.0"
 min_herdr_version = "0.9.0"
 description = "Remote machines inventory: read-only list/probe/capability over herdr saved machines — reachability, remote herdr version/protocol, and plugin surface via the ADR-0020 SavedSshApiBridge path. Machine lifecycle stays with the herdr CLI; no credential handling (herdr-plugins.machines/v1)."
-platforms = ["linux", "macos"]
+platforms = ["linux", "macos", "windows"]
 
 # No build step for normal installs: the plugin ships a committed
-# prebuilt native binary (ADR-0035). Verified platform: macOS arm64
-# only; other platforms are declared honestly once their binaries
-# exist (Issue #315 tracks the per-OS verification matrix).
+# prebuilt native binary (ADR-0035).
+# Verified platforms: macOS arm64, Linux x86_64, Windows x86_64 —
+# payloads committed and install-path verified on real hardware (#315,
+# #366). Other platforms are declared honestly once their binaries exist.
 
 # No [[events]] / [[startup]]: inventory and probe are explicit
 # invocations. Issue #161 (parent #34, ADR-0028): read-only
@@ -27,7 +28,7 @@ platforms = ["linux", "macos"]
 id = "main"
 title = "Machines: inventory"
 description = "Saved machines browser: list with last-known probe state, on-demand probe (progress + cancel), plugin-surface support, capability info. Read-only."
-platforms = ["linux", "macos"]
+platforms = ["linux", "macos", "windows"]
 placement = "tab"
 command = ["./bin/machines", "tui", "main"]
 

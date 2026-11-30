@@ -3,12 +3,13 @@ name = "Automations"
 version = "0.8.0"
 min_herdr_version = "0.9.0"
 description = "Scheduled and triggered agent runs: interval/fixed_time/once tasks fired by OS schedulers or an opt-in watch process, plus event schedules fired by herdr lifecycle hooks (contract herdr-plugins.automations/v1, stable). Webhook triggers are unsupported in v1 — upstream gap, ADR-0026."
-platforms = ["linux", "macos"]
+platforms = ["linux", "macos", "windows"]
 
 # No build step for normal installs: the plugin ships a committed
-# prebuilt native binary (ADR-0035, native port #329). Verified
-# platform: macOS arm64 only; Linux/Windows scheduler adapters are
-# implemented but declared honestly once their binaries exist (#315).
+# prebuilt native binary (ADR-0035, native port #329).
+# Verified platforms: macOS arm64, Linux x86_64, Windows x86_64 —
+# payloads committed and install-path verified on real hardware (#315,
+# #366). Other platforms are declared honestly once their binaries exist.
 # T3 (#145): firing drivers (`fire`/`tick`/`watch`/
 # `schedule install|uninstall|status`), run delivery via
 # agent.prompt/agent.start, idempotent task_id+scheduled_for runs,
@@ -36,7 +37,7 @@ platforms = ["linux", "macos"]
 id = "main"
 title = "Automations: tasks"
 description = "Automation task browser: list/search, create/edit tasks (schedule + destination forms), enable/disable, run-now, runs history, driver diagnostics (OS scheduler/watch/tick)."
-platforms = ["linux", "macos"]
+platforms = ["linux", "macos", "windows"]
 placement = "tab"
 command = ["./bin/automations", "tui", "main"]
 
