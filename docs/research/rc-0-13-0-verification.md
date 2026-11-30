@@ -187,6 +187,11 @@ adds only raw-mode/alt-screen setup (~µs) before first frame.
   isolated; device-windows covered the Windows leg.
 - conversations search-miss and secrets-capability budget deviations
   from the earlier gate are resolved (see perf table).
+- Idle soak (post-merge addition): 4 representative TUIs (inbox,
+  conversations, usage, git) held 90 s under PTY — RSS flat
+  (~7–8 MB each, no growth), CPU 0.0 % after settle. Raw:
+  `native-performance-baseline/idle-soak.json`. Scope: 90 s idle on
+  macOS arm64; multi-hour soak and Windows leg not run.
 
 ## Verdict
 
