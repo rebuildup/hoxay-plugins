@@ -1,10 +1,7 @@
 {
   "label": "textgen-tui-key",
   "command": "plugins/textgen/bin/textgen tui",
-  "keys": [
-    "j",
-    "k"
-  ],
+  "keys": ["j", "k"],
   "samples_per_run": 60,
   "runs": 1,
   "quiet_ms": 100,

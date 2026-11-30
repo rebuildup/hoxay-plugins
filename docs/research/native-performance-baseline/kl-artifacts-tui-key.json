@@ -1,10 +1,7 @@
 {
   "label": "artifacts-tui-key",
   "command": "plugins/artifacts/bin/artifacts tui",
-  "keys": [
-    "j",
-    "k"
-  ],
+  "keys": ["j", "k"],
   "samples_per_run": 60,
   "runs": 1,
   "quiet_ms": 100,

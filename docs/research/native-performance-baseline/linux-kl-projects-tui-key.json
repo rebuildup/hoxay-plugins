@@ -1,10 +1,7 @@
 {
   "label": "projects-tui-key",
   "command": "plugins/projects/bin/projects tui",
-  "keys": [
-    "j",
-    "k"
-  ],
+  "keys": ["j", "k"],
   "samples_per_run": 60,
   "runs": 1,
   "quiet_ms": 100,

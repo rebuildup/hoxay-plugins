@@ -1,10 +1,7 @@
 {
   "label": "machines-tui-key",
   "command": "plugins/machines/bin/machines tui",
-  "keys": [
-    "j",
-    "k"
-  ],
+  "keys": ["j", "k"],
   "samples_per_run": 60,
   "runs": 1,
   "quiet_ms": 100,
