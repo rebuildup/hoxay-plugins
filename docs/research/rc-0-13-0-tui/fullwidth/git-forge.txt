@@ -1,0 +1,40 @@
+Git Forge v0.7.0 — session rc298t · ws w1 · pane w1:p1D · cwd /Users/rebui/work/herdr-plugin/plugins/projects
+❯ Pull requests  list / view / review / comment / merge (gh-backed)
+  Issues  list / view / create / edit / comment / close (gh-backed)
+  PR for current branch  open PR of the pinned pane's current branch, or honest none
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+j/k move · enter open · p pane · o repo · q quit
+ Git Forge

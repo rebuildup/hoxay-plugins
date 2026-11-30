@@ -1,0 +1,40 @@
+⎇ 298-rc-doc-v2 -> origin/298-rc-doc-v2 up to date   clean   repo: /Users/rebui/work/herdr-plugin   HEAD: 1584446
+❯ Changed files                                                   per-file stage / unstage / diff
+  Diff
+  Commit history
+  Compare
+  Branches
+  Remotes
+  Stage all changes (nothing to stage)
+  Unstage all changes (nothing staged)
+  Commit… (nothing staged)
+  Fetch…
+  Push…
+  Set upstream…
+  Refresh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 298-rc-doc-v2 -> origin/298-rc-doc-v2 up to date · clean · ? help · q quit
