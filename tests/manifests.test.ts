@@ -206,7 +206,9 @@ describe("plugin manifest conformance (#297)", () => {
     for (const dir of pluginDirs) {
       const m = loadManifest(dir);
       const binDir = path.join(PLUGINS_DIR, dir, "bin");
-      const payloads = readdirSync(binDir).filter((f) => f.startsWith(`${dir}-`));
+      const payloads = readdirSync(binDir).filter(
+        (f) => f === `${dir}.exe` || f.startsWith(`${dir}-`),
+      );
       const hasDarwin = payloads.some((f) => f.includes("apple-darwin"));
       const hasLinux = payloads.some((f) => f.includes("linux-gnu"));
       const hasWindows = payloads.some((f) => f.endsWith(".exe"));

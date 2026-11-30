@@ -3,12 +3,13 @@ name = "Checkpoints"
 version = "0.4.0"
 min_herdr_version = "0.9.0"
 description = "Worktree checkpoints as hidden git refs: capture, list, show, diff, plan, safe restore, multi-repo save/restore groups, and retention GC."
-platforms = ["linux", "macos"]
+platforms = ["linux", "macos", "windows"]
 
 # No build step for normal installs: the plugin ships a committed
-# prebuilt native binary (ADR-0035). Verified platform: macOS arm64
-# only; other platforms are declared honestly once their binaries
-# exist (#315).
+# prebuilt native binary (ADR-0035).
+# Verified platforms: macOS arm64, Linux x86_64, Windows x86_64 —
+# payloads committed and install-path verified on real hardware (#315,
+# #366). Other platforms are declared honestly once their binaries exist.
 #
 # Interactive TUI surface (#242, contract docs/contracts/tui-v1.md,
 # ADR-0031/0032/0033): one tab-placed pane entrypoint plus an `open`
@@ -27,7 +28,7 @@ platforms = ["linux", "macos"]
 id = "main"
 title = "Checkpoints: browser"
 description = "Checkpoint browser: list/search, show/diff/plan preview, guarded create/save/restore/delete, groups, gc/prune dry-run-first."
-platforms = ["linux", "macos"]
+platforms = ["linux", "macos", "windows"]
 placement = "tab"
 command = ["./bin/checkpoints", "tui", "main"]
 

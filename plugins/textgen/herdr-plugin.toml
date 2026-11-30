@@ -3,12 +3,13 @@ name = "TextGen"
 version = "0.8.0"
 min_herdr_version = "0.9.0"
 description = "Text generation contract (herdr-plugins.textgen/v1): six generation tasks (thread title, branch name, commit message, PR content, review guide, next prompt) resolved across agent-pane providers and opt-in API generators, with a strict input boundary and validated outputs. Generation only — git/forge execution stays with the caller."
-platforms = ["linux", "macos"]
+platforms = ["linux", "macos", "windows"]
 
 # No build step for normal installs: the plugin ships a committed
 # prebuilt binary at ./bin/textgen (see plugins/textgen/README.md).
-# Only macOS is declared until the remaining platform binaries land
-# with the distribution work (#315/#316).
+# Verified platforms: macOS arm64, Linux x86_64, Windows x86_64 —
+# payloads committed and install-path verified on real hardware (#315,
+# #366). Other platforms are declared honestly once their binaries exist.
 #
 # Execution paths (ADR-0017): the default `agent` path drives a dedicated
 # herdr pane via the Socket API (`workspace.create` → `agent.start` →
@@ -33,7 +34,7 @@ platforms = ["linux", "macos"]
 id = "main"
 title = "TextGen: generate"
 description = "Generation console: pick a task, fill contract input fields, choose provider, review the result. Results are not persisted and never auto-applied."
-platforms = ["linux", "macos"]
+platforms = ["linux", "macos", "windows"]
 placement = "tab"
 command = ["./bin/textgen", "tui", "main"]
 
