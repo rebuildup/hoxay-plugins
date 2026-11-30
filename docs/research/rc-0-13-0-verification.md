@@ -168,9 +168,19 @@ adds only raw-mode/alt-screen setup (~µs) before first frame.
   PTY probes. Human acceptance pass should include real-screen
   review — recorded as an acceptance-step item, not a verification
   failure.
-- Key→render latency harness (p95≤16 ms/p99≤33 ms budget) still absent;
-  `tui-probe.py` first_byte/data_usable remains the strongest
-  available measurement.
+- Key→render latency harness was absent at first freeze; built and run
+  post-merge as `scripts/perf/key-latency-probe.py` (PTY, alternating
+  j/k, 60 samples/plugin). **All 14 TUIs PASS the p95≤16 ms/p99≤33 ms
+  budget on macOS arm64 AND Linux x86_64 (WSL2)** — macOS worst p95
+  3.98 ms (checkpoints) / p99 26.0 ms (automations); WSL2 worst p95
+  0.65 ms, p99 ≤10.9 ms. Raw JSON `native-performance-baseline/kl-*.json`
+  (macOS) and `linux-kl-*.json` (WSL2 @ `ba222a0` payloads).
+  WSL2 projects showed one non-reproducing 334 ms p99 outlier in the
+  first sweep; two 100-sample confirmations max ≤0.9 ms — recorded as
+  environmental tail, not a defect. Windows leg not measured
+  (functional TUI verification only). Probe caveat: measures the
+  plugin's own render loop under a direct PTY, not herdr's pane
+  compositing layer.
 - `plugin link` on Windows does not run `[[build]]` — manual shim copy
   required (documented).
 - `device-lab-win` (100.84.109.16) remained unreachable — external,
