@@ -20,6 +20,18 @@ platforms = ["linux", "macos", "windows"]
 # herdr to place it in a tab and returns promptly. The plugin has no
 # mutation commands — the TUI is read-only (source refresh is explicit).
 
+
+# Windows spawn shim (#373): herdr runs manifest argv via
+# CreateProcessW, which cannot exec the POSIX `bin/usage` launcher —
+# the extensionless file shadows CreateProcess's `.exe` appending
+# (error 193). Copy the committed `usage.exe` over it at install time
+# so `./bin/usage` resolves to a real Win32 binary. `platforms` scopes
+# this to Windows installs only; `plugin link` skips build commands,
+# so linked checkouts on Windows need the copy done manually.
+[[build]]
+platforms = ["windows"]
+command = ["cmd", "/c", "copy /y bin\\usage.exe bin\\usage"]
+
 [[panes]]
 id = "main"
 title = "Usage"

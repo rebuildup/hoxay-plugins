@@ -33,6 +33,18 @@ platforms = ["linux", "macos", "windows"]
 # (tick drain, reconcile, schedule status) are explicit-only — never
 # implicit on open.
 
+
+# Windows spawn shim (#373): herdr runs manifest argv via
+# CreateProcessW, which cannot exec the POSIX `bin/automations` launcher —
+# the extensionless file shadows CreateProcess's `.exe` appending
+# (error 193). Copy the committed `automations.exe` over it at install time
+# so `./bin/automations` resolves to a real Win32 binary. `platforms` scopes
+# this to Windows installs only; `plugin link` skips build commands,
+# so linked checkouts on Windows need the copy done manually.
+[[build]]
+platforms = ["windows"]
+command = ["cmd", "/c", "copy /y bin\\automations.exe bin\\automations"]
+
 [[panes]]
 id = "main"
 title = "Automations: tasks"

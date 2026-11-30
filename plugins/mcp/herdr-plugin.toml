@@ -27,6 +27,18 @@ platforms = ["linux", "macos", "windows"]
 # read goes through the plugin's own `capability` CLI; there are no
 # mutations and no `serve` invocation.
 
+
+# Windows spawn shim (#373): herdr runs manifest argv via
+# CreateProcessW, which cannot exec the POSIX `bin/mcp` launcher —
+# the extensionless file shadows CreateProcess's `.exe` appending
+# (error 193). Copy the committed `mcp.exe` over it at install time
+# so `./bin/mcp` resolves to a real Win32 binary. `platforms` scopes
+# this to Windows installs only; `plugin link` skips build commands,
+# so linked checkouts on Windows need the copy done manually.
+[[build]]
+platforms = ["windows"]
+command = ["cmd", "/c", "copy /y bin\\mcp.exe bin\\mcp"]
+
 [[panes]]
 id = "main"
 title = "MCP: diagnostics"
