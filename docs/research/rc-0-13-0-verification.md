@@ -241,10 +241,21 @@ release candidate.
 Unix socket semantics are unchanged, so the earlier 3-OS live
 verification (install/lifecycle/TUI keys) and perf tables above remain
 valid evidence for the shared code paths; the delta-specific checks
-above cover the changed surfaces. Windows pipe timeout is compile- and
-payload-verified (`x86_64-pc-windows-msvc` check + cargo-xwin build +
-`.exe` payload smoke via CI artifact flow); a live Windows ack-timeout
-exercise was not run — recorded honestly.
+above cover the changed surfaces.
+
+Windows named-pipe timeout — **live-verified on device-windows**
+(2026-12-01): a test named-pipe server (`NamedPipeServerStream`, byte
+mode) accepts the client and drains request bytes but never responds.
+Shipped `mcp.exe` (`aae6c16`) running `capability --socket <pipe>`
+returned in **2070 ms** with
+`session.reachable=false, "herdr request session.snapshot timed out
+after 2000ms"` — the `WinPipeReader` deadline fired exactly as
+designed (pre-fix this path blocked indefinitely). A minimal
+`sockprobe` reproduction confirmed the same at the `socket::request`
+layer. Note: an earlier test-server variant that stopped reading after
+the first `Read` blocked the client's *second* `WriteFile` — a .NET
+pipe artifact, not a client defect; against a continuously-draining
+pipe (as herdr's real server behaves) both writes complete normally.
 
 ### Real-screen evidence (new)
 
