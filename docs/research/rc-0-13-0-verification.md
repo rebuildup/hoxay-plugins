@@ -105,7 +105,10 @@ CLI wall-clock p95 (ms), fixtures = np287 canonical corpus:
 | inbox list | 9 | 11 | — | PASS |
 
 TUI `data_usable` p95 (PTY, marker-gated): inbox **18.8 ms**,
-conversations **27.8 ms** (n=10 each).
+conversations **27.8 ms**, usage report **1038 ms** (small fixture) /
+**1299 ms** (10k-event fixture) — the usage figure includes a fixed
+800 ms probe advance delay for the menu→report `Enter`, so post-advance
+render is ≈240–500 ms; first_byte p95 43–74 ms (n=10 each).
 
 Wave-1 budget reconciliation (carried from `wave1-rc-gate.md`):
 
@@ -135,12 +138,12 @@ Wave-1 budget reconciliation (carried from `wave1-rc-gate.md`):
 
 ## Known gaps / honest deviations
 
-- Usage TUI `data_usable` PTY probe: the usage TUI opens on a select
-  menu; marker-gated measurement of the post-Enter report was not
-  stabilized before freeze (menu→report navigation timing under probe
-  automation). The report screen itself was verified live via
-  `pane read` in `rc298` and via the diff harness `tui-fallback`
-  checks. CLI `usage` numbers above are solid.
+- Usage TUI `data_usable` was measured with marker `complete=true`
+  (the report footer); the literal `totals:` label is drawn split by
+  cursor-positioning escapes and is not contiguous in the raw PTY
+  stream, which is why earlier probe attempts missed it. Report-screen
+  correctness is additionally covered by `pane read` captures and the
+  diff harness `tui-fallback` checks.
 - `session_unreachable` error text differs in detail between pinned TS
   and Rust (Rust carries socket/os-error context) — intentional,
   normalized in diff harnesses, covered by contract tests.
@@ -153,6 +156,6 @@ Wave-1 budget reconciliation (carried from `wave1-rc-gate.md`):
 RC `27dd8c0` passes all static gates, all 14 diff harnesses, live
 install/CLI/TUI/lifecycle verification on macOS, WSL2 test parity, and
 perf budgets with two recorded deviations (secrets capability p95,
-search-miss p95) plus the usage-TUI probe gap. Ready for maintainer
+search-miss p95). Ready for maintainer
 acceptance; release→main merge (PR #304) still awaits explicit
 approval per operating model.
