@@ -201,3 +201,71 @@ on three OSes (post-#371), Windows spawn-path verification (post-#373),
 and perf budgets with **zero open deviations**. Ready for maintainer
 acceptance; release→main merge (PR #304) still awaits explicit
 approval per operating model.
+
+## Post-#378 update — new candidate `fdd0d14`
+
+#378 (post-RC hardening, wave-1 independent review findings) was pulled
+into scope for this RC per maintainer direction — freeze was not used
+as a deferral reason. PR #383 merged as `fdd0d14`; this is the current
+release candidate.
+
+### What changed
+
+- `plugins/usage/src/source.rs` — `run_conversations_cli` env scrub
+  extended to the full 6-variable plugin-identity set
+  (`HERDR_PLUGIN_STATE_DIR/CONFIG_DIR/ID/ROOT/CONTEXT_JSON/PANE_ID`),
+  matching inbox/git; `run_with_timeout` pipe drains are byte-capped.
+- `plugins/git/src/{git,gh,inboxlink}.rs` — `spawn_bounded`, `run_gh`,
+  `run_stream_bounded` (stderr), and inboxlink plugin-CLI calls now
+  drain stdout/stderr through `read_capped` (cap+drain): the 16 MiB
+  `max_buffer` is enforced mid-stream instead of only after an
+  unbounded `read_to_end`; stderr is capped too (was unbounded).
+- `crates/herdr-client/src/socket.rs` — Windows named-pipe reads now
+  honor the ack-phase timeout via `WinPipeReader`
+  (`PeekNamedPipe` poll + `ReadFile`), replacing the no-op
+  `set_read_timeout`; `request`/`subscribe` can no longer block
+  indefinitely on win32. Unix path is behavior-identical
+  (`try_clone` + `BufReader`, same timeout semantics).
+
+### Re-verification at the new candidate (minimal sufficient scope)
+
+| Gate | Result |
+| --- | --- |
+| `cargo check` macOS + `x86_64-pc-windows-msvc` | PASS |
+| `cargo test -p hoxay-herdr-client -p git -p usage` | PASS |
+| `bun run validate:fast` | PASS — CI `check`/`rust` green on PR #383; 319 tests |
+| Payload rebuild | 14 plugins × 3 OSes rebuilt @ `aae6c16` (macOS arm64 local, WSL2 Linux, cargo-xwin Windows); `check-binary-freshness.sh` 14/14 OK, drift-free vs `fdd0d14` |
+| Diff harnesses `scripts/diff-*.ts` (14/14) | PASS on the new payloads — 100% identical (automations 183/183) |
+| Key→render latency re-measure (`key-latency-probe.py`, 60 samples/plugin, macOS arm64) | **14/14 PASS** — worst p95 1.17 ms (mcp), worst p99 3.72 ms (artifacts) vs budget 16/33 ms. Raw: `native-performance-baseline/kl-*-tui-key.json` (re-measured @ `aae6c16` payloads) |
+
+Unix socket semantics are unchanged, so the earlier 3-OS live
+verification (install/lifecycle/TUI keys) and perf tables above remain
+valid evidence for the shared code paths; the delta-specific checks
+above cover the changed surfaces. Windows pipe timeout is compile- and
+payload-verified (`x86_64-pc-windows-msvc` check + cargo-xwin build +
+`.exe` payload smoke via CI artifact flow); a live Windows ack-timeout
+exercise was not run — recorded honestly.
+
+### Real-screen evidence (new)
+
+`docs/research/rc-0-13-0-screen/` — 14 JPEG captures of the actual
+herdr TUI in Terminal.app on the isolated `rc298t` session, taken via
+the normal usage path (`plugin pane open --entrypoint main` →
+`session attach` → `tab focus`). Agent-side pixel review is impossible
+in this environment (no vision model), so each capture was verified by
+OCR text extraction — all 14 show the expected plugin TUI
+header/empty-state/key-hint content (see the directory README for the
+per-file mapping). Human pixel review remains an acceptance step.
+
+Observed lifecycle note (recorded in the screen README): three panes
+opened via CLI before the TUI client attached rendered blank until
+re-opened — a herdr pane-size/attach-timing behavior, not a plugin
+defect (same binaries render correctly standalone and on reopen).
+
+### Acceptance prep status for #298
+
+- Agent-verifiable criteria: all converged at `fdd0d14` (this section
+  + sections above).
+- Remaining for maintainer acceptance: human pixel review of
+  `rc-0-13-0-screen/`, normal-usage-path interactive pass, and the
+  explicit `release-0-13-0 → main` approval (PR #304).
