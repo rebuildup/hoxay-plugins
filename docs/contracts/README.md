@@ -21,9 +21,9 @@ the canonical socket path resolves every symlink in the path
 `/private/var/tmp/…` are the same key on macOS). A socket path that
 does not exist falls back to lexical absolute normalization.
 
-Runtime note (#321): Bun's `realpathSync` rejects unix-socket inodes
-(`EOPNOTSUPP`), so the shared `canonicalSocketPath`
-(`packages/herdr-client`) canonicalizes the parent directory and
+Runtime note (#321): the shared `canonicalSocketPath`
+(`crates/herdr-client`; the legacy TS `packages/herdr-client` was
+retired in #376) canonicalizes the parent directory and
 re-appends the basename — byte-identical output for socket paths,
 which are never symlinks themselves.
 

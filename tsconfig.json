@@ -15,5 +15,5 @@
     "resolveJsonModule": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["packages/**/*.ts", "plugins/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts"]
+  "include": ["plugins/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts"]
 }
