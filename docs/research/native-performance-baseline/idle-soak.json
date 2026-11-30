@@ -1,0 +1,145 @@
+{
+  "soak_s": 90,
+  "pty": "120x40",
+  "cases": ["inbox", "conversations", "usage", "git"],
+  "samples": [
+    {
+      "t": 0,
+      "inbox": {
+        "rss_kb": 7904,
+        "cpu_pct": 0.9,
+        "procs": 1
+      },
+      "conversations": {
+        "rss_kb": 8144,
+        "cpu_pct": 1.2,
+        "procs": 1
+      },
+      "usage": {
+        "rss_kb": 6832,
+        "cpu_pct": 1.2,
+        "procs": 1
+      },
+      "git": {
+        "rss_kb": 7936,
+        "cpu_pct": 1.3,
+        "procs": 1
+      }
+    },
+    {
+      "t": 15,
+      "inbox": {
+        "rss_kb": 8064,
+        "cpu_pct": 0.0,
+        "procs": 1
+      },
+      "conversations": {
+        "rss_kb": 8336,
+        "cpu_pct": 0.0,
+        "procs": 1
+      },
+      "usage": {
+        "rss_kb": 7136,
+        "cpu_pct": 0.0,
+        "procs": 1
+      },
+      "git": {
+        "rss_kb": 7936,
+        "cpu_pct": 0.0,
+        "procs": 1
+      }
+    },
+    {
+      "t": 30,
+      "inbox": {
+        "rss_kb": 8064,
+        "cpu_pct": 0.0,
+        "procs": 1
+      },
+      "conversations": {
+        "rss_kb": 8336,
+        "cpu_pct": 0.0,
+        "procs": 1
+      },
+      "usage": {
+        "rss_kb": 7136,
+        "cpu_pct": 0.0,
+        "procs": 1
+      },
+      "git": {
+        "rss_kb": 7936,
+        "cpu_pct": 0.0,
+        "procs": 1
+      }
+    },
+    {
+      "t": 45,
+      "inbox": {
+        "rss_kb": 8064,
+        "cpu_pct": 0.0,
+        "procs": 1
+      },
+      "conversations": {
+        "rss_kb": 8336,
+        "cpu_pct": 0.0,
+        "procs": 1
+      },
+      "usage": {
+        "rss_kb": 7136,
+        "cpu_pct": 0.0,
+        "procs": 1
+      },
+      "git": {
+        "rss_kb": 7936,
+        "cpu_pct": 0.0,
+        "procs": 1
+      }
+    },
+    {
+      "t": 61,
+      "inbox": {
+        "rss_kb": 8064,
+        "cpu_pct": 0.0,
+        "procs": 1
+      },
+      "conversations": {
+        "rss_kb": 8336,
+        "cpu_pct": 0.0,
+        "procs": 1
+      },
+      "usage": {
+        "rss_kb": 7136,
+        "cpu_pct": 0.0,
+        "procs": 1
+      },
+      "git": {
+        "rss_kb": 7936,
+        "cpu_pct": 0.0,
+        "procs": 1
+      }
+    },
+    {
+      "t": 76,
+      "inbox": {
+        "rss_kb": 8064,
+        "cpu_pct": 0.0,
+        "procs": 1
+      },
+      "conversations": {
+        "rss_kb": 8336,
+        "cpu_pct": 0.0,
+        "procs": 1
+      },
+      "usage": {
+        "rss_kb": 7136,
+        "cpu_pct": 0.0,
+        "procs": 1
+      },
+      "git": {
+        "rss_kb": 7936,
+        "cpu_pct": 0.0,
+        "procs": 1
+      }
+    }
+  ]
+}
