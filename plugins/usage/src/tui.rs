@@ -1602,7 +1602,7 @@ fn render_select(sel: &mut SelectView, frame: &mut ratatui::Frame, area: Rect) {
                     + UnicodeWidthStr::width(item.label.as_str())
                     + 2;
                 if used < width {
-                    spans.push(Span::raw(" ".repeat(width.saturating_sub(used))));
+                    spans.push(Span::raw("  ".to_string()));
                     spans.push(Span::styled(
                         clip(&sanitize_display(&item.detail), width.saturating_sub(used)),
                         Style::default().add_modifier(Modifier::DIM),
@@ -1729,7 +1729,7 @@ fn render_report(view: &mut ReportView, frame: &mut ratatui::Frame, area: Rect) 
                             + UnicodeWidthStr::width(item.label.as_str())
                             + 2;
                         if used < width {
-                            spans.push(Span::raw(" ".repeat(width.saturating_sub(used))));
+                            spans.push(Span::raw("  ".to_string()));
                             spans.push(Span::styled(
                                 clip(&sanitize_display(&item.detail), width.saturating_sub(used)),
                                 Style::default().add_modifier(Modifier::DIM),

@@ -1263,14 +1263,20 @@ impl<T: Clone> SelectList<T> {
         };
         let filter_offset = usize::from(self.filter_active || !self.committed_filter.is_empty());
         let mut out: Vec<Line<'static>> = Vec::new();
-        for (r, base) in rows.iter().enumerate().take(height) {
-            let base_w: usize = base
-                .spans
-                .iter()
-                .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
-                .sum();
-            let mut spans = base.spans.clone();
-            spans.push(Span::raw(" ".repeat(list_w.saturating_sub(base_w))));
+        for r in 0..height {
+            let mut spans: Vec<Span<'static>> = match rows.get(r) {
+                Some(base) => {
+                    let base_w: usize = base
+                        .spans
+                        .iter()
+                        .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
+                        .sum();
+                    let mut s = base.spans.clone();
+                    s.push(Span::raw(" ".repeat(list_w.saturating_sub(base_w))));
+                    s
+                }
+                None => vec![Span::raw(" ".repeat(list_w))],
+            };
             if !use_detail {
                 out.push(Line::from(spans));
                 continue;

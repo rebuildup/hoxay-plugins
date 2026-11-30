@@ -26,9 +26,12 @@
  * Every step's stdout AND stderr (exit code included) plus the fake
  * socket calls recorded during the step are compared after:
  *   - sorting object keys recursively (JSON key order is not contract),
- *   - normalizing volatile values: ISO timestamps, `task_<uuid>` /
- *     `run_<uuid>` / `auto-<hex>` ids (sequential per-side placeholders
- *     preserve cross-references), pids, runtime transport text,
+ *   - normalizing volatile values: ISO timestamps (literals shared by
+ *     both sides keep sequential `<ts><n>` labels for cross-reference
+ *     parity; single-side `now()` samples flatten to `<ts>`),
+ *     `task_<uuid>` / `run_<uuid>` / `auto-<hex>` ids (sequential
+ *     per-side placeholders preserve cross-references), pids, runtime
+ *     transport text,
  *   - scrubbing tmp paths (state/config/home dirs, socket dirs, the
  *     extracted TS root, the Rust binary).
  *
@@ -656,6 +659,25 @@ function scrubString(s: string): string {
 }
 
 const ISO_TS = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?/g;
+
+// Timestamp classification is per-comparison, not global: a literal
+// that appears on BOTH sides (seeded schedule instants, `fire
+// --scheduled-for` args, occurrence_key payloads) is a deterministic
+// contract value and keeps a distinct `<ts><n>` label so cross-
+// references stay comparable; a literal seen on only one side is a
+// volatile `now()` sample (created_at/started_at/finished_at/…), whose
+// distinct-count depends on runtime speed and would renumber every
+// later label. Volatile samples flatten to `<ts>`.
+let sharedTs = new Set<string>();
+const sharedTsLabels = new Map<string, string>();
+function sharedTsLabel(value: string): string {
+  let label = sharedTsLabels.get(value);
+  if (label === undefined) {
+    label = `<ts><${sharedTsLabels.size + 1}>`;
+    sharedTsLabels.set(value, label);
+  }
+  return label;
+}
 const TASK_ID_RE = /\btask_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/g;
 const RUN_ID_RE = /\brun_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/g;
 const AUTO_NAME_RE = /\bauto-[0-9a-f]{20}\b/g;
@@ -669,7 +691,6 @@ const AUTO_NAME_RE = /\bauto-[0-9a-f]{20}\b/g;
 type SideNormalizer = (value: unknown, key?: string) => unknown;
 
 function makeNormalizer(): SideNormalizer {
-  const tsMap = new Map<string, string>();
   const taskMap = new Map<string, string>();
   const runMap = new Map<string, string>();
   const autoMap = new Map<string, string>();
@@ -686,7 +707,7 @@ function makeNormalizer(): SideNormalizer {
     out = out.replace(TASK_ID_RE, (m) => mapId(taskMap, "task_", m));
     out = out.replace(RUN_ID_RE, (m) => mapId(runMap, "run_", m));
     out = out.replace(AUTO_NAME_RE, (m) => mapId(autoMap, "auto-", m));
-    out = out.replace(ISO_TS, (m) => mapId(tsMap, "<ts>", m));
+    out = out.replace(ISO_TS, (m) => (sharedTs.has(m) ? sharedTsLabel(m) : "<ts>"));
     return out;
   };
   const norm = (value: unknown, key?: string): unknown => {
@@ -1435,6 +1456,17 @@ async function runStep(
   ] as const) {
     harvest(h, text);
   }
+
+  // Classify ISO timestamps for this comparison: literals present on
+  // both sides are deterministic contract values (stable labels);
+  // single-side literals are volatile now() samples (flat <ts>).
+  const tsTs = new Set(ts.stdout.match(ISO_TS) ?? []);
+  for (const m of ts.stderr.match(ISO_TS) ?? []) tsTs.add(m);
+  for (const m of JSON.stringify(tsCalls).match(ISO_TS) ?? []) tsTs.add(m);
+  const rsTs = new Set(rs.stdout.match(ISO_TS) ?? []);
+  for (const m of rs.stderr.match(ISO_TS) ?? []) rsTs.add(m);
+  for (const m of JSON.stringify(rsCalls).match(ISO_TS) ?? []) rsTs.add(m);
+  sharedTs = new Set([...tsTs].filter((m) => rsTs.has(m)));
 
   comparisons += 1;
   const label = `${scName}#${index + 1} ${step.rs.join(" ")}`;

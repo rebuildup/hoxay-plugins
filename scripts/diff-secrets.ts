@@ -501,9 +501,10 @@ function makeNormalizer() {
       const out: Record<string, unknown> = {};
       for (const k of keys) {
         // Additive capability fields (`build` provenance ADR-0037,
-        // `command_metadata` #263) postdate the pinned TS snapshot;
-        // covered by dedicated contract tests.
-        if (k === "build" || k === "command_metadata") continue;
+        // `command_metadata` #263, `cli.cached_at` detect-cache
+        // timestamp) postdate the pinned TS snapshot; covered by
+        // dedicated contract tests.
+        if (k === "build" || k === "command_metadata" || k === "cached_at") continue;
         out[scrubString(k)] = normalize(src[k], k);
       }
       return out;

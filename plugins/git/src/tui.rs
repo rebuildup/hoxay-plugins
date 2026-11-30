@@ -779,17 +779,7 @@ impl GitTui {
             lines.push(String::new());
             lines.push(format!("CLI fallback: {fb}"));
         }
-        self.push(Screen::Pager(PagerScreen {
-            id: self.next_pager_id,
-            load: PagerLoad::Static { lines },
-            static_title: Some(format!("Git — {}", honest.title)),
-            lines: Vec::new(),
-            error: None,
-            loading: false,
-            scroll: 0,
-        }));
-        self.next_pager_id += 1;
-        self.sync_status_line();
+        self.push_static_pager(format!("Git — {}", honest.title), lines);
     }
 
     fn sync_status_line(&mut self) {

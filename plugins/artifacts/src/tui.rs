@@ -418,6 +418,7 @@ impl App {
                 self.meta_lines = format_index_meta(&payload);
                 self.search_query = None;
                 self.phase = Phase::Ready;
+                self.status.clear();
                 self.error_text.clear();
                 self.clamp_cursor();
             }

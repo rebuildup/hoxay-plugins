@@ -453,6 +453,65 @@ struct CliDetect {
     available: bool,
     version: Option<String>,
     detail: Option<String>,
+    /// Unix seconds when this result was served from the detect cache.
+    cached_at: Option<i64>,
+}
+
+/// `capability` runs on the daily path (plugin_list/pane open); spawning
+/// `infisical --version` costs ~30 ms, over the simple-op budget. The
+/// detection result is cached under the plugin state dir for 24 h —
+/// `--probe` remains a live check and is never cached.
+const CLI_DETECT_TTL_SECS: i64 = 24 * 60 * 60;
+
+fn detect_infisical_cli_cached(bin: &str) -> CliDetect {
+    let cache_path = hoxay_herdr_client::dirs::plugin_dirs(PLUGIN_ID, None, None)
+        .state_dir
+        .join("cli-detect.json");
+    if let Ok(raw) = std::fs::read_to_string(&cache_path) {
+        if let Ok(v) = serde_json::from_str::<Value>(&raw) {
+            let fresh = v
+                .get("checked_at")
+                .and_then(|t| t.as_i64())
+                .map(|t| Utc::now().timestamp() - t < CLI_DETECT_TTL_SECS)
+                .unwrap_or(false);
+            if fresh && v.get("bin").and_then(|b| b.as_str()) == Some(bin) {
+                return CliDetect {
+                    available: v
+                        .get("available")
+                        .and_then(|a| a.as_bool())
+                        .unwrap_or(false),
+                    version: v
+                        .get("version")
+                        .and_then(|s| s.as_str())
+                        .map(String::from),
+                    detail: v
+                        .get("detail")
+                        .and_then(|s| s.as_str())
+                        .map(String::from),
+                    cached_at: v.get("checked_at").and_then(|t| t.as_i64()),
+                };
+            }
+        }
+    }
+    let det = detect_infisical_cli(bin);
+    if let Some(parent) = cache_path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let _ = std::fs::write(
+        &cache_path,
+        json!({
+            "bin": bin,
+            "available": det.available,
+            "version": det.version,
+            "detail": det.detail,
+            "checked_at": Utc::now().timestamp(),
+        })
+        .to_string(),
+    );
+    CliDetect {
+        cached_at: None,
+        ..det
+    }
 }
 
 fn detect_infisical_cli(bin: &str) -> CliDetect {
@@ -469,6 +528,7 @@ fn detect_infisical_cli(bin: &str) -> CliDetect {
                 available: false,
                 version: None,
                 detail: Some(err.to_string()),
+                cached_at: None,
             };
         }
     };
@@ -501,6 +561,7 @@ fn detect_infisical_cli(bin: &str) -> CliDetect {
             available: false,
             version: None,
             detail: Some("infisical --version did not exit within 10000ms".to_string()),
+            cached_at: None,
         },
         Some(exit) => {
             let code = exit.code();
@@ -514,6 +575,7 @@ fn detect_infisical_cli(bin: &str) -> CliDetect {
                 return CliDetect {
                     available: false,
                     version: None,
+                    cached_at: None,
                     detail: Some(format!(
                         "infisical --version exited with code {}",
                         status_str
@@ -523,6 +585,7 @@ fn detect_infisical_cli(bin: &str) -> CliDetect {
             let first_line = stdout.trim().lines().next().unwrap_or("").to_string();
             CliDetect {
                 available: true,
+                cached_at: None,
                 version: if first_line.is_empty() {
                     None
                 } else {
@@ -549,7 +612,7 @@ fn cmd_capability(options: &CliOptions) -> Result<Value, CliFailure> {
         .infisical_bin
         .clone()
         .unwrap_or_else(|| "infisical".to_string());
-    let cli = detect_infisical_cli(&bin);
+    let cli = detect_infisical_cli_cached(&bin);
 
     let mut reachability = json!({ "status": "not_checked" });
     if options.probe {
@@ -584,6 +647,9 @@ fn cmd_capability(options: &CliOptions) -> Result<Value, CliFailure> {
     }
     if let Some(d) = cli.detail {
         cli_json.insert("detail".to_string(), json!(d));
+    }
+    if let Some(t) = cli.cached_at {
+        cli_json.insert("cached_at".to_string(), json!(t));
     }
 
     let bindings_json: Vec<Value> = config.bindings.iter().map(binding_decl_json).collect();

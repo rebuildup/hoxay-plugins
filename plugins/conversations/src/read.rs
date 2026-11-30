@@ -80,16 +80,55 @@ pub fn match_all(_event: &Value) -> Option<Vec<String>> {
     Some(vec!["event".to_string()])
 }
 
+/// `hay` contains `needle` ignoring ASCII case. `needle` must already
+/// be lowercase ASCII. `memchr2` on the first byte (both cases) makes
+/// the scan O(n) with SIMD memchr; candidate windows verify with
+/// `eq_ignore_ascii_case`.
+pub(crate) fn ascii_contains_lower(hay: &[u8], needle: &[u8]) -> bool {
+    let n = needle.len();
+    if n == 0 {
+        return true;
+    }
+    if hay.len() < n {
+        return false;
+    }
+    let lo = needle[0].to_ascii_lowercase();
+    let hi = needle[0].to_ascii_uppercase();
+    let mut i = 0usize;
+    // Positions where a match may START: i in 0..=hay.len()-n.
+    while i + n <= hay.len() {
+        let window = &hay[i..=hay.len() - n];
+        let Some(pos) = memchr::memchr2(lo, hi, window) else {
+            return false;
+        };
+        let start = i + pos;
+        if hay[start..start + n].eq_ignore_ascii_case(needle) {
+            return true;
+        }
+        i = start + 1;
+    }
+    false
+}
+
 /// Read up to `limit` matching events starting at byte `offset`.
 /// Only newline-terminated lines are consumed; a partial tail is left
 /// for the next page. Malformed lines are skipped and counted; repeated
 /// event_ids inside one page are dropped and counted — the index is
 /// append-only, so a duplicate means a rewrite raced the read.
+///
+/// `raw_needle`, when `Some`, is a lowercase-ASCII search needle that
+/// MUST appear in any matching event's searchable fields. Lines whose
+/// raw bytes lack it are skipped before JSON parsing — a match in a
+/// parsed field implies the needle's literal bytes occur in the raw
+/// line (the needle alphabet excludes `"`, `\`, and control chars, so
+/// no JSON escape can hide it). Callers must only pass needles that
+/// satisfy that alphabet; anything else must pass `None`.
 pub fn read_event_page(
     key: &str,
     offset: u64,
     limit: usize,
     match_: &EventMatcher,
+    raw_needle: Option<&[u8]>,
 ) -> Result<EventPage, String> {
     let file = events_file_path(key);
     let mut handle = match File::open(&file) {
@@ -132,6 +171,11 @@ pub fn read_event_page(
             break;
         }
         consumed += n as u64;
+        if let Some(needle) = raw_needle {
+            if !ascii_contains_lower(&buf, needle) {
+                continue;
+            }
+        }
         // Strip the newline, then a trailing \r (TS lineBuf logic).
         let mut line_end = buf.len() - 1;
         if line_end > 0 && buf[line_end - 1] == b'\r' {
@@ -271,6 +315,7 @@ pub fn scan_paged_sessions(
     targets: &[ScanTarget],
     limit: usize,
     match_: &EventMatcher,
+    raw_needle: Option<&[u8]>,
 ) -> Result<PagedScanResult, String> {
     let mut result = PagedScanResult::default();
 
@@ -299,6 +344,7 @@ pub fn scan_paged_sessions(
             target.offset,
             limit - result.matches.len(),
             match_,
+            raw_needle,
         )?;
         result.sessions.insert(
             target.key.clone(),

@@ -1439,7 +1439,7 @@ fn cmd_history(options: &CliOptions) -> Result<Value, RunError> {
     }
 
     let live_ctx = live_context(options);
-    let page = match read::read_event_page(&record.key, offset, limit, &|e| read::match_all(e)) {
+    let page = match read::read_event_page(&record.key, offset, limit, &|e| read::match_all(e), None) {
         Ok(p) => p,
         Err(e) => return Err(fail(&e, 1, Some("cursor_invalid"), None)),
     };
@@ -1537,6 +1537,7 @@ fn run_paged_read(
     extra: Value,
     matcher: &EventMatcher,
     limit: usize,
+    raw_needle: Option<&[u8]>,
 ) -> Result<Value, RunError> {
     let state = match load_state() {
         Ok(s) => s,
@@ -1579,7 +1580,7 @@ fn run_paged_read(
             offset: decoded.get(&r.key).copied().unwrap_or(0),
         })
         .collect();
-    let scan = match read::scan_paged_sessions(&targets, limit, matcher) {
+    let scan = match read::scan_paged_sessions(&targets, limit, matcher, raw_needle) {
         Ok(s) => s,
         Err(e) => return Err(fail(&e, 1, Some("read_failed"), None)),
     };
@@ -1650,39 +1651,9 @@ fn run_paged_read(
 /// to the Unicode-aware lowercase comparison.
 fn field_contains_ci(value: &str, needle_lower: &str) -> bool {
     if needle_lower.is_ascii() && value.is_ascii() {
-        return ascii_contains_lower(value.as_bytes(), needle_lower.as_bytes());
+        return read::ascii_contains_lower(value.as_bytes(), needle_lower.as_bytes());
     }
     value.to_lowercase().contains(needle_lower)
-}
-
-/// `hay` contains `needle` ignoring ASCII case. `needle` must already
-/// be lowercase ASCII. `memchr2` on the first byte (both cases) makes
-/// the scan O(n) with SIMD memchr; candidate windows verify with
-/// `eq_ignore_ascii_case`.
-fn ascii_contains_lower(hay: &[u8], needle: &[u8]) -> bool {
-    let n = needle.len();
-    if n == 0 {
-        return true;
-    }
-    if hay.len() < n {
-        return false;
-    }
-    let lo = needle[0].to_ascii_lowercase();
-    let hi = needle[0].to_ascii_uppercase();
-    let mut i = 0usize;
-    // Positions where a match may START: i in 0..=hay.len()-n.
-    while i + n <= hay.len() {
-        let window = &hay[i..=hay.len() - n];
-        let Some(pos) = memchr::memchr2(lo, hi, window) else {
-            return false;
-        };
-        let start = i + pos;
-        if hay[start..start + n].eq_ignore_ascii_case(needle) {
-            return true;
-        }
-        i = start + 1;
-    }
-    false
 }
 
 fn cmd_search(options: &CliOptions) -> Result<Value, RunError> {
@@ -1706,6 +1677,16 @@ fn cmd_search(options: &CliOptions) -> Result<Value, RunError> {
         }
     }
     let needle = query.to_lowercase();
+    // Raw-bytes prefilter is valid only for needles whose alphabet can
+    // never hide inside a JSON escape: printable ASCII except `"` and
+    // `\`. Anything else (non-ASCII, escapes, controls) disables it.
+    let raw_needle: Option<Vec<u8>> = {
+        let b = needle.as_bytes();
+        let safe = !b.is_empty()
+            && b.iter()
+                .all(|c| (0x20..=0x7e).contains(c) && *c != b'"' && *c != b'\\');
+        safe.then(|| b.to_vec())
+    };
     let type_filter = options.event_type.clone();
     // Case-insensitive substring match over the searchable payload
     // fields; no tokenization in v1 (see docs/specs/conversations.md).
@@ -1744,6 +1725,7 @@ fn cmd_search(options: &CliOptions) -> Result<Value, RunError> {
         }),
         &matcher,
         read_limit(options, DEFAULT_SEARCH_LIMIT, MAX_SEARCH_LIMIT),
+        raw_needle.as_deref(),
     )
 }
 
@@ -1779,6 +1761,7 @@ fn cmd_usage(options: &CliOptions) -> Result<Value, RunError> {
         } else {
             read_limit(options, DEFAULT_SEARCH_LIMIT, MAX_SEARCH_LIMIT)
         },
+        None,
     )?;
     if all {
         if let Some(page) = out.get_mut("page").and_then(|p| p.as_object_mut()) {
@@ -1872,7 +1855,7 @@ fn cmd_show(options: &CliOptions) -> Result<Value, RunError> {
             offset: 0,
         })
         .collect();
-    let scan = match read::scan_paged_sessions(&targets, MAX_SHOW_RESULTS, &*matcher) {
+    let scan = match read::scan_paged_sessions(&targets, MAX_SHOW_RESULTS, &*matcher, None) {
         Ok(s) => s,
         Err(e) => return Err(fail(&e, 1, Some("read_failed"), None)),
     };
