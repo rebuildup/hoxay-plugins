@@ -355,6 +355,22 @@ structured content, per the negotiated protocol revision) carrying:
 - Never fabricate: empty results are `[]`/`null` with explicit
   `coverage`/`missing` fields, not invented data.
 
+## Tool catalog and conformance
+
+- `plugins/mcp/tool-catalog.json` is the published, machine-readable
+  projection of `tools/list` (contract `herdr-plugins.mcp/tool-catalog/v1`).
+  Regenerate with `bun scripts/mcp-tool-catalog.ts`; it is drift-checked
+  by `tests/mcp-conformance.test.ts`.
+- `tests/mcp-conformance.test.ts` is the in-repo black-box conformance
+  harness over the `serve` argv/stdio contract: version-negotiation
+  matrix, wire-schema assertions on every response, protocol error
+  codes, `tools/list` hygiene (name format, deterministic order,
+  `additionalProperties: false` schemas), access-level denial, and the
+  catalog drift check. Official `modelcontextprotocol/conformance`
+  runner integration remains a follow-up (#297 Phase B).
+- Client config examples for Claude Code, Codex, and generic stdio
+  clients live under `plugins/mcp/examples/`.
+
 ## CLI surface (plugin's own commands)
 
 The plugin keeps a minimal CLI for discovery and debugging (all emit
