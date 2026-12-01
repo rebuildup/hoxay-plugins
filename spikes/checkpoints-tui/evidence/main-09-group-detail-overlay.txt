@@ -1,0 +1,31 @@
+# scenario=main step=09-group-detail-overlay size=120x30 bg_rows=[]
+ checkpoints — no pinned target · repo /tmp/ck-repo · p…     [ refresh ] [ capture ] [ save group ] [ groups ] [ maint ]
+ r┌ group grp-mx4f ──────────────────────────────────────────────────────────────────────────────────────────────────┐
+  │group grp-mx4f2lrz-db46a5db — 1 member(s) · 1 repo(s) · r restore-group                                           │
+❯ │❯ mx4f2lsd [manual] group:grp-mx4f — 2026-12-01T08:10:07.69…  │ mx4f2lsd [manual] group:grp-mx4f — 2026-12-01T08:1│
+  │                                                              │ id: mx4f2lsd-f1785346                             │
+  │                                                              │ repo: /Users/rebui/work/herdr-plugin              │
+  │                                                              │ (herdr-plugin)                                    │
+  │                                                              │ ref:                                              │
+  │                                                              │ refs/herdr-plugins/checkpoints/83ee4d71004ffaac/mx│
+  │                                                              │ commit: 9ac23fb8bb833a5139c751673159b13441fd97a1  │
+  │                                                              │ · head: af552f3153cb1189161d0bb1dd8d757737301640  │
+  │                                                              │ branch: 399 · created: 2026-12-01T08:10:07.693Z   │
+  │                                                              │ kind: manual · group: grp-mx4f2lrz-db46a5db       │
+  │                                                              │ files: M    plugins/checkpoints/src/tui.rs        │
+  │                                                              │                                                   │
+  │                                                              │                                                   │
+  │                                                              │                                                   │
+  │                                                              │                                                   │
+  │                                                              │                                                   │
+  │                                                              │                                                   │
+  │                                                              │                                                   │
+  │                                                              │                                                   │
+  │                                                              │                                                   │
+  │                                                              │                                                   │
+  │                                                              │                                                   │
+  │                                                              │                                                   │
+  │                                                              │                                                   │
+  └──────────────��───────────────────────────────────────────────────────────────────────────────────────────────────┘
+enter detail · p plan · d diff · o side · r restore · x delete · c/w/s/g/m/a · f repo · F group · l limit · j/k move · /
+

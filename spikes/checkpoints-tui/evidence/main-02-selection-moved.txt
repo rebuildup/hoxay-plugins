@@ -1,27 +1,31 @@
-# scenario=main step=02-selection-moved size=120x26 bg_rows=[]
-┌ checkpoints · all repos — 5 ─────────────────────────────────────────────────────┐┌ context — mx4f2iod [manual] repo2┐
-│  mx4f2lsd [manual] group:grp-mx4f — 2026-12-01T08:10:07.693Z                     ││all repos                         │
-│❯ mx4f2iod [manual] repo2 checkpoint — 2026-12-01T08:10:03.661Z                   ││pending auto-captures: unknown    │
-│  mx4f2ikm [manual] — 2026-12-01T08:10:03.526Z                                    ││no pinned target                  │
-│  mx4f2ihc [manual] second checkpoint — 2026-12-01T08:10:03.408Z                  ││                                  │
-│  mx4f2exk [manual] first checkpoint — 2026-12-01T08:09:58.808Z                   ││id: mx4f2iod-1480a92d             │
-│                                                                                  ││repo: /private/tmp/ck-repo2       │
-│                                                                                  ││(ck-repo2)                        │
-│                                                                                  ││ref:                              │
-│                                                                                  ││refs/herdr-plugins/checkpoints/9d6│
-│                                                                                  ││commit:                           │
-│                                                                                  ││8073c43537f2380577dc0c3f8775e274c7│
-│                                                                                  ││· head:                           │
-│                                                                                  ││cb1e5d4c9d71bcfd09f2f5eb5f4c9f4e01│
-│                                                                                  ││branch: main · created:           │
-│                                                                                  ││2026-12-01T08:10:03.661Z          │
-│                                                                                  ││kind: manual                      │
-│                                                                                  ││                                  │
-│                                                                                  ││enter — open · p plan · d diff · o│
-│                                                                                  ││side · r restore · x delete · g   │
-│                                                                                  ││group                             │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-└──────────────────────────────────────────────────────────────────────────────────┘└──────────────────────────────────┘
+# scenario=main step=02-selection-moved size=120x30 bg_rows=[]
+ checkpoints — no pinned target · all repos · pend:?         [ refresh ] [ capture ] [ save group ] [ groups ] [ maint ]
+ repo: (all)     group: (all)    [ limit 500 ]
+  mx4f2lsd [manual] group:grp-mx4f — 2026-12-01T08:10:07.693Z
+❯ mx4f2iod [manual] repo2 checkpoint — 2026-12-01T08:10:03.661Z
+  mx4f2ikm [manual] — 2026-12-01T08:10:03.526Z
+  mx4f2ihc [manual] second checkpoint — 2026-12-01T08:10:03.408Z
+  mx4f2exk [manual] first checkpoint — 2026-12-01T08:09:58.808Z
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+enter detail · p plan · d diff · o side · r restore · x delete · c/w/s/g/m/a · f repo · F group · l limit · j/k move · /
 

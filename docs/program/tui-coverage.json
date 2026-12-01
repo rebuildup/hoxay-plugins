@@ -1185,18 +1185,28 @@
         }
       ],
       "tui_surface": {
-        "contract": "herdr-plugins.tui-surfaces/v1",
-        "status": "implemented:#399",
-        "panels": ["primary", "context", "expanded", "overlay"],
-        "pointer": "click+wheel",
-        "narrow": "sheet",
-        "breakpoint_cols": 92,
+        "contract": "herdr-plugins.tui-surfaces/v2",
+        "status": "implemented:#440",
         "evidence": [
           "spikes/checkpoints-tui/evidence/",
+          "docs/research/checkpoints-tui-v2-440.md",
+          "docs/research/native-performance-baseline/139-440-checkpoints-tui-v2-key.json",
           "docs/research/checkpoints-tui-panel-399.md",
           "docs/research/native-performance-baseline/105-399-checkpoints-tui-panel.json",
           "docs/research/native-performance-baseline/106-399-checkpoints-tui-key.json"
-        ]
+        ],
+        "notes": "`checkpoints tui` migrated to tui-surfaces/v2 (#440): sectioned operations console mirroring CheckpointsSurface.tsx — header action chips ([ refresh ]/[ capture ]/[ save group ]/[ groups ]/[ maint ], [ drain N ] when pending), inline repo/group filter fields + [ limit N ] chip, checkpoint rows with cursor, group-list/group-detail/retention expanded overlays, select/confirm/prompt overlays with clickable rows and [ yes ]/[ no ] buttons; all pointer ops keyboard-equivalent. Narrow <56 hides the group field + limit chip (keys remain live) and ellipsizes the title before the chip zone.",
+        "placements": ["split", "tab"],
+        "elements": {
+          "action": "implemented",
+          "field": "implemented",
+          "menu": "implemented",
+          "state": "implemented",
+          "expanded": "implemented",
+          "overlay": "implemented"
+        },
+        "narrow_mode": "verified 40/48/70/120 cols; group field + limit chip hidden <56, title ellipsizes before chip zone",
+        "coexistence_evidence": "docs/research/tui-v2-coexistence/"
       }
     },
     "rebuildup.automations": {

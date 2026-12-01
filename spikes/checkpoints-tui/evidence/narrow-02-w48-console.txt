@@ -1,0 +1,25 @@
+# scenario=narrow step=02-w48-console size=48x24 bg_rows=[]
+ checkpoints — no p…     [ refresh ] [ capture ]
+ repo: (all)
+❯ mx4f2lsd [manual] group:grp-mx4f — 2026-12-…
+  mx4f2iod [manual] repo2 checkpoint — 2026-1…
+  mx4f2ikm [manual] — 2026-12-01T08:10:03.526Z
+  mx4f2ihc [manual] second checkpoint — 2026-…
+  mx4f2exk [manual] first checkpoint — 2026-1…
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+enter detail · p plan · d diff · o side · r rest
+
