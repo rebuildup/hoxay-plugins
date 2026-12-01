@@ -1,5 +1,6 @@
-# scenario=main step=07-info-expanded size=100x30 bg_rows=[]
-┌ expanded — capability — contract & probe taxonomy ───────────────────────────────────────────────┐
+# scenario=main step=06-info-overlay size=100x30 bg_rows=[]
+ machines v0.1.0 — no pinned target 1/4                 [ info ] [ probe ] [ probe all ] [ refresh ]
+┌ capability — contract & probe taxonomy ──────────────────────────────────────────────────────────┐
 │contract: herdr-plugins.machines/v1 (draft)                                                       │
 │plugin: rebuildup.machines v0.1.0                                                                 │
 │read_only: yes                                                                                    │
@@ -25,7 +26,6 @@
 │target flags, so they are forwarded to spawned children as HERDR_SOCKET_PATH / HERDR_SESSION      │
 │(explicit flag beats ambient env).                                                                │
 │                                                                                                  │
-│                                                                                                  │
 │                                                                                              1/24│
-└───────────��──────────────────────────────────────────────────────────────────────────────────────
-┘┘machine(s) — p probe selected · a probe all · i capability
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+4 machine(s) — p probe selected · a probe all · i capability

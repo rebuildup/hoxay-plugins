@@ -1,31 +1,31 @@
 # scenario=mouse step=03-after-wheel size=100x30 bg_rows=[]
-┌ machines v0.1.0 — 4 ─────────────────────────────────────────┐┌ context — Delta Lab ─────────────┐
-│  Alpha (aa11bb22cc33dd44ee55ff6600112233)                    ││target: delta.lab.internal ·      │
-│  Bravo (bb22cc33dd44ee55ff66001122334455) [probe:unreachab…  ││session: lab                      │
-│  Charlie (cc33dd44ee55ff660011223344556677) [disabled]       ││enabled: true · selected: false   │
-│❯ Delta Lab (dd44ee55ff6600112233445566778899)                ││never probed                      │
-│                                                              ││p probe this machine · a probe all│
-│                                                              ││· R refresh                       │
-│                                                              ││                                  │
-│                                                              ││enter — detail · p probe · /      │
-│                                                              ││filter                            │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-└──────────────────────────────────────────────────────────────┘└──────────────────────────────────┘
+ machines v0.1.0 — no pinned target 4/4                 [ info ] [ probe ] [ probe all ] [ refresh ]
+ ▸ Alpha — aa11bb22cc33dd44ee55ff6600112233 → alpha.example.com · session default · enabled · probe:
+❯ Alpha (aa11bb22cc33dd44ee55ff6600112233) [probe:reachable]
+  Bravo (bb22cc33dd44ee55ff66001122334455) [probe:unreachable]
+  Charlie (cc33dd44ee55ff660011223344556677) [disabled, probe:disabled]
+  Delta Lab (dd44ee55ff6600112233445566778899) [probe:reachable]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter detail · p probe · a probe all · i info · / filter · R refresh · ? help · q quit
 4 machine(s) — p probe selected · a probe all · i capability
