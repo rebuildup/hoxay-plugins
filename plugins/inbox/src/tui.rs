@@ -59,9 +59,9 @@ use hoxay_tui::shell;
 use hoxay_tui::text::wrap_text;
 
 use crate::tui_model::{
-    self, cli_error_message, item_badges, item_detail_lines, item_title,
-    order_move_target, parse_link_spec, parse_list_output, stale_check,
-    validate_snooze_spec, visible_items, InboxScope, ListPayload, OrderDir, StaleVerdict, TuiItem,
+    self, cli_error_message, item_badges, item_detail_lines, item_title, order_move_target,
+    parse_link_spec, parse_list_output, stale_check, validate_snooze_spec, visible_items,
+    InboxScope, ListPayload, OrderDir, StaleVerdict, TuiItem,
 };
 
 const PLUGIN_ID: &str = "rebuildup.inbox";
@@ -1220,13 +1220,19 @@ impl App {
                 true
             }
             KeyCode::Up | KeyCode::Char('k') => {
-                if let Screen::Menu { entries, cursor, .. } = &mut self.screen {
+                if let Screen::Menu {
+                    entries, cursor, ..
+                } = &mut self.screen
+                {
                     *cursor = next_menu_index(entries, *cursor, -1);
                 }
                 true
             }
             KeyCode::Down | KeyCode::Char('j') => {
-                if let Screen::Menu { entries, cursor, .. } = &mut self.screen {
+                if let Screen::Menu {
+                    entries, cursor, ..
+                } = &mut self.screen
+                {
                     *cursor = next_menu_index(entries, *cursor, 1);
                 }
                 true
@@ -1239,7 +1245,10 @@ impl App {
     fn menu_select(&mut self) -> bool {
         let (action, pane_id) = match &self.screen {
             Screen::Menu {
-                entries, cursor, pane_id, ..
+                entries,
+                cursor,
+                pane_id,
+                ..
             } => match entries.get(*cursor) {
                 Some(e) if e.enabled => (e.action.clone(), pane_id.clone()),
                 _ => return true,
@@ -1448,6 +1457,9 @@ impl App {
             MouseEventKind::Down(MouseButton::Left) => {
                 if let Some(hit) = self.hits.hit(mouse.column, mouse.row) {
                     self.dispatch_hit(hit);
+                } else if matches!(self.screen, Screen::Menu { .. }) {
+                    // Outside-click closes the menu (contract §3.1).
+                    self.screen = Screen::Surface;
                 }
             }
             MouseEventKind::ScrollUp => self.scroll_wheel(-3),
@@ -1463,8 +1475,8 @@ impl App {
                     Screen::Detail { lines, .. } => lines.len(),
                     _ => 0,
                 };
-                self.expanded_scroll = (self.expanded_scroll as isize + delta)
-                    .clamp(0, max as isize) as usize;
+                self.expanded_scroll =
+                    (self.expanded_scroll as isize + delta).clamp(0, max as isize) as usize;
             }
             Screen::Surface if self.section == Section::Log => {
                 if delta < 0 {
@@ -1493,7 +1505,6 @@ impl App {
                 let n = self.filtered().len();
                 if i < n {
                     self.cursor = i;
-                    self.scroll_top = i;
                 }
             }
             InboxHit::ItemChip(i, 0) => {
@@ -1526,17 +1537,19 @@ impl App {
             InboxHit::ItemChip(_, _) => {}
             InboxHit::FilterFocus => self.filter_focus = true,
             InboxHit::MenuRow(i) => {
-                if let Screen::Menu { entries, cursor, .. } = &mut self.screen {
+                if let Screen::Menu {
+                    entries, cursor, ..
+                } = &mut self.screen
+                {
                     if i < entries.len() && entries[i].enabled {
                         *cursor = i;
                     }
                 }
             }
             InboxHit::ConfirmYes => {
-                if let Screen::Confirm { mutation } = std::mem::replace(
-                    &mut self.screen,
-                    Screen::Surface,
-                ) {
+                if let Screen::Confirm { mutation } =
+                    std::mem::replace(&mut self.screen, Screen::Surface)
+                {
                     self.run_confirmed(mutation);
                 }
             }
@@ -1574,8 +1587,6 @@ struct BodyRow {
     hits: Vec<(InboxHit, u16, u16)>,
 }
 
-
-
 fn render(app: &mut App, frame: &mut ratatui::Frame) {
     app.hits.clear();
     let area = frame.area();
@@ -1610,7 +1621,12 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
             render_detail_pager(app, frame, body, title, lines);
         }
         Screen::Help => render_help_overlay(app, frame, body),
-        Screen::Prompt { kind, draft, placeholder, label } => {
+        Screen::Prompt {
+            kind,
+            draft,
+            placeholder,
+            label,
+        } => {
             let hints: Vec<String> = match kind {
                 PromptKind::Unlink { hints, .. } => hints.clone(),
                 _ => Vec::new(),
@@ -1620,7 +1636,12 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
         Screen::Confirm { mutation } => {
             render_confirm_overlay(app, frame, body, mutation);
         }
-        Screen::Menu { title, entries, cursor, .. } => {
+        Screen::Menu {
+            title,
+            entries,
+            cursor,
+            ..
+        } => {
             render_menu_overlay(app, frame, body, title, entries, *cursor);
         }
     }
@@ -1684,14 +1705,21 @@ fn render_state_strip(app: &mut App, frame: &mut ratatui::Frame, area: Rect) {
         let pad = width - used as u16 - chip_w;
         spans.push(Span::raw(" ".repeat(pad as usize)));
         spans.push(Span::styled(chip_text, Style::default()));
-        app.hits.push(
-            InboxHit::Refresh.id(),
-            Rect::new(area.x + width - chip_w, area.y, chip_w, 1),
-        );
+        if matches!(app.screen, Screen::Surface) {
+            app.hits.push(
+                InboxHit::Refresh.id(),
+                Rect::new(area.x + width - chip_w, area.y, chip_w, 1),
+            );
+        }
     }
     frame.render_widget(
         Paragraph::new(Line::from(spans)),
-        Rect { x: area.x, y: area.y, width, height: 1 },
+        Rect {
+            x: area.x,
+            y: area.y,
+            width,
+            height: 1,
+        },
     );
 
     // Row 1: generated-at + organize totals.
@@ -1712,7 +1740,12 @@ fn render_state_strip(app: &mut App, frame: &mut ratatui::Frame, area: Rect) {
     }
     frame.render_widget(
         Paragraph::new(Line::from(spans2)),
-        Rect { x: area.x, y: area.y + 1, width, height: 1 },
+        Rect {
+            x: area.x,
+            y: area.y + 1,
+            width,
+            height: 1,
+        },
     );
 }
 
@@ -1744,13 +1777,25 @@ fn render_section_strip(app: &mut App, frame: &mut ratatui::Frame, x: u16, y: u1
     }
     // Filter field, right-aligned: ` filter: text▏ `
     let field_prefix = " filter: ";
-    let mut ftext = app.filter.text.clone();
+    // Render the cursor at FieldState.cursor (char index), not EOL.
+    let chars: Vec<char> = app.filter.text.chars().collect();
+    let cur = app.filter.cursor.min(chars.len());
+    let mut ftext = String::new();
     if app.filter_focus {
-        ftext.push('▏');
+        for (i, c) in chars.iter().enumerate() {
+            if i == cur {
+                ftext.push('▏');
+            }
+            ftext.push(*c);
+        }
+        if cur == chars.len() {
+            ftext.push('▏');
+        }
+    } else {
+        ftext = app.filter.text.clone();
     }
-    let fbudget = (width as usize).saturating_sub(
-        field_prefix.chars().count() + ftext.chars().count() + 8,
-    );
+    let fbudget =
+        (width as usize).saturating_sub(field_prefix.chars().count() + ftext.chars().count() + 8);
     let ftext: String = ftext.chars().take(fbudget.max(8)).collect();
     let field_text = format!("{}{}", field_prefix, ftext);
     let fw = field_text.chars().count() as u16;
@@ -1774,7 +1819,12 @@ fn render_section_strip(app: &mut App, frame: &mut ratatui::Frame, x: u16, y: u1
     }
     frame.render_widget(
         Paragraph::new(Line::from(spans)),
-        Rect { x, y, width, height: 1 },
+        Rect {
+            x,
+            y,
+            width,
+            height: 1,
+        },
     );
 }
 
@@ -1841,21 +1891,31 @@ fn render_surface_body(app: &mut App, frame: &mut ratatui::Frame, body: Rect) {
         if idx == app.cursor {
             line.spans.insert(
                 0,
-                Span::styled("▸ ".to_string(), Style::default().add_modifier(Modifier::BOLD)),
+                Span::styled(
+                    "▸ ".to_string(),
+                    Style::default().add_modifier(Modifier::BOLD),
+                ),
             );
         }
         let xoff = if idx == app.cursor { 2 } else { 0 };
-        for (hit, hx, hw) in &row.hits {
-            app.hits.push(hit.id(), Rect::new(body.x + hx + xoff, y, *hw, 1));
-        }
-        // Full-row click target (chips pushed after win via topmost).
+        // Full-row click target first — chips are pushed after and win
+        // via topmost-hit resolution.
         app.hits.push(
             InboxHit::ItemRow(idx).id(),
             Rect::new(body.x, y, body.width, 1),
         );
+        for (hit, hx, hw) in &row.hits {
+            app.hits
+                .push(hit.id(), Rect::new(body.x + hx + xoff, y, *hw, 1));
+        }
         frame.render_widget(
             Paragraph::new(line),
-            Rect { x: body.x, y, width: body.width, height: 1 },
+            Rect {
+                x: body.x,
+                y,
+                width: body.width,
+                height: 1,
+            },
         );
     }
     if rows.len() > visible {
@@ -1905,7 +1965,12 @@ fn render_log_body(app: &mut App, frame: &mut ratatui::Frame, body: Rect) {
                 sanitize_display(text),
                 Style::default().add_modifier(Modifier::DIM),
             ))),
-            Rect { x: body.x, y: body.y + i as u16, width: body.width, height: 1 },
+            Rect {
+                x: body.x,
+                y: body.y + i as u16,
+                width: body.width,
+                height: 1,
+            },
         );
     }
     if lines.len() > visible {
@@ -1959,7 +2024,10 @@ fn item_rows(app: &App, width: u16) -> Vec<BodyRow> {
             // title fell back to pane_id; no duplicate meta needed.
         } else {
             let meta = format!(" {}", sanitize_display(&item.pane_id));
-            spans.push(Span::styled(meta, Style::default().add_modifier(Modifier::DIM)));
+            spans.push(Span::styled(
+                meta,
+                Style::default().add_modifier(Modifier::DIM),
+            ));
         }
 
         // Action chips right-aligned.
@@ -1967,11 +2035,7 @@ fn item_rows(app: &App, width: u16) -> Vec<BodyRow> {
         let organized = kind.is_some();
         let mut chip_specs: Vec<(InboxHit, &str, bool)> = Vec::new();
         if chips_wide || chips_mid {
-            chip_specs.push((
-                InboxHit::ItemChip(i, 0),
-                "settle",
-                kind != Some("settled"),
-            ));
+            chip_specs.push((InboxHit::ItemChip(i, 0), "settle", kind != Some("settled")));
         }
         if chips_wide {
             chip_specs.push((InboxHit::ItemChip(i, 1), "snooze", true));
@@ -1985,30 +2049,43 @@ fn item_rows(app: &App, width: u16) -> Vec<BodyRow> {
         // Menu chip always present — the full action set lives there.
         chip_specs.push((InboxHit::ItemChip(i, 4), "actions", true));
 
-        let mut hits: Vec<(InboxHit, u16, u16)> = Vec::new();
-        let mut chip_spans: Vec<Span> = Vec::new();
-        let mut chip_w = 0u16;
-        for (_hit, label, enabled) in &chip_specs {
-            let (sp, w) = action_chip(label, *enabled, false);
-            chip_spans.extend(sp);
-            chip_w += w + 1;
-        }
+        // Measure the chip block (single-space separators) and drop
+        // leading non-menu chips until it fits the row.
+        let chip_width = |specs: &[(InboxHit, &str, bool)]| -> u16 {
+            specs
+                .iter()
+                .map(|(_, l, _)| action_chip(l, true, false).1)
+                .sum::<u16>()
+                + specs.len().saturating_sub(1) as u16
+        };
         let content_w: usize = spans.iter().map(|s| s.content.chars().count()).sum();
-        let gap = (width as usize).saturating_sub(content_w + chip_w as usize + 2);
+        let avail = (width as usize).saturating_sub(content_w + 2);
+        while chip_specs.len() > 1 && chip_width(&chip_specs) as usize > avail {
+            chip_specs.remove(0);
+        }
+        let block_w = chip_width(&chip_specs);
+        let gap = (width as usize).saturating_sub(content_w + block_w as usize);
         if gap > 0 {
             spans.push(Span::raw(" ".repeat(gap)));
         }
-        // record chip x offsets
-        let chips_start = (width as usize).saturating_sub(chip_w as usize);
-        let mut cx = chips_start as u16;
-        for (hit, label, enabled) in &chip_specs {
+        // Render chips left-to-right, recording hit rects at the exact
+        // x each chip occupies (separators included in the layout).
+        let mut hits: Vec<(InboxHit, u16, u16)> = Vec::new();
+        let mut cx = (width as usize).saturating_sub(block_w as usize) as u16;
+        for (idx, (hit, label, enabled)) in chip_specs.iter().enumerate() {
+            if idx > 0 {
+                spans.push(Span::raw(" "));
+                cx += 1;
+            }
             let (sp, w) = action_chip(label, *enabled, false);
-            let _ = sp;
             hits.push((*hit, cx, w));
-            cx += w + 1;
+            cx += w;
+            spans.extend(sp);
         }
-        spans.extend(chip_spans);
-        rows.push(BodyRow { line: Line::from(spans), hits });
+        rows.push(BodyRow {
+            line: Line::from(spans),
+            hits,
+        });
     }
     rows
 }
@@ -2234,12 +2311,21 @@ fn render_confirm_overlay(
     ));
     frame.render_widget(
         Paragraph::new(Line::from(btn_line)),
-        Rect { x: inner.x, y: btn_row, width: inner.width, height: 1 },
+        Rect {
+            x: inner.x,
+            y: btn_row,
+            width: inner.width,
+            height: 1,
+        },
     );
     let yes_x = inner.x + 2;
-    app.hits.push(InboxHit::ConfirmYes.id(), Rect::new(yes_x, btn_row, yes_w, 1));
+    app.hits.push(
+        InboxHit::ConfirmYes.id(),
+        Rect::new(yes_x, btn_row, yes_w, 1),
+    );
     let no_x = yes_x + yes_w + 2;
-    app.hits.push(InboxHit::ConfirmNo.id(), Rect::new(no_x, btn_row, no_w, 1));
+    app.hits
+        .push(InboxHit::ConfirmNo.id(), Rect::new(no_x, btn_row, no_w, 1));
     // Text occupies everything above the button row.
     let text_area = Rect {
         x: inner.x,
@@ -2506,8 +2592,7 @@ fn tui_main(args: &[String]) -> i32 {
             if event::poll(Duration::from_millis(100))? {
                 match event::read()? {
                     Event::Key(key)
-                        if key.kind == event::KeyEventKind::Press
-                            && !app.handle_key(key) =>
+                        if key.kind == event::KeyEventKind::Press && !app.handle_key(key) =>
                     {
                         break;
                     }

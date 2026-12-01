@@ -1,6 +1,6 @@
 # scenario=mouse step=01-tab-click size=110x32 bg_rows=[]
 git-tui-repo  ⎇ main                                                                                     [ ⟳ ]
- +0 ~1 ?1
+ +2 ~0 ?0
  changes  commit  history  compare  sync                                                    1-5 · tab · r · ?
 filter:   (edit)
 ▸  fcfc27a initial commit  t

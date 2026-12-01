@@ -374,10 +374,6 @@
       "tui_surface": {
         "contract": "herdr-plugins.tui-surfaces/v2",
         "status": "implemented:#431",
-        "panels": ["primary", "context", "expanded", "overlay"],
-        "pointer": "click+wheel",
-        "narrow": "sheet",
-        "breakpoint_cols": 92,
         "evidence": [
           "spikes/inbox-tui/evidence/",
           "docs/research/inbox-tui-v2-431.md",
@@ -385,8 +381,8 @@
           "docs/research/native-performance-baseline/97-394-inbox-tui-panel.json",
           "docs/research/native-performance-baseline/98-394-inbox-tui-key.json"
         ],
-        "notes": "`inbox tui` migrated to tui-surfaces/v2 (#431): sectioned operations console — scope tabs mirror the GUI organize grouping (inbox/all/hidden/attention) plus a read-only transition-log section, per-row direct-action chips (settle/snooze/restore/pin/actions), inline filter field, per-item actions menu and snooze preset menu with disabled reasons, confirm overlay with clickable [ yes ]/[ no ] buttons; item detail is an expanded pager. All pointer ops keep keyboard equivalents. coexistence_evidence pending split-pane proof.",
-        "placements": ["split", "tab", "overlay"],
+        "notes": "`inbox tui` migrated to tui-surfaces/v2 (#431): sectioned operations console — scope tabs mirror the GUI organize grouping (inbox/all/hidden/attention) plus a read-only transition-log section, per-row direct-action chips (settle/snooze/restore/pin/actions), inline filter field, per-item actions menu and snooze preset menu with disabled reasons, confirm overlay with clickable [ yes ]/[ no ] buttons; item detail is an expanded pager. All pointer ops keep keyboard equivalents. Split-pane coexistence verified in docs/research/tui-v2-coexistence/.",
+        "placements": ["split", "tab"],
         "elements": {
           "action": "implemented",
           "field": "implemented",
@@ -395,8 +391,8 @@
           "expanded": "implemented",
           "overlay": "implemented"
         },
-        "narrow_mode": "40-55,56-91,>=92",
-        "coexistence_evidence": null
+        "narrow_mode": "verified 40/48/70/110 cols; chips degrade by width, tabs abbreviate <56",
+        "coexistence_evidence": "docs/research/tui-v2-coexistence/"
       }
     },
     "rebuildup.git": {
@@ -746,10 +742,6 @@
       "tui_surface": {
         "contract": "herdr-plugins.tui-surfaces/v2",
         "status": "implemented:#430 (main) / v1:#412 (forge)",
-        "panels": ["primary", "context", "expanded", "overlay"],
-        "pointer": "click+wheel",
-        "narrow": "sheet",
-        "breakpoint_cols": 92,
         "evidence": [
           "spikes/git-tui/evidence/",
           "docs/research/git-tui-panel-397.md",
@@ -762,8 +754,8 @@
           "docs/research/git-tui-v2-430.md",
           "docs/research/native-performance-baseline/138-430-git-tui-v2-key.json"
         ],
-        "notes": "`git tui` main migrated to tui-surfaces/v2 (#430): sectioned operations console mirroring GitSurface.tsx — state strip, section tabs, action chips, inline fields, select/confirm overlays, all pointer ops keyboard-equivalent. `git tui forge` remains v1 (#412) pending its own migration. coexistence_evidence pending split-pane proof.",
-        "placements": ["split", "tab", "overlay"],
+        "notes": "`git tui` main migrated to tui-surfaces/v2 (#430): sectioned operations console mirroring GitSurface.tsx — state strip, section tabs, action chips, inline fields, select/confirm overlays, all pointer ops keyboard-equivalent. `git tui forge` remains v1 (#412) pending its own migration. Split-pane coexistence verified in docs/research/tui-v2-coexistence/.",
+        "placements": ["split", "tab"],
         "elements": {
           "action": "implemented",
           "field": "implemented",
@@ -772,8 +764,8 @@
           "expanded": "implemented",
           "overlay": "implemented"
         },
-        "narrow_mode": "40-55,56-91,>=92",
-        "coexistence_evidence": null
+        "narrow_mode": "verified 40/48/70/110 cols; chips degrade by width, tabs abbreviate <56",
+        "coexistence_evidence": "docs/research/tui-v2-coexistence/"
       }
     },
     "rebuildup.projects": {

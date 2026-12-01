@@ -1,11 +1,11 @@
 # scenario=narrow step=02-w70-sync size=70x24 bg_rows=[]
 git-tui-repo  ⎇ main                                             [ ⟳ ]
- +0 ~1 ?1
+ +2 ~0 ?0
  changes  commit  history  compare  sync            1-5 · tab · r · ?
 current  ⎇ main
 [ fetch ] [ push ] [ remotes ] [ new branch ]
 branches (1)
-▸ ● main  185e08f
+▸ ● main  fcfc27a
 [ set upstream ]
 j/k · Enter=switch · n=new · u=upstream · f=fetch · p=push
 
