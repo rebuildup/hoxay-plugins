@@ -64,9 +64,6 @@ const GIT_TIMEOUT_MS: u64 = 10_000;
 const MUTATION_TIMEOUT_MS: u64 = 60_000;
 const DIFF_MAX_BYTES: usize = 256 * 1024;
 
-/// tui-surfaces/v1 §6: below this width the context panel collapses
-/// to an on-demand sheet; `CONTEXT_COLS` is the docked/sheet width.
-
 fn git_opts(timeout_ms: u64) -> RunOptions {
     RunOptions {
         timeout_ms: Some(timeout_ms),
@@ -1649,10 +1646,8 @@ impl GitTui {
             KeyCode::Backspace => {
                 p.draft.pop();
             }
-            KeyCode::Char(c) => {
-                if !key.modifiers.contains(KeyModifiers::CONTROL) {
-                    p.draft.push(c);
-                }
+            KeyCode::Char(c) if !key.modifiers.contains(KeyModifiers::CONTROL) => {
+                p.draft.push(c);
             }
             _ => {}
         }
@@ -1824,12 +1819,11 @@ impl GitTui {
                 let f = s.field(focus);
                 f.cursor = f.text.chars().count();
             }
-            KeyCode::Char(c) => {
+            KeyCode::Char(c)
                 if !key.modifiers.contains(KeyModifiers::CONTROL)
-                    && !key.modifiers.contains(KeyModifiers::ALT)
-                {
-                    self.surface_mut().field(focus).insert(c);
-                }
+                    && !key.modifiers.contains(KeyModifiers::ALT) =>
+            {
+                self.surface_mut().field(focus).insert(c);
             }
             _ => {}
         }
@@ -3501,11 +3495,13 @@ fn render_pager_view(app: &mut GitTui, frame: &mut ratatui::Frame, area: Rect, p
         }
     }
     lines.push(Line::from(""));
+    let hint = if pager.is_diff_scope_pager() {
+        "j/k scroll · PgUp/PgDn · r reload · s scope · Esc close"
+    } else {
+        "j/k scroll · PgUp/PgDn · r reload · Esc close"
+    };
     lines.push(Line::from(Span::styled(
-        format!(
-            "j/k scroll · PgUp/PgDn · r reload{} · s scope · Esc close",
-            if pager.is_diff_scope_pager() { "" } else { "" }
-        ),
+        hint.to_string(),
         Style::default().add_modifier(Modifier::DIM),
     )));
     let _ = app;
