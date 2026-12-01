@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PTY driver for the rebuildup.automations panel-centric TUI (Issue #400 evidence).
+"""PTY driver for the rebuildup.automations v2 console TUI (Issue #442 evidence).
 
 Spawns `automations tui main` under a real PTY against a scratch state
 dir (HERDR_PLUGIN_STATE_DIR/HERDR_PLUGIN_CONFIG_DIR pointed at
@@ -157,93 +157,84 @@ def main():
     sc = sys.argv[1] if len(sys.argv) > 1 else "main"
 
     if sc == "main":
+        # v2 console: header chips, selected-task summary, task rows;
+        # detail/runs/drivers float as expanded overlays.
         s = Session("main")
-        # Shorter terminal so the context card overflows and its
-        # scroll offset is observable.
-        s.set_size(120, 18)
-        s.pump(1.2)  # task list loads on a worker thread
-        s.snap("01-docked-list")
+        s.pump(1.5)  # task list loads on a worker thread
+        s.snap("01-console")
         s.send("j")
         s.snap("02-selection-moved")
-        s.send("k")  # back to the first (longest-card) task
-        s.pump(0.2)
-        # Tab → context focus; j/k now scroll the context card.
-        s.send("\t", settle=0.2)
-        s.snap("03-context-focus")
-        s.send("j", settle=0.2)
-        s.send("j", settle=0.2)
-        s.snap("04-context-scrolled")
-        s.send("\t", settle=0.2)
-        # Enter → expanded task detail.
-        s.send("\r", settle=1.2)
-        s.snap("05-expanded-detail")
-        s.send("\x1b", settle=0.4)  # Esc → back to list
-        s.snap("06-back-to-list")
+        s.send("\r", settle=1.2)  # Enter → task detail overlay
+        s.snap("03-detail-overlay")
+        s.send("\x1b", settle=0.5)  # Esc → back to console
+        s.snap("04-back-to-console")
+        s.send("a", settle=0.5)  # actions menu for selected task
+        s.snap("05-actions-menu")
+        s.send("\x1b", settle=0.4)  # Esc → close menu
+        s.send("H", settle=1.2)  # all-runs overlay
+        s.snap("06-runs-overlay")
+        s.send("\x1b", settle=0.5)
+        s.send("d", settle=1.5)  # drivers overlay
+        s.snap("07-drivers-overlay")
+        s.send("\x1b", settle=0.5)
         s.quit()
 
-    elif sc == "subviews":
-        # H → runs history (panels) → enter → run detail (expanded
-        # scroll) → esc back; then d → drivers (expanded) → esc back.
-        s = Session("subviews")
-        s.pump(1.2)
-        s.send("H", settle=1.2)  # push runs history
-        s.snap("01-runs-panels")
-        s.send("\r", settle=0.8)  # open run detail (derived or stored)
-        s.snap("02-run-detail-expanded")
-        s.send("\x1b", settle=0.6)  # back to runs
-        s.send("\x1b", settle=0.6)  # back to task list
-        s.send("d", settle=1.5)  # drivers diagnostics → expanded
-        s.snap("03-drivers-expanded")
-        s.send("\x1b", settle=0.6)
-        s.quit()
-
-    elif sc == "overlay":
-        # 'n' create → name prompt overlay; type a draft; Esc cancels
-        # the whole wizard — nothing is submitted.
-        s = Session("overlay")
-        s.pump(1.2)
-        s.send("n", settle=0.4)
-        s.snap("01-name-prompt")
+    elif sc == "menus":
+        # v2 §3.1: action chips + select menus are clickable; wizard
+        # prompts stay boxed overlays.
+        s = Session("menus")
+        s.pump(1.5)
+        s.send("j")
+        s.send("a", settle=0.5)
+        s.snap("01-actions-menu")
+        s.send("\x1b", settle=0.4)
+        s.send("n", settle=0.5)  # create wizard → name prompt
+        s.snap("02-name-prompt")
         s.send("scratch task", settle=0.2)
-        s.snap("02-prompt-draft")
+        s.snap("03-prompt-draft")
         s.send("\x1b", settle=0.3)  # cancel — nothing submitted
-        s.snap("03-after-cancel")
+        s.snap("04-after-cancel")
         s.quit()
 
     elif sc == "narrow":
-        # tui-surfaces/v1 §6: below the breakpoint the context panel
-        # collapses to an on-demand sheet; widening restores docking.
+        # v2: chips degrade by width; console stays honest at 40 cols.
         s = Session("narrow")
-        s.set_size(70, 32)
-        s.pump(1.2)
-        s.snap("01-narrow-no-sheet")
-        s.send("\t")  # Tab → open context sheet
-        s.pump(0.3)
-        s.snap("02-narrow-sheet")
-        s.send("\x1b", settle=0.2)  # Esc → close sheet
-        s.snap("03-narrow-sheet-closed")
-        s.set_size(120, 32)  # widen → docked context returns
-        s.pump(0.5)
-        s.snap("04-wide-docked-again")
+        s.set_size(70, 24)
+        s.pump(1.5)
+        s.snap("01-w70-console")
+        s.set_size(48, 24)
+        s.pump(0.6)
+        s.snap("02-w48-console")
+        s.set_size(40, 20)
+        s.pump(0.6)
+        s.snap("03-w40-console")
+        s.set_size(120, 32)
+        s.pump(0.6)
+        s.snap("04-wide-again")
         s.quit()
 
     elif sc == "mouse":
-        # tui-surfaces/v1 §5: SGR mouse — click selects, wheel scrolls,
-        # click on context panel focuses it.
+        # v2 §5: click row selects, wheel scrolls, chip clicks open
+        # menus, modal rows are clickable.
         s = Session("mouse")
-        s.pump(1.2)
-        s.snap("01-before-click")
-        # Click the 2nd task row (SGR coords are 1-based; screen row
-        # 3 inside the primary panel lands on "nightly digest").
-        s.send("\x1b[<0;10;3M\x1b[<0;10;3m", settle=0.3)
-        s.snap("02-after-click-row2")
-        # Wheel down → selection moves down.
+        s.pump(1.5)
+        s.snap("01-console")
+        # Click the 2nd task row (header=1, controls=2, list starts ~3).
+        s.send("\x1b[<0;10;5M\x1b[<0;10;5m", settle=0.4)
+        s.snap("02-after-row-click")
+        # Wheel down moves the selection.
         s.send("\x1b[<65;10;8M", settle=0.2)
         s.send("\x1b[<65;10;8M", settle=0.2)
         s.snap("03-after-wheel")
-        # Click inside the docked context panel (right side, x≈110).
-        s.send("\x1b[<0;110;8M\x1b[<0;110;8m", settle=0.3)
-        s.snap("04-context-focused")
+        # Click the [ actions ] chip — right side of the header row.
+        s.send("a", settle=0.4)  # keyboard first to learn the menu
+        s.snap("04-actions-menu")
+        s.send("\x1b", settle=0.3)
+        # Click a menu row directly: reopen via 'a', click 2nd item.
+        s.send("a", settle=0.4)
+        s.send("\x1b[<0;30;10M\x1b[<0;30;10m", settle=0.4)
+        s.snap("05-after-menu-click")
+        s.send("\x1b", settle=0.3)
         s.quit()
 
     else:
