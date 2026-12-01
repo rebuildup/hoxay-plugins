@@ -2270,7 +2270,21 @@
           "upstream_gap": null,
           "notes": "discovery document; provider/auth status"
         }
-      ]
+      ],
+      "tui_surface": {
+        "contract": "herdr-plugins.tui-surfaces/v1",
+        "status": "implemented:#407",
+        "panels": ["primary", "context", "expanded", "overlay"],
+        "pointer": "click+wheel",
+        "narrow": "sheet",
+        "breakpoint_cols": 92,
+        "evidence": [
+          "spikes/secrets-tui/evidence/",
+          "docs/research/secrets-tui-panel-407.md",
+          "docs/research/native-performance-baseline/121-407-secrets-tui-panel.json",
+          "docs/research/native-performance-baseline/122-407-secrets-tui-key.json"
+        ]
+      }
     },
     "rebuildup.machines": {
       "contract": "herdr-plugins.machines/v1",

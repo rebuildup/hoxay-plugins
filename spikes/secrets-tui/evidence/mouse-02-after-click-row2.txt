@@ -1,0 +1,31 @@
+# scenario=mouse step=02-after-click-row2 size=100x30 bg_rows=[]
+┌ bindings v0.2.0 — 8 ─────────────────────────────────────────┐┌ context — herdr-env ─────────────┐
+│  api-token → API_TOKEN                                       ││binding herdr-env                 │
+│  bad-ref → ?                                                 ││env: ?                            │
+│  db-password → DB_PASSWORD                                   ││ref: ?                            │
+│  github-pat → GITHUB_PAT                                     ││invalid: env name "HERDR_FOO"     │
+│❯ herdr-env → ?                                               ││collides with the reserved HERDR_*│
+│  openai-key → OPENAI_API_KEY                                 ││prefix                            │
+│  slack-webhook → SLACK_WEBHOOK_URL                           ││                                  │
+│  stripe-key → STRIPE_SECRET_KEY                              ││secret values are never displayed │
+│                                                              ││(ADR-0027)                        │
+│                                                              ││                                  │
+│                                                              ││enter — detail · r resolve · n run│
+│                                                              ││· i inject                        │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+└──────────────────────────────────────────────────────────────┘└──────────────────────────────────┘
+8 binding(s) — enter detail · r resolve · n run · i inject · c capability · w init config

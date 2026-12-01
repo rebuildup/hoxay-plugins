@@ -1,0 +1,31 @@
+# scenario=main step=03-context-focus size=100x30 bg_rows=[]
+┌ bindings v0.2.0 — 8 ─────────────────────────────────────────┐┌ context — db-password ───────────┐
+│  api-token → API_TOKEN                                       ││binding db-password               │
+│  bad-ref → ?                                                 ││env: DB_PASSWORD                  │
+│❯ db-password → DB_PASSWORD                                   ││ref:                              │
+│  github-pat → GITHUB_PAT                                     ││infisical:prod:/app/database:passw│
+│  herdr-env → ?                                               ││project: proj-demo-123            │
+│  openai-key → OPENAI_API_KEY                                 ││                                  │
+│  slack-webhook → SLACK_WEBHOOK_URL                           ││secret values are never displayed │
+│  stripe-key → STRIPE_SECRET_KEY                              ││(ADR-0027)                        │
+│                                                              ││                                  │
+│                                                              ││enter — detail · r resolve · n run│
+│                                                              ││· i inject                        │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+└──────────────────────────────────────────────────────────────┘└──────────────────────────────────┘
+8 binding(s) — enter detail · r resolve · n run · i inject · c capability · w init config · ctx
