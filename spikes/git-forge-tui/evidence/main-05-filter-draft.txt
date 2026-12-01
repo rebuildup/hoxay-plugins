@@ -1,0 +1,33 @@
+# scenario=main step=05-filter-draft size=110x32 bg_rows=[]
+Git Forge v0.7.0 — pane w1:p5
+┌ prs (open) — 1 ────────────────────────────────────────────────────────┐┌ context — #8 Port git plugin CLI ┐
+│ /rust                                                                  ││state filter: open                │
+│❯ #8 Port git plugin CLI to Rust (open,draft)                           ││                                  │
+│  1/1                                                                   ││number: 8                         │
+│                                                                        ││title: Port git plugin CLI to Rust│
+│                                                                        ││state: open (draft)               │
+│                                                                        ││author: octo                      │
+│                                                                        ││head: 292 → base: main            │
+│                                                                        ││updated: 2025-01-03T00:00:00Z     │
+│                                                                        ││url:                              │
+│                                                                        ││https://github.com/octo/repo/pull/│
+│                                                                        ││8                                 │
+│                                                                        ││                                  │
+│                                                                        ││enter open · s state · n create · │
+│                                                                        ││/ filter · R refresh · esc back   │
+│                                                                        ││                                  │
+│                                                                        ││                                  │
+│                                                                        ││                                  │
+│                                                                        ││                                  │
+│                                                                        ││                                  │
+│                                                                        ││                                  │
+│                                                                        ││                                  │
+│                                                                        ││                                  │
+│                                                                        ││                                  │
+│                                                                        ││                                  │
+│                                                                        ││                                  │
+│                                                                        ││                                  │
+│                                                                        ││                                  │
+│                                                                        ││                                  │
+└────────────────────────────────────────────────────────────────────────┘└──────────────────────────────────┘
+ Git Forge
