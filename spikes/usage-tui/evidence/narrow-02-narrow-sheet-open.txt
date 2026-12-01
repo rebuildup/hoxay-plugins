@@ -1,0 +1,37 @@
+# scenario=narrow step=02-narrow-sheet-open size=70x36 bg_rows=[]
+ rebuildup.usage
+┌ reports — 4 ───────────────────────────────────────────────────────┐
+│❯ usage  token totals by provide┌ context — usage ─────────────────┐│
+│  quota  subscription quota & re│token totals by                   ││
+│  cost  estimated API cost (list│provider/model/host/project/sessio││
+│  divergence  quota vs measured │                                  ││
+│                                │enter — open report               ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                └──────────────────────────────────┘│
+└────────────────────────────────────────────────────────────────────┘
+ ↑↓/jk move · enter open · tab focus · ctx

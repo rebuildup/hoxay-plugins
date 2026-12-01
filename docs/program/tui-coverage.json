@@ -1609,7 +1609,21 @@
           "upstream_gap": null,
           "notes": "discovery document"
         }
-      ]
+      ],
+      "tui_surface": {
+        "contract": "herdr-plugins.tui-surfaces/v1",
+        "status": "implemented:#402",
+        "panels": ["primary", "context", "expanded"],
+        "pointer": "click+wheel",
+        "narrow": "sheet",
+        "breakpoint_cols": 92,
+        "evidence": [
+          "spikes/usage-tui/evidence/",
+          "docs/research/usage-tui-panel-402.md",
+          "docs/research/native-performance-baseline/111-402-usage-tui-panel.json",
+          "docs/research/native-performance-baseline/112-402-usage-tui-key.json"
+        ]
+      }
     },
     "rebuildup.controls": {
       "contract": "herdr-plugins.controls/v1",

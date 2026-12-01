@@ -1,0 +1,37 @@
+# scenario=narrow step=04-narrow-sheet-open size=70x36 bg_rows=[]
+ quota — provider: all
+┌ quota — 3 ─────────────────────────────────────────────────────────┐
+│  cache ttl=300s · providers=3 ·┌ context — codex ─────────────────┐│
+│  claude  credential_expired · C│ok · Session 100%, Weekly 95%     ││
+│❯ codex  ok · Session 100%, Week│                                  ││
+│  opencode  unsupported · openco│{                                 ││
+│                                │"cache": {                        ││
+│                                │"age_seconds": 40,                ││
+│                                │"hit": true,                      ││
+│                                │"ttl_seconds": 300                ││
+│                                │},                                ││
+│                                │"checked_at":                     ││
+│                                │"2026-12-01T09:52:58.921Z",       ││
+│                                │"detail": null,                   ││
+│                                │"fetched_at":                     ││
+│                                │"2026-12-01T09:53:39.158Z",       ││
+│                                │"plan": "Plus",                   ││
+│                                │"provider": "codex",              ││
+│                                │"reset_credits_available": 1.0,   ││
+│                                │"stale": false,                   ││
+│                                │"stale_reason": null,             ││
+│                                │"status": "ok",                   ││
+│                                │"windows": [                      ││
+│                                │{                                 ││
+│                                │"id": "primary",                  ││
+│                                │"kind": "session",                ││
+│                                │"label": "Session",               ││
+│                                │"resets_at":                      ││
+│                                │"2026-12-01T11:51:52.000Z",       ││
+│                                │"used_percent": 100.0,            ││
+│                                │"window_duration_mins": 300.0     ││
+│                                │},                                ││
+│                                │ 1/15                             ││
+│                                └──────────────────────────────────┘│
+└────────────────────────────────────────────────────────────────────┘
+┘↑↓/jk move · enter detail · / filter · r reload · p provider · f refr
