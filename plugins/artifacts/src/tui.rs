@@ -46,16 +46,21 @@ use std::io::{self, IsTerminal, Write};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+use crossterm::event::{
+    self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent,
+    MouseEventKind,
+};
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::Paragraph;
+use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use ratatui::Terminal;
 use serde_json::{json, Value};
 use unicode_width::UnicodeWidthStr;
 
 use hoxay_tui::safety::sanitize_display;
+use hoxay_tui::shell;
+use hoxay_tui::text::ellipsize;
 
 use crate::model::js_date_parse_ms;
 use crate::tui_model::{
@@ -302,6 +307,50 @@ enum Screen {
     Help,
 }
 
+// --- panel surfaces (tui-surfaces/v1, ADR-0038) -----------------------------
+
+/// Panel focus target on the Main surface.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Focus {
+    Primary,
+    Context,
+}
+
+/// Geometry recorded during `render_panels` for mouse hit-testing.
+#[derive(Clone, Copy)]
+struct PanelRects {
+    /// Inner rect of the `primary` panel (inside its border).
+    primary_inner: Rect,
+    /// Inner rect of the `context` panel when rendered.
+    context_inner: Option<Rect>,
+    /// Whether the context panel is docked (vs. the narrow sheet).
+    context_docked: bool,
+    /// First rendered list row index (filtered scroll offset).
+    list_top: usize,
+    /// Non-item rows above the first item row (header + filter).
+    list_chrome: usize,
+    /// Number of item rows rendered.
+    list_rows: usize,
+}
+
+const CONTEXT_BREAKPOINT_COLS: u16 = 92;
+const CONTEXT_COLS: u16 = 36;
+
+/// Overlay-type screens render as modal boxes over the suspended
+/// base screen (tui-surfaces/v1 §3 `overlay`).
+fn is_overlay_screen(screen: &Screen) -> bool {
+    matches!(
+        screen,
+        Screen::Prompt { .. } | Screen::Select { .. } | Screen::Confirm { .. } | Screen::Help
+    )
+}
+
+/// True while the top screen is the panel surface (the artifact
+/// list). Overlay screens on top keep their own key handling.
+fn is_panel_screen(screen: &Screen) -> bool {
+    matches!(screen, Screen::Main)
+}
+
 struct App {
     ctx: PinnedTarget,
     capability: Option<Value>,
@@ -322,6 +371,14 @@ struct App {
     pending_register: Option<RegisterFlow>,
     pending_deliver: Option<DeliverFlow>,
     last_ctrl_c: Option<Instant>,
+    /// Panel focus on the Main surface (tui-surfaces/v1).
+    focus: Focus,
+    /// Context card scroll offset (line units).
+    context_scroll: usize,
+    /// Narrow-width context sheet is open.
+    context_sheet: bool,
+    /// Panel geometry from the last `render_panels` (mouse hit-test).
+    panels: Option<PanelRects>,
 }
 
 impl App {
@@ -344,17 +401,32 @@ impl App {
             pending_register: None,
             pending_deliver: None,
             last_ctrl_c: None,
+            focus: Focus::Primary,
+            context_scroll: 0,
+            context_sheet: false,
+            panels: None,
         }
     }
 
     fn push(&mut self, s: Screen) {
+        self.reset_panel_state();
         self.screens.push(s);
     }
 
     fn pop(&mut self) {
         if self.screens.len() > 1 {
             self.screens.pop();
+            self.reset_panel_state();
         }
+    }
+
+    /// Panel focus/scroll/sheet state is per-view: reset whenever the
+    /// top screen changes so a stale sheet cannot leak across views.
+    fn reset_panel_state(&mut self) {
+        self.focus = Focus::Primary;
+        self.context_scroll = 0;
+        self.context_sheet = false;
+        self.panels = None;
     }
 
     // --- domain bridge ---------------------------------------------------------
@@ -480,6 +552,439 @@ impl App {
             .get(self.cursor)
             .and_then(|i| self.items.get(*i))
             .map(|it| it.artifact.clone())
+    }
+
+    // --- panel surfaces (tui-surfaces/v1) --------------------------------------
+
+    /// Select the item at filtered position `pos` (mouse click).
+    fn select_filtered_position(&mut self, pos: usize) {
+        let n = self.filtered_indices().len();
+        if n > 0 {
+            self.cursor = pos.min(n - 1);
+        }
+    }
+
+    /// Filtered item count for the panel border title.
+    fn filtered_len(&self) -> usize {
+        self.filtered_indices().len()
+    }
+
+    /// True while the Main `/` filter draft is being edited — filter
+    /// mode swallows every key including Tab.
+    fn filtering(&self) -> bool {
+        self.filter_mode
+    }
+
+    /// Tab/BackTab: cycle primary ↔ context focus; on narrow layouts
+    /// Tab toggles the context sheet instead (§4/§6). Returns true
+    /// when the key was consumed by panel navigation.
+    fn panel_key(&mut self, ev: &KeyEvent) -> bool {
+        if !is_panel_screen(self.screens.last().unwrap_or(&Screen::Main)) || self.filtering() {
+            return false;
+        }
+        match ev.code {
+            KeyCode::Tab | KeyCode::BackTab => {
+                self.toggle_focus();
+                return true;
+            }
+            KeyCode::Esc => {
+                // Esc step-back: close the narrow sheet first, then
+                // unfocus the context panel; only then does the key
+                // reach the screen's own back/quit handling (§4).
+                if self.context_sheet {
+                    self.context_sheet = false;
+                    self.focus = Focus::Primary;
+                    return true;
+                }
+                if self.focus == Focus::Context {
+                    self.focus = Focus::Primary;
+                    return true;
+                }
+                return false;
+            }
+            _ => {}
+        }
+        if self.focus == Focus::Context {
+            let delta = match ev.code {
+                KeyCode::Up | KeyCode::Char('k') => Some(-1isize),
+                KeyCode::Down | KeyCode::Char('j') => Some(1),
+                KeyCode::PageUp => Some(-10),
+                KeyCode::PageDown => Some(10),
+                KeyCode::Home => {
+                    self.context_scroll = 0;
+                    return true;
+                }
+                KeyCode::End => {
+                    self.context_scroll = usize::MAX;
+                    return true;
+                }
+                _ => None,
+            };
+            if let Some(d) = delta {
+                let plain = !ev
+                    .modifiers
+                    .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
+                let is_char = matches!(ev.code, KeyCode::Char('j') | KeyCode::Char('k'));
+                if !is_char || plain {
+                    self.scroll_context(d);
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    fn toggle_focus(&mut self) {
+        if self.panels.map(|p| !p.context_docked).unwrap_or(true) {
+            self.context_sheet = !self.context_sheet;
+            self.focus = if self.context_sheet {
+                Focus::Context
+            } else {
+                Focus::Primary
+            };
+            return;
+        }
+        self.focus = match self.focus {
+            Focus::Primary => Focus::Context,
+            Focus::Context => Focus::Primary,
+        };
+    }
+
+    fn scroll_context(&mut self, delta: isize) {
+        if delta < 0 {
+            self.context_scroll = self.context_scroll.saturating_sub(delta.unsigned_abs());
+        } else {
+            self.context_scroll += delta as usize;
+        }
+    }
+
+    /// Mouse handling (tui-surfaces/v1 §5): click selects a list row
+    /// or focuses the context panel; wheel scrolls the focused panel
+    /// (or the expanded view). Overlays ignore the pointer — every
+    /// operation has a keyboard equivalent.
+    fn handle_mouse(&mut self, mouse: MouseEvent) {
+        if self
+            .screens
+            .last()
+            .map(is_overlay_screen)
+            .unwrap_or(false)
+        {
+            return;
+        }
+        let (col, row) = (mouse.column, mouse.row);
+        match mouse.kind {
+            MouseEventKind::ScrollDown | MouseEventKind::ScrollUp => {
+                let delta: isize = if mouse.kind == MouseEventKind::ScrollDown {
+                    3
+                } else {
+                    -3
+                };
+                match self.screens.last_mut() {
+                    Some(Screen::Detail { scroll, .. })
+                    | Some(Screen::ScrollDetail { scroll, .. }) => {
+                        *scroll = (*scroll as isize + delta).max(0) as usize;
+                        return;
+                    }
+                    _ => {}
+                }
+                if self.focus == Focus::Context {
+                    self.scroll_context(delta);
+                } else if matches!(self.screens.last(), Some(Screen::Main)) {
+                    self.move_cursor(delta);
+                }
+            }
+            MouseEventKind::Down(MouseButton::Left) => {
+                if !is_panel_screen(self.screens.last().unwrap_or(&Screen::Main)) {
+                    return;
+                }
+                let Some(p) = self.panels else { return };
+                let inside = |r: Rect| {
+                    col >= r.x && col < r.x + r.width && row >= r.y && row < r.y + r.height
+                };
+                if inside(p.primary_inner) {
+                    let pos = (row - p.primary_inner.y) as usize;
+                    if pos >= p.list_chrome && pos - p.list_chrome < p.list_rows {
+                        // cursor counts filtered rows; list_top is the
+                        // filtered scroll offset.
+                        self.select_filtered_position(
+                            p.list_top + (pos - p.list_chrome),
+                        );
+                        self.focus = Focus::Primary;
+                    }
+                } else if p.context_inner.map(inside).unwrap_or(false) {
+                    self.focus = Focus::Context;
+                    if !p.context_docked {
+                        self.context_sheet = true;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// `primary` + `context` panels for the Main surface
+    /// (tui-surfaces/v1 §3/§6): docked when wide, an on-demand sheet
+    /// when narrow. `suspended` renders the panels read-only beneath a
+    /// modal overlay. Records panel geometry for mouse hit-testing.
+    fn render_panels(&mut self, frame: &mut ratatui::Frame, area: Rect, suspended: bool) {
+        let card = self.context_card();
+        let count = self.filtered_len();
+        let layout = shell::context_layout(area, CONTEXT_BREAKPOINT_COLS, CONTEXT_COLS);
+        let eff_focus = if suspended {
+            Focus::Primary
+        } else {
+            self.focus
+        };
+        let mut panels = PanelRects {
+            primary_inner: area,
+            context_inner: None,
+            context_docked: false,
+            list_top: 0,
+            list_chrome: 0,
+            list_rows: 0,
+        };
+        match layout {
+            shell::PanelLayout::Docked { primary, context } => {
+                panels.context_docked = true;
+                panels.primary_inner = self.render_primary(
+                    frame,
+                    primary,
+                    eff_focus == Focus::Primary,
+                    count,
+                    &mut panels,
+                );
+                // Computed after the primary render so the list
+                // scroll clamp has been applied.
+                let (t, lines) =
+                    card.unwrap_or_else(|| ("artifacts".to_string(), Vec::new()));
+                panels.context_inner = Some(render_context_panel(
+                    frame,
+                    context,
+                    eff_focus == Focus::Context,
+                    t,
+                    lines,
+                    &mut self.context_scroll,
+                ));
+            }
+            shell::PanelLayout::Narrow { primary } => {
+                panels.primary_inner = self.render_primary(
+                    frame,
+                    primary,
+                    eff_focus == Focus::Primary && !self.context_sheet,
+                    count,
+                    &mut panels,
+                );
+                if self.context_sheet && !suspended {
+                    match shell::sheet_rect(area, CONTEXT_COLS) {
+                        Some(sheet) => {
+                            frame.render_widget(Clear, sheet);
+                            let (t, lines) =
+                                card.unwrap_or_else(|| ("artifacts".to_string(), Vec::new()));
+                            panels.context_inner = Some(render_context_panel(
+                                frame,
+                                sheet,
+                                true,
+                                t,
+                                lines,
+                                &mut self.context_scroll,
+                            ));
+                        }
+                        None => {
+                            // Too small for a sheet — close it honestly.
+                            self.context_sheet = false;
+                            self.focus = Focus::Primary;
+                        }
+                    }
+                }
+            }
+        }
+        // Reset focus state that outlived its panel.
+        if self.focus == Focus::Context && panels.context_inner.is_none() {
+            self.focus = Focus::Primary;
+            self.context_sheet = false;
+        }
+        self.panels = Some(panels);
+    }
+
+    /// `primary` panel: bordered block whose border style marks focus.
+    /// Renders the artifact list without the inline detail column
+    /// (the `context` panel carries it). Records hit-test geometry
+    /// into `panels`; returns the inner rect.
+    fn render_primary(
+        &mut self,
+        frame: &mut ratatui::Frame,
+        area: Rect,
+        focused: bool,
+        count: usize,
+        panels: &mut PanelRects,
+    ) -> Rect {
+        let border_style = if focused {
+            Style::default().fg(Color::Cyan)
+        } else {
+            Style::default().add_modifier(Modifier::DIM)
+        };
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(border_style)
+            .title(format!(" artifacts — {} ", count));
+        let inner = block.inner(area);
+        frame.render_widget(block, area);
+
+        let width = inner.width as usize;
+        let height = inner.height as usize;
+        let mut chrome = 0usize;
+        let mut item_rows = 0usize;
+        let mut top = 0usize;
+        let lines = self.render_list_body(width, height, &mut chrome, &mut top, &mut item_rows);
+        frame.render_widget(Paragraph::new(lines), inner);
+        panels.list_top = top;
+        panels.list_chrome = chrome;
+        panels.list_rows = item_rows;
+        panels.primary_inner = inner;
+        inner
+    }
+
+    /// List body for the `primary` panel: header/meta/status chrome,
+    /// filter row, then filtered item rows + truncation footer.
+    /// Returns rendered lines; writes hit-test geometry through the
+    /// out-params (`chrome` = non-item rows above the first item row,
+    /// `top` = filtered scroll offset, `rows` = item rows rendered).
+    fn render_list_body(
+        &mut self,
+        width: usize,
+        height: usize,
+        chrome: &mut usize,
+        top: &mut usize,
+        rows: &mut usize,
+    ) -> Vec<Line<'static>> {
+        let mut lines: Vec<Line<'static>> = Vec::new();
+
+        // Header: search banner or index meta (max 3 dim lines) + status.
+        let mut header: Vec<String> = Vec::new();
+        if let Some(q) = &self.search_query {
+            header.push(format!("search \"{}\"", q));
+        }
+        for m in self.meta_lines.iter().take(3) {
+            header.push(m.clone());
+        }
+        if !self.status.is_empty() {
+            header.push(self.status.clone());
+        }
+        for h in header.iter().take(4) {
+            lines.push(dim_line(h));
+        }
+        let header_rows = lines.len();
+
+        let body_h = height.saturating_sub(lines.len() + 1).max(1);
+
+        // Filter row.
+        if self.filter_mode {
+            lines.push(Line::from(vec![
+                Span::raw("/"),
+                Span::raw(sanitize_display(&self.filter_draft)),
+                Span::styled("█", Style::default().fg(Color::Yellow)),
+            ]));
+        } else if !self.committed_filter.is_empty() {
+            lines.push(dim_line(&format!("filter: {}", self.committed_filter)));
+        }
+        let filter_rows = usize::from(self.filter_mode || !self.committed_filter.is_empty());
+        *chrome = header_rows + filter_rows;
+
+        let list_h = body_h.saturating_sub(filter_rows);
+        let filtered = self.filtered_indices();
+        let n = filtered.len();
+        self.clamp_cursor();
+        // Keep cursor visible.
+        if self.cursor < self.scroll_top {
+            self.scroll_top = self.cursor;
+        } else if self.cursor >= self.scroll_top + list_h {
+            self.scroll_top = self.cursor + 1 - list_h;
+        }
+        self.scroll_top = self.scroll_top.min(n.saturating_sub(1));
+        *top = self.scroll_top;
+
+        // Item rows (list-only; the context panel carries detail).
+        let mut item_lines: Vec<Line<'static>> = Vec::new();
+        if n == 0 {
+            item_lines.push(dim_line(
+                match self.phase {
+                    Phase::Loading => "loading…",
+                    Phase::Error => "failed to load — R to retry",
+                    _ => "registry empty — n register an artifact",
+                },
+            ));
+        } else {
+            for (view_pos, &item_idx) in filtered
+                .iter()
+                .skip(self.scroll_top)
+                .take(list_h)
+                .enumerate()
+            {
+                let item = &self.items[item_idx];
+                let is_sel = self.scroll_top + view_pos == self.cursor;
+                let label = clip(&sanitize_display(&item.label), width.saturating_sub(4));
+                item_lines.push(Line::from(Span::styled(
+                    sanitize_display(&if is_sel {
+                        format!("❯ {}", label)
+                    } else {
+                        format!("  {}", label)
+                    }),
+                    if is_sel {
+                        Style::default().fg(Color::Cyan)
+                    } else {
+                        Style::default()
+                    },
+                )));
+            }
+        }
+        // Truncation footer row is chrome-adjacent but sits below the
+        // items; it does not count as an item row for hit-testing.
+        let visible_items = if n == 0 { 0 } else { item_lines.len() };
+        if n > visible_items && n > 0 {
+            item_lines.push(dim_line(&format!("{} / {}", visible_items, n)));
+        }
+        *rows = visible_items;
+        lines.extend(item_lines);
+
+        // Fill to height and append status footer.
+        while lines.len() < height.saturating_sub(1) {
+            lines.push(Line::from(""));
+        }
+        lines.push(dim_line(&format!(
+            " {}",
+            pad(&self.status, width.saturating_sub(1))
+        )));
+        lines.truncate(height.max(1));
+        lines
+    }
+
+    /// `context` panel card for the Main selection: `(panel title,
+    /// body lines)`.
+    fn context_card(&self) -> Option<(String, Vec<String>)> {
+        let filtered = self.filtered_indices();
+        match filtered.get(self.cursor).and_then(|i| self.items.get(*i)) {
+            Some(item) => {
+                let mut lines: Vec<String> = item
+                    .detail
+                    .lines()
+                    .map(sanitize_display)
+                    .collect();
+                lines.push(String::new());
+                lines.push("enter — detail · / filter · n register".to_string());
+                Some((
+                    ellipsize(&sanitize_display(&item.label), 30),
+                    lines,
+                ))
+            }
+            None => Some((
+                "artifacts".to_string(),
+                vec![
+                    "registry empty — n register an artifact".to_string(),
+                    String::new(),
+                    "/ filter · s search · v verify · g gc".to_string(),
+                ],
+            )),
+        }
     }
 
     // --- detail view ----------------------------------------------------------------
@@ -1514,6 +2019,11 @@ impl App {
             // Treat as Esc: cancel top screen / go back.
             return self.handle_escape();
         }
+        // Panel navigation (Tab focus, context scroll, Esc step-back)
+        // applies only while the Main list surface is on top.
+        if self.panel_key(ev) {
+            return AppKeyResult::Continue;
+        }
         // Reserved global keys on non-top-level screens.
         match self.screens.last() {
             Some(Screen::Main) => {
@@ -2091,135 +2601,6 @@ fn dim_line(s: &str) -> Line<'static> {
     ))
 }
 
-fn render_main(app: &mut App, area: Rect) -> Vec<Line<'static>> {
-    let width = area.width as usize;
-    let height = area.height as usize;
-    let mut lines: Vec<Line<'static>> = Vec::new();
-
-    // Header: search banner or index meta (max 3 dim lines) + status.
-    let mut header: Vec<String> = Vec::new();
-    if let Some(q) = &app.search_query {
-        header.push(format!("search \"{}\"", q));
-    }
-    for m in app.meta_lines.iter().take(3) {
-        header.push(m.clone());
-    }
-    if !app.status.is_empty() {
-        header.push(app.status.clone());
-    }
-    for h in header.iter().take(4) {
-        lines.push(dim_line(h));
-    }
-
-    let body_h = height.saturating_sub(lines.len() + 1).max(1);
-
-    // Filter row.
-    if app.filter_mode {
-        lines.push(Line::from(vec![
-            Span::raw("/"),
-            Span::raw(sanitize_display(&app.filter_draft)),
-            Span::styled("█", Style::default().fg(Color::Yellow)),
-        ]));
-    } else if !app.committed_filter.is_empty() {
-        lines.push(dim_line(&format!("filter: {}", app.committed_filter)));
-    }
-
-    let list_h = body_h.saturating_sub(if app.filter_mode || !app.committed_filter.is_empty() { 1 } else { 0 });
-    let filtered = app.filtered_indices();
-    let n = filtered.len();
-    app.clamp_cursor();
-    // Keep cursor visible.
-    if app.cursor < app.scroll_top {
-        app.scroll_top = app.cursor;
-    } else if app.cursor >= app.scroll_top + list_h {
-        app.scroll_top = app.cursor + 1 - list_h;
-    }
-    app.scroll_top = app.scroll_top.min(n.saturating_sub(1));
-
-    let detail_pane = width >= 60;
-    let list_w = if detail_pane { width * 3 / 5 } else { width };
-    let selected_idx = filtered.get(app.cursor).copied();
-
-    // Left column texts: (text, is_cursor).
-    let mut left: Vec<(String, bool)> = Vec::new();
-    if n == 0 {
-        left.push((
-            match app.phase {
-                Phase::Loading => "loading…".to_string(),
-                Phase::Error => "failed to load — R to retry".to_string(),
-                _ => "registry empty — n register an artifact".to_string(),
-            },
-            false,
-        ));
-    } else {
-        for (row, &item_idx) in filtered.iter().enumerate().skip(app.scroll_top).take(list_h) {
-            let item = &app.items[item_idx];
-            let cursor = row == app.cursor;
-            let label = clip(&sanitize_display(&item.label), list_w.saturating_sub(2));
-            left.push((
-                if cursor {
-                    format!("❯ {}", label)
-                } else {
-                    format!("  {}", label)
-                },
-                cursor,
-            ));
-        }
-    }
-    // Truncation footer row.
-    let visible = left.len();
-    if n > visible {
-        left.push((format!("{} / {}", visible, n), false));
-    }
-
-    // Right column: selected item's detail block (detail pane only).
-    let pane_texts: Vec<String> = if detail_pane {
-        selected_idx
-            .and_then(|idx| app.items.get(idx))
-            .map(|item| {
-                item.detail
-                    .lines()
-                    .map(|l| clip(l, width - list_w - 1))
-                    .collect()
-            })
-            .unwrap_or_default()
-    } else {
-        Vec::new()
-    };
-
-    let rows_n = left.len().max(pane_texts.len());
-    for i in 0..rows_n {
-        let (ltext, is_cur) = left.get(i).cloned().unwrap_or_default();
-        let mut spans: Vec<Span<'static>> = vec![Span::styled(
-            sanitize_display(&ltext),
-            if is_cur {
-                Style::default().fg(Color::Cyan)
-            } else {
-                Style::default()
-            },
-        )];
-        if detail_pane {
-            let pad_cells = list_w.saturating_sub(UnicodeWidthStr::width(ltext.as_str()));
-            spans.push(Span::raw(" ".repeat(pad_cells)));
-            if let Some(p) = pane_texts.get(i) {
-                spans.push(Span::styled(
-                    sanitize_display(p),
-                    Style::default().fg(Color::DarkGray),
-                ));
-            }
-        }
-        lines.push(Line::from(spans));
-    }
-
-    // Fill to height and append status footer.
-    while lines.len() < height.saturating_sub(1) {
-        lines.push(Line::from(""));
-    }
-    lines.push(dim_line(&format!(" {}", pad(&app.status, width.saturating_sub(1)))));
-    lines.truncate(height.max(1));
-    lines
-}
-
 fn render_detail(app: &App, area: Rect) -> Vec<Line<'static>> {
     let width = area.width as usize;
     let height = area.height as usize;
@@ -2277,217 +2658,6 @@ fn render_detail(app: &App, area: Rect) -> Vec<Line<'static>> {
     out
 }
 
-fn render_prompt(app: &App, area: Rect) -> Vec<Line<'static>> {
-    let width = area.width as usize;
-    let height = area.height as usize;
-    let Some(Screen::Prompt {
-        label,
-        draft,
-        cursor,
-        placeholder,
-        ..
-    }) = app.screens.last()
-    else {
-        return Vec::new();
-    };
-    let mut out: Vec<Line<'static>> = Vec::new();
-    out.push(Line::from(Span::styled(
-        sanitize_display(label),
-        Style::default().add_modifier(Modifier::BOLD),
-    )));
-    // Input line: "> draft█" with block cursor.
-    let chars: Vec<char> = draft.chars().collect();
-    let cpos = (*cursor).min(chars.len());
-    let before: String = chars[..cpos].iter().collect();
-    let cur = chars.get(cpos).copied().unwrap_or(' ');
-    let after: String = chars[cpos + 1..].iter().collect();
-    let avail = width.saturating_sub(4).max(1);
-    let mut head = clip(&before, avail);
-    let mut tail_budget = avail.saturating_sub(UnicodeWidthStr::width(head.as_str()) + 1);
-    let mut tail = clip(&after, tail_budget);
-    if UnicodeWidthStr::width(head.as_str()) + 1 + UnicodeWidthStr::width(tail.as_str()) > avail {
-        head = String::new();
-        tail_budget = avail.saturating_sub(1);
-        tail = clip(&after, tail_budget);
-    }
-    let mut spans = vec![Span::raw("> "), Span::raw(sanitize_display(&head))];
-    if draft.is_empty() && !placeholder.is_empty() {
-        spans.push(Span::styled(
-            sanitize_display(placeholder),
-            Style::default().fg(Color::DarkGray),
-        ));
-        spans.push(Span::styled(" ", Style::default().add_modifier(Modifier::REVERSED)));
-    } else {
-        spans.push(Span::styled(
-            cur.to_string(),
-            Style::default().add_modifier(Modifier::REVERSED),
-        ));
-        if !tail.is_empty() {
-            spans.push(Span::raw(sanitize_display(&tail)));
-        }
-    }
-    out.push(Line::from(spans));
-    out.push(dim_line("Enter — submit · Esc — cancel"));
-    while out.len() < height {
-        out.push(Line::from(""));
-    }
-    out.truncate(height.max(1));
-    out
-}
-
-fn render_select(app: &App, area: Rect) -> Vec<Line<'static>> {
-    let width = area.width as usize;
-    let height = area.height as usize;
-    let Some(Screen::Select {
-        options, cursor, ..
-    }) = app.screens.last()
-    else {
-        return Vec::new();
-    };
-    let mut out: Vec<Line<'static>> = Vec::new();
-    for (i, opt) in options.iter().enumerate() {
-        let sel = i == *cursor;
-        let label = clip(&sanitize_display(&opt.label), width.saturating_sub(2));
-        let text = if sel {
-            format!("❯ {}", label)
-        } else {
-            format!("  {}", label)
-        };
-        out.push(Line::from(Span::styled(
-            text,
-            if sel {
-                Style::default().fg(Color::Cyan)
-            } else {
-                Style::default()
-            },
-        )));
-        if sel {
-            if let Some(d) = &opt.detail {
-                for dl in d.lines() {
-                    out.push(dim_line(&format!("    {}", clip(dl, width.saturating_sub(4)))));
-                }
-            }
-        }
-    }
-    out.push(dim_line("↑/↓ move · Enter select · Esc cancel"));
-    while out.len() < height {
-        out.push(Line::from(""));
-    }
-    out.truncate(height.max(1));
-    out
-}
-
-fn render_confirm(app: &App, area: Rect) -> Vec<Line<'static>> {
-    let width = area.width as usize;
-    let height = area.height as usize;
-    let Some(Screen::Confirm {
-        title,
-        target_lines,
-        consequence,
-        confirm_label,
-        cancel_label,
-        danger,
-        focus_confirm,
-        ..
-    }) = app.screens.last()
-    else {
-        return Vec::new();
-    };
-    let mut out: Vec<Line<'static>> = Vec::new();
-    // Centered box.
-    let box_w = width.saturating_sub(4).clamp(20, 72);
-    let box_h = (target_lines.len() + 8).clamp(6, height.saturating_sub(2).max(6));
-    let top = height.saturating_sub(box_h) / 2;
-    let left = width.saturating_sub(box_w) / 2;
-    let mut canvas = vec![vec![' '; width]; height];
-    let mut put = |r: usize, c: usize, s: &str| {
-        if r < height && c < width {
-            for (i, ch) in s.chars().enumerate() {
-                if c + i < width {
-                    canvas[r][c + i] = ch;
-                }
-            }
-        }
-    };
-    put(top, left + 1, &format!("─ {} {}", if *danger { "⚠" } else { "" }, sanitize_display(title)));
-    put(top + 1, left + 2, "");
-    let mut row = top + 2;
-    for l in target_lines.iter().take(box_h.saturating_sub(7)) {
-        put(row, left + 2, &sanitize_display(l));
-        row += 1;
-    }
-    row += 1;
-    for cl in wrap_chars(consequence, box_w.saturating_sub(4)) {
-        if row >= top + box_h - 3 {
-            break;
-        }
-        put(row, left + 2, &sanitize_display(&cl));
-        row += 1;
-    }
-    // buttons
-    let btn_row = top + box_h - 2;
-    let confirm_text = format!("[ {} ]", confirm_label);
-    let cancel_text = format!("[ {} ]", cancel_label);
-    let gap = 2usize;
-    let confirm_w = confirm_text.chars().count();
-    let total = confirm_w + gap + cancel_text.chars().count();
-    let start = left + box_w.saturating_sub(total) / 2;
-    // Buttons always render confirm-then-cancel (packages/tui components.ts);
-    // focus only changes styling, applied in the span pass below.
-    put(btn_row, start, &confirm_text);
-    put(btn_row, start + confirm_w + gap, &cancel_text);
-    // hints
-    put(top + box_h - 1, left + 2, "Tab/←/→ switch · Enter activate · y/n · Esc cancel");
-
-    // Convert canvas rows to Lines; apply inverse on focused button.
-    for (r, row) in canvas.iter().enumerate() {
-        let text: String = row.iter().collect();
-        let trimmed = text.trim_end();
-        if r == btn_row {
-            // Rebuild spans for inverse focus.
-            let mut spans: Vec<Span<'static>> = Vec::new();
-            let chars: Vec<char> = trimmed.chars().collect();
-            let mut i = 0usize;
-            while i < chars.len() {
-                // find button regions
-                let rest: String = chars[i..].iter().collect();
-                if rest.starts_with(&format!("[ {} ]", confirm_label)) {
-                    let s = format!("[ {} ]", confirm_label);
-                    spans.push(Span::styled(
-                        s.clone(),
-                        if *focus_confirm {
-                            Style::default().add_modifier(Modifier::REVERSED)
-                        } else {
-                            Style::default()
-                        },
-                    ));
-                    i += s.chars().count();
-                } else if rest.starts_with(&format!("[ {} ]", cancel_label)) {
-                    let s = format!("[ {} ]", cancel_label);
-                    spans.push(Span::styled(
-                        s.clone(),
-                        if !*focus_confirm {
-                            Style::default().add_modifier(Modifier::REVERSED)
-                        } else {
-                            Style::default()
-                        },
-                    ));
-                    i += s.chars().count();
-                } else {
-                    let ch = chars[i];
-                    spans.push(Span::raw(ch.to_string()));
-                    i += 1;
-                }
-            }
-            out.push(Line::from(spans));
-        } else {
-            out.push(Line::from(sanitize_display(trimmed)));
-        }
-    }
-    out.truncate(height.max(1));
-    out
-}
-
 fn render_scroll_detail(app: &App, area: Rect) -> Vec<Line<'static>> {
     let width = area.width as usize;
     let height = area.height as usize;
@@ -2526,55 +2696,344 @@ fn render_scroll_detail(app: &App, area: Rect) -> Vec<Line<'static>> {
     out
 }
 
-fn render_help(app: &App, area: Rect) -> Vec<Line<'static>> {
-    let width = area.width as usize;
-    let height = area.height as usize;
-    let mut out: Vec<Line<'static>> = Vec::new();
-    out.push(Line::from(Span::styled(
-        "keys".to_string(),
-        Style::default().add_modifier(Modifier::BOLD),
-    )));
-    let bindings: &[(&str, &str)] = &[
-        ("↑/↓ j/k", "move"),
-        ("PgUp/PgDn", "page"),
-        ("/", "filter list"),
-        ("Enter", "open detail / select"),
-        ("s", "search"),
-        ("n", "register artifact"),
-        ("v", "verify all"),
-        ("g", "gc (dry-run first)"),
-        ("R/r", "refresh"),
-        ("d", "delete (detail)"),
-        ("l", "deliver (detail)"),
-        ("o", "open externally (detail)"),
-        ("Esc/q", "back / close"),
-        ("Ctrl-C ×2", "exit"),
-    ];
-    for (keys, desc) in bindings {
-        let text = format!("  {:<14} {}", keys, desc);
-        out.push(dim_line(&clip(&text, width)));
+fn render(app: &mut App, frame: &mut ratatui::Frame) {
+    let full_area = frame.area();
+    let chunks = ratatui::layout::Layout::vertical([
+        ratatui::layout::Constraint::Min(0),
+        ratatui::layout::Constraint::Length(1),
+    ])
+    .split(full_area);
+    let area = chunks[0];
+    // The base surface is the last non-overlay screen; overlay-type
+    // screens (Prompt/Select/Confirm/Help) render as modal boxes over
+    // the suspended base (tui-surfaces/v1 §3).
+    let suspended = app
+        .screens
+        .last()
+        .map(is_overlay_screen)
+        .unwrap_or(false);
+    let base = app.screens.iter().rposition(|s| !is_overlay_screen(s));
+    match base {
+        Some(i) if matches!(app.screens[i], Screen::Main) => {
+            app.render_panels(frame, area, suspended);
+        }
+        Some(i) => {
+            let block = Block::default()
+                .borders(Borders::ALL)
+                .title(format!(
+                    " expanded — {} ",
+                    sanitize_display(&match &app.screens[i] {
+                        Screen::Detail { artifact_id, .. } => format!("artifact {artifact_id}"),
+                        Screen::ScrollDetail { title, .. } => title.clone(),
+                        _ => unreachable!("non-overlay base is Detail or ScrollDetail"),
+                    })
+                ));
+            let inner = block.inner(area);
+            frame.render_widget(block, area);
+            let lines = match &app.screens[i] {
+                Screen::Detail { .. } => render_detail(app, inner),
+                Screen::ScrollDetail { .. } => render_scroll_detail(app, inner),
+                _ => unreachable!(),
+            };
+            frame.render_widget(Paragraph::new(lines), inner);
+        }
+        None => {}
     }
-    let _ = app;
-    while out.len() < height {
-        out.push(Line::from(""));
+    // Status line: context-focus marker on the panel surface.
+    let mut status = String::new();
+    if is_panel_screen(app.screens.last().unwrap_or(&Screen::Main))
+        && (app.focus == Focus::Context || app.context_sheet)
+    {
+        status.push_str(" · ctx");
     }
-    out.truncate(height.max(1));
-    out
+    frame.render_widget(
+        Paragraph::new(clip(&status, chunks[1].width as usize))
+            .style(Style::default().add_modifier(Modifier::DIM)),
+        chunks[1],
+    );
+    if suspended {
+        render_overlay(app, frame, full_area);
+    }
 }
 
-fn render(app: &mut App, frame: &mut ratatui::Frame) {
-    let area = frame.area();
-    let lines = match app.screens.last() {
-        Some(Screen::Main) => render_main(app, area),
-        Some(Screen::Detail { .. }) => render_detail(app, area),
-        Some(Screen::Prompt { .. }) => render_prompt(app, area),
-        Some(Screen::Select { .. }) => render_select(app, area),
-        Some(Screen::Confirm { .. }) => render_confirm(app, area),
-        Some(Screen::ScrollDetail { .. }) => render_scroll_detail(app, area),
-        Some(Screen::Help) => render_help(app, area),
-        None => Vec::new(),
+/// Overlay renderer (tui-surfaces/v1 §3 `overlay`): the top screen is
+/// Prompt/Select/Confirm/Help; each renders as a centered bordered box
+/// over the suspended base surface.
+fn render_overlay(app: &App, frame: &mut ratatui::Frame, area: Rect) {
+    let Some(screen) = app.screens.last() else {
+        return;
     };
-    frame.render_widget(Paragraph::new(lines), area);
+    match screen {
+        Screen::Prompt {
+            draft,
+            cursor,
+            label,
+            placeholder,
+            ..
+        } => {
+            let chars: Vec<char> = draft.chars().collect();
+            let cpos = (*cursor).min(chars.len());
+            let before: String = chars[..cpos].iter().collect();
+            let cur = chars.get(cpos).copied().unwrap_or(' ');
+            let after: String = chars.iter().skip(cpos + 1).collect();
+            let w = (area.width as usize * 3 / 5).clamp(30, 72);
+            let inner_w = w.saturating_sub(4).max(1);
+            let avail = inner_w;
+            let mut head = clip(&before, avail);
+            let tail = clip(&after, avail.saturating_sub(UnicodeWidthStr::width(head.as_str()) + 1));
+            if UnicodeWidthStr::width(head.as_str()) + 1 + UnicodeWidthStr::width(tail.as_str())
+                > avail
+            {
+                head = String::new();
+            }
+            let mut spans = vec![Span::raw("> "), Span::raw(sanitize_display(&head))];
+            if draft.is_empty() && !placeholder.is_empty() {
+                spans.push(Span::styled(
+                    sanitize_display(placeholder),
+                    Style::default().fg(Color::DarkGray),
+                ));
+                spans.push(Span::styled(" ", Style::default().add_modifier(Modifier::REVERSED)));
+            } else {
+                spans.push(Span::styled(
+                    cur.to_string(),
+                    Style::default().add_modifier(Modifier::REVERSED),
+                ));
+                if !tail.is_empty() {
+                    spans.push(Span::raw(sanitize_display(&tail)));
+                }
+            }
+            let mut lines = vec![
+                Line::from(Span::styled(
+                    sanitize_display(label),
+                    Style::default().add_modifier(Modifier::BOLD),
+                )),
+                Line::from(spans),
+            ];
+            if !placeholder.is_empty() {
+                lines.push(dim_line(&format!(
+                    "enter submit · esc cancel · placeholder: {}",
+                    sanitize_display(placeholder)
+                )));
+            } else {
+                lines.push(dim_line("enter submit · esc cancel"));
+            }
+            let rect = shell::overlay_rect(area, w as u16, (lines.len() + 2) as u16);
+            frame.render_widget(Clear, rect);
+            frame.render_widget(
+                Paragraph::new(lines)
+                    .block(Block::default().borders(Borders::ALL).title("input")),
+                rect,
+            );
+        }
+        Screen::Select {
+            flow,
+            options,
+            cursor,
+            ..
+        } => {
+            let w = (area.width as usize * 3 / 5).clamp(30, 80);
+            let inner_w = w.saturating_sub(4).max(1);
+            let mut lines: Vec<Line<'static>> = Vec::new();
+            for (i, opt) in options.iter().enumerate() {
+                let sel = i == *cursor;
+                let label = clip(&sanitize_display(&opt.label), inner_w);
+                lines.push(Line::from(Span::styled(
+                    sanitize_display(&if sel {
+                        format!("❯ {}", label)
+                    } else {
+                        format!("  {}", label)
+                    }),
+                    if sel {
+                        Style::default().fg(Color::Cyan)
+                    } else {
+                        Style::default()
+                    },
+                )));
+                if sel {
+                    if let Some(d) = &opt.detail {
+                        for dl in d.lines() {
+                            lines.push(dim_line(&format!(
+                                "    {}",
+                                clip(dl, inner_w.saturating_sub(4))
+                            )));
+                        }
+                    }
+                }
+            }
+            lines.push(dim_line("up/down move · enter select · esc cancel"));
+            let title = match flow {
+                FlowKind::DeliverKind => "deliver — pick kind",
+                FlowKind::DeliverPane => "deliver — pick pane",
+                _ => "select",
+            };
+            let rect = shell::overlay_rect(area, w as u16, (lines.len() + 2) as u16);
+            frame.render_widget(Clear, rect);
+            frame.render_widget(
+                Paragraph::new(lines)
+                    .block(Block::default().borders(Borders::ALL).title(title)),
+                rect,
+            );
+        }
+        Screen::Confirm {
+            title,
+            target_lines,
+            consequence,
+            confirm_label,
+            cancel_label,
+            danger,
+            focus_confirm,
+            ..
+        } => {
+            let w = (area.width as usize * 3 / 5).clamp(30, 76);
+            let inner_w = w.saturating_sub(4).max(1);
+            let mut lines: Vec<Line<'static>> = Vec::new();
+            lines.push(Line::from(Span::styled(
+                sanitize_display(title),
+                Style::default().add_modifier(Modifier::BOLD),
+            )));
+            for l in target_lines.iter().take(8) {
+                lines.push(dim_line(&sanitize_display(l)));
+            }
+            for cl in wrap_chars(consequence, inner_w) {
+                lines.push(Line::from(sanitize_display(&cl)));
+            }
+            lines.push(Line::from(""));
+            let confirm_text = format!("[ {} ]", confirm_label);
+            let cancel_text = format!("[ {} ]", cancel_label);
+            let btn = format!("{}  {}", confirm_text, cancel_text);
+            let pad_cells = inner_w.saturating_sub(UnicodeWidthStr::width(btn.as_str()));
+            let mut spans: Vec<Span<'static>> = Vec::new();
+            spans.push(Span::raw(" ".repeat(pad_cells / 2)));
+            spans.push(Span::styled(
+                confirm_text.clone(),
+                if *focus_confirm {
+                    Style::default().add_modifier(Modifier::REVERSED)
+                } else {
+                    Style::default()
+                },
+            ));
+            spans.push(Span::raw("  "));
+            spans.push(Span::styled(
+                cancel_text.clone(),
+                if *focus_confirm {
+                    Style::default()
+                } else {
+                    Style::default().add_modifier(Modifier::REVERSED)
+                },
+            ));
+            lines.push(Line::from(spans));
+            lines.push(dim_line(
+                "tab/left/right switch · enter activate · y confirm · n/esc cancel",
+            ));
+            let box_title = if *danger { " ⚠ confirm " } else { " confirm " };
+            let rect = shell::overlay_rect(area, w as u16, (lines.len() + 2) as u16);
+            frame.render_widget(Clear, rect);
+            frame.render_widget(
+                Paragraph::new(lines)
+                    .block(Block::default().borders(Borders::ALL).title(box_title)),
+                rect,
+            );
+        }
+        Screen::Help => {
+            let bindings: &[(&str, &str)] = &[
+                ("up/down j/k", "move"),
+                ("pgup/pgdn", "page"),
+                ("/", "filter list"),
+                ("enter", "open detail / select"),
+                ("s", "search"),
+                ("n", "register artifact"),
+                ("v", "verify all"),
+                ("g", "gc (dry-run first)"),
+                ("R/r", "refresh"),
+                ("d", "delete (detail)"),
+                ("l", "deliver (detail)"),
+                ("o", "open externally (detail)"),
+                ("tab", "focus context panel"),
+                ("esc/q", "back / close"),
+                ("ctrl-c x2", "exit"),
+            ];
+            let w = 56u16;
+            let mut lines: Vec<Line<'static>> = vec![Line::from(Span::styled(
+                "keys".to_string(),
+                Style::default().add_modifier(Modifier::BOLD),
+            ))];
+            for (keys, desc) in bindings {
+                lines.push(dim_line(&format!("  {:<14} {}", keys, desc)));
+            }
+            let rect = shell::overlay_rect(area, w, (lines.len() + 2) as u16);
+            frame.render_widget(Clear, rect);
+            frame.render_widget(
+                Paragraph::new(lines)
+                    .block(Block::default().borders(Borders::ALL).title("help")),
+                rect,
+            );
+        }
+        _ => {}
+    }
+}
+
+/// `context` panel card renderer (tui-surfaces/v1 §3): bordered block
+/// whose border style marks focus, body scrolls via `scroll` with a
+/// `n/max` position hint on the last row.
+fn render_context_panel(
+    frame: &mut ratatui::Frame,
+    area: Rect,
+    focused: bool,
+    title: String,
+    lines: Vec<String>,
+    scroll: &mut usize,
+) -> Rect {
+    let border_style = if focused {
+        Style::default().fg(Color::Cyan)
+    } else {
+        Style::default().add_modifier(Modifier::DIM)
+    };
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_style(border_style)
+        .title(format!(" context — {} ", title));
+    let inner = block.inner(area);
+    frame.render_widget(block, area);
+
+    let wrapped: Vec<Line> = lines
+        .iter()
+        .flat_map(|l| {
+            wrap_chars(l, inner.width as usize)
+                .into_iter()
+                .map(|c| Line::from(sanitize_display(&c)))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    let visible = (inner.height as usize).saturating_sub(1).max(1);
+    let max_scroll = wrapped.len().saturating_sub(visible);
+    if *scroll > max_scroll {
+        *scroll = max_scroll;
+    }
+    let body_area = if max_scroll > 0 && inner.height > 1 {
+        Rect {
+            height: inner.height - 1,
+            ..inner
+        }
+    } else {
+        inner
+    };
+    frame.render_widget(
+        Paragraph::new(wrapped).scroll((*scroll as u16, 0)),
+        body_area,
+    );
+    if max_scroll > 0 {
+        let hint = format!(" {}/{} ", *scroll + 1, max_scroll + 1);
+        frame.render_widget(
+            Paragraph::new(hint).style(Style::default().add_modifier(Modifier::DIM)),
+            Rect {
+                x: inner.x,
+                y: inner.y + inner.height.saturating_sub(1),
+                width: inner.width,
+                height: 1,
+            },
+        );
+    }
+    inner
 }
 
 // --- main entry -----------------------------------------------------------------------
@@ -2610,23 +3069,35 @@ fn run_main() -> i32 {
         }
     };
 
+    let _ = crossterm::execute!(
+        io::stdout(),
+        crossterm::event::EnableMouseCapture
+    );
     let result = (|| -> io::Result<()> {
         loop {
             terminal.draw(|frame| render(&mut app, frame))?;
             if event::poll(Duration::from_millis(100))? {
-                if let Event::Key(key) = event::read()? {
-                    if key.kind == KeyEventKind::Press {
-                        match app.handle_key(&key) {
-                            AppKeyResult::Exit => break,
-                            AppKeyResult::Continue => {}
+                match event::read()? {
+                    Event::Key(key) => {
+                        if key.kind == KeyEventKind::Press {
+                            match app.handle_key(&key) {
+                                AppKeyResult::Exit => break,
+                                AppKeyResult::Continue => {}
+                            }
                         }
                     }
+                    Event::Mouse(mouse) => app.handle_mouse(mouse),
+                    _ => {}
                 }
             }
         }
         Ok(())
     })();
 
+    let _ = crossterm::execute!(
+        io::stdout(),
+        crossterm::event::DisableMouseCapture
+    );
     let _ = terminal.show_cursor();
     crossterm::execute!(io::stdout(), crossterm::terminal::LeaveAlternateScreen).ok();
     crossterm::terminal::disable_raw_mode().ok();

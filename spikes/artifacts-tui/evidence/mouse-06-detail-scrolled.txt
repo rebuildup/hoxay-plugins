@@ -1,0 +1,31 @@
+# scenario=mouse step=06-detail-scrolled size=100x30 bg_rows=[]
+┌ expanded — artifact art-2306cb35309cecbbd18c22f9 ────────────────────────────────────────────────┐
+│artifact art-2306cb35309cecbbd18c22f9 — artifact-1                                                │
+│kind: file · mime: text/plain · size: 64 B                                                        │
+│created: 2026-12-01T11:57:22.086Z · host: mac · session: default                                  │
+│owner: pane unknown · agent_session unknown · created_by cli                                      │
+│storage: state_copy · sha256 66d82e699d1f58d1afd3d50dad4bd5cec1e1b2d2d00d4702710f768e2658c893     │
+│path: /tmp/artifacts-tui-state/artifacts/art-2306cb35309cecbbd18c22f9/stdin                       │
+│                                                                                                  │
+│preview: metadata only — the plugin never renders payload bytes (ADR-0024).                       │
+│open externally (o) for the file content in the OS handler.                                       │
+│                                                                                                  │
+│d delete · l deliver · v verify · o open externally · R refresh                                   │
+│                                                                                              1/11│
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+┘

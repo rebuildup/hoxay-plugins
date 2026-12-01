@@ -1,0 +1,46 @@
+{
+  "label": "406-artifacts-tui-panel",
+  "command": "env HERDR_SOCKET_PATH=/tmp/herdr-iso-tui394/xdg-config/herdr/sessions/tui394/herdr.sock HERDR_PLUGIN_STATE_DIR=/tmp/artifacts-tui-state target/debug/artifacts tui",
+  "runs": 10,
+  "warmup": 2,
+  "pty": "120x40",
+  "first_byte_ms": {
+    "n": 10,
+    "min": 12.1,
+    "p50": 12.9,
+    "p95": 55.7,
+    "p99": 55.7,
+    "max": 55.7,
+    "mean": 20.8,
+    "stdev": 14.0
+  },
+  "advance_ms": {
+    "n": 0
+  },
+  "data_usable_ms": {
+    "n": 10,
+    "min": 15.3,
+    "p50": 15.9,
+    "p95": 61.7,
+    "p99": 61.7,
+    "max": 61.7,
+    "mean": 24.5,
+    "stdev": 15.2
+  },
+  "marker_found": 10,
+  "exit_codes": [0],
+  "maxrss_kb": {
+    "n": 0
+  },
+  "pgid_peak_rss_kb": {
+    "n": 10,
+    "min": 8864,
+    "p50": 8928,
+    "p95": 8992,
+    "p99": 8992,
+    "max": 8992,
+    "mean": 8929.6,
+    "stdev": 38.8
+  },
+  "note": "first_byte = first PTY output; data_usable = first output matching --marker regex (post-load content); maxrss = top-level child only; pgid_peak_rss = summed RSS of process group sampled ~30ms (includes TUI-spawned CLI children, double-counts shared pages)"
+}

@@ -1,0 +1,13 @@
+# scenario=narrow step=04-sheet-closed size=70x12 bg_rows=[]
+┌ artifacts — 5 ─────────────────────────────────────────────────────┐
+│❯ art-b9637a4963a5cce68f2e2e62 · file — artifact-5                  │
+│  art-0d8c2cce2f56185942d9fe46 · file — artifact-4                  │
+│  art-3f5ded9b622f9d4c79baf4f4 · file — artifact-3                  │
+│  art-72ba3d82ca39a2ec71792326 · file — artifact-2                  │
+│  art-2306cb35309cecbbd18c22f9 · file — artifact-1                  │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+└──────────────────────────────────────���────────────────────────────
+─
