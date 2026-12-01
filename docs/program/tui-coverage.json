@@ -724,7 +724,7 @@
       ],
       "tui_surface": {
         "contract": "herdr-plugins.tui-surfaces/v1",
-        "status": "implemented:#397",
+        "status": "implemented:#397,#412",
         "panels": ["primary", "context", "expanded", "overlay"],
         "pointer": "click+wheel",
         "narrow": "sheet",
@@ -733,9 +733,13 @@
           "spikes/git-tui/evidence/",
           "docs/research/git-tui-panel-397.md",
           "docs/research/native-performance-baseline/101-397-git-tui-panel.json",
-          "docs/research/native-performance-baseline/102-397-git-tui-key.json"
+          "docs/research/native-performance-baseline/102-397-git-tui-key.json",
+          "spikes/git-forge-tui/evidence/",
+          "docs/research/git-forge-tui-panel-412.md",
+          "docs/research/native-performance-baseline/125-412-git-forge-tui-panel.json",
+          "docs/research/native-performance-baseline/126-412-git-forge-tui-key.json"
         ],
-        "notes": "main surface only; `git tui forge` remains legacy pending a follow-up rollout ticket under #392"
+        "notes": "both surfaces migrated: `git tui` main (#397) and `git tui forge` (#412) use tui-surfaces/v1 panels (primary+context+expanded+overlay), click+wheel, sheet<92col"
       }
     },
     "rebuildup.projects": {

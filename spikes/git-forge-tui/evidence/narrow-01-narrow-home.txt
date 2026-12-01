@@ -1,0 +1,17 @@
+# scenario=narrow step=01-narrow-home size=70x16 bg_rows=[]
+Git Forge v0.7.0 — pane w1:p5
+┌ forge — 3 ─────────────────────────────────────────────────────────┐
+│❯ Pull requests  list / view / review / comment / merge (gh-backed) │
+│  Issues  list / view / create / edit / comment / close (gh-backed) │
+│  PR for current branch  open PR of the pinned pane's current branch│
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+└──────────────────────────────────────────────────────���────────────
+ Git Forge

@@ -1,0 +1,53 @@
+{
+  "label": "git-forge-tui",
+  "command": "env -u HERDR_PLUGIN_CONTEXT_JSON ./target/release/git tui forge",
+  "runs": 10,
+  "warmup": 2,
+  "pty": "120x40",
+  "first_byte_ms": {
+    "n": 10,
+    "min": 4.0,
+    "p50": 4.6,
+    "p95": 8.7,
+    "p99": 8.7,
+    "max": 8.7,
+    "mean": 5.1,
+    "stdev": 1.3
+  },
+  "advance_ms": {
+    "n": 10,
+    "min": 4.2,
+    "p50": 4.9,
+    "p95": 9.1,
+    "p99": 9.1,
+    "max": 9.1,
+    "mean": 5.3,
+    "stdev": 1.4
+  },
+  "data_usable_ms": {
+    "n": 10,
+    "min": 55.6,
+    "p50": 57.7,
+    "p95": 114.2,
+    "p99": 114.2,
+    "max": 114.2,
+    "mean": 78.1,
+    "stdev": 25.9
+  },
+  "marker_found": 10,
+  "exit_codes": [0],
+  "maxrss_kb": {
+    "n": 0
+  },
+  "pgid_peak_rss_kb": {
+    "n": 10,
+    "min": 8512,
+    "p50": 11040,
+    "p95": 15296,
+    "p99": 15296,
+    "max": 15296,
+    "mean": 11641.6,
+    "stdev": 2438.9
+  },
+  "note": "first_byte = first PTY output; data_usable = first output matching --marker regex (post-load content); maxrss = top-level child only; pgid_peak_rss = summed RSS of process group sampled ~30ms (includes TUI-spawned CLI children, double-counts shared pages)"
+}
