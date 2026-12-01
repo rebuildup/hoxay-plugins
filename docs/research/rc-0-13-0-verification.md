@@ -346,3 +346,49 @@ The same 4 TUIs were held **2 h** under PTY on macOS arm64
 With the Windows 30 min leg above, the long-run/idle criterion now has
 macOS multi-hour + Windows coverage; a Windows multi-hour leg remains
 out of scope (recorded honestly).
+
+## Screen evidence v2 — recapture after contamination finding (2026-12-01)
+
+Maintainer review rejected the v1 screen evidence
+(`rc-0-13-0-screen/` first capture set): all 14 JPEGs contained
+After Effects windows/dialogs and real user session metadata. The set
+was fully replaced.
+
+### What was exposed in v1 (assessment)
+
+- After Effects application windows and project filenames
+  (`Crash_101.aep`, `.ae-a8n-verify`, `After Effects OS`) — captured
+  because v1 used region/full captures while AE windows were frontmost.
+- Real conversation session metadata in `conversations.jpg`/`mcp.jpg`:
+  provider session IDs, cwds under `rebui/Documents/...`, and project
+  codenames — the conversations plugin resolves transcripts from the
+  real `~/.claude` because `HOME` is not isolated (only XDG dirs are).
+- No credentials, tokens, or secret values were observed in the frames.
+- Exposure scope: the images were committed to the **public**
+  `release-0-13-0` branch (not yet merged to `main`; PR #304 pending).
+  Git history on the release branch retains the v1 blobs. Whether to
+  rewrite branch history before `release-0-13-0 → main` is a maintainer
+  decision — recorded here, not acted on unilaterally.
+
+### v2 recapture
+
+- New isolated session `rc298v` (`/tmp/herdr-rc298v`), 14 plugins
+  `plugin link`ed from the RC payload tree (`aae6c16` binaries).
+- Representative fixture data injected per plugin (see screen README
+  table): fixture git repo, a real `claude` agent turn in the fixture
+  repo indexed by conversations (6 events), registered project/
+  artifact/automation/checkpoint/handoff/secrets-binding entries.
+  No real user transcripts, paths, or secrets appear in any frame.
+- Capture method fixed: `screencapture -l<windowid>` (per-window
+  capture) instead of region capture — overlapping applications cannot
+  appear. Video `rc298v-screen.mp4` recaptured the same way.
+- Agent-side OCR re-verified all 14 frames: no foreign-app content,
+  fixture data visible in each plugin's main screen.
+- Independent vision review: performed 2026-12-01 by an image-capable
+  agent (opencode CLI + `nemotron-3.5-super-vl-free`, separate context
+  from the capture author). First pass flagged the herdr welcome modal
+  overlay on several frames and After Effects bleed-through in the
+  first video cut; all 14 JPEGs were recaptured after dismissing the
+  modal and the video was re-recorded window-only
+  (`screencapture -V13 -l<windowid>`). Final result: 14/14 ALL_PASS,
+  video frames CLEAN. Details in `rc-0-13-0-screen/README.md`.

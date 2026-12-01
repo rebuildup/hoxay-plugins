@@ -1,114 +1,87 @@
-# RC 0.13.0 実画面キャプチャ証跡
+# RC 0.13.0 実画面キャプチャ証跡（v2 — 差し替え版）
 
-#298 受入準備の一環として、**実ターミナル上の実画面**を取得した記録。
-テキストフレーム証跡 (`../rc-0-13-0-tui/`) に対し、こちらは macOS
-Terminal.app にアタッチした herdr TUI の**実ピクセル**である。
-静止画 14 枚に加え、タブ切替を含む **10 秒の実画面動画**
-(`rc298t-screen.mp4`、1600px h264、Terminal 前面で `tab focus` を
-7 タブに対して実行しながら `screencapture -V` で録画) も収録。
+#298 受入準備の実画面証跡。**v1（rc298t セッション取得分）は全 14 枚に
+After Effects のウィンドウ/ダイアログと実ユーザーの会話セッション
+情報が映り込んでいたため差し戻し・全枚撮り直した**（経緯と情報露出の
+評価は `../rc-0-13-0-verification.md` の "Screen evidence v2" 節）。
+
+こちらは macOS Terminal.app にアタッチした herdr TUI の**実ピクセル**。
+静止画 14 枚に加え、タブ切替を含む **13 秒の実画面動画**
+（`rc298v-screen.mp4`、タブを順に focus しながら
+`screencapture -V13 -l<windowid>` で**ウィンドウ単位**録画）
+を収録。
 
 ## 対象ビルド
 
 - リリースブランチ `release-0-13-0`、payload ビルド元コミット `aae6c16`
-  (merge `fdd0d14`、#378 修正込み)。14 plugin × macOS arm64 payload。
-- herdr `0.9.5`、隔離セッション `rc298t`
-  (`scripts/herdr-isolated.sh`、ユーザーの live セッションには未接続)。
+  （#378 修正込み）。14 plugin を `plugin link` で隔離セッションに接続
+  （link 先の `bin/*` はコミット済み RC payload と同一バイナリ）。
+- herdr `0.9.5`、隔離セッション `rc298v`
+  （`scripts/herdr-isolated.sh`、ユーザーの live セッションには未接続）。
+
+## 代表データの投入（fixture）
+
+プライバシー配慮のため、実ユーザーデータを映さない fixture を使用:
+
+| Plugin | 投入データ |
+| --- | --- |
+| inbox | 自然状態（plugin pane 14 + agent pane の一覧がそのまま出る） |
+| conversations / usage | fixture repo で実際に `claude` エージェントを起動し
+  2 turn の transcript を生成 → `conversations refresh` で索引
+  （`claude:2aa75a78… ok`、6 events）。実ユーザーの transcript は不使用 |
+| git / checkpoints | `/tmp/rc298v-fixture/repo`（2 commit + 未コミット変更 +
+  未追跡ファイル）。checkpoints は "demo checkpoint" を作成済み |
+| projects | 同 repo を `projects register`（"Demo Fixture Repo"） |
+| artifacts | `demo-artifact.txt` を register（"Demo Report"） |
+| automations | "nightly-review" タスク作成（interval schedule） |
+| handoff | w1:p1 から portable_context handoff を作成 |
+| secrets | fixture binding `DEMO_API_KEY`（ref `infisical:dev:/demo/app:API_KEY`、
+  domain は example.com）— 実 secret は一切不使用 |
+| controls | fixture pane の claude agent（status done）がそのまま表示 |
+| machines | 実 SSH machine が無いため空状態（正直な表示として採用） |
+| mcp / textgen | データ不要の contract/フォーム画面 |
 
 ## 取得方法（通常利用経路）
 
-1. `herdr --session rc298t server`（隔離 root `/tmp/herdr-rc298t`）
-2. `herdr plugin pane open --plugin rebuildup.<name> --entrypoint main`
-   を 14 plugin 分実行（manifest `[[panes]]` の通常 entrypoint）
-3. Terminal.app で `herdr session attach rc298t` を実行
-4. `herdr tab focus <tab>` で各タブへ切替えながら
-   `screencapture` でウィンドウ領域のみ撮影
+1. `scripts/herdr-isolated.sh rc298v -- herdr --session rc298v server`
+2. `herdr plugin link plugins/<name>` ×14
+3. `herdr plugin pane open --plugin rebuildup.<name> --entrypoint main`
+   ×14（manifest `[[panes]]` の通常 entrypoint、`--cwd`/`--env` で
+   fixture を指定）
+4. Terminal.app で `/tmp/rc298v-attach.sh`（isolated env 付き
+   `herdr session attach rc298v`）を実行
+5. 各タブを `herdr tab focus` で切替え、**`screencapture -l<windowid>`**
+   （window id 指定のウィンドウ単位キャプチャ）で撮影。
+   動画は同じ window id 指定で `screencapture -V13 -l<windowid>`。
+   v1 は矩形/全体キャプチャで前面の After Effects ウィンドウが
+   重なって写り込んだ。v2 はウィンドウ単位のため他アプリ非含有
+   （動画初版も全体録画で AE が写り込んだためウィンドウ単位に修正）。
 
 ## 内容検証
 
-画像はエージェント環境の制約上ピクセル目視レビューができないため、
-macOS Vision 相当の OCR（tesseract）で各画面の描画文字列を検証した。
-全 14 枚で対象 plugin の TUI ヘッダ/空状態/キーガイドが確認できた:
-
-| ファイル | OCR 確認内容 |
-| --- | --- |
-| artifacts.jpg | `registry empty — n register an artifact` |
-| automations.jpg | `no automation tasks — n create · d drivers` |
-| checkpoints.jpg | `no checkpoints — c capture · w capture by repo · s save group` |
-| controls.jpg | `no agents reported — s start an agent on a shell pane` |
-| conversations.jpg | `rebuildup.conversations — sessions` |
-| git.jpg | `release-0-13-0 -> origin/release-0-13-0` / `Changed files` / `Commit history` |
-| handoff.jpg | `no handoff records — c create one from a pane` |
-| inbox.jpg | pane 一覧 (`:p19`, `:p1A` …) の描画 |
-| machines.jpg | `Machines v0.1.0 — session rc298t` |
-| mcp.jpg | `contract: herdr-plugins.mcp/v1 (stable)` |
-| projects.jpg | `active projects - session rc298t` / `registry empty` |
-| secrets.jpg | `Secrets v0.2.0 — session rc298t` + config path |
-| textgen.jpg | task fields (`thread_title`, `branch_name`, `commit_message` …) |
-| usage.jpg | `rebuildup.usage` / `usage token totals by provider/model/…` |
-
-## 観測された注意点（受入時の確認事項）
-
-- 初回に CLI で開いた automations / checkpoints / handoff の 3 pane が
-  **空白のまま**になった（プロセスは生存、キー入力なし）。TUI クライアント
-  アタッチ前後の pane サイズ確定タイミングに起因する可能性があり、
-  クライアント接続後に pane を開き直すと正常描画された。
-  herdr core 側の pane ライフサイクル挙動であり、plugin バイナリの
-  不具合ではない（同一バイナリが直接 pty / 再オープン pane で正常描画）。
-  上流 herdr の既知挙動かどうかは受入時に確認されたい。
-- 上記3 pane は本証跡では**開き直し後**の描画を採用している。
-
-## 独立レビューの実施結果（正直な記録）
-
-キャプチャ取得後、コンテキストを持たない独立 subagent による画像レビューを
-実施したが、**エージェント環境のモデルが画像入力非対応**のためピクセル判定は
-不可能だった（全 14 ファイル読み取り不可を確認）。その後の再レビューでも
-同じ制約が確認されたため、ピクセル判定は引き続き人間の受入 step とする。
-
-代替として以下を実施済み:
-
-- README 記載の OCR 文字列と `../rc-0-13-0-tui/*/01-render.txt` の
-  テキストフレーム証跡を突合 — 13/14 が一致。
-- **`git.jpg` の差異は説明済み**: スクリーンショットセッションの repo が
-  `release-0-13-0` ブランチ上にあり未コミット変更を持っていたため、
-  TUI は `release-0-13-0 -> origin/release-0-13-0 up to date /
-  unstaged 14 / untracked 1` を正しく描画した。テキストフレーム側は
-  別時点の `main (no upstream)` 状態であり、**どちらも実 repo 状態の
-  正しい描画**である（plugin の描画バグではない）。
-- ファイル実在性・寸法（全て 1200×696 JPEG）は確認済み。
-
-### 追補: 全 14 枚の系統的 OCR 突合（2026-12-01 再実施）
-
-全 JPEG を 2400×1392 に拡大して tesseract OCR し、plugin 固有の
-ヘッダ/空状態/キーガイド文字列を 1 枚ずつ確認した。結果:
-
-| ファイル | 確認できた描画内容 | 判定 |
-| --- | --- | --- |
-| artifacts.jpg | `registry empty — n register an artifact` | OK |
-| automations.jpg | `no automation tasks — n create · d drivers` + pane コンテキスト行 | OK |
-| checkpoints.jpg | `no checkpoints — c capture · w capture by repo · s save group` | OK |
-| controls.jpg | `Controls v0.6.0` + `no agents reported — s start an agent on a shell pane` | OK |
-| conversations.jpg | `rebuildup.conversations — sessions` + provider:sess 一覧 20 件超 | OK |
-| git.jpg | `release-0-13-0 -> origin/release-0-13-0 up to date` + `Changed files`/`Commit history`/ブランチメニュー | OK（実 repo 状態と一致） |
-| handoff.jpg | `no handoff records — c create one from a pane` | OK |
-| inbox.jpg | pane 一覧 (`w1:p19`…`w1:p1P`) + footer `16 inbox : @ attention : ? help - q quit` | OK |
-| machines.jpg | `Machines v0.1.0 — session rc298t` + `no saved machines` | OK |
-| mcp.jpg | `contract: herdr-plugins.mcp/v1 (stable)` + surfaces/session/socket/tools 24 | OK |
-| projects.jpg | `active projects - session rc298t` + `registry empty — n register - d discover` | OK |
-| secrets.jpg | `Secrets v0.2.0 — session rc298t` + config path + `no bindings declared` | OK |
-| textgen.jpg | task fields (`thread_title`/`branch_name`/`commit_message`/`paths`/`fields`) | OK |
-| usage.jpg | `rebuildup.usage` + totals/quota/cost/divergence メニュー | OK |
-
-全 14 枚で Terminal.app タイトルバー（`herdr session attach rc298t`）、
-workspace/pane コンテキスト行、対象 plugin の TUI コンテンツ、
-herdr サイドバー（spaces/agents grouped/new menu）が描画されており、
-空白・クラッシュ・文字化けは認められない。ピクセル統計でも全枚
-non-white 率 ≈99.8%・mean 輝度 47–52 で、黒画面や描画欠落はない。
-
-残るのは人間による最終ピクセル目視のみ（受入ステップ）。
+- エージェント側 OCR（tesseract）で全 14 枚の描画文字列を確認:
+  After Effects・`.aep`・実ユーザーパス等の混入なし。fixture データ
+  （Demo Fixture Repo / claude session / nightly-review / demo
+  checkpoint / Demo Report / DEMO_API_KEY）が各 TUI に描画されている。
+- **独立視覚レビュー**: 画像入力対応エージェント
+  （opencode CLI + `nemotron-3.5-super-vl-free`、2026-12-01 実施、
+  レビュアーは本証跡の作成者とは別コンテキスト）による全 14 枚の
+  目視レビューを実施。
+  - 初回レビューで herdr TUI の welcome モーダル（continue ボタン付き
+    オーバーレイ）が複数画面に残っていること、および動画の初版が
+    画面全体録画で After Effects ウィンドウが背景に写り込んでいる
+    ことが判明 → モーダル解除後に全 14 枚を再撮影し、動画は
+    `-l<windowid>` のウィンドウ単位録画に切替えて再収録
+    （動画はフレーム抽出 3 点を同一レビュアーで検証: CLEAN）。
+  - 再レビュー結果: **14/14 ALL_PASS**。外部アプリの映り込みなし、
+    fixture データのみ、描画不良・モーダル残存なし、ファイル名と
+    描画プラグインの対応も一致（machines は想定どおり空状態）。
 
 ## 通常利用経路の対話受入パス（実施済み記録）
 
-隔離セッション `rc298t`（TUI クライアントアタッチ済み状態）で以下を実施:
+隔離セッション `rc298t`（v1 証跡取得時のセッション、TUI クライアント
+アタッチ済み状態）で以下を実施。画面証跡自体は v2（rc298v）だが、
+対話受入の動作確認は rc298t で実施済み:
 
 | 手順 | 結果 |
 | --- | --- |
@@ -123,18 +96,13 @@ non-white 率 ≈99.8%・mean 輝度 47–52 で、黒画面や描画欠落は�
 （herdr core のスクロールバック仕様）。描画確認には `--source visible`
 または `detection` を使うこと。これはプラグイン側の問題ではない。
 
-## 残る受入アクション
+## 観測された注意点
 
-- 人間によるピクセルレベルの最終目視（本証跡はその入力資料。
-  `git.jpg` の差異は実 repo 状態差として説明済み — 上記追補参照）。
-- 上記「観測された注意点」の blank-pane 挙動が上流 herdr の既知仕様か
-  の確認（AGENTS.md §8 に基づき upstream Issue 候補として記録）。
+- v1 で観測した「TUI クライアントのアタッチ前に CLI で開いた pane が
+  空白描画になる」挙動は v2 では再現せず（アタッチ後に pane を開いた
+  ため）。引き続き upstream Issue 候補として記録（下記ドラフト）。
 
 ### upstream Issue 候補ドラフト（herdrdev/herdr、未投稿）
-
-公開 Issue の投稿は maintainer 判断とし、投稿用テキストをここに記録する。
-類似の既存 Issue として herdrdev/herdr#5530（reattach 時の別 client
-size で tab が描画されない）があるが、再現条件は異なる。
 
 > **Title**: Panes opened via CLI before TUI client attach render blank until reopened
 >
@@ -156,5 +124,10 @@ size で tab が描画されない）があるが、再現条件は異なる。
 > **Notes**: `pane read --source visible` on the blank panes returns the
 > expected frame content, so the pane process rendered — the client
 > surface appears not to have been painted. Possibly related to
-> #5530 (attach-time size/layout invalidation) but the repro does not
-> involve a client size change.
+> herdrdev/herdr#5530 (attach-time size/layout invalidation) but the
+> repro does not involve a client size change.
+
+## 残る受入アクション
+
+- 人間によるピクセルレベルの最終目視（本証跡はその入力資料）。
+- 上記 upstream Issue ドラフトの投稿判断（maintainer）。
