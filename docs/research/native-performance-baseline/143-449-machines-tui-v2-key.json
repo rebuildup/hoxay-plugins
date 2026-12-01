@@ -1,0 +1,64 @@
+{
+  "label": "143-449-machines-tui-v2-key",
+  "command": "./plugins/machines/bin/machines tui main",
+  "keys": ["j", "k"],
+  "samples_per_run": 60,
+  "runs": 1,
+  "quiet_ms": 100,
+  "burst_ms": 50,
+  "key_timeout_ms": 2000,
+  "budget": {
+    "p95_ms": 16,
+    "p99_ms": 33
+  },
+  "note": "first_byte = key write -> first response byte; settled = key write -> last byte of the post-key burst (gap > burst_ms ends it; periodic UI ticks excluded). misses = keypresses with no output within key_timeout (boundary/empty-list no-ops).",
+  "first_byte_ms": {
+    "n": 60,
+    "min": 0.14,
+    "p50": 0.27,
+    "p95": 0.71,
+    "p99": 0.77,
+    "max": 0.77,
+    "mean": 0.32,
+    "stdev": 0.19
+  },
+  "settled_ms": {
+    "n": 60,
+    "min": 0.14,
+    "p50": 0.27,
+    "p95": 0.71,
+    "p99": 0.77,
+    "max": 0.77,
+    "mean": 0.32,
+    "stdev": 0.19
+  },
+  "misses": 0,
+  "samples": 60,
+  "per_run": [
+    {
+      "samples": 60,
+      "misses": 0,
+      "first_byte_ms": {
+        "n": 60,
+        "min": 0.14,
+        "p50": 0.27,
+        "p95": 0.71,
+        "p99": 0.77,
+        "max": 0.77,
+        "mean": 0.32,
+        "stdev": 0.19
+      },
+      "settled_ms": {
+        "n": 60,
+        "min": 0.14,
+        "p50": 0.27,
+        "p95": 0.71,
+        "p99": 0.77,
+        "max": 0.77,
+        "mean": 0.32,
+        "stdev": 0.19
+      },
+      "output_bytes": 28879
+    }
+  ]
+}

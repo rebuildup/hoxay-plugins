@@ -1,0 +1,19 @@
+# scenario=narrow step=02-narrow-44 size=44x18 bg_rows=[]
+ machine…     [ info ] [ probe ] [ refresh ]
+ ▸ Alpha — aa11bb22cc33dd44ee55ff6600112233
+❯ Alpha (aa11bb22cc33dd44ee55ff6600112233…
+  Bravo (bb22cc33dd44ee55ff66001122334455…
+  Charlie (cc33dd44ee55ff6600112233445566…
+  Delta Lab (dd44ee55ff660011223344556677…
+
+
+
+
+
+
+
+
+
+
+ enter detail · p probe · a probe all · i in
+4 machine(s) — p probe selected · a probe al

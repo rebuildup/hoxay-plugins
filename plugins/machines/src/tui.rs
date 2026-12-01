@@ -1,6 +1,6 @@
 //! Interactive TUI surface for rebuildup.machines
 //! (`herdr-plugins.tui/v1`, ADR-0031/0032/0033 + ADR-0028 read-only
-//! inventory, issue #247; native port for #326).
+//! inventory, issue #247; native port for #326; v2 console #449).
 //!
 //! Entry modes (argv-only, no shell):
 //!
@@ -27,8 +27,8 @@ use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
 
 use crossterm::event::{
-    self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent,
-    MouseEventKind, DisableMouseCapture, EnableMouseCapture,
+    self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEvent, KeyEventKind,
+    KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
@@ -40,8 +40,8 @@ use unicode_width::UnicodeWidthStr;
 
 use hoxay_herdr_client::socket;
 use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions};
+use hoxay_tui::elements::{action_chip, HitId, HitMap};
 use hoxay_tui::safety::sanitize_display;
-use hoxay_tui::shell;
 use hoxay_tui::text::{clip, ellipsize, pad_end, pad_start, wrap_text};
 
 use crate::cli;
@@ -49,6 +49,14 @@ use crate::model::{PLUGIN_ID, PLUGIN_VERSION};
 use crate::remote::{self, HerdrTarget, RemoteError};
 
 const TASK_TIMEOUT_MS: u64 = 300_000;
+
+/// Hit ids recorded during render for mouse dispatch
+/// (tui-surfaces/v2 §5). List rows use `HIT_ITEM_BASE + filtered pos`.
+const HIT_INFO: HitId = 1;
+const HIT_PROBE: HitId = 2;
+const HIT_PROBE_ALL: HitId = 3;
+const HIT_REFRESH: HitId = 4;
+const HIT_ITEM_BASE: HitId = 100;
 
 // --- pinned target identity -------------------------------------------------
 
@@ -1180,7 +1188,7 @@ const MACHINES_TUI_KEYMAP: &[KeyBinding] = &[
 
 /// Help-view lines rendered from the keymap table (no drift).
 fn help_lines() -> Vec<String> {
-    let mut lines = vec!["machines — read-only saved-machine inventory".to_string()];
+    let mut lines = vec!["machines — read-only saved-machine inventory (v2 console)".to_string()];
     lines.push(String::new());
     for kb in MACHINES_TUI_KEYMAP {
         lines.push(format!("  {:<22} {}", kb.keys.join("/"), kb.description));
@@ -1192,35 +1200,6 @@ fn help_lines() -> Vec<String> {
     );
     lines
 }
-
-// --- panel surfaces (tui-surfaces/v1, ADR-0038) -----------------------------
-
-/// Panel focus target on the machines inventory surface.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Focus {
-    Primary,
-    Context,
-}
-
-/// Geometry recorded during `render_panels` for mouse hit-testing.
-#[derive(Clone, Copy)]
-struct PanelRects {
-    /// Inner rect of the `primary` panel (inside its border).
-    primary_inner: Rect,
-    /// Inner rect of the `context` panel when rendered.
-    context_inner: Option<Rect>,
-    /// Whether the context panel is docked (vs. the narrow sheet).
-    context_docked: bool,
-    /// First rendered list row index (filtered scroll offset).
-    list_top: usize,
-    /// Non-item rows above the first item row (filter chrome).
-    list_chrome: usize,
-    /// Number of item rows rendered.
-    list_rows: usize,
-}
-
-const CONTEXT_BREAKPOINT_COLS: u16 = 92;
-const CONTEXT_COLS: u16 = 36;
 
 struct MachinesApp {
     target: PinnedTarget,
@@ -1237,14 +1216,8 @@ struct MachinesApp {
     task_cancel: Option<Arc<AtomicBool>>,
     task_started: Option<Instant>,
     task_label: String,
-    /// Panel focus on the machines surface (tui-surfaces/v1).
-    focus: Focus,
-    /// Context card scroll offset (line units).
-    context_scroll: usize,
-    /// Narrow-width context sheet is open.
-    context_sheet: bool,
-    /// Panel geometry from the last `render_panels` (mouse hit-test).
-    panels: Option<PanelRects>,
+    /// Hit regions recorded during the last render (mouse dispatch).
+    hits: HitMap,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -1275,35 +1248,18 @@ impl MachinesApp {
             task_cancel: None,
             task_started: None,
             task_label: String::new(),
-            focus: Focus::Primary,
-            context_scroll: 0,
-            context_sheet: false,
-            panels: None,
+            hits: HitMap::new(),
         };
         app.start_list_load();
         app
     }
 
-    /// Panel focus/scroll/sheet state is per-view: reset whenever the
-    /// visible surface changes (view push/pop) so a stale sheet cannot
-    /// leak across views.
-    fn reset_panel_state(&mut self) {
-        self.focus = Focus::Primary;
-        self.context_scroll = 0;
-        self.context_sheet = false;
-        self.panels = None;
-    }
-
     fn push_view(&mut self, view: View) {
-        self.reset_panel_state();
         self.views.push(view);
     }
 
     fn pop_view(&mut self) {
-        if !self.views.is_empty() {
-            self.views.pop();
-            self.reset_panel_state();
-        }
+        self.views.pop();
     }
 
     fn herdr_target(&self) -> HerdrTarget {
@@ -1434,107 +1390,10 @@ impl MachinesApp {
         }
     }
 
-
-    // --- panel surfaces (tui-surfaces/v1, ADR-0038) ------------------------------
-
-    /// The `primary`+`context` panels are the machines inventory
-    /// surface: no pushed view on top.
-    fn panel_surface(&self) -> bool {
-        self.views.is_empty()
-    }
-
-    /// `/` filter draft is being edited — every key is swallowed.
-    fn filtering(&self) -> bool {
-        self.list.is_filtering()
-    }
-
-    /// Tab/BackTab: cycle primary ↔ context focus; on narrow layouts
-    /// Tab toggles the context sheet instead (§4/§6). Returns true
-    /// when the key was consumed by panel navigation.
-    fn panel_key(&mut self, ev: &KeyEvent) -> bool {
-        if !self.panel_surface() || self.filtering() {
-            return false;
-        }
-        match ev.code {
-            KeyCode::Tab | KeyCode::BackTab => {
-                self.toggle_focus();
-                return true;
-            }
-            KeyCode::Esc => {
-                // Esc step-back: close the narrow sheet first, then
-                // unfocus the context panel; only then does the key
-                // reach the list's own cancel/quit handling (§4).
-                if self.context_sheet {
-                    self.context_sheet = false;
-                    self.focus = Focus::Primary;
-                    return true;
-                }
-                if self.focus == Focus::Context {
-                    self.focus = Focus::Primary;
-                    return true;
-                }
-                return false;
-            }
-            _ => {}
-        }
-        if self.focus == Focus::Context {
-            let delta = match ev.code {
-                KeyCode::Up | KeyCode::Char('k') => Some(-1isize),
-                KeyCode::Down | KeyCode::Char('j') => Some(1),
-                KeyCode::PageUp => Some(-10),
-                KeyCode::PageDown => Some(10),
-                KeyCode::Home => {
-                    self.context_scroll = 0;
-                    return true;
-                }
-                KeyCode::End => {
-                    self.context_scroll = usize::MAX;
-                    return true;
-                }
-                _ => None,
-            };
-            if let Some(d) = delta {
-                let plain = !ev
-                    .modifiers
-                    .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
-                let is_char = matches!(ev.code, KeyCode::Char('j') | KeyCode::Char('k'));
-                if !is_char || plain {
-                    self.scroll_context(d);
-                    return true;
-                }
-            }
-        }
-        false
-    }
-
-    fn toggle_focus(&mut self) {
-        if self.panels.map(|p| !p.context_docked).unwrap_or(true) {
-            self.context_sheet = !self.context_sheet;
-            self.focus = if self.context_sheet {
-                Focus::Context
-            } else {
-                Focus::Primary
-            };
-            return;
-        }
-        self.focus = match self.focus {
-            Focus::Primary => Focus::Context,
-            Focus::Context => Focus::Primary,
-        };
-    }
-
-    fn scroll_context(&mut self, delta: isize) {
-        if delta < 0 {
-            self.context_scroll = self.context_scroll.saturating_sub(delta.unsigned_abs());
-        } else {
-            self.context_scroll += delta as usize;
-        }
-    }
-
-    /// Mouse handling (tui-surfaces/v1 §5): click selects a list row
-    /// or focuses the context panel; wheel scrolls the expanded view
-    /// or the focused panel. Running ops ignore the pointer — every
-    /// operation has a keyboard equivalent.
+    /// Mouse handling (tui-surfaces/v2 §5): clicks dispatch through the
+    /// hit regions recorded during the last render; the wheel scrolls
+    /// the top `expanded` overlay or nudges the console selection.
+    /// Running ops ignore pointer input — every op has a key equivalent.
     fn handle_mouse(&mut self, mouse: MouseEvent) {
         let (col, row) = (mouse.column, mouse.row);
         match mouse.kind {
@@ -1544,8 +1403,6 @@ impl MachinesApp {
                 } else {
                     -3
                 };
-                // Wheel scrolls the expanded view first, then the
-                // focused panel. Running ops ignore it.
                 if let Some(view) = self.views.last_mut() {
                     scroll_by(view, delta);
                     return;
@@ -1553,236 +1410,53 @@ impl MachinesApp {
                 if self.task_rx.is_some() {
                     return;
                 }
-                if self.focus == Focus::Context {
-                    self.scroll_context(delta);
-                } else {
-                    self.list.nudge(delta);
-                }
+                self.list.nudge(delta);
             }
             MouseEventKind::Down(MouseButton::Left) => {
                 if !self.views.is_empty() || self.task_rx.is_some() {
                     return;
                 }
-                let Some(p) = self.panels else { return };
-                let inside = |r: Rect| {
-                    col >= r.x && col < r.x + r.width && row >= r.y && row < r.y + r.height
+                let Some(id) = self.hits.hit(col, row) else {
+                    return;
                 };
-                if inside(p.primary_inner) {
-                    let pos = (row - p.primary_inner.y) as usize;
-                    if pos >= p.list_chrome && pos - p.list_chrome < p.list_rows {
-                        self.list
-                            .select_filtered_position(p.list_top + (pos - p.list_chrome));
-                        self.focus = Focus::Primary;
-                    }
-                } else if p.context_inner.map(inside).unwrap_or(false) {
-                    self.focus = Focus::Context;
-                    if !p.context_docked {
-                        self.context_sheet = true;
-                    }
-                }
+                self.dispatch_hit(id);
             }
             _ => {}
         }
     }
 
-    /// `primary` + `context` panels for the machines inventory
-    /// (tui-surfaces/v1 §3/§6): docked when wide, an on-demand sheet
-    /// when narrow. Records panel geometry for mouse hit-testing.
-    fn render_panels(&mut self, frame: &mut ratatui::Frame, area: Rect) {
-        let card = self.context_card();
-        let title = self.panel_title();
-        let count = self.panel_count();
-        let layout = shell::context_layout(area, CONTEXT_BREAKPOINT_COLS, CONTEXT_COLS);
-        let mut panels = PanelRects {
-            primary_inner: area,
-            context_inner: None,
-            context_docked: false,
-            list_top: 0,
-            list_chrome: 0,
-            list_rows: 0,
-        };
-        match layout {
-            shell::PanelLayout::Docked { primary, context } => {
-                panels.context_docked = true;
-                panels.primary_inner = self.render_primary(
-                    frame,
-                    primary,
-                    self.focus == Focus::Primary,
-                    &title,
-                    count,
-                    &mut panels,
-                );
-                // Computed after the primary render so the list
-                // scroll clamp has been applied.
-                let (t, lines) = card.unwrap_or_else(|| ("machines".to_string(), Vec::new()));
-                panels.context_inner = Some(render_context_panel(
-                    frame,
-                    context,
-                    self.focus == Focus::Context,
-                    t,
-                    lines,
-                    &mut self.context_scroll,
-                ));
-            }
-            shell::PanelLayout::Narrow { primary } => {
-                panels.primary_inner = self.render_primary(
-                    frame,
-                    primary,
-                    self.focus == Focus::Primary && !self.context_sheet,
-                    &title,
-                    count,
-                    &mut panels,
-                );
-                if self.context_sheet {
-                    match shell::sheet_rect(area, CONTEXT_COLS) {
-                        Some(sheet) => {
-                            frame.render_widget(Clear, sheet);
-                            let (t, lines) =
-                                card.unwrap_or_else(|| ("machines".to_string(), Vec::new()));
-                            panels.context_inner = Some(render_context_panel(
-                                frame,
-                                sheet,
-                                true,
-                                t,
-                                lines,
-                                &mut self.context_scroll,
-                            ));
-                        }
-                        None => {
-                            // Too small for a sheet — close it honestly.
-                            self.context_sheet = false;
-                            self.focus = Focus::Primary;
-                        }
-                    }
-                }
-            }
+    /// Dispatch a console hit id recorded during render.
+    fn dispatch_hit(&mut self, id: HitId) {
+        if id == HIT_PROBE {
+            self.probe_selected();
+            return;
         }
-        // Reset focus state that outlived its panel.
-        if self.focus == Focus::Context && panels.context_inner.is_none() {
-            self.focus = Focus::Primary;
-            self.context_sheet = false;
+        if id == HIT_PROBE_ALL {
+            self.start_probe("--all");
+            return;
         }
-        self.panels = Some(panels);
-    }
-
-    /// `primary` panel: bordered block whose border style marks focus.
-    /// Renders the machine list without a detail column (the `context`
-    /// panel carries it) or the phase status lines while not Ready.
-    /// Records hit-test geometry into `panels`; returns the inner rect.
-    fn render_primary(
-        &mut self,
-        frame: &mut ratatui::Frame,
-        area: Rect,
-        focused: bool,
-        title: &str,
-        count: usize,
-        panels: &mut PanelRects,
-    ) -> Rect {
-        let border_style = if focused {
-            Style::default().fg(Color::Cyan)
-        } else {
-            Style::default().add_modifier(Modifier::DIM)
-        };
-        let block = Block::default()
-            .borders(Borders::ALL)
-            .border_style(border_style)
-            .title(format!(" {} — {} ", sanitize_display(title), count));
-        let inner = block.inner(area);
-        frame.render_widget(block, area);
-
-        let width = inner.width as usize;
-        let height = inner.height as usize;
-        let lines: Vec<Line> = if matches!(self.phase, Phase::Ready) {
-            let (body, top, chrome, rows) = self.list.render_panel(width, height);
-            panels.list_top = top;
-            panels.list_chrome = chrome;
-            panels.list_rows = rows;
-            body
-        } else {
-            self.phase_lines(width, height)
-        };
-        frame.render_widget(Paragraph::new(lines), inner);
-        panels.primary_inner = inner;
-        inner
-    }
-
-    /// Non-Ready phase body lines (loading / error) for the primary
-    /// panel — same content `render` used to draw full-area.
-    fn phase_lines(&self, width: usize, height: usize) -> Vec<Line<'static>> {
-        let mut lines = match self.phase {
-            Phase::Loading => vec![Line::from(Span::styled(
-                "loading machines…",
-                Style::default().add_modifier(Modifier::DIM),
-            ))],
-            Phase::Error => {
-                let mut v = vec![Line::from(Span::styled(
-                    "failed to load machines",
-                    Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
-                ))];
-                for l in self.error_text.lines() {
-                    v.push(Line::from(Span::styled(
-                        clip(&sanitize_display(l), width),
-                        Style::default().fg(Color::Red),
-                    )));
-                }
-                v.push(Line::from(Span::styled(
-                    "R — retry · Esc — close",
-                    Style::default().add_modifier(Modifier::DIM),
-                )));
-                v
-            }
-            Phase::Ready => Vec::new(),
-        };
-        lines.truncate(height);
-        while lines.len() < height {
-            lines.push(Line::from(""));
+        if id == HIT_INFO {
+            self.capability_info();
+            return;
         }
-        lines
-    }
-
-    /// Border title of the `primary` panel.
-    fn panel_title(&self) -> String {
-        format!("machines v{PLUGIN_VERSION}")
-    }
-
-    /// Item count shown in the `primary` panel border title.
-    fn panel_count(&self) -> usize {
-        if matches!(self.phase, Phase::Ready) {
-            self.list.filtered_len()
-        } else {
-            self.items.len()
+        if id == HIT_REFRESH {
+            self.start_list_load();
+            return;
+        }
+        if id >= HIT_ITEM_BASE {
+            // Rows record their FILTERED position; SelectList selects
+            // by filtered position too.
+            self.list
+                .select_filtered_position((id - HIT_ITEM_BASE) as usize);
         }
     }
 
-    /// `context` panel card: `(panel title, body lines)`. Ready shows
-    /// the selected machine's metadata; other phases show status.
-    fn context_card(&self) -> Option<(String, Vec<String>)> {
-        if !matches!(self.phase, Phase::Ready) {
-            let mut lines = vec![
-                sanitize_display(&format_target_label(&self.target)),
-                String::new(),
-                sanitize_display(&self.status_left),
-            ];
-            if !self.status_right.is_empty() {
-                lines.push(sanitize_display(&self.status_right));
-            }
-            return Some(("machines".to_string(), lines));
-        }
-        match self.list.selected_item_index().and_then(|i| self.items.get(i)) {
-            Some(item) => {
-                let detail = machine_select_text(item).1;
-                let mut lines: Vec<String> = detail.lines().map(str::to_string).collect();
-                lines.push(String::new());
-                lines.push("enter — detail · p probe · / filter".to_string());
-                Some((
-                    ellipsize(&sanitize_display(&item.machine.label), 30),
-                    lines,
-                ))
-            }
-            None => Some((
-                "machines".to_string(),
-                vec!["no machines in inventory".to_string()],
-            )),
+    /// `p`/`[ probe ]`: probe the selected machine (slow SSH).
+    fn probe_selected(&mut self) {
+        let selected = self.list.selected_item_index();
+        match selected.and_then(|i| self.items.get(i)) {
+            Some(item) => self.start_probe(&item.machine.id.clone()),
+            None => self.set_status("select a machine first (or use a for all)", ""),
         }
     }
 
@@ -1807,9 +1481,6 @@ impl MachinesApp {
                 }
                 _ => {}
             }
-        }
-        if self.panel_key(&ev) {
-            return true;
         }
         // tui-v1 §6: Ctrl-C cancels the current op; with no op running
         // it exits (same convention as the other native TUIs).
@@ -1849,11 +1520,7 @@ impl MachinesApp {
         }
         match ev.code {
             KeyCode::Char('p') => {
-                let selected = self.list.selected_item_index();
-                match selected.and_then(|i| self.items.get(i)) {
-                    Some(item) => self.start_probe(&item.machine.id.clone()),
-                    None => self.set_status("select a machine first (or use a for all)", ""),
-                }
+                self.probe_selected();
                 true
             }
             KeyCode::Char('a') => {
@@ -1970,24 +1637,39 @@ impl MachinesApp {
     }
 
     fn render(&mut self, frame: &mut ratatui::Frame, area: Rect) {
-        // Body + status line split (tui-surfaces/v1 §7): the last row
-        // carries the status text and the `· ctx` focus marker.
+        self.hits.clear();
+        // Console + 1-line status strip (tui-surfaces/v2 §3). The
+        // console always renders; pushed views float above it as
+        // bordered `expanded` overlays.
         let chunks = ratatui::layout::Layout::vertical([
             ratatui::layout::Constraint::Min(0),
             ratatui::layout::Constraint::Length(1),
         ])
         .split(area);
+        let console = chunks[0];
+        let status_area = chunks[1];
+        // Paragraph writes only its text cells — clear first so overlay
+        // borders cannot leave stale glyphs (same fix as mcp #446).
+        frame.render_widget(Clear, console);
+        self.render_console(frame, console);
         if let Some(view) = self.views.last() {
-            // Pushed views are `expanded` surfaces.
+            // Full-width below the header: a centered overlay leaves
+            // 2-cell margins where console markers (▸/❯/filter) bleed
+            // through the border. The header chip row stays visible.
+            let rect = Rect::new(
+                console.x,
+                console.y.saturating_add(1),
+                console.width,
+                console.height.saturating_sub(1),
+            );
+            frame.render_widget(Clear, rect);
             let title = view_title(view);
             let block = Block::default()
                 .borders(Borders::ALL)
-                .title(format!(" expanded — {} ", sanitize_display(&title)));
-            let inner = block.inner(chunks[0]);
-            frame.render_widget(block, chunks[0]);
+                .title(format!(" {} ", sanitize_display(&title)));
+            let inner = block.inner(rect);
+            frame.render_widget(block, rect);
             self.render_view(frame, inner, view);
-        } else {
-            self.render_panels(frame, chunks[0]);
         }
         // Status line. Status text can carry remote error detail —
         // sanitize before render (tui-v1 §5 item 8: no CSI/OSC injection).
@@ -2000,16 +1682,219 @@ impl MachinesApp {
             status.push_str("  ");
             status.push_str(&sanitize_display(&self.status_right));
         }
-        if self.panel_surface() && (self.focus == Focus::Context || self.context_sheet) {
-            status.push_str(" · ctx");
-        }
         frame.render_widget(
             Paragraph::new(Line::from(Span::styled(
-                pad_end(&clip(&status, chunks[1].width as usize), chunks[1].width as usize),
+                pad_end(
+                    &clip(&status, status_area.width as usize),
+                    status_area.width as usize,
+                ),
                 Style::default().add_modifier(Modifier::DIM),
             ))),
-            chunks[1],
+            status_area,
         );
+    }
+
+    /// v2 console (`tui-surfaces/v2` §3): header action chips mirroring
+    /// the GUI `MachinesSurface` header (probe all + refresh) plus the
+    /// selected-machine probe and capability info, a summary row, the
+    /// scrollable machine list with hit regions, and a hint footer.
+    fn render_console(&mut self, frame: &mut ratatui::Frame, area: Rect) {
+        let width = area.width as usize;
+        if area.height < 4 {
+            return;
+        }
+        let busy = self.task_rx.is_some();
+        let ready = matches!(self.phase, Phase::Ready);
+        let has_selection = ready && self.list.selected_item_index().is_some();
+        let has_machines = !self.items.is_empty();
+
+        // --- header: title + chips ------------------------------------
+        // Vec order = left-to-right display; placement runs
+        // right-to-left so the LAST entries (refresh — the GUI header
+        // button) are the last dropped at narrow widths.
+        let chips: Vec<(HitId, String, bool, u16)> = vec![
+            (HIT_INFO, "info".to_string(), true, 40),
+            (HIT_PROBE, "probe".to_string(), has_selection && !busy, 40),
+            (
+                HIT_PROBE_ALL,
+                "probe all".to_string(),
+                ready && has_machines && !busy,
+                56,
+            ),
+            (HIT_REFRESH, "refresh".to_string(), !busy, 0),
+        ];
+        let mut cx = area.x + area.width;
+        let mut chip_zone = area.x + area.width;
+        for (_, label, enabled, min_w) in chips.iter().rev() {
+            let (_, w) = action_chip(label, *enabled, false);
+            if area.width < *min_w {
+                continue;
+            }
+            if cx < area.x + w + 8 {
+                continue;
+            }
+            cx = cx.saturating_sub(w + 1);
+            chip_zone = cx;
+        }
+        let target_label = sanitize_display(&format_target_label(&self.target));
+        let count = if ready {
+            format!("{}/{}", self.list.filtered_len(), self.items.len())
+        } else {
+            String::new()
+        };
+        let left = format!(
+            " machines v{} — {} {} ",
+            PLUGIN_VERSION, target_label, count
+        );
+        let left_max = (chip_zone - area.x).saturating_sub(4) as usize;
+        frame.render_widget(
+            Paragraph::new(Line::from(Span::styled(
+                ellipsize(&left, left_max.max(8)),
+                Style::default().add_modifier(Modifier::BOLD),
+            ))),
+            Rect::new(area.x, area.y, area.width, 1),
+        );
+        let mut cx = area.x + area.width;
+        for (id, label, enabled, min_w) in chips.iter().rev() {
+            let (spans, w) = action_chip(label, *enabled, false);
+            if area.width < *min_w {
+                continue;
+            }
+            if cx.saturating_sub(w) < chip_zone {
+                continue;
+            }
+            cx = cx.saturating_sub(w);
+            frame.render_widget(
+                Paragraph::new(Line::from(spans)),
+                Rect::new(cx, area.y, w, 1),
+            );
+            self.hits.push(*id, Rect::new(cx, area.y, w, 1));
+            cx = cx.saturating_sub(1);
+        }
+
+        // --- summary row: selected machine -----------------------------
+        let sy = area.y + 1;
+        if sy < area.y + area.height {
+            let summary = if ready {
+                match self
+                    .list
+                    .selected_item_index()
+                    .and_then(|i| self.items.get(i))
+                {
+                    Some(item) => {
+                        let m = &item.machine;
+                        let mut s = format!(
+                            " ▸ {} — {} → {}",
+                            sanitize_display(&ellipsize(&m.label, 28)),
+                            sanitize_display(&m.id),
+                            sanitize_display(&ellipsize(&m.target, 30)),
+                        );
+                        if !m.session.is_empty() {
+                            s.push_str(&format!(" · session {}", sanitize_display(&m.session)));
+                        }
+                        s.push_str(&format!(
+                            " · {}{} · {}",
+                            if m.enabled { "enabled" } else { "disabled" },
+                            if m.selected == Some(true) {
+                                ", selected"
+                            } else {
+                                ""
+                            },
+                            probe_summary(&item.last_probe),
+                        ));
+                        s
+                    }
+                    None => " no machines in inventory — `herdr machine add` (CLI)".to_string(),
+                }
+            } else {
+                sanitize_display(&self.status_left)
+            };
+            frame.render_widget(
+                Paragraph::new(Line::from(Span::styled(
+                    clip(&summary, width),
+                    Style::default().add_modifier(Modifier::DIM),
+                ))),
+                Rect::new(area.x, sy, area.width, 1),
+            );
+        }
+
+        // --- body: machine rows ----------------------------------------
+        let body_y = area.y + 2;
+        let footer_y = area.y + area.height.saturating_sub(1);
+        let body_h = footer_y.saturating_sub(body_y) as usize;
+        if body_h == 0 || body_y >= footer_y {
+            return;
+        }
+        let body = Rect::new(area.x, body_y, area.width, body_h as u16);
+        if !ready {
+            let lines = self.phase_lines(width, body_h);
+            frame.render_widget(Paragraph::new(lines), body);
+            return;
+        }
+        let (lines, top, chrome, rows) = self.list.render_panel(width, body_h);
+        frame.render_widget(Paragraph::new(lines), body);
+        // Hit regions mirror SelectList::render_impl geometry: optional
+        // filter line (`chrome`), then `rows` item lines.
+        for i in 0..rows {
+            let ry = body_y + chrome as u16 + i as u16;
+            if ry >= footer_y {
+                break;
+            }
+            self.hits.push(
+                HIT_ITEM_BASE + (top + i) as HitId,
+                Rect::new(area.x, ry, area.width, 1),
+            );
+        }
+
+        // --- footer hint ------------------------------------------------
+        if footer_y > area.y && footer_y < area.y + area.height {
+            let hint = if self.list.is_filtering() {
+                " / filter — enter apply · esc cancel".to_string()
+            } else {
+                " enter detail · p probe · a probe all · i info · / filter · R refresh · ? help · q quit"
+                    .to_string()
+            };
+            frame.render_widget(
+                Paragraph::new(Line::from(Span::styled(
+                    clip(&hint, width),
+                    Style::default().add_modifier(Modifier::DIM),
+                ))),
+                Rect::new(area.x, footer_y, area.width, 1),
+            );
+        }
+    }
+
+    /// Non-Ready phase body lines (loading / error) for the console.
+    fn phase_lines(&self, width: usize, height: usize) -> Vec<Line<'static>> {
+        let mut lines = match self.phase {
+            Phase::Loading => vec![Line::from(Span::styled(
+                "loading machines…",
+                Style::default().add_modifier(Modifier::DIM),
+            ))],
+            Phase::Error => {
+                let mut v = vec![Line::from(Span::styled(
+                    "failed to load machines",
+                    Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
+                ))];
+                for l in self.error_text.lines() {
+                    v.push(Line::from(Span::styled(
+                        clip(&sanitize_display(l), width),
+                        Style::default().fg(Color::Red),
+                    )));
+                }
+                v.push(Line::from(Span::styled(
+                    "R — retry · Esc — close",
+                    Style::default().add_modifier(Modifier::DIM),
+                )));
+                v
+            }
+            Phase::Ready => Vec::new(),
+        };
+        lines.truncate(height);
+        while lines.len() < height {
+            lines.push(Line::from(""));
+        }
+        lines
     }
 
     fn render_view(&self, frame: &mut ratatui::Frame, area: Rect, view: &View) {
@@ -2066,77 +1951,13 @@ impl MachinesApp {
     }
 }
 
-/// Border title for a pushed view (`expanded —` frame).
+/// Border title for a pushed view.
 fn view_title(view: &View) -> String {
     match view {
         View::Detail { title, .. } | View::ProbeResult { title, .. } => title.clone(),
         View::Info { .. } => "capability — contract & probe taxonomy".to_string(),
         View::Help { .. } => "help — keymap".to_string(),
     }
-}
-
-/// `context` panel card renderer (tui-surfaces/v1 §3): bordered block
-/// whose border style marks focus, body scrolls via `scroll` with a
-/// `n/max` position hint on the last row.
-fn render_context_panel(
-    frame: &mut ratatui::Frame,
-    area: Rect,
-    focused: bool,
-    title: String,
-    lines: Vec<String>,
-    scroll: &mut usize,
-) -> Rect {
-    let border_style = if focused {
-        Style::default().fg(Color::Cyan)
-    } else {
-        Style::default().add_modifier(Modifier::DIM)
-    };
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .border_style(border_style)
-        .title(format!(" context — {} ", title));
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-
-    let wrapped: Vec<Line> = lines
-        .iter()
-        .flat_map(|l| {
-            wrap_text(&sanitize_display(l), inner.width as usize)
-                .into_iter()
-                .map(Line::from)
-                .collect::<Vec<_>>()
-        })
-        .collect();
-    let visible = (inner.height as usize).saturating_sub(1).max(1);
-    let max_scroll = wrapped.len().saturating_sub(visible);
-    if *scroll > max_scroll {
-        *scroll = max_scroll;
-    }
-    let body_area = if max_scroll > 0 && inner.height > 1 {
-        Rect {
-            height: inner.height - 1,
-            ..inner
-        }
-    } else {
-        inner
-    };
-    frame.render_widget(
-        Paragraph::new(wrapped).scroll((*scroll as u16, 0)),
-        body_area,
-    );
-    if max_scroll > 0 {
-        let hint = format!(" {}/{} ", *scroll + 1, max_scroll + 1);
-        frame.render_widget(
-            Paragraph::new(hint).style(Style::default().add_modifier(Modifier::DIM)),
-            Rect {
-                x: inner.x,
-                y: inner.y + inner.height.saturating_sub(1),
-                width: inner.width,
-                height: 1,
-            },
-        );
-    }
-    inner
 }
 
 fn wrap_view_lines(lines: &[String], width: usize) -> Vec<String> {

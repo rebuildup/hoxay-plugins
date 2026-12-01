@@ -1,14 +1,17 @@
-# scenario=main step=06-detail-expanded size=100x30 bg_rows=[]
-┌ expanded — Bravo (bb22cc33dd44ee55ff66001122334455) ─────────────────────────────────────────────┐
-│machine Bravo (bb22cc33dd44ee55ff66001122334455)                                                  │
-│target: bravo.lan                                                                                 │
-│session: work                                                                                     │
+# scenario=mouse step=05-detail-overlay size=100x30 bg_rows=[]
+ machines v0.1.0 — no pinned target 4/4                 [ info ] [ probe ] [ probe all ] [ refresh ]
+┌ Alpha (aa11bb22cc33dd44ee55ff6600112233) ────────────────────────────────────────────────────────┐
+│machine Alpha (aa11bb22cc33dd44ee55ff6600112233)                                                  │
+│target: alpha.example.com                                                                         │
+│session: default                                                                                  │
 │enabled: true · selected: false                                                                   │
-│last probe (2026-11-30T09:30:00.000Z):                                                            │
-│  state: unreachable · reachable: false                                                           │
-│  server: unknown · protocol: unknown                                                             │
-│  plugin surface: unknown                                                                         │
-│  error: connect_failed — ssh: connect to host bravo.lan port 22: timed out                       │
+│last probe (2026-12-01T22:00:00.000Z):                                                            │
+│  state: reachable · reachable: true                                                              │
+│  server: 0.9.5 · protocol: 1                                                                     │
+│  plugin surface: supported                                                                       │
+│  remote plugins (2):                                                                             │
+│    rebuildup.inbox (inbox) v0.8.0                                                                │
+│    rebuildup.git (git) v0.7.0                                                                    │
 │                                                                                                  │
 │p probe this machine · R refresh list                                                             │
 │                                                                                                  │
@@ -23,9 +26,6 @@
 │                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                              1/11│
+│                                                                                              1/13│
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
-─┘machine(s) — p probe selected · a probe all · i capability
+4 machine(s) — p probe selected · a probe all · i capability

@@ -2409,18 +2409,28 @@
         }
       ],
       "tui_surface": {
-        "contract": "herdr-plugins.tui-surfaces/v1",
-        "status": "implemented:#408",
-        "panels": ["primary", "context", "expanded"],
-        "pointer": "click+wheel",
-        "narrow": "sheet",
-        "breakpoint_cols": 92,
+        "contract": "herdr-plugins.tui-surfaces/v2",
+        "status": "implemented:#449",
         "evidence": [
           "spikes/machines-tui/evidence/",
+          "docs/research/machines-tui-v2-449.md",
+          "docs/research/native-performance-baseline/143-449-machines-tui-v2-key.json",
           "docs/research/machines-tui-panel-408.md",
           "docs/research/native-performance-baseline/123-408-machines-tui-panel.json",
           "docs/research/native-performance-baseline/124-408-machines-tui-key.json"
-        ]
+        ],
+        "notes": "`machines tui` migrated to tui-surfaces/v2 (#449): read-only inventory console mirroring MachinesSurface.tsx — header action chips ([ info ]/[ probe ]/[ probe all ]/[ refresh ]; refresh placed last so it survives narrow widths longest), selected-machine summary row with probe state, scrollable machine rows with click hit regions and probe/disabled tags; machine detail / capability info / probe result / help render as bordered expanded overlays full-width under the header (centered overlay_rect margins let console markers bleed). Probe ops keep v1 cooperative cancel (esc/ctrl-c via task_rx). All pointer ops keyboard-equivalent.",
+        "placements": ["split", "tab"],
+        "elements": {
+          "action": "implemented",
+          "field": "n/a",
+          "menu": "n/a",
+          "state": "implemented",
+          "expanded": "implemented",
+          "overlay": "implemented"
+        },
+        "narrow_mode": "verified 44/70/110 cols; probe-all chip hidden <56, title ellipsizes before chip zone, overlays go full-width",
+        "coexistence_evidence": "docs/research/tui-v2-coexistence/"
       }
     },
     "rebuildup.mcp": {
