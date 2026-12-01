@@ -1,0 +1,46 @@
+{
+  "label": "inbox-tui-panel394",
+  "command": "./plugins/inbox/bin/inbox tui",
+  "runs": 10,
+  "warmup": 2,
+  "pty": "120x40",
+  "first_byte_ms": {
+    "n": 10,
+    "min": 2.3,
+    "p50": 3.1,
+    "p95": 12.3,
+    "p99": 12.3,
+    "max": 12.3,
+    "mean": 3.9,
+    "stdev": 2.8
+  },
+  "advance_ms": {
+    "n": 0
+  },
+  "data_usable_ms": {
+    "n": 10,
+    "min": 2.6,
+    "p50": 3.6,
+    "p95": 14.1,
+    "p99": 14.1,
+    "max": 14.1,
+    "mean": 4.4,
+    "stdev": 3.3
+  },
+  "marker_found": 10,
+  "exit_codes": [0],
+  "maxrss_kb": {
+    "n": 0
+  },
+  "pgid_peak_rss_kb": {
+    "n": 10,
+    "min": 7792,
+    "p50": 7808,
+    "p95": 7856,
+    "p99": 7856,
+    "max": 7856,
+    "mean": 7816.0,
+    "stdev": 22.9
+  },
+  "note": "first_byte = first PTY output; data_usable = first output matching --marker regex (post-load content); maxrss = top-level child only; pgid_peak_rss = summed RSS of process group sampled ~30ms (includes TUI-spawned CLI children, double-counts shared pages). Panel-centric TUI (#394) against isolated herdr session tui394; compare 33-inbox-tui-native / 75-np295rc-tui-inbox."
+}

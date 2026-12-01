@@ -589,8 +589,12 @@ pub struct KeyBinding {
 /// Single source for dispatch docs + `?` help. Mirrors INBOX_TUI_KEYMAP.
 pub const INBOX_TUI_KEYMAP: &[KeyBinding] = &[
     KeyBinding {
+        keys: &["tab"],
+        description: "focus list ↔ context (narrow: open/close context sheet)",
+    },
+    KeyBinding {
         keys: &["↑", "k", "↓", "j"],
-        description: "move selection",
+        description: "move selection (context panel: scroll)",
     },
     KeyBinding {
         keys: &["pgup", "pgdn"],
@@ -655,5 +659,21 @@ pub const INBOX_TUI_KEYMAP: &[KeyBinding] = &[
     KeyBinding {
         keys: &["c"],
         description: "run reconcile now (explicit, confirm)",
+    },
+    KeyBinding {
+        keys: &["?", "h"],
+        description: "help",
+    },
+    KeyBinding {
+        keys: &["esc"],
+        description: "back / close sheet / unfocus (top level: quit)",
+    },
+    KeyBinding {
+        keys: &["q"],
+        description: "quit",
+    },
+    KeyBinding {
+        keys: &["mouse"],
+        description: "click selects/focuses · wheel scrolls focused panel",
     },
 ];
