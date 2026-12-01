@@ -1,0 +1,46 @@
+{
+  "label": "401-conversations-tui-panel",
+  "command": "env HERDR_PLUGIN_STATE_DIR=/tmp/conv-fixture HERDR_PLUGIN_CONFIG_DIR=/tmp/conv-cfg ./target/release/conversations tui",
+  "runs": 10,
+  "warmup": 2,
+  "pty": "120x40",
+  "first_byte_ms": {
+    "n": 10,
+    "min": 4.9,
+    "p50": 6.4,
+    "p95": 12.9,
+    "p99": 12.9,
+    "max": 12.9,
+    "mean": 7.0,
+    "stdev": 2.2
+  },
+  "advance_ms": {
+    "n": 0
+  },
+  "data_usable_ms": {
+    "n": 10,
+    "min": 5.1,
+    "p50": 6.6,
+    "p95": 13.1,
+    "p99": 13.1,
+    "max": 13.1,
+    "mean": 7.3,
+    "stdev": 2.2
+  },
+  "marker_found": 10,
+  "exit_codes": [0],
+  "maxrss_kb": {
+    "n": 0
+  },
+  "pgid_peak_rss_kb": {
+    "n": 10,
+    "min": 7760,
+    "p50": 7824,
+    "p95": 7872,
+    "p99": 7872,
+    "max": 7872,
+    "mean": 7827.2,
+    "stdev": 32.6
+  },
+  "note": "first_byte = first PTY output; data_usable = first output matching --marker regex (post-load content); maxrss = top-level child only; pgid_peak_rss = summed RSS of process group sampled ~30ms (includes TUI-spawned CLI children, double-counts shared pages)"
+}

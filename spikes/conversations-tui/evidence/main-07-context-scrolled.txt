@@ -1,0 +1,31 @@
+# scenario=main step=07-context-scrolled size=100x30 bg_rows=[]
+ history — claude:sess-aaa — page 1/1
+┌ history — claude:sess-aaa — 40 ──────────────────────────────┐┌ context — history — claude:sess-a┐
+│  [message]          t4    12-20 10:02 Long assistant analy…  ││events: 40                        │
+│  [tool_use]         t4    12-20 10:02 [tool:Grep]            ││                                  │
+│  [user_message]     t4    12-20 10:02 User instruction 14:…  ││session: claude:sess-aaa          │
+│  [user_message]     t4    12-20 10:02 User instruction 15:…  ││type:        message              │
+│  [user_message]     t5    12-20 10:02 User instruction 16:…  ││event_id:    evt-012              │
+│  [user_message]     t5    12-20 10:02 User instruction 17:…  ││session:     claude:sess-aaa      │
+│  [tool_use]         t5    12-20 10:03 [tool:Grep]            ││turn:        4                    │
+│  [message]          t5    12-20 10:03 Assistant reply numb…  ││timestamp:   2025-12-20T10:02:24Z │
+│  [error]            t6    12-20 10:03 transient failure at…  ││model:       claude-sonnet-4-5    │
+│  [user_message]     t6    12-20 10:03 User instruction 21:…  ││usage:       in=4200 out=1800     │
+│  [user_message]     t6    12-20 10:03 User instruction 22:…  ││cache_read=3100 cache_write=900   │
+│  [tool_use]         t6    12-20 10:03 [tool:Grep]            ││thinking=640                      │
+│  [user_message]     t7    12-20 10:04 User instruction 24:…  ││cost_usd:    0.0831               │
+│  [user_message]     t7    12-20 10:04 User instruction 25:…  ││                                  │
+│  [message]          t7    12-20 10:04 Assistant reply numb…  ││text:                             │
+│  [user_message]     t7    12-20 10:04 User instruction 27:…  ││Long assistant analysis: the      │
+│  [tool_use]         t8    12-20 10:04 [tool:Grep]            ││panel-centric TUI migration       │
+│  [user_message]     t8    12-20 10:04 User instruction 29:…  ││requires every plugin surface to  │
+│  [user_message]     t8    12-20 10:05 User instruction 30:…  ││degrade identically — docked      │
+│  [error]            t8    12-20 10:05 transient failure at…  ││context at >=92 cols, on-demand   │
+│  [user_message]     t9    12-20 10:05 User instruction 32:…  ││sheet below, expanded views for   │
+│  [tool_use]         t9    12-20 10:05 [tool:Grep]            ││detail, modal overlays for        │
+│  [user_message]     t9    12-20 10:05 User instruction 34:…  ││prompts. Long assistant analysis: │
+│  [user_message]     t9    12-20 10:05 User instruction 35:…  ││the panel-centric TUI migration   │
+│  13-36/40                                                    ││requires every plugin surface to  │
+│                                                              ││ 2/8                              │
+└───────────────────────────────────────────────────���──────────┘└─────────────────────────────────
+─┘↓/jk scroll · enter detail · n/p page · r reload · esc back · ctx

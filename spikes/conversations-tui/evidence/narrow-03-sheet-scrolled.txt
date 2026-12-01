@@ -1,0 +1,31 @@
+# scenario=narrow step=03-sheet-scrolled size=70x30 bg_rows=[]
+ rebuildup.conversations — sessions
+┌ sessions — 5 ──────────────────────────────────────────────────────┐
+│❯ claude:sess-aaa ok · 40 events┌ context — claude:sess-aaa ───────┐│
+│  claude:sess-bbb ok · 0 events │provider:  claude                 ││
+│  codex:sess-ccc ok · 8 events ·│session:   sess-aaa               ││
+│  opencode:sess-ddd ok · 0 event│key:        claude:sess-aaa       ││
+│  claude:sess-eee ok · 0 events │status:     ok                    ││
+│                                │events:     40 · turns: 10        ││
+│                                │last:       12-20 10:30           ││
+│                                │cwd:                              ││
+│                                │/Users/rebui/work/herdr-plugin    ││
+│                                │                                  ││
+│                                │enter — history · s search · i    ││
+│                                │reindex · / filter                ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                │                                  ││
+│                                └──────────────────────────────────┘│
+└────────────────────────────────────────────────────────────────────┘
+  · ? help · q quit · ctx
