@@ -1374,7 +1374,21 @@
           "upstream_gap": null,
           "notes": "discovery document"
         }
-      ]
+      ],
+      "tui_surface": {
+        "contract": "herdr-plugins.tui-surfaces/v1",
+        "status": "implemented:#400",
+        "panels": ["primary", "context", "expanded", "overlay"],
+        "pointer": "click+wheel",
+        "narrow": "sheet",
+        "breakpoint_cols": 92,
+        "evidence": [
+          "spikes/automations-tui/evidence/",
+          "docs/research/automations-tui-panel-400.md",
+          "docs/research/native-performance-baseline/107-400-automations-tui-panel.json",
+          "docs/research/native-performance-baseline/108-400-automations-tui-key.json"
+        ]
+      }
     },
     "rebuildup.conversations": {
       "contract": "herdr-plugins.conversations/v1",
