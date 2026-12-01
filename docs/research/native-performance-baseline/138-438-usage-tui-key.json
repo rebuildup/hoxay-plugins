@@ -1,10 +1,7 @@
 {
   "label": "438-usage-tui-v2-key",
   "command": "./target/release/usage tui",
-  "keys": [
-    "j",
-    "k"
-  ],
+  "keys": ["j", "k"],
   "samples_per_run": 60,
   "runs": 1,
   "quiet_ms": 100,
