@@ -7,9 +7,11 @@ organize surface (settle/snooze/restore/pin/archive/link cards).
 
 ## 1. GUI counterpart and placement
 
-The GUI organizes panes as a **queue console**: scope-grouped item cards
-(each with state badges and direct organize actions), a filter field,
-and per-item action affordances — not a master-detail browser.
+The GUI inbox is the herdr sidebar's organize view: panes are
+grouped onto **shelves** in `WorkspaceSidebar`, each `AgentRow` carries
+organize state badges and a context menu (settle / snooze / restore /
+pin / archive), with a search field above the list. The TUI mirrors
+that model as scope tabs + per-row action chips + menus.
 
 Placement decision mirrors Git: the inbox is a session-level auxiliary
 surface.
@@ -26,7 +28,7 @@ surface.
 | Scope grouping (inbox / all / hidden / attention) | **section tab strip** — `inbox all hidden attention log`; `1`–`5`, `Tab`/`Shift-Tab`, `f` cycle, click hits; current section highlighted |
 | Session/count/status header | **state strip** — ` inbox — <session> · n/m` + `[⟳]` refresh chip (clickable) + generated-at/organized/attention line |
 | `/` search field | **field** — inline editable `filter:` on the tab strip; `/` focuses, typing filters live, `Enter`/`Esc` unfocuses, click focuses |
-| Per-card organize buttons (settle/snooze/restore/pin/archive/…) | **action chips** `[ settle ][ snooze ][ restore ][ pin ][ actions ]` inline on each row; click = verb, keyboard = `s`/`n`/`r`/`p`/`a`/`m` |
+| AgentRow context-menu organize actions (settle/snooze/restore/pin/archive/…) | **action chips** `[ settle ][ snooze ][ restore ][ pin ][ actions ]` inline on each row; click = verb, keyboard = `s`/`n`/`r`/`p`/`a`/`m` |
 | Card "more actions" affordance | **menu** overlay — `actions — <pane>` listing detail/settle/snooze/restore/pin/archive/move/link/unlink with disabled reasons `(already settled)`, `(no declared links)` |
 | Snooze duration picker | **menu** overlay — presets `+15m +30m +1h +4h +1d +3d` + `custom…` → spec prompt field |
 | Item detail card | **expanded** pager — bordered scroll view (`j/k`/`pgup`/`pgdn`/`home`/`end`) |
@@ -94,8 +96,11 @@ the menu). Tab labels abbreviate below 60 cols.
   Fixture: isolated session `tui394`, 5 panes, seeded organize state
   (settled/snoozed/pinned/linked/attention).
 - Perf: `native-performance-baseline/138-431-inbox-tui-key.json` —
-  key→render settled p95 2.91ms / p99 3.09ms (budget 16/33ms), 0
-  misses, debug build; vs v1 `98-394` p95 0.76ms — same order, no
-  regression (debug vs release payloads differ; release rebuild pending
-  in the binaries workflow).
-- `coexistence_evidence`: pending split-pane proof (program #392 Proof).
+  key→render settled p95 0.33ms / p99 0.57ms (budget 16/33ms), 0
+  misses, release payload; vs v1 `98-394` p95 0.76ms — improved, no
+  regression.
+- Coexistence: `docs/research/tui-v2-coexistence/` — `plugin pane open
+  --placement split` on isolated session tui394: inbox beside an agent
+  shell pane (section switch + actions menu at ~50 cols), git beside a
+  repo shell pane (commit/compare sections with inline fields). Agent
+  panes unaffected; `pane read --source visible` captures.

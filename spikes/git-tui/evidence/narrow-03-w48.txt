@@ -1,11 +1,11 @@
 # scenario=narrow step=03-w48 size=48x20 bg_rows=[]
 git-tui-repo  ⎇ main                       [ ⟳ ]
- +0 ~1 ?1
+ +2 ~0 ?0
  chan  comm  hist  comp  sync
 current  ⎇ main
 [ fetch ] [ push ] [ remotes ] [ new branch ]
 branches (1)
-▸ ● main  185e08f
+▸ ● main  fcfc27a
 [ set upstream ]
 j/k · Enter=switch · n=new · u=upstream · f=fetc
 

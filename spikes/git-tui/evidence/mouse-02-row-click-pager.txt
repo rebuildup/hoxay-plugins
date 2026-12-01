@@ -1,6 +1,6 @@
 # scenario=mouse step=02-row-click-pager size=110x32 bg_rows=[]
 git-tui-repo  ⎇ main                                                                                     [ ⟳ ]
- +0 ~1 ?1
+ +2 ~0 ?0
  changes  commit  history  compare  sync                                                    1-5 · tab · r · ?
 f┌ commit fcfc27a — initial commit ─────────────────────────────────────────────────────────────────────────┐
 ▸│commit fcfc27a — initial commit                                                                           │
@@ -27,7 +27,7 @@ f┌ commit fcfc27a — initial commit ─────────────�
  │+++ b/b.txt                                                                                               │
  │@@ -0,0 +1 @@                                                                                             │
  │+world                                                                                                    │
- │                                                                                                          │
- │j/k scroll · PgUp/PgDn · r reload · s scope · Esc close                                                   │
+ │                                                                                                          ��
+ │j/k scroll · PgUp/PgDn · r reload · Esc close                                                             │
  └──────────────────────────────────────────────────────────────────────────────────────────────────────────┘
  git-tui-repo main (no upstream) / filter · j/k · Enter show · m more

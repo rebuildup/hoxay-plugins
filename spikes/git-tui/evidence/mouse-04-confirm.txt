@@ -1,11 +1,11 @@
-# scenario=mouse step=03-confirm size=110x32 bg_rows=[]
+# scenario=mouse step=04-confirm size=110x32 bg_rows=[]
 git-tui-repo  ⎇ main                                                                                     [ ⟳ ]
- +0 ~1 ?1
+ +2 ~0 ?0
  changes  commit  history  compare  sync                                                    1-5 · tab · r · ?
- unstaged (1)   [ stage all ]
-▸   M  M modified  a.txt  modified · unstaged   [ stage ] [ unstage ] [ diff ]
- untracked (1)   [ stage all ]
- ?? ?? untracked  c.txt  untracked · not in index   [ stage ] [ unstage ] [ diff ]
+ staged (2)   [ unstage all ]
+▸  M  M  modified  a.txt  modified · staged   [ stage ] [ unstage ] [ diff ]
+ A  A  added  c.txt  added · staged   [ stage ] [ unstage ] [ diff ]
+
 
 
 
@@ -27,7 +27,7 @@ git-tui-repo  ⎇ main                                                          
 
 
 
-
+                                                                                                             �
 
 
  git-tui-repo main (no upstream) j/k · s stage · u unstage · d/Enter diff · a all · U unstage-all · D diff

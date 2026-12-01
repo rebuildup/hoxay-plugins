@@ -221,11 +221,20 @@ def main():
         s.snap("02-row-click-pager")
         s.send("\x1b", settle=0.4)
         s.send("\x1b[<0;3;3M\x1b[<0;3;3m", settle=0.4)   # changes tab
+        # click the [diff] chip on the first file row (locate it on screen)
+        for i, ln in enumerate(s.screen.display):
+            j = ln.find("[ diff ]")
+            if j >= 0:
+                col = j + 3  # SGR is 1-based; aim inside the chip
+                s.send(f"\x1b[<0;{col};{i+1}M\x1b[<0;{col};{i+1}m", settle=0.9)
+                break
+        s.snap("03-file-chip-diff")
+        s.send("\x1b", settle=0.4)
         s.send("a", settle=0.4)   # keyboard stage-all -> confirm
-        s.snap("03-confirm")
+        s.snap("04-confirm")
         # click [y] confirm: buttons row is SGR row 19, [y] spans cols 25-35
         s.send("\x1b[<0;26;19M\x1b[<0;26;19m", settle=0.9)
-        s.snap("04-after-confirm-click")
+        s.snap("05-after-confirm-click")
         s.quit()
 
     elif sc == "narrow":
@@ -239,9 +248,12 @@ def main():
         s.set_size(48, 20)
         s.pump(0.5)
         s.snap("03-w48")
+        s.set_size(40, 18)
+        s.pump(0.5)
+        s.snap("04-w40")
         s.set_size(110, 32)
         s.pump(0.5)
-        s.snap("04-wide-again")
+        s.snap("05-wide-again")
         s.quit()
 
     else:

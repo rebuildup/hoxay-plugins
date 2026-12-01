@@ -1,12 +1,14 @@
 # scenario=narrow step=05-narrow-36 size=36x20 bg_rows=[]
  inbox — /tmp/herdr-iso-tui394/xdg-c
- as of 2026-12-01T18:28:24.938Z  org
+ as of 2026-12-01T19:35:06.108Z  org
  inbo  all  hidd  atte  log
-▸ pin settled w1:p4     [ actions ]
-! settled w1:p1       [ actions ]
-settled w1:p2         [ actions ]
-snoozed→2026-12-01T19:23:48.614Z w1:
-links:1 w1:p5         [ actions ]
+▸ ! w1:p1                  [ actions
+settled w1:p2            [ actions ]
+w1:p3                    [ actions ]
+w1:p4                    [ actions ]
+w1:p5                    [ actions ]
+w1:p6                    [ actions ]
+w1:p9                    [ actions ]
 
 
 
@@ -16,6 +18,4 @@ links:1 w1:p5         [ actions ]
 
 
 
-
-
- 2 inbox · 1 attention j/k move · en
+ 6 inbox · 1 attention j/k move · en

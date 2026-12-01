@@ -1,6 +1,6 @@
 # scenario=mouse step=05-menu size=100x30 bg_rows=[]
- inbox — /tmp/herdr-iso-tui394/xdg-config/herdr/sessions/tui394/herdr.sock  2/5                [ ⟳ ]
- as of 2026-12-01T18:28:15.824Z  organized:4 attention:1
+ inbox — /tmp/herdr-iso-tui394/xdg-config/herdr/sessions/tui394/herdr.sock  7/7                [ ⟳ ]
+ as of 2026-12-01T19:34:55.986Z  organized:0 attention:1
  inbox  all  hidden  attention  log                                                         filter:
 
 
@@ -8,12 +8,12 @@
 
 
               ┌inbox — menu──────────────────────────────────────────────────────────┐
-              │actions — w1:p1                                                       │
+              │actions — w1:p2                                                       │
               │                                                                      │
               │▸ detail                                                              │
-              │  settle  — hide until agent state changes  (already settled)         │
+              │  settle  — hide until agent state changes                            │
               │  snooze  — hide until a deadline                                     │
-              │  restore  — clear all organize state                                 │
+              │  restore  — clear all organize state  (nothing to restore)           │
               │  pin  — layout hint only                                             │
               │  archive  — hide from default inbox                                  │
               │  move up                                                             │
@@ -22,10 +22,10 @@
               │  unlink  (no declared links)                                         │
               │                                                                      │
               │ j/k move · enter select · esc cancel                                 │
-              └──────────────────────────────────────────────────────────────────────┘
+              └────────────────���─────────────────────────────────────────────────────┘
 
 
 
 
 
- 2 inbox · 1 attention j/k move · enter select · esc cancel
+ 7 inbox · 1 attention j/k move · enter select · esc cancel

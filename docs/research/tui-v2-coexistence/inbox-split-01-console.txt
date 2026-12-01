@@ -1,0 +1,38 @@
+ inbox — tui394  3/6                                [ ⟳ ]
+ as of 2026-12-01T19:06:50.497Z  organized:4 attention:1
+ inbo  all  hidd  atte  log                      filter:
+▸ ! settled w1:p1                            [ actions ]
+links:1 w1:p5                              [ actions ]
+w1:p6                                      [ actions ]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 3 inbox · 1 attention j/k move · enter detail · s settle

@@ -11,7 +11,8 @@ The GUI "Source Control" surface is a **single scrollable panel with a
 segmented section switcher** — not a master-detail browser:
 
 - `Repository` status section (branch/upstream/counts + refresh action)
-- Segmented tabs: `changes | commit | history | compare | sync | pr`
+- Segmented tabs: `changes | commit | history | compare | sync`
+  (PR operations live on the separate `tui forge` surface, not here)
 - Each tab is an independent operations section with its own groups,
   buttons, inputs, and empty/error states
 
@@ -38,10 +39,10 @@ itself is placement-agnostic — it renders honestly at any width.
 | Commit message textarea + commit button | **field** (multi-line commit subject/body via existing two-step prompt flow → upgraded to inline field where width allows; otherwise prompt overlay) + `[commit]` action |
 | History list + load-more | **list rows** + `[more]` action; row opens **expanded** commit pager |
 | Compare ref inputs + run | two **fields** + `[compare]` action → **expanded** diff pager |
-| Sync: fetch/pull/push buttons, remote select, upstream field, force-push-lease checkbox | **action** buttons + remote **menu** + upstream **field** + toggle **state** |
-| PR list + state filter + head filter + repo override | rows with **state** badges (open/draft/merged/closed glyph+label), filter **menu**/**field** |
-| New PR collapsible form | **overlay** form: title/body **fields**, base/head **menus**, draft **toggle**, `[create]` action |
-| PR detail (checks/reviews) | **expanded** view with section groups |
+| Sync: fetch/push buttons, remote list, upstream field, new-branch action | **action** chips `[fetch]` `[push]` `[remotes]` `[new branch]` + upstream **field** + `[set upstream]` chip |
+| PR list + state filter + head filter + repo override | out of scope for this surface — owned by `git tui forge` (`tui_forge.rs`, still v1) |
+| New PR collapsible form | out of scope — forge surface |
+| PR detail (checks/reviews) | out of scope — forge surface |
 | Refresh icons | `[⟳]` action chips |
 | Confirm dialogs | **overlay** confirm (existing PendingMutation flow, restyled) |
 | Diff/commit/compare pagers | **expanded** overlay pager (existing PagerScreen machinery, promoted to first-class expanded element) |
@@ -49,18 +50,18 @@ itself is placement-agnostic — it renders honestly at any width.
 ## 3. Per-section composition (narrow-first)
 
 - **changes** (default): state strip → group sections → file rows with
-  inline action chips → status/hint line. At <56 cols action chips move
-  to a per-row context **menu** (`m`/right-click) and `s`/`u`/`d` keys.
+  inline action chips → status/hint line. Chips degrade by width
+  (≥72 all three, 52–71 stage+unstage, <52 diff only); `s`/`u`/`d`/`Enter`
+  keys cover every verb at every width.
 - **commit**: message **field** + options toggles + `[commit]`/`[amend]`
   actions; unsafe states disable with reason.
 - **history**: compact log rows (sha glyph, subject, author, age) +
   `[more]`; Enter → expanded pager.
 - **compare**: base/head **fields** + `[compare]` → expanded pager.
-- **sync**: remote **menu** + `[fetch]` `[pull]` `[push]` actions +
-  upstream **field** + `[set upstream]` + force-push-lease **state**
-  toggle.
-- **pr**: filter row (state **menu**, head **field**) + PR rows with
-  state badges + `[new]` action → form overlay; Enter → expanded detail.
+- **sync**: `[fetch]` `[push]` `[remotes]` `[new branch]` action
+  chips + upstream **field** + `[set upstream]` chip; branch rows show
+  current/remote markers. Pull and force-push-lease have no TUI verb —
+  recorded as a coverage gap, not silently dropped.
 
 ## 4. Deviations from GUI grouping (justified)
 
@@ -90,9 +91,9 @@ itself is placement-agnostic — it renders honestly at any width.
 
 ## 6. Proof plan
 
-- Coexistence: isolated herdr session, agent pane + `plugin pane open
-  --placement split --direction right` git pane; screenshots/PTY capture
-  of both panes live.
+- Coexistence: DONE — `docs/research/tui-v2-coexistence/` records
+  `plugin pane open --placement split` beside a repo shell pane
+  (changes/commit/compare sections at split width).
 - Transitions: real-screen evidence of section switches, stage/unstage,
   commit flow, diff pager, sync action, PR section — before/after frames.
 - Independent design review: `composition-review`/`visual-review`

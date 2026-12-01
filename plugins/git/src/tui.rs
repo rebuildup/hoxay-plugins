@@ -56,8 +56,8 @@ use crate::git::{
     StatusReport,
 };
 use crate::tui_model::{
-    self, describe_error, file_detail, file_label, format_branch_line, short_sha7,
-    PinnedTarget, TuiError, TuiTargetSpec,
+    self, describe_error, file_detail, file_label, format_branch_line, short_sha7, PinnedTarget,
+    TuiError, TuiTargetSpec,
 };
 
 const GIT_TIMEOUT_MS: u64 = 10_000;
@@ -441,7 +441,6 @@ impl GitHit {
     }
 }
 
-
 // --- pager ---------------------------------------------------------------------
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -495,6 +494,7 @@ enum PagerLoad {
     },
     Compare {
         base: Option<String>,
+        head: Option<String>,
     },
     Remotes,
     /// Precomputed lines (notices, honest errors, no-diff messages).
@@ -541,9 +541,10 @@ impl PagerScreen {
             PagerLoad::CommitShow { sha, subject } => {
                 format!("commit {} — {}", short_sha7(sha), subject)
             }
-            PagerLoad::Compare { base } => format!(
+            PagerLoad::Compare { base, head } => format!(
                 "compare — {}",
                 base.clone()
+                    .or_else(|| head.clone())
                     .unwrap_or_else(|| "upstream (auto)".to_string())
             ),
             PagerLoad::Remotes => "remotes".to_string(),
@@ -813,7 +814,11 @@ impl GitTui {
 
     fn sync_status_line(&mut self) {
         let left = match (&self.status, &self.resolve_error) {
-            (Some(s), _) => format!("{} {}", repo_dir_name(&s.repo.root), format_branch_line(&s.branch)),
+            (Some(s), _) => format!(
+                "{} {}",
+                repo_dir_name(&s.repo.root),
+                format_branch_line(&s.branch)
+            ),
             (None, Some(_)) => "Git".to_string(),
             (None, None) => "Git".to_string(),
         };
@@ -905,10 +910,7 @@ impl GitTui {
                     {
                         if let Some(t) = &self.target {
                             report.branch = git::BranchInfo {
-                                name: t
-                                    .branch_name
-                                    .clone()
-                                    .unwrap_or_else(|| "HEAD".to_string()),
+                                name: t.branch_name.clone().unwrap_or_else(|| "HEAD".to_string()),
                                 detached: false,
                                 upstream: None,
                                 ahead: None,
@@ -961,8 +963,7 @@ impl GitTui {
                         let s = self.surface_mut();
                         s.branches = entries;
                         s.branches_loaded = true;
-                        s.branch_cursor =
-                            s.branch_cursor.min(s.branches.len().saturating_sub(1));
+                        s.branch_cursor = s.branch_cursor.min(s.branches.len().saturating_sub(1));
                     }
                     Err(err) => self.show_data_error(err),
                 }
@@ -1101,7 +1102,9 @@ impl GitTui {
         self.next_pager_id += 1;
         self.push(Screen::Pager(PagerScreen {
             id,
-            load: PagerLoad::Static { lines: lines.clone() },
+            load: PagerLoad::Static {
+                lines: lines.clone(),
+            },
             static_title: Some(title),
             lines,
             error: None,
@@ -1363,7 +1366,11 @@ impl GitTui {
         }
         self.request_mutation(PendingMutation {
             title: "stage all changes".to_string(),
-            target_lines: vec![format!("{} file(s) in {}", total, self.target_repo_root().unwrap_or("repo"))],
+            target_lines: vec![format!(
+                "{} file(s) in {}",
+                total,
+                self.target_repo_root().unwrap_or("repo")
+            )],
             consequence: "runs `git add -A` on the pinned repo".to_string(),
             cli_label: "git add -A".to_string(),
             action: MutationAction::Stage {
@@ -1428,11 +1435,7 @@ impl GitTui {
             .target
             .as_ref()
             .and_then(|t| t.branch_name.clone())
-            .or_else(|| {
-                self.status
-                    .as_ref()
-                    .map(|s| s.branch.name.clone())
-            });
+            .or_else(|| self.status.as_ref().map(|s| s.branch.name.clone()));
         let Some(branch) = branch else {
             self.notice = Some("detached HEAD — cannot push".to_string());
             return;
@@ -1625,7 +1628,10 @@ impl GitTui {
             let mut o = opts;
             o.timeout_ms = Some(MUTATION_TIMEOUT_MS);
             let res = run_mutation_body(&target.repo_root, &action, &mut o);
-            BgResult::Mutation { result: res, action }
+            BgResult::Mutation {
+                result: res,
+                action,
+            }
         });
     }
 
@@ -1662,8 +1668,14 @@ impl GitTui {
             PromptKind::BaseRevision => {
                 let trimmed = draft.trim().to_string();
                 self.surface_mut().compare_base = FieldState::new(trimmed.clone());
+                let head = self.surface().compare_head.text.trim().to_string();
                 self.push_pager(PagerLoad::Compare {
-                    base: if trimmed.is_empty() { None } else { Some(trimmed) },
+                    base: if trimmed.is_empty() {
+                        None
+                    } else {
+                        Some(trimmed)
+                    },
+                    head: if head.is_empty() { None } else { Some(head) },
                 });
             }
             PromptKind::BranchName => {
@@ -1794,7 +1806,13 @@ impl GitTui {
                 if focus == FieldFocus::HistoryFilter {
                     let draft = self.surface().filter.text.trim().to_string();
                     self.surface_mut().filter_committed = draft;
-                    self.surface_mut().log_cursor = 0;
+                    // log_cursor is an index into s.log, not the filtered
+                    // list — land on the first *visible* entry.
+                    let first = filtered_log_indices(self.surface())
+                        .first()
+                        .copied()
+                        .unwrap_or(0);
+                    self.surface_mut().log_cursor = first;
                     self.surface_mut().log_scroll = 0;
                 }
                 self.surface_mut().field_focus = FieldFocus::None;
@@ -1950,7 +1968,10 @@ impl GitTui {
     }
 
     fn current_file(&self) -> Option<FileChange> {
-        self.surface().files.get(self.surface().files_cursor).cloned()
+        self.surface()
+            .files
+            .get(self.surface().files_cursor)
+            .cloned()
     }
 
     fn handle_commit_key(&mut self, key: KeyEvent) -> bool {
@@ -2012,8 +2033,10 @@ impl GitTui {
             }
             KeyCode::Char('c') | KeyCode::Enter => {
                 let base = self.surface().compare_base.text.trim().to_string();
+                let head = self.surface().compare_head.text.trim().to_string();
                 self.push_pager(PagerLoad::Compare {
                     base: if base.is_empty() { None } else { Some(base) },
+                    head: if head.is_empty() { None } else { Some(head) },
                 });
             }
             _ => {}
@@ -2063,6 +2086,9 @@ impl GitTui {
             MouseEventKind::Down(MouseButton::Left) => {
                 if let Some(id) = self.hits.hit(mouse.column, mouse.row) {
                     self.dispatch_hit(id);
+                } else if matches!(self.stack.last(), Some(Screen::Select(_))) {
+                    // Outside-click closes the menu (contract §3.1).
+                    self.stack.pop();
                 }
             }
             MouseEventKind::ScrollUp => self.scroll_surface(-3),
@@ -2116,7 +2142,8 @@ impl GitTui {
                 }
             }
             GitHit::FileRow(i) => {
-                self.surface_mut().files_cursor = i.min(self.surface().files.len().saturating_sub(1));
+                self.surface_mut().files_cursor =
+                    i.min(self.surface().files.len().saturating_sub(1));
             }
             GitHit::FileAction(i, 0) => {
                 if let Some(f) = self.surface().files.get(i).cloned() {
@@ -2145,8 +2172,10 @@ impl GitTui {
             }
             GitHit::CompareRun => {
                 let base = self.surface().compare_base.text.trim().to_string();
+                let head = self.surface().compare_head.text.trim().to_string();
                 self.push_pager(PagerLoad::Compare {
                     base: if base.is_empty() { None } else { Some(base) },
+                    head: if head.is_empty() { None } else { Some(head) },
                 });
             }
             GitHit::Field(i) => {
@@ -2163,7 +2192,10 @@ impl GitTui {
                     let ok = matches!(
                         (self.surface().section, focus),
                         (Section::Commit, FieldFocus::CommitSubject)
-                            | (Section::Compare, FieldFocus::CompareBase | FieldFocus::CompareHead)
+                            | (
+                                Section::Compare,
+                                FieldFocus::CompareBase | FieldFocus::CompareHead
+                            )
                             | (Section::Sync, FieldFocus::Upstream)
                             | (Section::History, FieldFocus::HistoryFilter)
                     );
@@ -2290,7 +2322,6 @@ fn repo_dir_name(repo_root: &str) -> String {
         .unwrap_or_else(|| repo_root.to_string())
 }
 
-
 // ---------------------------------------------------------------------------
 // Pager load execution (worker thread)
 // ---------------------------------------------------------------------------
@@ -2380,9 +2411,14 @@ fn load_pager_lines(
             }
             Ok(lines)
         }
-        PagerLoad::Compare { base } => {
-            let res =
-                git::collect_compare(repo, base.as_deref(), None, Some(DIFF_MAX_BYTES), opts)?;
+        PagerLoad::Compare { base, head } => {
+            let res = git::collect_compare(
+                repo,
+                base.as_deref(),
+                head.as_deref(),
+                Some(DIFF_MAX_BYTES),
+                opts,
+            )?;
             let mut lines = vec![
                 format!(
                     "{}...{}  (merge-base {})",
@@ -2644,6 +2680,7 @@ fn render(app: &mut GitTui, frame: &mut ratatui::Frame) {
     let rows = section_rows(app, body.width);
     let scroll = current_scroll(app);
     let visible = body.height as usize;
+    let scroll = scroll.min(rows.len().saturating_sub(visible));
     // keep cursor row inside the window
     let cursor_line = cursor_content_row(app, &rows);
     let scroll = if let Some(cl) = cursor_line {
@@ -2676,7 +2713,10 @@ fn render(app: &mut GitTui, frame: &mut ratatui::Frame) {
         if is_cursor {
             line.spans.insert(
                 0,
-                Span::styled("▸ ".to_string(), Style::default().add_modifier(Modifier::BOLD)),
+                Span::styled(
+                    "▸ ".to_string(),
+                    Style::default().add_modifier(Modifier::BOLD),
+                ),
             );
         }
         // register this row's hit regions at real screen coords;
@@ -2684,10 +2724,8 @@ fn render(app: &mut GitTui, frame: &mut ratatui::Frame) {
         if interactive {
             let xoff = if is_cursor { 2 } else { 0 };
             for (hit, hx, hw) in &row.hits {
-                app.hits.push(
-                    hit.id(),
-                    Rect::new(body.x + hx + xoff, y, *hw, 1),
-                );
+                app.hits
+                    .push(hit.id(), Rect::new(body.x + hx + xoff, y, *hw, 1));
             }
         }
         frame.render_widget(
@@ -2789,7 +2827,10 @@ fn state_strip_lines(app: &mut GitTui, area: Rect) -> Vec<Line<'static>> {
             spans.push(Span::styled(ab, Style::default().fg(Color::Blue)));
         }
     } else {
-        spans.push(Span::styled("Git", Style::default().add_modifier(Modifier::BOLD)));
+        spans.push(Span::styled(
+            "Git",
+            Style::default().add_modifier(Modifier::BOLD),
+        ));
         if app.target.is_some() {
             spans.push(Span::styled(
                 "  loading…",
@@ -2805,10 +2846,12 @@ fn state_strip_lines(app: &mut GitTui, area: Rect) -> Vec<Line<'static>> {
         let pad = width - used as u16 - chip_w;
         spans.push(Span::raw(" ".repeat(pad as usize)));
         spans.push(Span::styled(chip_text, Style::default()));
-        app.hits.push(
-            GitHit::Refresh.id(),
-            Rect::new(area.x + width - chip_w, area.y, chip_w, 1),
-        );
+        if matches!(app.stack.last(), Some(Screen::Surface(_))) {
+            app.hits.push(
+                GitHit::Refresh.id(),
+                Rect::new(area.x + width - chip_w, area.y, chip_w, 1),
+            );
+        }
     }
     lines.push(Line::from(spans));
 
@@ -2877,7 +2920,10 @@ fn render_tab_strip(app: &mut GitTui, frame: &mut ratatui::Frame, x: u16, y: u16
             spans.push(Span::raw(" "));
             cx += 1;
         }
-        spans.push(Span::styled(hint, Style::default().add_modifier(Modifier::DIM)));
+        spans.push(Span::styled(
+            hint,
+            Style::default().add_modifier(Modifier::DIM),
+        ));
     }
     frame.render_widget(
         Paragraph::new(Line::from(spans)),
@@ -2904,7 +2950,20 @@ fn field_row(
     let prefix = format!("{}: ", label);
     let mut text = field.text.clone();
     if focused {
-        text.push('▏');
+        // Cursor marker at FieldState.cursor, not always EOL.
+        let chars: Vec<char> = field.text.chars().collect();
+        let cur = field.cursor.min(chars.len());
+        let mut marked = String::new();
+        for (i, c) in chars.iter().enumerate() {
+            if i == cur {
+                marked.push('▏');
+            }
+            marked.push(*c);
+        }
+        if cur == chars.len() {
+            marked.push('▏');
+        }
+        text = marked;
     }
     let budget = (width as usize).saturating_sub(prefix.chars().count() + 12);
     let truncated: String = text.chars().take(budget).collect();
@@ -2930,15 +2989,20 @@ fn field_row(
 }
 
 /// Row of action chips; returns line + hit regions with x offsets.
-fn chips_row(app: &GitTui, chips: &[(GitHit, &str, bool)]) -> BodyRow {
+/// Chips that would exceed `width` are dropped entirely — a partially
+/// clipped control is worse than none (contract §6); keys stay equivalent.
+fn chips_row(app: &GitTui, chips: &[(GitHit, &str, bool)], width: u16) -> BodyRow {
     let _ = app;
     let mut spans: Vec<Span> = Vec::new();
     let mut hits = Vec::new();
     let mut x = 0u16;
-    for (hit, label, enabled) in chips {
-        let (sp, w) = action_chip(label, *enabled, false);
+    for &(hit, label, enabled) in chips {
+        let (sp, w) = action_chip(label, enabled, false);
+        if x + w > width {
+            break;
+        }
         spans.extend(sp);
-        hits.push((*hit, x, w));
+        hits.push((hit, x, w));
         x += w;
         spans.push(Span::raw(" "));
         x += 1;
@@ -2985,7 +3049,9 @@ fn cursor_content_row(app: &GitTui, rows: &[BodyRow]) -> Option<usize> {
         Section::Changes => r.file_idx == Some(s.files_cursor),
         Section::History => {
             r.log_pos
-                == filtered_log_indices(s).iter().position(|&i| i == s.log_cursor)
+                == filtered_log_indices(s)
+                    .iter()
+                    .position(|&i| i == s.log_cursor)
         }
         Section::Sync => r.branch_idx == Some(s.branch_cursor),
         _ => false,
@@ -3026,7 +3092,7 @@ fn file_group(f: &FileChange) -> FileGroup {
     }
 }
 
-fn changes_rows(app: &GitTui, _width: u16, rows: &mut Vec<BodyRow>) {
+fn changes_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
     let s = app.surface();
     if s.files_loading && s.files.is_empty() {
         rows.push(dim_row("loading changed files…"));
@@ -3034,7 +3100,11 @@ fn changes_rows(app: &GitTui, _width: u16, rows: &mut Vec<BodyRow>) {
     }
     if s.files.is_empty() {
         rows.push(dim_row("no changes"));
-        rows.push(chips_row(app, &[(GitHit::DiffAll, "whole diff", true)]));
+        rows.push(chips_row(
+            app,
+            &[(GitHit::DiffAll, "whole diff", true)],
+            width,
+        ));
         return;
     }
     for (g, label) in [
@@ -3065,7 +3135,11 @@ fn changes_rows(app: &GitTui, _width: u16, rows: &mut Vec<BodyRow>) {
         };
         let mut hits = Vec::new();
         if let Some((hit, chip)) = bulk {
-            let prefix_len = header.spans.iter().map(|s| s.content.chars().count()).sum::<usize>() as u16;
+            let prefix_len = header
+                .spans
+                .iter()
+                .map(|s| s.content.chars().count())
+                .sum::<usize>() as u16;
             header.spans.push(Span::raw("   "));
             let (sp, w) = action_chip(chip, true, false);
             header.spans.extend(sp);
@@ -3073,12 +3147,12 @@ fn changes_rows(app: &GitTui, _width: u16, rows: &mut Vec<BodyRow>) {
         }
         rows.push(BodyRow::with_hits(header, hits));
         for i in members {
-            rows.push(file_row(app, i));
+            rows.push(file_row(app, i, width));
         }
     }
 }
 
-fn file_row(app: &GitTui, idx: usize) -> BodyRow {
+fn file_row(app: &GitTui, idx: usize, width: u16) -> BodyRow {
     let f = &app.surface().files[idx];
     let g = file_group(f);
     let tag = tui_model::file_status_tag(f);
@@ -3099,13 +3173,28 @@ fn file_row(app: &GitTui, idx: usize) -> BodyRow {
     let can_unstage =
         f.staged || (f.kind != FileChangeKind::Untracked && g != FileGroup::Conflicted);
     let mut hits = Vec::new();
-    let mut x = spans.iter().map(|s| s.content.chars().count()).sum::<usize>() as u16;
+    let mut x = spans
+        .iter()
+        .map(|s| s.content.chars().count())
+        .sum::<usize>() as u16;
     hits.push((GitHit::FileRow(idx), 0, x));
-    for (hit, label, enabled) in [
-        (GitHit::FileAction(idx, 0), "stage", can_stage),
-        (GitHit::FileAction(idx, 1), "unstage", can_unstage),
-        (GitHit::FileAction(idx, 2), "diff", true),
-    ] {
+    // Width-adaptive chips: never render a partially clipped control.
+    // Narrow rows keep the essential actions; keys remain equivalent.
+    let chip_set: &[(GitHit, &str, bool)] = if width >= 72 {
+        &[
+            (GitHit::FileAction(idx, 0), "stage", can_stage),
+            (GitHit::FileAction(idx, 1), "unstage", can_unstage),
+            (GitHit::FileAction(idx, 2), "diff", true),
+        ]
+    } else if width >= 52 {
+        &[
+            (GitHit::FileAction(idx, 0), "stage", can_stage),
+            (GitHit::FileAction(idx, 1), "unstage", can_unstage),
+        ]
+    } else {
+        &[(GitHit::FileAction(idx, 2), "diff", true)]
+    };
+    for &(hit, label, enabled) in chip_set {
         let (sp, w) = action_chip(label, enabled, false);
         spans.extend(sp);
         hits.push((hit, x, w));
@@ -3142,7 +3231,10 @@ fn commit_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
     ));
     let body_preview: String = s.commit_body.text.lines().next().unwrap_or("").to_string();
     rows.push(BodyRow::plain(Line::from(vec![
-        Span::styled("body: ".to_string(), Style::default().add_modifier(Modifier::DIM)),
+        Span::styled(
+            "body: ".to_string(),
+            Style::default().add_modifier(Modifier::DIM),
+        ),
         Span::raw(if body_preview.is_empty() {
             "(empty — `B` to edit)".to_string()
         } else {
@@ -3152,11 +3244,18 @@ fn commit_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
     rows.push(chips_row(
         app,
         &[
-            (GitHit::AmendToggle, if s.amend { "amend: on" } else { "amend" }, true),
+            (
+                GitHit::AmendToggle,
+                if s.amend { "amend: on" } else { "amend" },
+                true,
+            ),
             (GitHit::CommitRun, "commit", staged > 0),
         ],
+        width,
     ));
-    rows.push(dim_row("i subject · B body · a amend · c commit · Enter=commit"));
+    rows.push(dim_row(
+        "i subject · B body · a amend · c commit · Enter=commit",
+    ));
 }
 
 fn history_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
@@ -3200,7 +3299,11 @@ fn history_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
         rows.push(r);
     }
     if s.log_has_more {
-        rows.push(chips_row(app, &[(GitHit::LogMore, "load more", true)]));
+        rows.push(chips_row(
+            app,
+            &[(GitHit::LogMore, "load more", true)],
+            width,
+        ));
     } else if s.log_loading {
         rows.push(dim_row("loading…"));
     }
@@ -3227,18 +3330,29 @@ fn compare_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
         GitHit::Field(2),
         width,
     ));
-    rows.push(chips_row(app, &[(GitHit::CompareRun, "run compare", true)]));
-    rows.push(dim_row("b base · h head · c run · empty base = upstream auto"));
+    rows.push(chips_row(
+        app,
+        &[(GitHit::CompareRun, "run compare", true)],
+        width,
+    ));
+    rows.push(dim_row(
+        "b base · h head · c run · empty base = upstream auto",
+    ));
 }
 
-fn sync_rows(app: &GitTui, _width: u16, rows: &mut Vec<BodyRow>) {
+fn sync_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
     let s = app.surface();
     if let Some(st) = &app.status {
         let b = &st.branch;
-        let mut spans = vec![Span::styled("current  ", Style::default().add_modifier(Modifier::DIM))];
+        let mut spans = vec![Span::styled(
+            "current  ",
+            Style::default().add_modifier(Modifier::DIM),
+        )];
         spans.push(Span::styled(
             format!("⎇ {}", b.name),
-            Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
+            Style::default()
+                .fg(Color::Cyan)
+                .add_modifier(Modifier::BOLD),
         ));
         if let Some(up) = &b.upstream {
             spans.push(Span::styled(
@@ -3256,6 +3370,7 @@ fn sync_rows(app: &GitTui, _width: u16, rows: &mut Vec<BodyRow>) {
             (GitHit::RemotesView, "remotes", true),
             (GitHit::BranchNew, "new branch", true),
         ],
+        width,
     ));
     rows.push(header_row(format!("branches ({})", s.branches.len())));
     if s.branches_loading && s.branches.is_empty() {
@@ -3293,7 +3408,10 @@ fn sync_rows(app: &GitTui, _width: u16, rows: &mut Vec<BodyRow>) {
             hits.push((GitHit::BranchRow(i), 0, 60));
             if !b.current {
                 spans.push(Span::raw("   "));
-                let x = spans.iter().map(|s| s.content.chars().count()).sum::<usize>() as u16;
+                let x = spans
+                    .iter()
+                    .map(|s| s.content.chars().count())
+                    .sum::<usize>() as u16;
                 let (sp, w) = action_chip("switch", true, false);
                 spans.extend(sp);
                 hits.push((GitHit::BranchSwitch(i), x, w));
@@ -3301,8 +3419,14 @@ fn sync_rows(app: &GitTui, _width: u16, rows: &mut Vec<BodyRow>) {
             rows.push(BodyRow::branch(Line::from(spans), i, hits));
         }
     }
-    rows.push(chips_row(app, &[(GitHit::UpstreamSet, "set upstream", true)]));
-    rows.push(dim_row("j/k · Enter=switch · n=new · u=upstream · f=fetch · p=push"));
+    rows.push(chips_row(
+        app,
+        &[(GitHit::UpstreamSet, "set upstream", true)],
+        width,
+    ));
+    rows.push(dim_row(
+        "j/k · Enter=switch · n=new · u=upstream · f=fetch · p=push",
+    ));
 }
 
 fn status_hint(app: &GitTui) -> String {
@@ -3330,22 +3454,13 @@ fn overlay_area(body: Rect, width: u16, line_count: usize) -> Rect {
     shell::overlay_rect(body, w, h)
 }
 
-fn overlay_box(
-    frame: &mut ratatui::Frame,
-    body: Rect,
-    width: u16,
-    title: &str,
-    text: Vec<Line>,
-) {
+fn overlay_box(frame: &mut ratatui::Frame, body: Rect, width: u16, title: &str, text: Vec<Line>) {
     let area = overlay_area(body, width, text.len());
     let block = Block::default()
         .borders(Borders::ALL)
         .title(format!(" {} ", title));
     frame.render_widget(Clear, area);
-    frame.render_widget(
-        Paragraph::new(text).block(block),
-        area,
-    );
+    frame.render_widget(Paragraph::new(text).block(block), area);
 }
 
 fn render_overlay(app: &mut GitTui, frame: &mut ratatui::Frame, body: Rect) {
@@ -3363,10 +3478,7 @@ fn render_overlay(app: &mut GitTui, frame: &mut ratatui::Frame, body: Rect) {
                     format!("{}: ", p.label),
                     Style::default().add_modifier(Modifier::BOLD),
                 )]),
-                Line::from(Span::styled(
-                    format!("{}▏", p.draft),
-                    Style::default(),
-                )),
+                Line::from(Span::styled(format!("{}▏", p.draft), Style::default())),
                 Line::from(Span::styled(
                     p.placeholder.clone(),
                     Style::default().add_modifier(Modifier::DIM),
@@ -3394,7 +3506,9 @@ fn render_overlay(app: &mut GitTui, frame: &mut ratatui::Frame, body: Rect) {
             lines.push(Line::from(vec![
                 Span::styled(
                     "[y] confirm".to_string(),
-                    Style::default().fg(Color::Green).add_modifier(Modifier::BOLD),
+                    Style::default()
+                        .fg(Color::Green)
+                        .add_modifier(Modifier::BOLD),
                 ),
                 Span::raw("   "),
                 Span::styled(
@@ -3404,8 +3518,14 @@ fn render_overlay(app: &mut GitTui, frame: &mut ratatui::Frame, body: Rect) {
             ]));
             let area = overlay_area(body, 64, lines.len());
             let btn_row = area.y + 1 + (lines.len() - 1) as u16;
-            app.hits.push(GitHit::ConfirmYes.id(), Rect::new(area.x + 1, btn_row, 11, 1));
-            app.hits.push(GitHit::ConfirmNo.id(), Rect::new(area.x + 15, btn_row, 9, 1));
+            app.hits.push(
+                GitHit::ConfirmYes.id(),
+                Rect::new(area.x + 1, btn_row, 11, 1),
+            );
+            app.hits.push(
+                GitHit::ConfirmNo.id(),
+                Rect::new(area.x + 15, btn_row, 10, 1),
+            );
             overlay_box(frame, body, 64, "confirm", lines);
         }
         Screen::Select(s) => {
@@ -3435,14 +3555,22 @@ fn render_overlay(app: &mut GitTui, frame: &mut ratatui::Frame, body: Rect) {
             for i in 0..item_count {
                 app.hits.push(
                     GitHit::SelectItem(i).id(),
-                    Rect::new(area.x + 1, area.y + 3 + i as u16, area.width.saturating_sub(2), 1),
+                    Rect::new(
+                        area.x + 1,
+                        area.y + 3 + i as u16,
+                        area.width.saturating_sub(2),
+                        1,
+                    ),
                 );
             }
             overlay_box(frame, body, 60, "select", lines);
         }
         Screen::Help => {
             let lines = vec![
-                Line::from(Span::styled("keys", Style::default().add_modifier(Modifier::BOLD))),
+                Line::from(Span::styled(
+                    "keys",
+                    Style::default().add_modifier(Modifier::BOLD),
+                )),
                 Line::from(""),
                 Line::from("1-5 / Tab        switch section"),
                 Line::from("j/k or ↑/↓       move cursor / scroll"),
@@ -3463,7 +3591,12 @@ fn render_overlay(app: &mut GitTui, frame: &mut ratatui::Frame, body: Rect) {
 
 /// Pager rendered inside the expanded rect (kept from v1 machinery,
 /// re-chromed for v2).
-fn render_pager_view(app: &mut GitTui, frame: &mut ratatui::Frame, area: Rect, pager: &PagerScreen) {
+fn render_pager_view(
+    app: &mut GitTui,
+    frame: &mut ratatui::Frame,
+    area: Rect,
+    pager: &PagerScreen,
+) {
     let mut lines: Vec<Line> = Vec::new();
     lines.push(Line::from(Span::styled(
         pager.title(),
@@ -3516,7 +3649,9 @@ fn render_pager_view(app: &mut GitTui, frame: &mut ratatui::Frame, area: Rect, p
         .title(format!(" {} ", pager.title()));
     frame.render_widget(Clear, area);
     frame.render_widget(
-        Paragraph::new(lines).block(block).scroll((pager.scroll as u16, 0)),
+        Paragraph::new(lines)
+            .block(block)
+            .scroll((pager.scroll as u16, 0)),
         area,
     );
     let _ = inner;

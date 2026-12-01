@@ -217,6 +217,16 @@ def main():
         # second row is 0-based y=4 → SGR row 5.
         s.send("\x1b[<0;20;5M\x1b[<0;20;5m", settle=0.3)
         s.snap("03-row-click")
+        # Click the [ actions ] chip on the first item row — verifies the
+        # per-row chip hit geometry fixed in #436.
+        for i, ln in enumerate(s.screen.display):
+            j = ln.find("[ actions ]")
+            if j >= 0:
+                col = j + 3
+                s.send(f"\x1b[<0;{col};{i+1}M\x1b[<0;{col};{i+1}m", settle=0.4)
+                break
+        s.snap("03b-chip-click")
+        s.send("\x1b", settle=0.2)  # close the menu it opened
         # Wheel down once → cursor wraps/moves (2-item inbox list).
         s.send("\x1b[<65;20;6M", settle=0.2)
         s.snap("04-wheel")

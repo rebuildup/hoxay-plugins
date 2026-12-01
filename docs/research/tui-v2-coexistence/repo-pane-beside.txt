@@ -1,0 +1,2 @@
+mise WARN ~/.config/mise/config.toml is not trusted, run `mise trust` to enable it
+rebui@mac herdr-plugin %

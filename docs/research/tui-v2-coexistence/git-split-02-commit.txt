@@ -1,0 +1,38 @@
+herdr-plugin  ⎇ release-0-13-0 → origin/release-0-13-0
+ +0 ~0 ?0
+ changes  commit  history  compare  sync
+commit
+0 staged file(s) will be committed
+subject:   (edit)
+body: (empty — `B` to edit)
+[ amend ] [ commit ]
+i subject · B body · a amend · c commit · Enter=commit
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ herdr-plugin release-0-13-0 -> origin/release-0-13-0 up

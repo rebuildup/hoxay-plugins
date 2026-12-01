@@ -1,4 +1,4 @@
-# scenario=mouse step=04-after-confirm-click size=110x32 bg_rows=[]
+# scenario=mouse step=05-after-confirm-click size=110x32 bg_rows=[]
 git-tui-repo  ⎇ main                                                                                     [ ⟳ ]
  +2 ~0 ?0  staged all changes
  changes  commit  history  compare  sync                                                    1-5 · tab · r · ?
@@ -27,7 +27,7 @@ git-tui-repo  ⎇ main                                                          
 
 
 
-
+                                                                                                             �
 
 
  git-tui-repo main (no upstream) j/k · s stage · u unstage · d/Enter diff · a all · U unstage-all · D diff
