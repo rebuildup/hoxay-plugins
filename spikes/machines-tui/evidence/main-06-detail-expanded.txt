@@ -1,0 +1,31 @@
+# scenario=main step=06-detail-expanded size=100x30 bg_rows=[]
+┌ expanded — Bravo (bb22cc33dd44ee55ff66001122334455) ─────────────────────────────────────────────┐
+│machine Bravo (bb22cc33dd44ee55ff66001122334455)                                                  │
+│target: bravo.lan                                                                                 │
+│session: work                                                                                     │
+│enabled: true · selected: false                                                                   │
+│last probe (2026-11-30T09:30:00.000Z):                                                            │
+│  state: unreachable · reachable: false                                                           │
+│  server: unknown · protocol: unknown                                                             │
+│  plugin surface: unknown                                                                         │
+│  error: connect_failed — ssh: connect to host bravo.lan port 22: timed out                       │
+│                                                                                                  │
+│p probe this machine · R refresh list                                                             │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                              1/11│
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+─┘machine(s) — p probe selected · a probe all · i capability

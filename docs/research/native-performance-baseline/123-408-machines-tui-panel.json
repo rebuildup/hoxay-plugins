@@ -1,0 +1,46 @@
+{
+  "label": "machines-tui",
+  "command": "env -u HERDR_PLUGIN_CONTEXT_JSON ./target/release/machines tui main",
+  "runs": 10,
+  "warmup": 2,
+  "pty": "120x40",
+  "first_byte_ms": {
+    "n": 10,
+    "min": 4.2,
+    "p50": 5.9,
+    "p95": 9.2,
+    "p99": 9.2,
+    "max": 9.2,
+    "mean": 6.6,
+    "stdev": 1.6
+  },
+  "advance_ms": {
+    "n": 0
+  },
+  "data_usable_ms": {
+    "n": 10,
+    "min": 55.0,
+    "p50": 57.8,
+    "p95": 61.1,
+    "p99": 61.1,
+    "max": 61.1,
+    "mean": 58.2,
+    "stdev": 1.8
+  },
+  "marker_found": 10,
+  "exit_codes": [0],
+  "maxrss_kb": {
+    "n": 0
+  },
+  "pgid_peak_rss_kb": {
+    "n": 10,
+    "min": 15744,
+    "p50": 15824,
+    "p95": 17792,
+    "p99": 17792,
+    "max": 17792,
+    "mean": 16025.6,
+    "stdev": 592.3
+  },
+  "note": "first_byte = first PTY output; data_usable = first output matching --marker regex (post-load content); maxrss = top-level child only; pgid_peak_rss = summed RSS of process group sampled ~30ms (includes TUI-spawned CLI children, double-counts shared pages)"
+}

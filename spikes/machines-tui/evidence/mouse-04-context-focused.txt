@@ -1,0 +1,31 @@
+# scenario=mouse step=04-context-focused size=100x30 bg_rows=[]
+┌ machines v0.1.0 — 4 ─────────────────────────────────────────┐┌ context — Delta Lab ─────────────┐
+│  Alpha (aa11bb22cc33dd44ee55ff6600112233)                    ││target: delta.lab.internal ·      │
+│  Bravo (bb22cc33dd44ee55ff66001122334455) [probe:unreachab…  ││session: lab                      │
+│  Charlie (cc33dd44ee55ff660011223344556677) [disabled]       ││enabled: true · selected: false   │
+│❯ Delta Lab (dd44ee55ff6600112233445566778899)                ││never probed                      │
+│                                                              ││p probe this machine · a probe all│
+│                                                              ││· R refresh                       │
+│                                                              ││                                  │
+│                                                              ││enter — detail · p probe · /      │
+│                                                              ││filter                            │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+└───────────────���──────────────────────────────────────────────┘└─────────────────────────────────
+─┘machine(s) — p probe selected · a probe all · i capability · ctx
