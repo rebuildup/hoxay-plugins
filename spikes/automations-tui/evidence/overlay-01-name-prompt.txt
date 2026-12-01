@@ -1,0 +1,33 @@
+# scenario=overlay step=01-name-prompt size=120x32 bg_rows=[]
+┌ automations — 4 ─────────────────────────────────────────────────────────────────┐┌ context — pr review sweep (task_2┐
+│❯ pr review sweep (task_2ee99761-2953-48a6-b2ab-f4064d61c131)                     ││tasks: 4                          │
+│  nightly digest (task_4a2f2b89-8769-40b8-85fe-911024cb7edc)                      ││no pinned target                  │
+│  one-shot backup (task_0ea77685-866c-443f-bfe7-0e0d190757ac) [disabled]          ││                                  │
+│  hook on idle (task_d3eecce3-e560-4cec-81a6-33b00bad1b13)                        ││schedule: at 09:30 · weekdays     │
+│                                                                                  ││1,3,5                             │
+│                                                                                  ││destination: launch claude → ws w1│
+│                                                                                  ││via direct                        │
+│                                                                                  ││driver: none — no firing driver   │
+│                                                                                  ││reporting — occurrences resolve as│
+│                                                                                  ││missed until `schedule install` or│
+│                                                                                  ││`watch` runs                      │
+│                       ┌──────────────────────────────────────────────────────────────────────┐2-02T00:30:00.000Z ·   │
+│                       │  Task name                                                           │sfire run_once         │
+│                       │                                                                      │                       │
+│                       │ ❯ ▌                                                                  │n · n create · H runs ·│
+│                       │                                                                      │                       │
+│                       │                                                                      │                       │
+│                       │ Enter — submit · Esc — cancel                                        │                       │
+│                       └──────────────────────────────────────────────────────────────────────┘                       │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+└──────────────────────────────────────────────────────────────────────────────────┘└──────────────────────────────────┘
+

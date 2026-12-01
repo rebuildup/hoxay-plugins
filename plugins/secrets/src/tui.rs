@@ -1,0 +1,3226 @@
+//! rebuildup.secrets interactive TUI — `herdr-plugins.tui/v1`
+//! (ADR-0031/0032/0033 + ADR-0027 secret boundary, issue #247; native
+//! Rust port for #327).
+//!
+//! Modes:
+//!   `secrets tui open`  `open` action helper: pins the origin context
+//!                       and calls `plugin.pane.open` (placement "tab"),
+//!                       then exits promptly.
+//!   `secrets tui main`  pane entrypoint (`[[panes]] id="main"`): the
+//!                       interactive bindings browser (list/select,
+//!                       metadata-only resolve preview, explicit
+//!                       run/inject).
+//!
+//! Unlike the TS implementation (which spawned `src/cli.ts` per op),
+//! JSON commands run the CLI cores IN-PROCESS via `cli::run_args` —
+//! same argv → same payload/failure, no self-respawn (ADR-0036 pattern,
+//! same as the controls/machines ports). `run` is the documented
+//! exception: it inherits stdio, so the TUI restores the terminal,
+//! spawns the `secrets run …` subprocess, waits, then respawns
+//! `secrets tui main` — identical hand-off to the TS `runExternal`.
+//!
+//! SECRET BOUNDARY (ADR-0027, normative here):
+//! - binding selection passes NAMES only (`--binding <name>`); secret
+//!   values never appear in argv, render, logs, or scrollback;
+//! - `resolve`/`config`/`capability` payloads are metadata-only by
+//!   contract — the view model below whitelists fields defensively so a
+//!   future payload regression cannot leak a value into the UI;
+//! - resolved values flow only into the wrapped child's environment
+//!   (`run`) or herdr surface-create `env` params (`inject`).
+
+use std::io::{self, IsTerminal, Write};
+use std::process::Command;
+use std::sync::mpsc;
+use std::time::Duration;
+
+use crossterm::event::{
+    self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent,
+    MouseEventKind, DisableMouseCapture, EnableMouseCapture,
+};
+use ratatui::layout::Rect;
+use ratatui::style::{Color, Modifier, Style};
+use ratatui::text::{Line, Span};
+use ratatui::widgets::{Block, Borders, Clear, Paragraph};
+use ratatui::Terminal;
+use serde_json::{json, Map, Value};
+use unicode_width::UnicodeWidthStr;
+
+use hoxay_herdr_client::socket;
+use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions};
+use hoxay_tui::safety::sanitize_display;
+use hoxay_tui::shell;
+use hoxay_tui::text::{clip, ellipsize, pad_end, pad_start, wrap_text};
+
+use crate::cli::{self, CliFailure};
+use crate::model::PLUGIN_ID;
+use crate::model::PLUGIN_VERSION;
+
+// --- pinned target identity -------------------------------------------------
+
+/// Origin context captured at launch. Fields are `None` when unknown —
+/// the UI must render that honestly rather than guess "current" focus.
+#[derive(Clone, Default)]
+struct PinnedTarget {
+    /// Workspace the UI was launched from (pane placement target).
+    workspace_id: Option<String>,
+    tab_id: Option<String>,
+    /// Origin focused pane at launch — context identity, NOT the UI pane.
+    origin_pane_id: Option<String>,
+    /// Origin cwd — a display hint only, never auto-applied.
+    origin_cwd: Option<String>,
+    /// Session name when the socket maps to a named session.
+    session: Option<String>,
+}
+
+fn env_str(key: &str) -> Option<String> {
+    std::env::var(key).ok().filter(|v| !v.is_empty())
+}
+
+fn jstr(v: Option<&Value>) -> Option<String> {
+    v.and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+}
+
+/// Tolerant parse of `HERDR_PLUGIN_CONTEXT_JSON` (never fails).
+fn parse_plugin_context() -> Map<String, Value> {
+    let Some(raw) = env_str("HERDR_PLUGIN_CONTEXT_JSON") else {
+        return Map::new();
+    };
+    match serde_json::from_str::<Value>(&raw) {
+        Ok(Value::Object(map)) => map,
+        _ => Map::new(),
+    }
+}
+
+/// Resolve the pinned launch target. Precedence per field:
+/// explicit `HERDR_TUI_*` env pins (set by the `open` action) →
+/// `HERDR_PLUGIN_CONTEXT_JSON` origin fields → None.
+///
+/// `HERDR_PANE_ID` is deliberately ignored: it identifies the UI pane
+/// itself (surface identity), which is never a mutation target.
+fn resolve_pinned_target() -> PinnedTarget {
+    let context = parse_plugin_context();
+    let focused_pane = context
+        .get("focused_pane")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
+
+    let workspace_id = env_str("HERDR_TUI_WORKSPACE_ID")
+        .or_else(|| jstr(context.get("workspace_id")));
+    let tab_id = env_str("HERDR_TUI_TAB_ID").or_else(|| jstr(context.get("tab_id")));
+    let origin_pane_id = env_str("HERDR_TUI_PANE_ID")
+        .or_else(|| jstr(context.get("focused_pane_id")))
+        .or_else(|| jstr(focused_pane.get("pane_id")))
+        .or_else(|| jstr(focused_pane.get("id")));
+    let origin_cwd = env_str("HERDR_TUI_CWD")
+        .or_else(|| jstr(focused_pane.get("cwd")))
+        .or_else(|| jstr(context.get("cwd")))
+        .or_else(|| jstr(context.get("workspace_cwd")));
+
+    let session = resolve_target(&ResolveTargetOptions::default())
+        .ok()
+        .and_then(|r| r.session);
+    // Target-resolution conflicts surface honestly through the CLI
+    // cores anyway; the TUI only needs display values here.
+
+    PinnedTarget {
+        workspace_id,
+        tab_id,
+        origin_pane_id,
+        origin_cwd,
+        session,
+    }
+}
+
+/// One-line human description of the pinned target for the status line.
+fn format_target_label(target: &PinnedTarget) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    if let Some(s) = &target.session {
+        parts.push(format!("session {s}"));
+    }
+    if let Some(w) = &target.workspace_id {
+        parts.push(format!("ws {w}"));
+    }
+    if let Some(p) = &target.origin_pane_id {
+        parts.push(format!("pane {p}"));
+    }
+    if let Some(c) = &target.origin_cwd {
+        parts.push(format!("cwd {c}"));
+    }
+    if parts.is_empty() {
+        "no pinned target".to_string()
+    } else {
+        parts.join(" · ")
+    }
+}
+
+// --- payload → view formatting (pure, ported from tui-support.ts) --------------
+
+fn as_array_records(v: Option<&Value>) -> Vec<&Map<String, Value>> {
+    v.and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(Value::as_object).collect())
+        .unwrap_or_default()
+}
+
+fn fmt_value(v: Option<&Value>) -> String {
+    match v {
+        None | Some(Value::Null) => "unknown".to_string(),
+        Some(Value::Bool(b)) => {
+            if *b {
+                "yes".to_string()
+            } else {
+                "no".to_string()
+            }
+        }
+        Some(other) => other
+            .as_str()
+            .map(str::to_string)
+            .unwrap_or_else(|| other.to_string()),
+    }
+}
+
+/// Declared binding metadata — the ONLY shape the TUI renders for a
+/// binding. Whitelisted fields; anything else in the payload (including
+/// any accidental value-shaped key) is dropped by construction.
+#[derive(Clone)]
+struct BindingView {
+    name: String,
+    env: String,
+    ref_: String,
+    project_id: Option<String>,
+    /// Error text when the binding failed config validation.
+    invalid_reason: Option<String>,
+}
+
+/// Parse the `config`/`capability` bindings arrays into BindingView.
+/// `invalid` entries (from `invalid_bindings`) mark matching names.
+fn parse_bindings(bindings: Option<&Value>, invalid_bindings: Option<&Value>) -> Vec<BindingView> {
+    let mut invalid: Vec<(String, String)> = Vec::new();
+    for entry in as_array_records(invalid_bindings) {
+        if let Some(name) = entry.get("name").and_then(Value::as_str) {
+            let error = entry
+                .get("error")
+                .and_then(Value::as_str)
+                .unwrap_or("invalid")
+                .to_string();
+            invalid.push((name.to_string(), error));
+        }
+    }
+    let mut out: Vec<BindingView> = Vec::new();
+    for raw in as_array_records(bindings) {
+        let Some(name) = raw.get("name").and_then(Value::as_str) else {
+            continue;
+        };
+        if name.is_empty() {
+            continue;
+        }
+        out.push(BindingView {
+            name: name.to_string(),
+            env: raw
+                .get("env")
+                .and_then(Value::as_str)
+                .unwrap_or("?")
+                .to_string(),
+            ref_: raw
+                .get("ref")
+                .and_then(Value::as_str)
+                .unwrap_or("?")
+                .to_string(),
+            project_id: raw
+                .get("projectId")
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            invalid_reason: invalid
+                .iter()
+                .find(|(n, _)| n == name)
+                .map(|(_, e)| e.clone()),
+        });
+    }
+    // Invalid declarations that have no usable name still surface honestly.
+    for (name, error) in &invalid {
+        if !out.iter().any(|b| &b.name == name) {
+            out.push(BindingView {
+                name: name.clone(),
+                env: "?".to_string(),
+                ref_: "?".to_string(),
+                project_id: None,
+                invalid_reason: Some(error.clone()),
+            });
+        }
+    }
+    out.sort_by(|a, b| a.name.cmp(&b.name));
+    out
+}
+
+/// Select-list row data for one declared binding (metadata only).
+#[derive(Clone)]
+struct BindingItem {
+    label: String,
+    detail: String,
+    disabled: bool,
+}
+
+fn binding_select_item(binding: &BindingView) -> BindingItem {
+    let disabled = binding.invalid_reason.is_some();
+    let mut detail_lines = vec![format!("ref: {}", binding.ref_)];
+    if let Some(pid) = &binding.project_id {
+        detail_lines.push(format!("project: {pid}"));
+    }
+    detail_lines.push("value: never displayed (ADR-0027)".to_string());
+    if disabled {
+        detail_lines.push(format!(
+            "INVALID: {}",
+            binding.invalid_reason.clone().unwrap_or_else(|| "invalid".to_string())
+        ));
+    }
+    BindingItem {
+        label: format!("{} → {}", binding.name, binding.env),
+        detail: detail_lines.join("\n"),
+        disabled,
+    }
+}
+
+/// Format a `resolve` payload — METADATA ONLY by contract. Every field
+/// is whitelisted; a `value`/`env`/`secret`-shaped key in the payload
+/// can never reach the rendered lines (ADR-0027; regression-tested).
+fn format_resolve_payload(payload: &Value) -> Vec<String> {
+    let mut lines = Vec::new();
+    lines.push(format!(
+        "resolve — ok: {}",
+        if payload.get("ok").and_then(Value::as_bool) == Some(true) {
+            "yes"
+        } else {
+            "no"
+        }
+    ));
+    let reports = as_array_records(payload.get("bindings"));
+    if reports.is_empty() {
+        lines.push("(no binding reports)".to_string());
+    }
+    for r in reports {
+        let name = fmt_value(r.get("name"));
+        let env = fmt_value(r.get("env"));
+        let ref_ = fmt_value(r.get("ref"));
+        let status = fmt_value(r.get("status"));
+        let detail = r.get("detail").and_then(Value::as_str);
+        lines.push(format!(
+            "{name} → {env} [{status}]{}",
+            detail.map(|d| format!(" — {d}")).unwrap_or_default()
+        ));
+        lines.push(format!("  ref: {ref_}"));
+    }
+    lines.push(String::new());
+    lines.push("metadata only — secret values are never emitted (ADR-0027 §3).".to_string());
+    lines
+}
+
+/// Format an `inject` result — env NAMES only, never values.
+fn format_inject_result(payload: &Value) -> Vec<String> {
+    let mut lines = Vec::new();
+    let Some(injected) = payload.get("injected").and_then(Value::as_object) else {
+        lines.push("inject returned no result payload".to_string());
+        return lines;
+    };
+    lines.push(format!("surface: {}", fmt_value(injected.get("surface"))));
+    if let Some(p) = injected.get("pane_id").and_then(Value::as_str) {
+        lines.push(format!("pane: {p}"));
+    }
+    if let Some(t) = injected.get("tab_id").and_then(Value::as_str) {
+        lines.push(format!("tab: {t}"));
+    }
+    if let Some(w) = injected.get("workspace_id").and_then(Value::as_str) {
+        lines.push(format!("workspace: {w}"));
+    }
+    let env_names: Vec<&str> = injected
+        .get("env_names")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default();
+    lines.push(format!(
+        "env injected ({}): {}",
+        env_names.len(),
+        env_names.join(", ")
+    ));
+    lines.push("values were passed to surface creation only — never displayed.".to_string());
+    lines
+}
+
+/// Format the `capability` payload for an info detail view.
+fn format_capability_payload(payload: &Value) -> Vec<String> {
+    let mut lines = Vec::new();
+    lines.push(format!("contract: {}", fmt_value(payload.get("contract"))));
+    lines.push(format!(
+        "plugin: {} v{}",
+        fmt_value(payload.get("plugin")),
+        fmt_value(payload.get("version"))
+    ));
+    if let Some(provider) = payload.get("provider").and_then(Value::as_object) {
+        lines.push(format!(
+            "provider: {} @ {}",
+            fmt_value(provider.get("name")),
+            fmt_value(provider.get("domain"))
+        ));
+        if let Some(cli) = provider.get("cli").and_then(Value::as_object) {
+            let available = cli.get("available").and_then(Value::as_bool) == Some(true);
+            let cli_text = if available {
+                let version = cli.get("version").and_then(Value::as_str);
+                format!(
+                    "available{}",
+                    version.map(|v| format!(" ({v})")).unwrap_or_default()
+                )
+            } else {
+                let detail = cli.get("detail").and_then(Value::as_str);
+                format!(
+                    "unavailable{}",
+                    detail.map(|d| format!(" — {d}")).unwrap_or_default()
+                )
+            };
+            lines.push(format!(
+                "cli: {} — {}",
+                fmt_value(cli.get("bin")),
+                cli_text
+            ));
+        }
+        if let Some(reachability) = provider.get("reachability").and_then(Value::as_object) {
+            let detail = reachability.get("detail").and_then(Value::as_str);
+            lines.push(format!(
+                "reachability: {}{}",
+                fmt_value(reachability.get("status")),
+                detail.map(|d| format!(" — {d}")).unwrap_or_default()
+            ));
+        }
+    }
+    if let Some(cmds) = payload.get("mutation_commands").and_then(Value::as_array) {
+        let names: Vec<String> = cmds
+            .iter()
+            .filter_map(|c| c.as_str().map(str::to_string))
+            .collect();
+        lines.push(format!("mutation_commands: {}", names.join(", ")));
+    }
+    for key in ["warnings", "config_warnings"] {
+        if let Some(arr) = payload.get(key).and_then(Value::as_array) {
+            for w in arr.iter().filter_map(Value::as_str) {
+                lines.push(format!(
+                    "{}: {}",
+                    if key == "warnings" {
+                        "warning"
+                    } else {
+                        "config warning"
+                    },
+                    w
+                ));
+            }
+        }
+    }
+    lines
+}
+
+/// Subset of the `capability` payload the TUI consults (tui-v1 §5.4).
+#[derive(Clone, Default)]
+struct CapabilityDoc {
+    read_only: bool,
+    mutation_commands: Vec<String>,
+}
+
+fn capability_doc(payload: &Value) -> CapabilityDoc {
+    CapabilityDoc {
+        read_only: payload.get("read_only").and_then(Value::as_bool) == Some(true),
+        mutation_commands: payload
+            .get("mutation_commands")
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter_map(|c| c.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default(),
+    }
+}
+
+struct MutationGate {
+    allowed: bool,
+    reason: Option<String>,
+}
+
+/// Fail-closed gate: a missing capability document disables ALL
+/// mutations (honest unsupported, contract item 9/4). `command` is the
+/// CLI command path exactly as listed in `mutation_commands`.
+fn mutation_allowed(capability: Option<&CapabilityDoc>, command: &str) -> MutationGate {
+    let Some(cap) = capability else {
+        return MutationGate {
+            allowed: false,
+            reason: Some(
+                "capability document unavailable — mutations disabled (fail closed)".to_string(),
+            ),
+        };
+    };
+    if cap.read_only {
+        return MutationGate {
+            allowed: false,
+            reason: Some("plugin reports read_only".to_string()),
+        };
+    }
+    if !cap.mutation_commands.iter().any(|c| c == command) {
+        return MutationGate {
+            allowed: false,
+            reason: Some(format!("\"{command}\" is not in mutation_commands")),
+        };
+    }
+    MutationGate {
+        allowed: true,
+        reason: None,
+    }
+}
+
+/// Error text for status lines: kind + message, never a stack.
+fn cli_error_line(err: &CliFailure) -> String {
+    match &err.kind {
+        Some(kind) => format!("{}: {}", kind, err.message),
+        None => err.message.clone(),
+    }
+}
+
+// --- command-line splitting (run flow) -----------------------------------------
+
+/// Minimal quote-aware command splitter for the `run` flow. No shell is
+/// involved — the result is an argv array. Supports single/double
+/// quotes and backslash escapes; an unterminated quote is an error,
+/// never silently repaired.
+fn split_command_line(input: &str) -> Result<Vec<String>, String> {
+    let chars: Vec<char> = input.chars().collect();
+    let mut argv: Vec<String> = Vec::new();
+    let mut current = String::new();
+    let mut has_token = false;
+    let mut quote: Option<char> = None;
+    let mut i = 0usize;
+    while i < chars.len() {
+        let ch = chars[i];
+        if quote == Some('"') {
+            if ch == '\\' && i + 1 < chars.len() {
+                current.push(chars[i + 1]);
+                i += 2;
+                continue;
+            }
+            if ch == '"' {
+                quote = None;
+                i += 1;
+                continue;
+            }
+            current.push(ch);
+            i += 1;
+            continue;
+        }
+        if quote == Some('\'') {
+            if ch == '\'' {
+                quote = None;
+                i += 1;
+                continue;
+            }
+            current.push(ch);
+            i += 1;
+            continue;
+        }
+        if ch == '"' || ch == '\'' {
+            quote = Some(ch);
+            has_token = true;
+            i += 1;
+            continue;
+        }
+        if ch == '\\' && i + 1 < chars.len() {
+            current.push(chars[i + 1]);
+            has_token = true;
+            i += 2;
+            continue;
+        }
+        if ch.is_whitespace() {
+            if has_token || !current.is_empty() {
+                argv.push(std::mem::take(&mut current));
+                has_token = false;
+            }
+            i += 1;
+            continue;
+        }
+        current.push(ch);
+        has_token = true;
+        i += 1;
+    }
+    if let Some(q) = quote {
+        return Err(format!("unterminated {q} quote"));
+    }
+    if has_token || !current.is_empty() {
+        argv.push(current);
+    }
+    Ok(argv)
+}
+
+// --- `open` action helper -------------------------------------------------------
+
+fn run_open() -> i32 {
+    let target = resolve_pinned_target();
+    let mut env = Map::new();
+    if let Some(w) = &target.workspace_id {
+        env.insert("HERDR_TUI_WORKSPACE_ID".into(), json!(w));
+    }
+    if let Some(t) = &target.tab_id {
+        env.insert("HERDR_TUI_TAB_ID".into(), json!(t));
+    }
+    if let Some(p) = &target.origin_pane_id {
+        env.insert("HERDR_TUI_PANE_ID".into(), json!(p));
+    }
+    if let Some(c) = &target.origin_cwd {
+        env.insert("HERDR_TUI_CWD".into(), json!(c));
+    }
+    let mut params = json!({
+        "plugin_id": PLUGIN_ID,
+        "entrypoint": "main",
+        "placement": "tab",
+        "env": env,
+    });
+    if let Some(w) = &target.workspace_id {
+        params["workspace_id"] = json!(w);
+    }
+    // plugin.pane.open is a herdr-state mutation: fail closed on implicit
+    // default-session fallback.
+    let resolved = match resolve_target(&ResolveTargetOptions {
+        mutation: true,
+        ..Default::default()
+    }) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!(
+                "{}",
+                serde_json::to_string(&json!({
+                    "ok": false,
+                    "error": {"kind": e.code.as_str(), "message": e.message}
+                }))
+                .unwrap_or_default()
+            );
+            return 1;
+        }
+    };
+    match socket::request(&resolved.socket_path, "plugin.pane.open", params, 10_000) {
+        Ok(result) => {
+            println!(
+                "{}",
+                serde_json::to_string(&json!({
+                    "ok": true,
+                    "plugin": PLUGIN_ID,
+                    "pane": result
+                }))
+                .unwrap_or_default()
+            );
+            0
+        }
+        Err(e) => {
+            // Preserve the upstream RPC error code when present (TS
+            // `err.code` passthrough); transport-level failures keep the
+            // generic `pane_open_failed` kind.
+            let (kind, message) = match &e {
+                socket::ClientError::Rpc(rpc) => (rpc.code.clone(), rpc.message.clone()),
+                other => ("pane_open_failed".to_string(), other.to_string()),
+            };
+            eprintln!(
+                "{}",
+                serde_json::to_string(&json!({
+                    "ok": false,
+                    "error": {"kind": kind, "message": message}
+                }))
+                .unwrap_or_default()
+            );
+            1
+        }
+    }
+}
+
+// --- plain-text fallback (non-TTY stdin) ---------------------------------------
+
+/// Plain-text fallback for non-TTY stdin (pipes/CI): honest, read-only,
+/// metadata only — binding names/env/ref, never values.
+fn render_plain_list() -> i32 {
+    match cli::run_args(&["config".to_string()]) {
+        Ok(payload) => {
+            let config = payload.get("config").cloned().unwrap_or(Value::Null);
+            let bindings = parse_bindings(
+                config.get("bindings"),
+                payload.get("invalid_bindings"),
+            );
+            if bindings.is_empty() {
+                println!("secrets: no bindings declared");
+            }
+            for b in &bindings {
+                let item = binding_select_item(b);
+                println!("{}", sanitize_display(&item.label));
+                for line in item.detail.lines() {
+                    println!("\t{}", sanitize_display(line));
+                }
+            }
+            println!(
+                "hint: run inside a herdr pane (or a TTY) for the interactive TUI; CLI: secrets <cmd>"
+            );
+            0
+        }
+        Err(err) => {
+            eprintln!("secrets tui: {}", err.message);
+            1
+        }
+    }
+}
+
+// --- select-list model (port of packages/tui SelectList semantics) ------------
+
+#[derive(Clone)]
+struct SelectItem<T> {
+    value: T,
+    label: String,
+    detail: String,
+    disabled: bool,
+}
+
+struct SelectList<T: Clone> {
+    items: Vec<SelectItem<T>>,
+    /// Cursor is an index into `items`; movement operates on the
+    /// filtered view, wrapping, skipping disabled rows.
+    cursor: usize,
+    scroll_top: usize,
+    /// `/` filter draft; `filter_active` while editing.
+    filter_active: bool,
+    filter_draft: String,
+    committed_filter: String,
+    empty_text: String,
+}
+
+impl<T: Clone> SelectList<T> {
+    fn new(empty_text: &str) -> Self {
+        SelectList {
+            items: Vec::new(),
+            cursor: 0,
+            scroll_top: 0,
+            filter_active: false,
+            filter_draft: String::new(),
+            committed_filter: String::new(),
+            empty_text: empty_text.to_string(),
+        }
+    }
+
+    fn set_items(&mut self, items: Vec<SelectItem<T>>) {
+        self.items = items;
+        self.clamp_cursor();
+    }
+
+    fn filter_query(&self) -> String {
+        if self.filter_active {
+            self.filter_draft.clone()
+        } else {
+            self.committed_filter.clone()
+        }
+    }
+
+    /// Case-insensitive AND-of-terms substring filter over
+    /// "label detail" (port of `filterItems`).
+    fn filtered_indices(&self) -> Vec<usize> {
+        let q = self.filter_query().trim().to_lowercase();
+        if q.is_empty() {
+            return (0..self.items.len()).collect();
+        }
+        let terms: Vec<&str> = q.split_whitespace().collect();
+        self.items
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| {
+                let hay = format!(
+                    "{} {}",
+                    c.label.to_lowercase(),
+                    c.detail.to_lowercase()
+                );
+                terms.iter().all(|t| hay.contains(t))
+            })
+            .map(|(i, _)| i)
+            .collect()
+    }
+
+    fn filtered_position(&self) -> usize {
+        let f = self.filtered_indices();
+        f.iter().position(|&r| r == self.cursor).unwrap_or(0)
+    }
+
+    fn move_cursor(&mut self, delta: isize) {
+        let f = self.filtered_indices();
+        if f.is_empty() {
+            return;
+        }
+        let n = f.len() as isize;
+        let mut pos = (self.filtered_position() as isize).rem_euclid(n);
+        for _ in 0..f.len() {
+            pos = (pos + delta).rem_euclid(n);
+            if !self.items[f[pos as usize]].disabled {
+                break;
+            }
+        }
+        self.cursor = f[pos as usize];
+    }
+
+    fn clamp_cursor(&mut self) {
+        let f = self.filtered_indices();
+        if f.is_empty() {
+            self.cursor = 0;
+            self.scroll_top = 0;
+            return;
+        }
+        if !f.contains(&self.cursor) || self.items[self.cursor].disabled {
+            self.cursor = f.iter().copied().find(|&i| !self.items[i].disabled).unwrap_or(f[0]);
+        }
+        let pos = self.filtered_position();
+        if pos >= f.len() {
+            self.cursor = f[f.len() - 1];
+        }
+    }
+
+    fn selected(&self) -> Option<&SelectItem<T>> {
+        self.items.get(self.cursor)
+    }
+
+    /// Handle a key inside the list.
+    fn handle_key(&mut self, ev: &KeyEvent) -> ListKeyResult {
+        if ev.kind != KeyEventKind::Press {
+            return ListKeyResult::Ignored;
+        }
+        if self.filter_active {
+            match ev.code {
+                KeyCode::Char(c) if !ev.modifiers.contains(KeyModifiers::CONTROL) => {
+                    self.filter_draft.push(c);
+                    self.cursor = 0;
+                    self.clamp_after_filter_edit();
+                    return ListKeyResult::Consumed;
+                }
+                KeyCode::Backspace => {
+                    self.filter_draft.pop();
+                    self.clamp_after_filter_edit();
+                    return ListKeyResult::Consumed;
+                }
+                KeyCode::Enter => {
+                    self.committed_filter = self.filter_draft.clone();
+                    self.filter_active = false;
+                    self.clamp_cursor();
+                    return ListKeyResult::Consumed;
+                }
+                KeyCode::Esc => {
+                    self.filter_active = false;
+                    self.filter_draft.clear();
+                    self.clamp_cursor();
+                    return ListKeyResult::Consumed;
+                }
+                _ => return ListKeyResult::Consumed,
+            }
+        }
+        match ev.code {
+            KeyCode::Up | KeyCode::Char('k') => {
+                if ev.code == KeyCode::Char('k')
+                    && (ev.modifiers.contains(KeyModifiers::CONTROL)
+                        || ev.modifiers.contains(KeyModifiers::ALT))
+                {
+                    return ListKeyResult::Ignored;
+                }
+                self.move_cursor(-1);
+                ListKeyResult::Consumed
+            }
+            KeyCode::Down | KeyCode::Char('j') => {
+                if ev.code == KeyCode::Char('j')
+                    && (ev.modifiers.contains(KeyModifiers::CONTROL)
+                        || ev.modifiers.contains(KeyModifiers::ALT))
+                {
+                    return ListKeyResult::Ignored;
+                }
+                self.move_cursor(1);
+                ListKeyResult::Consumed
+            }
+            KeyCode::PageUp => {
+                for _ in 0..10 {
+                    self.move_cursor(-1);
+                }
+                ListKeyResult::Consumed
+            }
+            KeyCode::PageDown | KeyCode::Char(' ') => {
+                for _ in 0..10 {
+                    self.move_cursor(1);
+                }
+                ListKeyResult::Consumed
+            }
+            KeyCode::Home => {
+                let f = self.filtered_indices();
+                if let Some(&first) = f.first() {
+                    self.cursor = first;
+                }
+                ListKeyResult::Consumed
+            }
+            KeyCode::End => {
+                let f = self.filtered_indices();
+                if let Some(&last) = f.last() {
+                    self.cursor = last;
+                }
+                ListKeyResult::Consumed
+            }
+            KeyCode::Char('/') => {
+                self.filter_active = true;
+                self.filter_draft = self.committed_filter.clone();
+                ListKeyResult::Consumed
+            }
+            KeyCode::Enter => {
+                if self.selected().map(|i| i.disabled).unwrap_or(false) {
+                    ListKeyResult::Ignored
+                } else {
+                    ListKeyResult::OpenDetail
+                }
+            }
+            KeyCode::Esc | KeyCode::Char('q') => ListKeyResult::Cancel,
+            _ => ListKeyResult::Ignored,
+        }
+    }
+
+    fn clamp_after_filter_edit(&mut self) {
+        self.cursor = 0;
+        self.clamp_cursor();
+    }
+
+    /// Render the list into styled lines for `width`×`height`.
+    fn render(&mut self, width: usize, height: usize) -> Vec<Line<'static>> {
+        self.render_impl(width, height, true).0
+    }
+
+    /// List-only render for the `primary` panel — no inline detail
+    /// column (the `context` panel carries it). Returns
+    /// `(lines, scroll_top, chrome_rows, item_rows)` where the last
+    /// three describe the item-row hit-test geometry.
+    fn render_panel(
+        &mut self,
+        width: usize,
+        height: usize,
+    ) -> (Vec<Line<'static>>, usize, usize, usize) {
+        self.render_impl(width, height, false)
+    }
+
+    /// `/` filter draft is being edited — every key is swallowed.
+    fn is_filtering(&self) -> bool {
+        self.filter_active
+    }
+
+    /// Wheel-style cursor move (clamped through the filtered,
+    /// non-disabled walk — same rules as j/k).
+    fn nudge(&mut self, delta: isize) {
+        self.move_cursor(delta);
+    }
+
+    /// Select the item at filtered position `pos` (mouse click).
+    fn select_filtered_position(&mut self, pos: usize) {
+        let f = self.filtered_indices();
+        if let Some(&idx) = f.get(pos) {
+            self.cursor = idx;
+        }
+    }
+
+    /// Filtered item count for the panel border title.
+    fn filtered_len(&self) -> usize {
+        self.filtered_indices().len()
+    }
+
+    /// Render the list into styled lines for `width`×`height`;
+    /// `show_detail` enables the inline detail column used by the
+    /// legacy two-pane list (and the select modal).
+    fn render_impl(
+        &mut self,
+        width: usize,
+        height: usize,
+        show_detail: bool,
+    ) -> (Vec<Line<'static>>, usize, usize, usize) {
+        let f = self.filtered_indices();
+        let list_len = f.len();
+        let use_detail = show_detail
+            && width >= 60
+            && self
+                .selected()
+                .map(|i| !i.detail.is_empty())
+                .unwrap_or(false);
+        let list_w = if use_detail { width * 55 / 100 } else { width };
+        let detail_w = width.saturating_sub(list_w + 1);
+        let chrome = usize::from(self.filter_active || !self.committed_filter.is_empty())
+            + usize::from(list_len > 0);
+        let visible = height.saturating_sub(chrome + 1).max(1);
+
+        let pos = self.filtered_position();
+        if pos < self.scroll_top {
+            self.scroll_top = pos;
+        }
+        if pos >= self.scroll_top + visible {
+            self.scroll_top = pos + 1 - visible;
+        }
+        self.scroll_top = self.scroll_top.min(list_len.saturating_sub(visible));
+
+        let mut rows: Vec<Line<'static>> = Vec::new();
+        if self.filter_active || !self.committed_filter.is_empty() {
+            let q = self.filter_query();
+            let mut spans = vec![
+                Span::styled("/", Style::default().add_modifier(Modifier::BOLD)),
+                Span::styled(
+                    clip(&sanitize_display(&q), list_w.saturating_sub(2)),
+                    if self.filter_active {
+                        Style::default()
+                    } else {
+                        Style::default().add_modifier(Modifier::DIM)
+                    },
+                ),
+            ];
+            if self.filter_active {
+                spans.push(Span::styled(
+                    "▌",
+                    Style::default().add_modifier(Modifier::REVERSED),
+                ));
+            }
+            rows.push(Line::from(spans));
+        }
+        if list_len == 0 {
+            rows.push(Line::from(Span::styled(
+                format!("  {}", self.empty_text),
+                Style::default().add_modifier(Modifier::DIM),
+            )));
+        } else {
+            for i in 0..visible.min(list_len.saturating_sub(self.scroll_top)) {
+                let row_idx = f[self.scroll_top + i];
+                let item = &self.items[row_idx];
+                let is_sel = row_idx == self.cursor;
+                let mut style = if is_sel {
+                    Style::default()
+                        .fg(Color::Cyan)
+                        .add_modifier(Modifier::BOLD)
+                } else {
+                    Style::default()
+                };
+                if item.disabled {
+                    style = style.add_modifier(Modifier::DIM);
+                }
+                let label_w = list_w.saturating_sub(4);
+                let shown = ellipsize(&sanitize_display(&item.label), label_w);
+                rows.push(Line::from(vec![
+                    Span::styled(if is_sel { "❯ " } else { "  " }, style),
+                    Span::styled(pad_end(&shown, label_w), style),
+                ]));
+            }
+            if list_len > visible {
+                let pos_text = format!("{}/{}", self.filtered_position() + 1, list_len);
+                rows.push(Line::from(Span::styled(
+                    pad_start(&pos_text, list_w),
+                    Style::default().add_modifier(Modifier::DIM),
+                )));
+            }
+        }
+
+        let detail_lines: Vec<String> = if use_detail {
+            self.selected()
+                .map(|i| wrap_text(&i.detail, detail_w.saturating_sub(2).max(8)))
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        let detail_title = if use_detail {
+            self.selected()
+                .map(|i| clip(&sanitize_display(&i.label), detail_w))
+                .unwrap_or_default()
+        } else {
+            String::new()
+        };
+        let filter_offset = usize::from(self.filter_active || !self.committed_filter.is_empty());
+        let mut out: Vec<Line<'static>> = Vec::new();
+        for (r, base) in rows.iter().enumerate().take(height) {
+            let base_w: usize = base
+                .spans
+                .iter()
+                .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
+                .sum();
+            let mut spans = base.spans.clone();
+            spans.push(Span::raw(" ".repeat(list_w.saturating_sub(base_w))));
+            if !use_detail {
+                out.push(Line::from(spans));
+                continue;
+            }
+            spans.push(Span::styled(
+                "│",
+                Style::default().add_modifier(Modifier::DIM),
+            ));
+            spans.push(Span::raw(" "));
+            let detail_row_idx = r as isize - filter_offset as isize;
+            let (d_text, d_style) = if detail_row_idx == 0 {
+                (
+                    detail_title.clone(),
+                    Style::default().add_modifier(Modifier::BOLD),
+                )
+            } else if detail_row_idx > 0 {
+                let idx = (detail_row_idx - 1) as usize;
+                detail_lines
+                    .get(idx)
+                    .map(|l| {
+                        (
+                            clip(&sanitize_display(l), detail_w.saturating_sub(1)),
+                            Style::default().add_modifier(Modifier::DIM),
+                        )
+                    })
+                    .unwrap_or_else(|| (String::new(), Style::default()))
+            } else {
+                (String::new(), Style::default())
+            };
+            spans.push(Span::styled(d_text, d_style));
+            out.push(Line::from(spans));
+        }
+        while out.len() < height {
+            out.push(Line::from(""));
+        }
+        out.truncate(height);
+        let chrome_rows = usize::from(self.filter_active || !self.committed_filter.is_empty());
+        let item_rows = if list_len == 0 {
+            0
+        } else {
+            visible.min(list_len.saturating_sub(self.scroll_top))
+        };
+        (out, self.scroll_top, chrome_rows, item_rows)
+    }
+}
+
+enum ListKeyResult {
+    Consumed,
+    Ignored,
+    OpenDetail,
+    Cancel,
+}
+
+// --- small text helpers ---------------------------------------------------------
+
+// --- app -------------------------------------------------------------------------
+
+/// Read-only scroll view (binding detail, resolve/inject/capability
+/// results, help).
+struct ScrollView {
+    title: String,
+    lines: Vec<String>,
+    scroll: usize,
+}
+
+/// In-progress multi-step flow state (TS closures in tui-views.ts).
+#[derive(Clone, Copy, PartialEq)]
+enum FlowKind {
+    Resolve,
+    Run,
+    Inject,
+    Capability,
+    ConfigInit,
+}
+
+/// Accumulated inject-flow inputs (TS `args` vector equivalent).
+#[derive(Default)]
+struct InjectDraft {
+    surface: Option<String>,
+    direction: Option<String>,
+    /// None = not asked yet; Some(None) = explicitly omitted (active pane);
+    /// Some(Some(id)) = explicit target pane.
+    target_pane: Option<Option<String>>,
+    cwd: Option<String>,
+}
+
+struct Flow {
+    kind: FlowKind,
+    /// Binding names picked so far (pick step) / final selection.
+    names: Vec<String>,
+    inject: InjectDraft,
+}
+
+/// What a confirmed mutation runs.
+enum ConfirmAction {
+    /// `cli::run_args` argv (JSON command) — run as a task.
+    Cli { args: Vec<String>, op: OpKind, label: String },
+    /// `run` hand-off: argv for the `secrets run …` subprocess.
+    RunHandoff { args: Vec<String> },
+    /// Answer "use the pinned origin pane" for the inject pane flow.
+    UsePinnedPane { pane_id: String },
+}
+
+#[derive(Clone, Copy)]
+enum OpKind {
+    Load,
+    Resolve,
+    Inject,
+    Capability,
+    ConfigInit,
+}
+
+impl OpKind {
+    fn label(&self) -> &'static str {
+        match self {
+            OpKind::Load => "load",
+            OpKind::Resolve => "resolve",
+            OpKind::Inject => "inject",
+            OpKind::Capability => "capability",
+            OpKind::ConfigInit => "config --init",
+        }
+    }
+}
+
+enum Modal {
+    /// Free-text prompt.
+    Prompt {
+        kind: PromptKind,
+        draft: String,
+        placeholder: String,
+        label: String,
+    },
+    /// Option picker.
+    Select {
+        purpose: SelectPurpose,
+        list: SelectList<String>,
+        title: String,
+    },
+    /// Confirm-gated mutation.
+    Confirm {
+        title: String,
+        target_lines: Vec<String>,
+        consequence: String,
+        danger: bool,
+        confirm_label: String,
+        cancel_label: String,
+        focus_confirm: bool,
+        action: ConfirmAction,
+    },
+}
+
+#[derive(Clone)]
+enum PromptKind {
+    /// run flow: command line to execute with injected env.
+    RunCommand,
+    /// inject flow: optional cwd for the new surface.
+    InjectCwd,
+    /// inject flow: target pane id (empty = active pane).
+    InjectPaneId,
+}
+
+#[derive(Clone)]
+enum SelectPurpose {
+    /// Multi-pick binding names; `picked` accumulates across re-opens.
+    PickBindings { flow: FlowKind, picked: Vec<String> },
+    /// inject flow: surface picker.
+    InjectSurface,
+    /// inject flow: pane split direction.
+    InjectDirection,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Phase {
+    Loading,
+    Ready,
+    Error,
+}
+
+enum TaskMsg {
+    Op { op: OpKind, result: Result<Value, String> },
+}
+
+// --- panel surfaces (tui-surfaces/v1, ADR-0038) -----------------------------
+
+/// Panel focus target on the bindings surface.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Focus {
+    Primary,
+    Context,
+}
+
+/// Geometry recorded during `render_panels` for mouse hit-testing.
+#[derive(Clone, Copy)]
+struct PanelRects {
+    /// Inner rect of the `primary` panel (inside its border).
+    primary_inner: Rect,
+    /// Inner rect of the `context` panel when rendered.
+    context_inner: Option<Rect>,
+    /// Whether the context panel is docked (vs. the narrow sheet).
+    context_docked: bool,
+    /// First rendered list row index (filtered scroll offset).
+    list_top: usize,
+    /// Non-item rows above the first item row (header/meta/filter).
+    list_chrome: usize,
+    /// Number of item rows rendered.
+    list_rows: usize,
+}
+
+const CONTEXT_BREAKPOINT_COLS: u16 = 92;
+const CONTEXT_COLS: u16 = 36;
+
+struct App {
+    target: PinnedTarget,
+    capability: Option<CapabilityDoc>,
+    capability_payload: Option<Value>,
+    bindings: Vec<BindingView>,
+    list: SelectList<usize>,
+    phase: Phase,
+    error_text: String,
+    /// Stack of read-only scroll views (detail/results/help).
+    views: Vec<ScrollView>,
+    /// Active modal overlay (prompt/select/confirm).
+    modal: Option<Modal>,
+    /// In-progress flow.
+    flow: Option<Flow>,
+    status_left: String,
+    status_right: String,
+    task_rx: Option<mpsc::Receiver<TaskMsg>>,
+    task_label: String,
+    /// `run` hand-off requested: argv for `secrets run …` (terminal
+    /// already restored by the caller after the event loop breaks).
+    handoff: Option<Vec<String>>,
+    /// Config file path + warnings from the last `config` load (status
+    /// meta lines, TS `metaLines`).
+    config_file: Option<String>,
+    warnings: Vec<String>,
+    /// Panel focus on the bindings surface (tui-surfaces/v1).
+    focus: Focus,
+    /// Context card scroll offset (line units).
+    context_scroll: usize,
+    /// Narrow-width context sheet is open.
+    context_sheet: bool,
+    /// Panel geometry from the last `render_panels` (mouse hit-test).
+    panels: Option<PanelRects>,
+}
+
+impl App {
+    fn new(target: PinnedTarget) -> Self {
+        let mut app = App {
+            target,
+            capability: None,
+            capability_payload: None,
+            bindings: Vec::new(),
+            list: SelectList::new(
+                "no bindings declared — w init starter config, then edit config.json",
+            ),
+            phase: Phase::Loading,
+            error_text: String::new(),
+            views: Vec::new(),
+            modal: None,
+            flow: None,
+            status_left: String::new(),
+            status_right: String::new(),
+            task_rx: None,
+            task_label: String::new(),
+            handoff: None,
+            config_file: None,
+            warnings: Vec::new(),
+            focus: Focus::Primary,
+            context_scroll: 0,
+            context_sheet: false,
+            panels: None,
+        };
+        app.start_op(OpKind::Load, vec!["config".to_string()], "load");
+        app
+    }
+
+    /// Panel focus/scroll/sheet state is per-view: reset whenever the
+    /// visible surface changes (view push/pop) so a stale sheet cannot
+    /// leak across views.
+    fn reset_panel_state(&mut self) {
+        self.focus = Focus::Primary;
+        self.context_scroll = 0;
+        self.context_sheet = false;
+        self.panels = None;
+    }
+
+    fn push_view(&mut self, view: ScrollView) {
+        self.reset_panel_state();
+        self.views.push(view);
+    }
+
+    fn pop_view(&mut self) {
+        if !self.views.is_empty() {
+            self.views.pop();
+            self.reset_panel_state();
+        }
+    }
+
+    fn binding_items(&self) -> Vec<SelectItem<usize>> {
+        self.bindings
+            .iter()
+            .enumerate()
+            .map(|(i, b)| {
+                let item = binding_select_item(b);
+                SelectItem {
+                    value: i,
+                    label: item.label,
+                    detail: item.detail,
+                    disabled: item.disabled,
+                }
+            })
+            .collect()
+    }
+
+    fn refresh_list(&mut self) {
+        self.list.set_items(self.binding_items());
+    }
+
+    // --- background ops ---------------------------------------------------------
+
+    fn start_op(&mut self, op: OpKind, args: Vec<String>, label: &str) {
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let result = cli::run_args(&args).map_err(|e| cli_error_line(&e));
+            let _ = tx.send(TaskMsg::Op { op, result });
+        });
+        self.task_rx = Some(rx);
+        self.task_label = label.to_string();
+    }
+
+    fn poll_tasks(&mut self) {
+        let Some(rx) = &self.task_rx else { return };
+        match rx.try_recv() {
+            Ok(TaskMsg::Op { op, result }) => {
+                self.task_rx = None;
+                match result {
+                    Ok(payload) => self.handle_op_payload(op, &payload),
+                    Err(e) => {
+                        if matches!(op, OpKind::Load) {
+                            self.phase = Phase::Error;
+                            self.error_text = e;
+                        } else {
+                            let label = op.label();
+                            self.set_status(&format!("{label} failed: {e}"), "");
+                        }
+                    }
+                }
+            }
+            Err(mpsc::TryRecvError::Empty) => {}
+            Err(mpsc::TryRecvError::Disconnected) => {
+                self.task_rx = None;
+            }
+        }
+    }
+
+    fn handle_op_payload(&mut self, op: OpKind, payload: &Value) {
+        match op {
+            OpKind::Load => {
+                let config = payload.get("config").cloned().unwrap_or(Value::Null);
+                self.config_file = payload
+                    .get("file")
+                    .and_then(Value::as_str)
+                    .map(str::to_string);
+                self.warnings = payload
+                    .get("warnings")
+                    .and_then(Value::as_array)
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(Value::as_str)
+                            .map(str::to_string)
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                for entry in as_array_records(payload.get("invalid_bindings")) {
+                    let name = entry.get("name").and_then(Value::as_str).unwrap_or("?");
+                    let error = entry.get("error").and_then(Value::as_str).unwrap_or("?");
+                    self.warnings
+                        .push(format!("invalid binding {name}: {error}"));
+                }
+                self.bindings = parse_bindings(
+                    config.get("bindings"),
+                    payload.get("invalid_bindings"),
+                );
+                // Refresh capability doc for mutation gating.
+                self.capability_payload = None;
+                self.capability = None;
+                self.refresh_list();
+                self.phase = Phase::Ready;
+                let total = self.bindings.len();
+                self.set_status(
+                    &if total == 0 {
+                        "no bindings declared".to_string()
+                    } else {
+                        format!(
+                            "{total} binding(s) — enter detail · r resolve · n run · i inject · c capability · w init config"
+                        )
+                    },
+                    "",
+                );
+                // Capability fetch is a second read (fail soft).
+                self.start_op(OpKind::Capability, vec!["capability".to_string()], "capability");
+            }
+            OpKind::Capability => {
+                // Store for gating + the `c` info view; do NOT push a view
+                // on load (TS only pushes on explicit `c`).
+                self.capability_payload = Some(payload.clone());
+                self.capability = Some(capability_doc(payload));
+                if let Some(flow) = self.flow.take() {
+                    if flow.kind == FlowKind::Capability {
+                        self.push_view(ScrollView {
+                            title: "capability — provider & contract".to_string(),
+                            lines: format_capability_payload(payload),
+                            scroll: 0,
+                        });
+                    } else {
+                        self.flow = Some(flow);
+                    }
+                }
+            }
+            OpKind::Resolve => {
+                let names = self
+                    .flow
+                    .as_ref()
+                    .map(|f| f.names.join(", "))
+                    .unwrap_or_default();
+                self.flow = None;
+                self.push_view(ScrollView {
+                    title: format!("resolve — {names}"),
+                    lines: format_resolve_payload(payload),
+                    scroll: 0,
+                });
+            }
+            OpKind::Inject => {
+                let surface = self
+                    .flow
+                    .as_ref()
+                    .and_then(|f| f.inject.surface.clone())
+                    .unwrap_or_else(|| "?".to_string());
+                self.flow = None;
+                self.push_view(ScrollView {
+                    title: format!("inject — {surface}"),
+                    lines: format_inject_result(payload),
+                    scroll: 0,
+                });
+                // Surface creation may have changed nothing locally, but
+                // refresh bindings defensively like the TS onChanged.
+                self.start_op(OpKind::Load, vec!["config".to_string()], "load");
+            }
+            OpKind::ConfigInit => {
+                self.flow = None;
+                let file = payload
+                    .get("file")
+                    .and_then(Value::as_str)
+                    .unwrap_or("?");
+                self.set_status(&format!("config written: {file}"), "");
+                self.start_op(OpKind::Load, vec!["config".to_string()], "load");
+            }
+        }
+    }
+
+    fn set_status(&mut self, left: &str, right: &str) {
+        self.status_left = left.to_string();
+        self.status_right = right.to_string();
+    }
+
+    fn cancel_task(&mut self) {
+        // In-process ops cannot be killed; the provider/CLI timeouts
+        // bound them. Esc during a task is a no-op status note.
+        if self.task_rx.is_some() {
+            self.set_status(&format!("{} running (esc ignored — bounded by CLI timeout)", self.task_label), "");
+        }
+    }
+
+    fn meta_lines(&self) -> Vec<String> {
+        let mut lines: Vec<String> = Vec::new();
+        if let Some(f) = &self.config_file {
+            lines.push(format!("config: {f}"));
+        }
+        lines.push(format!("bindings: {} declared", self.bindings.len()));
+        for w in self.warnings.iter().take(4) {
+            lines.push(format!("warning: {w}"));
+        }
+        if self.warnings.len() > 4 {
+            lines.push(format!("… {} more warnings", self.warnings.len() - 4));
+        }
+        lines
+    }
+
+    // --- flows ---------------------------------------------------------------------
+
+    fn gate(&mut self, command: &str) -> bool {
+        let result = mutation_allowed(self.capability.as_ref(), command);
+        if !result.allowed {
+            self.set_status(
+                &format!("mutations disabled: {}", result.reason.unwrap_or_else(|| command.to_string())),
+                "",
+            );
+            return false;
+        }
+        true
+    }
+
+    fn binding_args(names: &[String]) -> Vec<String> {
+        let mut args = Vec::new();
+        for n in names {
+            args.push("--binding".to_string());
+            args.push(n.clone());
+        }
+        args
+    }
+
+    fn binding_env_names(&self, names: &[String]) -> Vec<String> {
+        names
+            .iter()
+            .filter_map(|n| {
+                self.bindings
+                    .iter()
+                    .find(|b| &b.name == n)
+                    .map(|b| b.env.clone())
+            })
+            .filter(|e| e != "?")
+            .collect()
+    }
+
+    /// Start a flow; `names` pre-selects bindings (detail view), else
+    /// the pick step runs first.
+    fn start_flow(&mut self, kind: FlowKind, names: Option<Vec<String>>) {
+        match names {
+            Some(n) if !n.is_empty() => self.flow_names_ready(kind, n),
+            _ => {
+                let valid: Vec<String> = self
+                    .bindings
+                    .iter()
+                    .filter(|b| b.invalid_reason.is_none())
+                    .map(|b| b.name.clone())
+                    .collect();
+                if valid.is_empty() {
+                    self.set_status(
+                        "no valid bindings declared — edit config.json (CLI: config --init)",
+                        "",
+                    );
+                    return;
+                }
+                self.flow = Some(Flow {
+                    kind,
+                    names: Vec::new(),
+                    inject: InjectDraft::default(),
+                });
+                self.open_pick_bindings();
+            }
+        }
+    }
+
+    fn flow_names_ready(&mut self, kind: FlowKind, names: Vec<String>) {
+        match kind {
+            FlowKind::Resolve => {
+                let mut args = vec!["resolve".to_string()];
+                args.extend(Self::binding_args(&names));
+                self.start_op(OpKind::Resolve, args, "resolve");
+                self.flow = Some(Flow {
+                    kind,
+                    names,
+                    inject: InjectDraft::default(),
+                });
+            }
+            FlowKind::Run => {
+                self.flow = Some(Flow {
+                    kind,
+                    names,
+                    inject: InjectDraft::default(),
+                });
+                self.modal = Some(Modal::Prompt {
+                    kind: PromptKind::RunCommand,
+                    draft: String::new(),
+                    placeholder: "command to run with injected env (quotes allowed; no shell)"
+                        .to_string(),
+                    label: "run".to_string(),
+                });
+            }
+            FlowKind::Inject => {
+                self.flow = Some(Flow {
+                    kind,
+                    names,
+                    inject: InjectDraft::default(),
+                });
+                self.open_inject_surface_select();
+            }
+            FlowKind::Capability => {
+                self.flow = Some(Flow {
+                    kind,
+                    names,
+                    inject: InjectDraft::default(),
+                });
+                self.start_op(OpKind::Capability, vec!["capability".to_string()], "capability");
+            }
+            FlowKind::ConfigInit => {
+                self.flow = Some(Flow {
+                    kind,
+                    names,
+                    inject: InjectDraft::default(),
+                });
+                self.open_config_init_confirm();
+            }
+        }
+    }
+
+    /// (Re)open the binding picker for the active flow.
+    fn open_pick_bindings(&mut self) {
+        let Some(flow) = &self.flow else { return };
+        let kind = flow.kind;
+        let picked = flow.names.clone();
+        let mut items: Vec<SelectItem<String>> = self
+            .bindings
+            .iter()
+            .filter(|b| b.invalid_reason.is_none() && !picked.contains(&b.name))
+            .map(|b| SelectItem {
+                value: b.name.clone(),
+                label: format!("{} → {}", b.name, b.env),
+                detail: format!("ref: {}", b.ref_),
+                disabled: false,
+            })
+            .collect();
+        items.push(SelectItem {
+            value: "__done__".to_string(),
+            label: if picked.is_empty() {
+                "cancel".to_string()
+            } else {
+                format!("done — {} binding(s) selected", picked.len())
+            },
+            detail: "finish selection".to_string(),
+            disabled: false,
+        });
+        let mut list = SelectList::new("no bindings declared");
+        list.set_items(items);
+        self.modal = Some(Modal::Select {
+            purpose: SelectPurpose::PickBindings { flow: kind, picked },
+            list,
+            title: "select bindings".to_string(),
+        });
+    }
+
+    fn open_inject_surface_select(&mut self) {
+        let mut list = SelectList::new("");
+        list.set_items(vec![
+            SelectItem {
+                value: "workspace".to_string(),
+                label: "workspace".to_string(),
+                detail: "workspace.create with env".to_string(),
+                disabled: false,
+            },
+            SelectItem {
+                value: "tab".to_string(),
+                label: "tab".to_string(),
+                detail: "tab.create with env".to_string(),
+                disabled: false,
+            },
+            SelectItem {
+                value: "pane".to_string(),
+                label: "pane".to_string(),
+                detail: "pane.split with env (right/down)".to_string(),
+                disabled: false,
+            },
+        ]);
+        self.modal = Some(Modal::Select {
+            purpose: SelectPurpose::InjectSurface,
+            list,
+            title: "inject — surface".to_string(),
+        });
+    }
+
+    fn open_inject_direction_select(&mut self) {
+        let mut list = SelectList::new("");
+        list.set_items(vec![
+            SelectItem {
+                value: "right".to_string(),
+                label: "right".to_string(),
+                detail: "split right".to_string(),
+                disabled: false,
+            },
+            SelectItem {
+                value: "down".to_string(),
+                label: "down".to_string(),
+                detail: "split down".to_string(),
+                disabled: false,
+            },
+        ]);
+        self.modal = Some(Modal::Select {
+            purpose: SelectPurpose::InjectDirection,
+            list,
+            title: "inject — split direction".to_string(),
+        });
+    }
+
+    /// Confirm-gated `run` mutation.
+    fn open_run_confirm(&mut self, command_argv: Vec<String>) {
+        let Some(flow) = &self.flow else { return };
+        let names = flow.names.clone();
+        let env_names = self.binding_env_names(&names);
+        let mut args = vec!["run".to_string()];
+        args.extend(Self::binding_args(&names));
+        args.push("--".to_string());
+        args.extend(command_argv.iter().cloned());
+        let target_lines = vec![
+            format!("bindings: {}", names.join(", ")),
+            format!("env names: {}", if env_names.is_empty() { "?".to_string() } else { env_names.join(", ") }),
+            format!("command: {}", command_argv.join(" ")),
+            format!("target: {}", format_target_label(&self.target)),
+        ];
+        self.modal = Some(Modal::Confirm {
+            title: "Run command with injected secrets?".to_string(),
+            target_lines,
+            consequence: "resolves the selected bindings and runs the command with values in its environment only — values are never displayed; the TUI exits while the command runs in this pane, then reopens".to_string(),
+            danger: true,
+            confirm_label: "Run".to_string(),
+            cancel_label: "Cancel".to_string(),
+            focus_confirm: true,
+            action: ConfirmAction::RunHandoff { args },
+        });
+    }
+
+    /// Confirm-gated `inject` mutation.
+    fn open_inject_confirm(&mut self) {
+        let Some(flow) = &self.flow else { return };
+        let names = flow.names.clone();
+        let surface = flow
+            .inject
+            .surface
+            .clone()
+            .unwrap_or_else(|| "?".to_string());
+        let cwd = flow.inject.cwd.clone().unwrap_or_default();
+        let env_names = self.binding_env_names(&names);
+        let mut args = vec![
+            "inject".to_string(),
+        ];
+        args.extend(Self::binding_args(&names));
+        args.push("--surface".to_string());
+        args.push(surface.clone());
+        if surface == "pane" {
+            args.push("--direction".to_string());
+            args.push(
+                flow.inject
+                    .direction
+                    .clone()
+                    .unwrap_or_else(|| "right".to_string()),
+            );
+            if let Some(Some(pane)) = &flow.inject.target_pane {
+                args.push("--target-pane".to_string());
+                args.push(pane.clone());
+            }
+        } else if surface == "tab" {
+            if let Some(w) = &self.target.workspace_id {
+                args.push("--workspace".to_string());
+                args.push(w.clone());
+            }
+        }
+        if !cwd.is_empty() {
+            args.push("--cwd".to_string());
+            args.push(cwd.clone());
+        }
+        let mut target_lines = vec![
+            format!("bindings: {}", names.join(", ")),
+            format!(
+                "env names: {}",
+                if env_names.is_empty() { "?".to_string() } else { env_names.join(", ") }
+            ),
+            format!(
+                "surface: {}{}",
+                surface,
+                if cwd.is_empty() {
+                    String::new()
+                } else {
+                    format!(" · cwd: {cwd}")
+                }
+            ),
+            format!("target: {}", format_target_label(&self.target)),
+        ];
+        if surface == "pane" {
+            if let Some(Some(pane)) = &flow.inject.target_pane {
+                target_lines.push(format!("target pane: {pane}"));
+            }
+        }
+        self.modal = Some(Modal::Confirm {
+            title: format!("Inject secrets into a new {surface}?"),
+            target_lines,
+            consequence: "creates the herdr surface with resolved values in its creation env — values are never displayed or persisted by the plugin".to_string(),
+            danger: true,
+            confirm_label: "Inject".to_string(),
+            cancel_label: "Cancel".to_string(),
+            focus_confirm: true,
+            action: ConfirmAction::Cli {
+                args,
+                op: OpKind::Inject,
+                label: "inject".to_string(),
+            },
+        });
+    }
+
+    /// `config --init` confirm.
+    fn open_config_init_confirm(&mut self) {
+        self.modal = Some(Modal::Confirm {
+            title: "Write starter secrets config?".to_string(),
+            target_lines: vec!["config.json under the plugin config dir".to_string()],
+            consequence: "creates a template config with an empty bindings array — edit it to declare bindings; no secret values are involved".to_string(),
+            danger: false,
+            confirm_label: "Write config".to_string(),
+            cancel_label: "Cancel".to_string(),
+            focus_confirm: true,
+            action: ConfirmAction::Cli {
+                args: vec!["config".to_string(), "--init".to_string()],
+                op: OpKind::ConfigInit,
+                label: "config --init".to_string(),
+            },
+        });
+    }
+
+    /// Resolve-select / surface-select / direction-select submission.
+    fn resolve_select(&mut self, purpose: SelectPurpose, value: String) {
+        match purpose {
+            SelectPurpose::PickBindings { flow: kind, mut picked } => {
+                if value == "__done__" {
+                    if picked.is_empty() {
+                        self.set_status("no bindings selected — cancelled", "");
+                        self.flow = None;
+                        return;
+                    }
+                    self.flow_names_ready(kind, picked);
+                    return;
+                }
+                if !picked.contains(&value) {
+                    picked.push(value);
+                }
+                // Re-open the picker with the accumulated selection.
+                if let Some(f) = self.flow.as_mut() {
+                    f.names = picked.clone();
+                }
+                self.open_pick_bindings();
+            }
+            SelectPurpose::InjectSurface => {
+                let Some(flow) = self.flow.as_mut() else { return };
+                flow.inject.surface = Some(value.clone());
+                if value == "pane" {
+                    self.open_inject_direction_select();
+                } else {
+                    self.inject_after_surface();
+                }
+            }
+            SelectPurpose::InjectDirection => {
+                let Some(flow) = self.flow.as_mut() else { return };
+                flow.inject.direction = Some(value);
+                self.inject_pane_target_step();
+            }
+        }
+    }
+
+    /// After surface chosen (non-pane, or pane handled separately).
+    fn inject_after_surface(&mut self) {
+        // tab gets the pinned workspace; pane continues to target step.
+        let is_pane = self
+            .flow
+            .as_ref()
+            .and_then(|f| f.inject.surface.clone())
+            .as_deref()
+            == Some("pane");
+        if is_pane {
+            self.inject_pane_target_step();
+        } else {
+            self.open_inject_cwd_prompt();
+        }
+    }
+
+    /// Pane target step: pinned origin pane confirm → prompt fallback.
+    fn inject_pane_target_step(&mut self) {
+        if let Some(pinned) = self.target.origin_pane_id.clone() {
+            self.modal = Some(Modal::Confirm {
+                title: "Split the pinned origin pane?".to_string(),
+                target_lines: vec![
+                    format!("pane: {pinned}"),
+                    "surface: pane".to_string(),
+                ],
+                consequence: "creates a split pane next to the origin pane".to_string(),
+                danger: false,
+                confirm_label: "Use pane".to_string(),
+                cancel_label: "Pick another / omit".to_string(),
+                focus_confirm: true,
+                action: ConfirmAction::UsePinnedPane { pane_id: pinned },
+            });
+        } else {
+            self.open_inject_pane_prompt();
+        }
+    }
+
+    fn open_inject_pane_prompt(&mut self) {
+        self.modal = Some(Modal::Prompt {
+            kind: PromptKind::InjectPaneId,
+            draft: String::new(),
+            placeholder: "target pane id (empty = active pane)".to_string(),
+            label: "inject".to_string(),
+        });
+    }
+
+    fn open_inject_cwd_prompt(&mut self) {
+        self.modal = Some(Modal::Prompt {
+            kind: PromptKind::InjectCwd,
+            draft: String::new(),
+            placeholder: "cwd for the new surface (optional — Enter for none)".to_string(),
+            label: "inject".to_string(),
+        });
+    }
+
+
+    // --- panel surfaces (tui-surfaces/v1, ADR-0038) ------------------------------
+
+    /// The `primary`+`context` panels are the root binding list surface:
+    /// no modal open and no read-only `views` entry pushed.
+    fn panel_surface(&self) -> bool {
+        self.modal.is_none() && self.views.is_empty()
+    }
+
+    /// `/` filter draft is being edited — every key is swallowed.
+    fn filtering(&self) -> bool {
+        self.list.is_filtering()
+    }
+
+    /// Tab/BackTab: cycle primary ↔ context focus; on narrow layouts
+    /// Tab toggles the context sheet instead (§4/§6). Returns true
+    /// when the key was consumed by panel navigation.
+    fn panel_key(&mut self, ev: &KeyEvent) -> bool {
+        if !self.panel_surface() || self.filtering() {
+            return false;
+        }
+        match ev.code {
+            KeyCode::Tab | KeyCode::BackTab => {
+                self.toggle_focus();
+                return true;
+            }
+            KeyCode::Esc => {
+                // Esc step-back: close the narrow sheet first, then
+                // unfocus the context panel; only then does the key
+                // reach the list's own cancel/quit handling (§4).
+                if self.context_sheet {
+                    self.context_sheet = false;
+                    self.focus = Focus::Primary;
+                    return true;
+                }
+                if self.focus == Focus::Context {
+                    self.focus = Focus::Primary;
+                    return true;
+                }
+                return false;
+            }
+            _ => {}
+        }
+        if self.focus == Focus::Context {
+            let delta = match ev.code {
+                KeyCode::Up | KeyCode::Char('k') => Some(-1isize),
+                KeyCode::Down | KeyCode::Char('j') => Some(1),
+                KeyCode::PageUp => Some(-10),
+                KeyCode::PageDown => Some(10),
+                KeyCode::Home => {
+                    self.context_scroll = 0;
+                    return true;
+                }
+                KeyCode::End => {
+                    self.context_scroll = usize::MAX;
+                    return true;
+                }
+                _ => None,
+            };
+            if let Some(d) = delta {
+                let plain = !ev
+                    .modifiers
+                    .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
+                let is_char = matches!(ev.code, KeyCode::Char('j') | KeyCode::Char('k'));
+                if !is_char || plain {
+                    self.scroll_context(d);
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    fn toggle_focus(&mut self) {
+        if self.panels.map(|p| !p.context_docked).unwrap_or(true) {
+            self.context_sheet = !self.context_sheet;
+            self.focus = if self.context_sheet {
+                Focus::Context
+            } else {
+                Focus::Primary
+            };
+            return;
+        }
+        self.focus = match self.focus {
+            Focus::Primary => Focus::Context,
+            Focus::Context => Focus::Primary,
+        };
+    }
+
+    fn scroll_context(&mut self, delta: isize) {
+        if delta < 0 {
+            self.context_scroll = self.context_scroll.saturating_sub(delta.unsigned_abs());
+        } else {
+            self.context_scroll += delta as usize;
+        }
+    }
+
+    /// Mouse handling (tui-surfaces/v1 §5): click selects a list row
+    /// or focuses the context panel; wheel scrolls the expanded view
+    /// or the focused panel. Overlays and running ops ignore the
+    /// pointer — every operation has a keyboard equivalent.
+    fn handle_mouse(&mut self, mouse: MouseEvent) {
+        let (col, row) = (mouse.column, mouse.row);
+        match mouse.kind {
+            MouseEventKind::ScrollDown | MouseEventKind::ScrollUp => {
+                let delta: isize = if mouse.kind == MouseEventKind::ScrollDown {
+                    3
+                } else {
+                    -3
+                };
+                // Wheel scrolls the expanded view first, then the
+                // focused panel. Overlays and running ops ignore it.
+                if self.modal.is_none() {
+                    if let Some(view) = self.views.last_mut() {
+                        view.scroll = (view.scroll as isize + delta).max(0) as usize;
+                        return;
+                    }
+                }
+                if self.modal.is_some() || !self.views.is_empty() || self.task_rx.is_some() {
+                    return;
+                }
+                if self.focus == Focus::Context {
+                    self.scroll_context(delta);
+                } else {
+                    self.list.nudge(delta);
+                }
+            }
+            MouseEventKind::Down(MouseButton::Left) => {
+                if self.modal.is_some() || !self.views.is_empty() || self.task_rx.is_some() {
+                    return;
+                }
+                if !self.panel_surface() {
+                    return;
+                }
+                let Some(p) = self.panels else { return };
+                let inside = |r: Rect| {
+                    col >= r.x && col < r.x + r.width && row >= r.y && row < r.y + r.height
+                };
+                if inside(p.primary_inner) {
+                    let pos = (row - p.primary_inner.y) as usize;
+                    if pos >= p.list_chrome && pos - p.list_chrome < p.list_rows {
+                        self.list
+                            .select_filtered_position(p.list_top + (pos - p.list_chrome));
+                        self.focus = Focus::Primary;
+                    }
+                } else if p.context_inner.map(inside).unwrap_or(false) {
+                    self.focus = Focus::Context;
+                    if !p.context_docked {
+                        self.context_sheet = true;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// `primary` + `context` panels for the bindings surface
+    /// (tui-surfaces/v1 §3/§6): docked when wide, an on-demand sheet
+    /// when narrow. `suspended` renders the panels read-only beneath a
+    /// modal overlay. Records panel geometry for mouse hit-testing.
+    fn render_panels(&mut self, frame: &mut ratatui::Frame, area: Rect, suspended: bool) {
+        let _ready = matches!(self.phase, Phase::Ready);
+        let card = self.context_card();
+        let title = self.panel_title();
+        let count = self.panel_count();
+        let layout = shell::context_layout(area, CONTEXT_BREAKPOINT_COLS, CONTEXT_COLS);
+        let eff_focus = if suspended {
+            Focus::Primary
+        } else {
+            self.focus
+        };
+        let mut panels = PanelRects {
+            primary_inner: area,
+            context_inner: None,
+            context_docked: false,
+            list_top: 0,
+            list_chrome: 0,
+            list_rows: 0,
+        };
+        match layout {
+            shell::PanelLayout::Docked { primary, context } => {
+                panels.context_docked = true;
+                panels.primary_inner = self.render_primary(
+                    frame,
+                    primary,
+                    eff_focus == Focus::Primary,
+                    &title,
+                    count,
+                    &mut panels,
+                );
+                // Computed after the primary render so the list
+                // scroll clamp has been applied.
+                let (t, lines) = card.unwrap_or_else(|| ("bindings".to_string(), Vec::new()));
+                panels.context_inner = Some(render_context_panel(
+                    frame,
+                    context,
+                    eff_focus == Focus::Context,
+                    t,
+                    lines,
+                    &mut self.context_scroll,
+                ));
+            }
+            shell::PanelLayout::Narrow { primary } => {
+                panels.primary_inner = self.render_primary(
+                    frame,
+                    primary,
+                    eff_focus == Focus::Primary && !self.context_sheet,
+                    &title,
+                    count,
+                    &mut panels,
+                );
+                if self.context_sheet && !suspended {
+                    match shell::sheet_rect(area, CONTEXT_COLS) {
+                        Some(sheet) => {
+                            frame.render_widget(Clear, sheet);
+                            let (t, lines) =
+                                card.unwrap_or_else(|| ("bindings".to_string(), Vec::new()));
+                            panels.context_inner = Some(render_context_panel(
+                                frame,
+                                sheet,
+                                true,
+                                t,
+                                lines,
+                                &mut self.context_scroll,
+                            ));
+                        }
+                        None => {
+                            // Too small for a sheet — close it honestly.
+                            self.context_sheet = false;
+                            self.focus = Focus::Primary;
+                        }
+                    }
+                }
+            }
+        }
+        // Reset focus state that outlived its panel.
+        if self.focus == Focus::Context && panels.context_inner.is_none() {
+            self.focus = Focus::Primary;
+            self.context_sheet = false;
+        }
+        self.panels = Some(panels);
+    }
+
+    /// `primary` panel: bordered block whose border style marks focus.
+    /// Renders the binding list without a detail column (the `context`
+    /// panel carries it) or the phase status lines while not Ready.
+    /// Records hit-test geometry into `panels`; returns the inner rect.
+    fn render_primary(
+        &mut self,
+        frame: &mut ratatui::Frame,
+        area: Rect,
+        focused: bool,
+        title: &str,
+        count: usize,
+        panels: &mut PanelRects,
+    ) -> Rect {
+        let border_style = if focused {
+            Style::default().fg(Color::Cyan)
+        } else {
+            Style::default().add_modifier(Modifier::DIM)
+        };
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(border_style)
+            .title(format!(" {} — {} ", sanitize_display(title), count));
+        let inner = block.inner(area);
+        frame.render_widget(block, area);
+
+        let width = inner.width as usize;
+        let height = inner.height as usize;
+        let lines: Vec<Line> = if matches!(self.phase, Phase::Ready) {
+            let (body, top, chrome, rows) = self.list.render_panel(width, height);
+            panels.list_top = top;
+            panels.list_chrome = chrome;
+            panels.list_rows = rows;
+            body
+        } else {
+            self.phase_lines(width, height)
+        };
+        frame.render_widget(Paragraph::new(lines), inner);
+        panels.primary_inner = inner;
+        inner
+    }
+
+    /// Non-Ready phase body lines (loading / error) for the primary
+    /// panel — same content `render_root` used to draw full-area.
+    fn phase_lines(&self, width: usize, height: usize) -> Vec<Line<'static>> {
+        let mut lines = match self.phase {
+            Phase::Loading => vec![Line::from(Span::styled(
+                "loading bindings…",
+                Style::default().add_modifier(Modifier::DIM),
+            ))],
+            Phase::Error => {
+                let mut v = vec![Line::from(Span::styled(
+                    "failed to load secrets config",
+                    Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
+                ))];
+                for l in self.error_text.lines() {
+                    v.push(Line::from(Span::styled(
+                        clip(&sanitize_display(l), width),
+                        Style::default().fg(Color::Red),
+                    )));
+                }
+                v.push(Line::from(Span::styled(
+                    "R — retry · Esc — close",
+                    Style::default().add_modifier(Modifier::DIM),
+                )));
+                v
+            }
+            Phase::Ready => Vec::new(),
+        };
+        lines.truncate(height);
+        while lines.len() < height {
+            lines.push(Line::from(""));
+        }
+        lines
+    }
+
+    /// Border title of the `primary` panel.
+    fn panel_title(&self) -> String {
+        format!("bindings v{PLUGIN_VERSION}")
+    }
+
+    /// Item count shown in the `primary` panel border title.
+    fn panel_count(&self) -> usize {
+        if matches!(self.phase, Phase::Ready) {
+            self.list.filtered_len()
+        } else {
+            self.bindings.len()
+        }
+    }
+
+    /// `context` panel card: `(panel title, body lines)`. Ready shows
+    /// the selected binding's metadata; other phases show config/meta.
+    fn context_card(&self) -> Option<(String, Vec<String>)> {
+        if !matches!(self.phase, Phase::Ready) {
+            let mut lines = self.meta_lines();
+            lines.push(String::new());
+            lines.push(sanitize_display(&self.status_left));
+            return Some(("bindings".to_string(), lines));
+        }
+        match self.list.selected() {
+            Some(item) => {
+                let b = self.bindings.get(item.value)?;
+                let mut lines: Vec<String> = vec![
+                    format!("binding {}", b.name),
+                    format!("env: {}", b.env),
+                    format!("ref: {}", b.ref_),
+                ];
+                if let Some(pid) = &b.project_id {
+                    lines.push(format!("project: {pid}"));
+                }
+                if let Some(reason) = &b.invalid_reason {
+                    lines.push(format!("invalid: {reason}"));
+                }
+                lines.push(String::new());
+                lines.push(
+                    "secret values are never displayed (ADR-0027)".to_string(),
+                );
+                lines.push(String::new());
+                lines.push("enter — detail · r resolve · n run · i inject".to_string());
+                Some((ellipsize(&sanitize_display(&b.name), 30), lines))
+            }
+            None => Some((
+                "bindings".to_string(),
+                vec!["no bindings declared".to_string()],
+            )),
+        }
+    }
+
+    // --- key handling ---------------------------------------------------------------
+
+    /// Returns false to exit the TUI.
+    fn handle_key(&mut self, ev: KeyEvent) -> bool {
+        if self.modal.is_some() {
+            return self.handle_modal_key(ev);
+        }
+        if !self.views.is_empty() {
+            return self.handle_view_key(ev);
+        }
+        // Root list. While a task runs, Esc/Ctrl-C notes it; other keys
+        // still reach the list.
+        if self.task_rx.is_some() {
+            match ev.code {
+                KeyCode::Esc => {
+                    self.cancel_task();
+                    return true;
+                }
+                KeyCode::Char('c') if ev.modifiers.contains(KeyModifiers::CONTROL) => {
+                    self.cancel_task();
+                    return true;
+                }
+                _ => {}
+            }
+        }
+        if self.panel_key(&ev) {
+            return true;
+        }
+        if ev.modifiers.contains(KeyModifiers::CONTROL) {
+            return false;
+        }
+        match self.list.handle_key(&ev) {
+            ListKeyResult::Consumed => true,
+            ListKeyResult::Ignored => self.handle_root_extra_key(&ev),
+            ListKeyResult::Cancel => false,
+            ListKeyResult::OpenDetail => {
+                if let Some(idx) = self.list.selected().map(|i| i.value) {
+                    if let Some(binding) = self.bindings.get(idx) {
+                        self.push_view(ScrollView {
+                            title: format!("binding {}", binding.name),
+                            lines: binding_detail_lines(binding),
+                            scroll: 0,
+                        });
+                    }
+                }
+                true
+            }
+        }
+    }
+
+    fn handle_root_extra_key(&mut self, ev: &KeyEvent) -> bool {
+        if ev.kind != KeyEventKind::Press
+            || ev.modifiers.contains(KeyModifiers::CONTROL)
+            || ev.modifiers.contains(KeyModifiers::ALT)
+            || self.list.filter_active
+        {
+            return true;
+        }
+        match ev.code {
+            KeyCode::Char('r') => {
+                self.start_flow(FlowKind::Resolve, None);
+                true
+            }
+            KeyCode::Char('n') => {
+                if self.gate("run") {
+                    self.start_flow(FlowKind::Run, None);
+                }
+                true
+            }
+            KeyCode::Char('i') => {
+                if self.gate("inject") {
+                    self.start_flow(FlowKind::Inject, None);
+                }
+                true
+            }
+            KeyCode::Char('c') => {
+                self.start_flow(FlowKind::Capability, None);
+                true
+            }
+            KeyCode::Char('w') => {
+                if self.gate("config") {
+                    self.start_flow(FlowKind::ConfigInit, None);
+                }
+                true
+            }
+            KeyCode::Char('R') => {
+                self.start_op(OpKind::Load, vec!["config".to_string()], "load");
+                self.set_status("refreshing bindings…", "");
+                true
+            }
+            KeyCode::Char('?') | KeyCode::Char('h') => {
+                self.push_view(ScrollView {
+                    title: "help — keymap".to_string(),
+                    lines: help_lines(),
+                    scroll: 0,
+                });
+                true
+            }
+            _ => true,
+        }
+    }
+
+    fn handle_view_key(&mut self, ev: KeyEvent) -> bool {
+        if ev.kind != KeyEventKind::Press {
+            return true;
+        }
+        if ev.modifiers.contains(KeyModifiers::CONTROL) {
+            return false;
+        }
+        let is_binding_detail = self
+            .views
+            .last()
+            .map(|v| v.title.starts_with("binding "))
+            .unwrap_or(false);
+        match ev.code {
+            KeyCode::Up | KeyCode::Char('k') => {
+                if let Some(v) = self.views.last_mut() {
+                    v.scroll = v.scroll.saturating_sub(1);
+                }
+            }
+            KeyCode::Down | KeyCode::Char('j') => {
+                if let Some(v) = self.views.last_mut() {
+                    v.scroll = v.scroll.saturating_add(1);
+                }
+            }
+            KeyCode::PageUp => {
+                if let Some(v) = self.views.last_mut() {
+                    v.scroll = v.scroll.saturating_sub(10);
+                }
+            }
+            KeyCode::PageDown | KeyCode::Char(' ') => {
+                if let Some(v) = self.views.last_mut() {
+                    v.scroll = v.scroll.saturating_add(10);
+                }
+            }
+            KeyCode::Home => {
+                if let Some(v) = self.views.last_mut() {
+                    v.scroll = 0;
+                }
+            }
+            KeyCode::End => {
+                if let Some(v) = self.views.last_mut() {
+                    v.scroll = usize::MAX / 2;
+                }
+            }
+            KeyCode::Char('r') if is_binding_detail => {
+                let name = self
+                    .views
+                    .last()
+                    .and_then(|v| v.title.strip_prefix("binding "))
+                    .unwrap_or("")
+                    .to_string();
+                self.start_flow(FlowKind::Resolve, Some(vec![name]));
+            }
+            KeyCode::Char('n') if is_binding_detail => {
+                if self.gate("run") {
+                    let name = self
+                        .views
+                        .last()
+                        .and_then(|v| v.title.strip_prefix("binding "))
+                        .unwrap_or("")
+                        .to_string();
+                    self.start_flow(FlowKind::Run, Some(vec![name]));
+                }
+            }
+            KeyCode::Char('i') if is_binding_detail => {
+                if self.gate("inject") {
+                    let name = self
+                        .views
+                        .last()
+                        .and_then(|v| v.title.strip_prefix("binding "))
+                        .unwrap_or("")
+                        .to_string();
+                    self.start_flow(FlowKind::Inject, Some(vec![name]));
+                }
+            }
+            KeyCode::Char('?') | KeyCode::Char('h') => {
+                self.push_view(ScrollView {
+                    title: "help — keymap".to_string(),
+                    lines: help_lines(),
+                    scroll: 0,
+                });
+            }
+            KeyCode::Esc | KeyCode::Char('q') => {
+                self.pop_view();
+            }
+            _ => {}
+        }
+        true
+    }
+
+    // --- modal handling --------------------------------------------------------------
+
+    fn handle_modal_key(&mut self, ev: KeyEvent) -> bool {
+        if ev.kind != KeyEventKind::Press {
+            return true;
+        }
+        // Ctrl-C cancels the modal decision (never exits mid-flow).
+        if ev.modifiers.contains(KeyModifiers::CONTROL) {
+            self.modal = None;
+            self.flow = None;
+            return true;
+        }
+        match self.modal.take() {
+            Some(Modal::Prompt {
+                kind,
+                mut draft,
+                placeholder,
+                label,
+            }) => {
+                match ev.code {
+                    KeyCode::Char(c)
+                        if !ev.modifiers.contains(KeyModifiers::CONTROL)
+                            && !ev.modifiers.contains(KeyModifiers::ALT) =>
+                    {
+                        draft.push(c);
+                        self.modal = Some(Modal::Prompt { kind, draft, placeholder, label });
+                    }
+                    KeyCode::Backspace => {
+                        draft.pop();
+                        self.modal = Some(Modal::Prompt { kind, draft, placeholder, label });
+                    }
+                    KeyCode::Enter => {
+                        self.prompt_submit(kind, draft);
+                    }
+                    KeyCode::Esc => {
+                        self.flow = None;
+                    }
+                    _ => {
+                        self.modal = Some(Modal::Prompt { kind, draft, placeholder, label });
+                    }
+                }
+                true
+            }
+            Some(Modal::Select {
+                purpose,
+                mut list,
+                title,
+            }) => {
+                match list.handle_key(&ev) {
+                    ListKeyResult::Consumed => {
+                        self.modal = Some(Modal::Select { purpose, list, title });
+                    }
+                    ListKeyResult::Ignored => {
+                        self.modal = Some(Modal::Select { purpose, list, title });
+                    }
+                    ListKeyResult::OpenDetail => {
+                        if let Some(item) = list.selected() {
+                            let value = item.value.clone();
+                            self.resolve_select(purpose, value);
+                        } else {
+                            self.modal = Some(Modal::Select { purpose, list, title });
+                        }
+                    }
+                    ListKeyResult::Cancel => {
+                        // Esc keeps accumulated picks (TS picker cancel
+                        // semantics): finish with what was picked.
+                        match purpose {
+                            SelectPurpose::PickBindings { flow: kind, picked } => {
+                                if picked.is_empty() {
+                                    self.set_status("no bindings selected — cancelled", "");
+                                    self.flow = None;
+                                } else {
+                                    self.flow_names_ready(kind, picked);
+                                }
+                            }
+                            _ => {
+                                self.flow = None;
+                            }
+                        }
+                    }
+                }
+                true
+            }
+            Some(Modal::Confirm {
+                title,
+                target_lines,
+                consequence,
+                danger,
+                confirm_label,
+                cancel_label,
+                focus_confirm,
+                action,
+            }) => {
+                let mut focus_confirm = focus_confirm;
+                match ev.code {
+                    KeyCode::Char('y') => {
+                        self.confirm_accepted(action);
+                    }
+                    KeyCode::Enter | KeyCode::Char(' ') | KeyCode::Char('n') => {
+                        // Enter/Space activate the FOCUSED button
+                        // (TS ConfirmView focusConfirm semantics).
+                        if matches!(ev.code, KeyCode::Enter | KeyCode::Char(' '))
+                            && focus_confirm
+                        {
+                            self.confirm_accepted(action);
+                        } else {
+                            self.confirm_cancelled(action);
+                        }
+                    }
+                    KeyCode::Esc => {
+                        self.confirm_cancelled(action);
+                    }
+                    KeyCode::Tab | KeyCode::BackTab | KeyCode::Left | KeyCode::Right => {
+                        focus_confirm = !focus_confirm;
+                        self.modal = Some(Modal::Confirm {
+                            title,
+                            target_lines,
+                            consequence,
+                            danger,
+                            confirm_label,
+                            cancel_label,
+                            focus_confirm,
+                            action,
+                        });
+                    }
+                    _ => {
+                        self.modal = Some(Modal::Confirm {
+                            title,
+                            target_lines,
+                            consequence,
+                            danger,
+                            confirm_label,
+                            cancel_label,
+                            focus_confirm,
+                            action,
+                        });
+                    }
+                }
+                true
+            }
+            None => true,
+        }
+    }
+
+    fn prompt_submit(&mut self, kind: PromptKind, draft: String) {
+        match kind {
+            PromptKind::RunCommand => {
+                let trimmed = draft.trim().to_string();
+                if trimmed.is_empty() {
+                    self.set_status("empty command — cancelled", "");
+                    self.flow = None;
+                    return;
+                }
+                match split_command_line(&trimmed) {
+                    Err(e) => {
+                        self.set_status(&format!("command parse failed: {e}"), "");
+                        // Re-open the prompt with the draft preserved.
+                        self.modal = Some(Modal::Prompt {
+                            kind,
+                            draft,
+                            placeholder: "command to run with injected env (quotes allowed; no shell)"
+                                .to_string(),
+                            label: "run".to_string(),
+                        });
+                    }
+                    Ok(argv) if argv.is_empty() => {
+                        self.set_status("empty command — cancelled", "");
+                        self.flow = None;
+                    }
+                    Ok(argv) => {
+                        self.open_run_confirm(argv);
+                    }
+                }
+            }
+            PromptKind::InjectCwd => {
+                let cwd = draft.trim().to_string();
+                if let Some(flow) = self.flow.as_mut() {
+                    flow.inject.cwd = if cwd.is_empty() { None } else { Some(cwd) };
+                }
+                self.open_inject_confirm();
+            }
+            PromptKind::InjectPaneId => {
+                let pane = draft.trim().to_string();
+                if let Some(flow) = self.flow.as_mut() {
+                    flow.inject.target_pane = Some(if pane.is_empty() { None } else { Some(pane) });
+                }
+                self.open_inject_cwd_prompt();
+            }
+        }
+    }
+
+    /// Confirm declined: `UsePinnedPane` falls through to the manual
+    /// pane prompt (TS "Pick another / omit"); everything else aborts
+    /// the flow.
+    fn confirm_cancelled(&mut self, action: ConfirmAction) {
+        match action {
+            ConfirmAction::UsePinnedPane { .. } => {
+                self.modal = None;
+                self.open_inject_pane_prompt();
+            }
+            _ => {
+                self.modal = None;
+                self.flow = None;
+            }
+        }
+    }
+
+    fn confirm_accepted(&mut self, action: ConfirmAction) {
+        match action {
+            ConfirmAction::Cli { args, op, label } => {
+                self.start_op(op, args, &label);
+                self.modal = None;
+            }
+            ConfirmAction::RunHandoff { args } => {
+                self.handoff = Some(args);
+                self.modal = None;
+            }
+            ConfirmAction::UsePinnedPane { pane_id } => {
+                if let Some(flow) = self.flow.as_mut() {
+                    flow.inject.target_pane = Some(Some(pane_id));
+                }
+                self.modal = None;
+                self.open_inject_cwd_prompt();
+            }
+        }
+    }
+
+    // --- render -------------------------------------------------------------------------
+
+    fn render(&mut self, frame: &mut ratatui::Frame, area: Rect) {
+        // Body + status line split (tui-surfaces/v1 §7): the last row
+        // carries the status text and the `· ctx` focus marker.
+        let chunks = ratatui::layout::Layout::vertical([
+            ratatui::layout::Constraint::Min(0),
+            ratatui::layout::Constraint::Length(1),
+        ])
+        .split(area);
+        if self.modal.is_some() {
+            // Modal overlays render centered over the suspended panels.
+            self.render_panels(frame, chunks[0], true);
+            self.render_modal(frame, area);
+        } else if !self.views.is_empty() {
+            // Pushed ScrollViews are `expanded` surfaces.
+            let title = self.views.last().map(|v| v.title.clone()).unwrap_or_default();
+            let block = Block::default()
+                .borders(Borders::ALL)
+                .title(format!(" expanded — {} ", sanitize_display(&title)));
+            let inner = block.inner(chunks[0]);
+            frame.render_widget(block, chunks[0]);
+            self.render_view(frame, inner);
+        } else {
+            self.render_panels(frame, chunks[0], false);
+        }
+        let mut status = if self.task_rx.is_some() {
+            format!(
+                "{}… (esc notes; CLI timeout bounds)",
+                sanitize_display(&self.task_label)
+            )
+        } else {
+            sanitize_display(&self.status_left)
+        };
+        if !status.is_empty() && !self.status_right.is_empty() {
+            status.push_str("  ");
+            status.push_str(&sanitize_display(&self.status_right));
+        }
+        if self.panel_surface()
+            && (self.focus == Focus::Context || self.context_sheet)
+        {
+            status.push_str(" · ctx");
+        }
+        frame.render_widget(
+            Paragraph::new(Line::from(Span::styled(
+                pad_end(&clip(&status, chunks[1].width as usize), chunks[1].width as usize),
+                Style::default().add_modifier(Modifier::DIM),
+            ))),
+            chunks[1],
+        );
+    }
+
+    fn render_view(&self, frame: &mut ratatui::Frame, area: Rect) {
+        let Some(view) = self.views.last() else { return };
+        let title = view.title.clone();
+        let is_detail = title.starts_with("binding ");
+        // The `expanded —` border carries the title; the body fills the
+        // frame minus the footer row.
+        let body_area = Rect {
+            height: area.height.saturating_sub(1),
+            ..area
+        };
+        let wrapped = wrap_view_lines_pub(&view.lines, area.width as usize);
+        let body_h = body_area.height as usize;
+        let max_scroll = wrapped.len().saturating_sub(body_h);
+        let scroll = view.scroll.min(max_scroll);
+        let window: Vec<Line> = wrapped
+            .iter()
+            .skip(scroll)
+            .take(body_h)
+            .enumerate()
+            .map(|(i, l)| {
+                let style = if is_detail && i == 0 {
+                    Style::default().add_modifier(Modifier::BOLD)
+                } else {
+                    Style::default()
+                };
+                Line::from(Span::styled(
+                    clip(&sanitize_display(l), area.width as usize),
+                    style,
+                ))
+            })
+            .collect();
+        frame.render_widget(Paragraph::new(window), body_area);
+        // Footer hint (TS BindingDetailView footer / generic back hint).
+        let footer = if is_detail {
+            "? — help · r resolve · n run · i inject · esc — back"
+        } else {
+            "esc — back"
+        };
+        frame.render_widget(
+            Paragraph::new(Line::from(Span::styled(
+                pad_start(&clip(footer, area.width as usize), area.width as usize),
+                Style::default().add_modifier(Modifier::DIM),
+            ))),
+            Rect {
+                y: area.y + area.height.saturating_sub(1),
+                height: 1,
+                ..area
+            },
+        );
+        let pos = format!("{}/{}", (scroll + 1).min(wrapped.len().max(1)), wrapped.len());
+        // Position indicator shares the footer row right side — keep the
+        // footer left-aligned and skip the pos line for simplicity.
+        let _ = pos;
+    }
+
+    fn render_modal(&mut self, frame: &mut ratatui::Frame, area: Rect) {
+        let Some(modal) = self.modal.as_mut() else { return };
+        // Centered box, max 80 cols / 60% height.
+        let w = (area.width as usize * 3 / 5).clamp(30, 80).min(area.width as usize);
+        let h = (area.height as usize * 3 / 5).clamp(8, 30).min(area.height as usize);
+        let rect = Rect {
+            x: area.x + (area.width.saturating_sub(w as u16)) / 2,
+            y: area.y + (area.height.saturating_sub(h as u16)) / 2,
+            width: w as u16,
+            height: h as u16,
+        };
+        frame.render_widget(ratatui::widgets::Clear, rect);
+        let block = ratatui::widgets::Block::default()
+            .borders(ratatui::widgets::Borders::ALL)
+            .border_style(Style::default().fg(Color::DarkGray));
+        let inner = block.inner(rect);
+        frame.render_widget(block, rect);
+        match modal {
+            Modal::Prompt {
+                kind: _,
+                draft,
+                placeholder,
+                label: _,
+            } => {
+                let text = if draft.is_empty() {
+                    Span::styled(
+                        clip(placeholder, inner.width as usize),
+                        Style::default().add_modifier(Modifier::DIM),
+                    )
+                } else {
+                    Span::raw(clip(&sanitize_display(draft), inner.width as usize))
+                };
+                let mut lines = vec![Line::from(vec![
+                    Span::styled("> ", Style::default().add_modifier(Modifier::BOLD)),
+                    text,
+                    Span::styled(
+                        "▌",
+                        Style::default().add_modifier(Modifier::REVERSED),
+                    ),
+                ])];
+                lines.push(Line::from(Span::styled(
+                    "enter — submit · esc — cancel",
+                    Style::default().add_modifier(Modifier::DIM),
+                )));
+                frame.render_widget(Paragraph::new(lines), inner);
+            }
+            Modal::Select { purpose: _, list, title } => {
+                let header = Line::from(Span::styled(
+                    clip(&sanitize_display(title), inner.width as usize),
+                    Style::default().add_modifier(Modifier::BOLD),
+                ));
+                let body_h = inner.height.saturating_sub(1) as usize;
+                let lines = list.render(inner.width as usize, body_h);
+                let mut all = vec![header];
+                all.extend(lines);
+                frame.render_widget(Paragraph::new(all), inner);
+            }
+            Modal::Confirm {
+                title,
+                target_lines,
+                consequence,
+                danger,
+                confirm_label,
+                cancel_label,
+                focus_confirm,
+                action: _,
+            } => {
+                let mut lines = vec![Line::from(Span::styled(
+                    clip(&sanitize_display(title), inner.width as usize),
+                    Style::default().add_modifier(Modifier::BOLD),
+                ))];
+                lines.push(Line::from(""));
+                for t in target_lines.iter() {
+                    lines.push(Line::from(Span::raw(clip(
+                        &sanitize_display(t),
+                        inner.width as usize,
+                    ))));
+                }
+                lines.push(Line::from(""));
+                for l in wrap_text(consequence, inner.width as usize) {
+                    lines.push(Line::from(Span::styled(
+                        clip(&l, inner.width as usize),
+                        Style::default().add_modifier(Modifier::DIM),
+                    )));
+                }
+                lines.push(Line::from(""));
+                let (yes_style, no_style) = if *danger {
+                    (
+                        Style::default().fg(Color::Red),
+                        Style::default(),
+                    )
+                } else {
+                    (Style::default(), Style::default())
+                };
+                let yes = if *focus_confirm {
+                    Span::styled(
+                        format!("[{confirm_label}]"),
+                        yes_style.add_modifier(Modifier::REVERSED),
+                    )
+                } else {
+                    Span::styled(format!(" {confirm_label} "), yes_style)
+                };
+                let no = if !*focus_confirm {
+                    Span::styled(
+                        format!("[{cancel_label}]"),
+                        no_style.add_modifier(Modifier::REVERSED),
+                    )
+                } else {
+                    Span::styled(format!(" {cancel_label} "), no_style)
+                };
+                lines.push(Line::from(vec![yes, Span::raw("  "), no]));
+                lines.push(Line::from(Span::styled(
+                    "tab — switch · enter/space — activate · y/n · esc — cancel",
+                    Style::default().add_modifier(Modifier::DIM),
+                )));
+                frame.render_widget(Paragraph::new(lines), inner);
+            }
+        }
+    }
+}
+
+/// `context` panel card renderer (tui-surfaces/v1 §3): bordered block
+/// whose border style marks focus, body scrolls via `scroll` with a
+/// `n/max` position hint on the last row.
+fn render_context_panel(
+    frame: &mut ratatui::Frame,
+    area: Rect,
+    focused: bool,
+    title: String,
+    lines: Vec<String>,
+    scroll: &mut usize,
+) -> Rect {
+    let border_style = if focused {
+        Style::default().fg(Color::Cyan)
+    } else {
+        Style::default().add_modifier(Modifier::DIM)
+    };
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_style(border_style)
+        .title(format!(" context — {} ", title));
+    let inner = block.inner(area);
+    frame.render_widget(block, area);
+
+    let wrapped: Vec<Line> = lines
+        .iter()
+        .flat_map(|l| {
+            wrap_text(&sanitize_display(l), inner.width as usize)
+                .into_iter()
+                .map(Line::from)
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    let visible = (inner.height as usize).saturating_sub(1).max(1);
+    let max_scroll = wrapped.len().saturating_sub(visible);
+    if *scroll > max_scroll {
+        *scroll = max_scroll;
+    }
+    let body_area = if max_scroll > 0 && inner.height > 1 {
+        Rect {
+            height: inner.height - 1,
+            ..inner
+        }
+    } else {
+        inner
+    };
+    frame.render_widget(
+        Paragraph::new(wrapped).scroll((*scroll as u16, 0)),
+        body_area,
+    );
+    if max_scroll > 0 {
+        let hint = format!(" {}/{} ", *scroll + 1, max_scroll + 1);
+        frame.render_widget(
+            Paragraph::new(hint).style(Style::default().add_modifier(Modifier::DIM)),
+            Rect {
+                x: inner.x,
+                y: inner.y + inner.height.saturating_sub(1),
+                width: inner.width,
+                height: 1,
+            },
+        );
+    }
+    inner
+}
+
+fn wrap_view_lines_pub(lines: &[String], width: usize) -> Vec<String> {
+    let mut out = Vec::new();
+    for l in lines {
+        if UnicodeWidthStr::width(l.as_str()) <= width.max(1) {
+            out.push(l.clone());
+        } else {
+            out.extend(wrap_text(l, width.max(1)));
+        }
+    }
+    out
+}
+
+fn binding_detail_lines(b: &BindingView) -> Vec<String> {
+    let mut lines = Vec::new();
+    lines.push(format!(
+        "binding {}{}",
+        b.name,
+        if b.invalid_reason.is_some() {
+            " — INVALID"
+        } else {
+            ""
+        }
+    ));
+    lines.push(format!("env name: {}", b.env));
+    lines.push(format!("ref: {}", b.ref_));
+    if let Some(pid) = &b.project_id {
+        lines.push(format!("project: {pid}"));
+    }
+    if let Some(reason) = &b.invalid_reason {
+        lines.push(format!("invalid: {reason}"));
+    }
+    lines.push(String::new());
+    lines.push("secret values are NEVER displayed, logged, or placed in argv".to_string());
+    lines.push("(ADR-0027). Only the name/env/ref metadata above is rendered.".to_string());
+    lines.push(String::new());
+    lines.push("r resolve preview · n run w/ env · i inject into surface".to_string());
+    lines
+}
+
+fn help_lines() -> Vec<String> {
+    vec![
+        "secrets — secret bindings browser (ADR-0027: values never displayed)".to_string(),
+        String::new(),
+        "  ↑/k ↓/j        move".to_string(),
+        "  /              filter".to_string(),
+        "  enter          binding detail".to_string(),
+        "  r              resolve preview (metadata only)".to_string(),
+        "  n              run command w/ env (confirm)".to_string(),
+        "  i              inject into new surface (confirm)".to_string(),
+        "  c              capability / provider info".to_string(),
+        "  w              init starter config (confirm)".to_string(),
+        "  R              refresh".to_string(),
+        "  ?/h            help".to_string(),
+        "  esc/q          back / close".to_string(),
+        String::new(),
+        "Secret values are never rendered — binding names only (ADR-0027).".to_string(),
+    ]
+}
+
+// --- entrypoint --------------------------------------------------------------------
+
+const USAGE: &str = "usage: secrets tui <open|main>\n  open — `open` action helper: plugin.pane.open (tab) for the TUI\n  main — interactive pane entrypoint (default)\n";
+
+fn tui_main(args: &[String]) -> i32 {
+    let command = args.first().map(|s| s.as_str()).unwrap_or("main");
+    match command {
+        "open" => run_open(),
+        "main" => run_main(),
+        "help" | "--help" | "-h" => {
+            print!("{USAGE}");
+            0
+        }
+        other => {
+            eprintln!("unknown tui command: {other}");
+            2
+        }
+    }
+}
+
+/// `run` hand-off (ADR-0027): leave the TUI so the terminal is restored,
+/// run `secrets run --binding … -- <cmd>` with inherited stdio (values →
+/// child env only), then respawn `secrets tui main` and wait for it.
+fn run_handoff(args: &[String]) -> i32 {
+    let exe = match std::env::current_exe() {
+        Ok(e) => e,
+        Err(_) => return 1,
+    };
+    let run_status = Command::new(&exe)
+        .args(args)
+        .stdin(std::process::Stdio::inherit())
+        .stdout(std::process::Stdio::inherit())
+        .stderr(std::process::Stdio::inherit())
+        .status();
+    let _ = writeln!(io::stdout());
+    match run_status {
+        Ok(status) => {
+            if let Some(code) = status.code() {
+                if code != 0 {
+                    eprintln!("secrets run: exited {code}");
+                }
+            }
+        }
+        Err(err) => {
+            eprintln!("secrets run: spawn failed: {err}");
+            return 1;
+        }
+    }
+    // Respawn the TUI so the user lands back on the bindings browser.
+    match Command::new(&exe)
+        .args(["tui", "main"])
+        .stdin(std::process::Stdio::inherit())
+        .stdout(std::process::Stdio::inherit())
+        .stderr(std::process::Stdio::inherit())
+        .status()
+    {
+        Ok(status) => status.code().unwrap_or(0),
+        Err(_) => 1,
+    }
+}
+
+fn run_main() -> i32 {
+    let target = resolve_pinned_target();
+
+    if !io::stdin().is_terminal() {
+        return render_plain_list();
+    }
+
+    let mut app = App::new(target);
+
+    if crossterm::terminal::enable_raw_mode().is_err() {
+        eprintln!("secrets-tui: could not enable raw mode");
+        return 1;
+    }
+    let _ = crossterm::execute!(
+        io::stdout(),
+        crossterm::terminal::EnterAlternateScreen,
+        EnableMouseCapture
+    );
+    let backend = ratatui::backend::CrosstermBackend::new(io::stdout());
+    let mut terminal = match Terminal::new(backend) {
+        Ok(t) => t,
+        Err(err) => {
+            let _ = crossterm::execute!(io::stdout(), crossterm::terminal::LeaveAlternateScreen);
+            crossterm::terminal::disable_raw_mode().ok();
+            eprintln!("secrets-tui: {err}");
+            return 1;
+        }
+    };
+
+    let mut handoff: Option<Vec<String>> = None;
+    let result = (|| -> io::Result<()> {
+        loop {
+            app.poll_tasks();
+            terminal.draw(|frame| {
+                let area = frame.area();
+                app.render(frame, area);
+            })?;
+            if let Some(args) = app.handoff.take() {
+                handoff = Some(args);
+                break;
+            }
+            if event::poll(Duration::from_millis(50))? {
+                match event::read()? {
+                    Event::Key(key) => {
+                        if key.kind == KeyEventKind::Press && !app.handle_key(key) {
+                            break;
+                        }
+                    }
+                    Event::Mouse(mouse) => app.handle_mouse(mouse),
+                    _ => {}
+                }
+            }
+        }
+        Ok(())
+    })();
+
+    let _ = terminal.show_cursor();
+    crossterm::execute!(io::stdout(), DisableMouseCapture).ok();
+    crossterm::execute!(io::stdout(), crossterm::terminal::LeaveAlternateScreen).ok();
+    crossterm::terminal::disable_raw_mode().ok();
+
+    if let Err(err) = result {
+        eprintln!("secrets-tui: {err}");
+        return 1;
+    }
+    if let Some(args) = handoff {
+        return run_handoff(&args);
+    }
+    let _ = writeln!(io::stderr(), "secrets tui exited");
+    0
+}
+
+/// `secrets tui ...` entrypoint; returns the process exit code.
+pub fn run(args: &[String]) -> i32 {
+    tui_main(args)
+}

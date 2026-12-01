@@ -1,0 +1,31 @@
+# scenario=main step=04-filter-draft size=100x30 bg_rows=[]
+┌ artifacts — 1 ───────────────────────────────────────────────┐┌ context — art-3f5ded9b622f9d4c79b┐
+│/artifact-3█                                                  ││kind: file · mime: text/plain · si│
+│❯ art-3f5ded9b622f9d4c79baf4f4 · file — artifact-3            ││ze: 64 B                          │
+│                                                              ││path: /tmp/artifacts-tui-state/art│
+│                                                              ││ifacts/art-3f5ded9b622f9d4c79baf4f│
+│                                                              ││4/stdin                           │
+│                                                              ││storage: state_copy · created: 202│
+│                                                              ││6-12-01T11:57:22.123Z             │
+│                                                              ││owner: pane ? · by cli            │
+│                                                              ││sha256: 9f1ad3146dcfcfccb7cf61cf82│
+│                                                              ││77617ef5ae10ea408cb4595df50c6c8309│
+│                                                              ││de77                              │
+│                                                              ││                                  │
+│                                                              ││enter — detail · / filter · n regi│
+│                                                              ││ster                              │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+└─────────��────────────────────────────────────────────────────┘└──────────────────────────────────
+┘

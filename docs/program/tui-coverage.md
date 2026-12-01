@@ -3,7 +3,7 @@
 Human-readable index of the machine-readable ledger
 [`tui-coverage.json`](tui-coverage.json). It maps **every human-facing
 capability of all 14 plugins, per command**, to the surfaces that serve
-it: CLI, manifest TUI action, interactive TUI pane, GUI (herdr-t3),
+it: CLI, manifest TUI action, interactive TUI pane, GUI (hoxay — formerly herdr-t3 —),
 real-machine verification, and true upstream gaps.
 
 Design basis: ADR-0031 (architecture + measured herdr 0.9.5
@@ -18,28 +18,47 @@ implement against is [`docs/contracts/tui-v1.md`](../contracts/tui-v1.md).
 | `cli` | `implemented` — contract-covered CLI command exists |
 | `tui_action` | `declared:<id>` — a manifest `[[actions]]` entry exists today (inbox ×9 incl. `open`, git ×7 incl. `open`/`open-forge`, checkpoints ×2, projects ×2, automations ×1, conversations ×1, usage ×1, controls ×1, handoff ×1, textgen ×1, artifacts ×1, secrets ×1, machines ×1, mcp ×1); `none` — no action yet |
 | `interactive_tui` | `implemented:#NNN` — interactive TUI shipped in that ticket (#237 Inbox pilot, #238 Git, #239 Git forge, #240 Projects, #241 Projects scripts, #242 Checkpoints, #243 Automations, #244 Conversations/Usage, #245 Controls/Handoff, #246 TextGen, #247 Artifacts/Secrets/Machines, #248 MCP diagnostics); `n/a` — daemon-, agent-, or diagnostic-only surface with no interactive TUI planned |
-| `gui` | GUI is owned by herdr-t3 (#7). This repo records consumption intent only — **GUI-done never implies TUI-done** |
+| `gui` | GUI is owned by hoxay (#7). This repo records consumption intent only — **GUI-done never implies TUI-done** |
 | `real_machine_evidence` | `docs/research/` paths recording live verification; absence means no recorded real-machine run, not necessarily untested |
 | `upstream_gap` | non-null = blocked on herdr/T3Code upstream; never worked around by PTY guessing |
+
+## Surface IA coverage (`tui-surfaces`, program #392 / ADRs 0038–0039)
+
+**Migration target is `tui-surfaces/v2`** ([`docs/contracts/tui-surfaces-v2.md`](../contracts/tui-surfaces-v2.md), ADR-0039): auxiliary `split` placement beside agent panes + hoxay GUI operation-model elements, per-plugin IA. All surfaces below still honestly report **v1** until migrated (Git #430, Inbox #431 are the reference implementations).
+
+Per-plugin in-screen information architecture is recorded in the
+optional `tui_surface` object of `tui-coverage.json` (schema documented
+under `surface_coverage`; absent = legacy `tui-v1`-only surface). Fields:
+`contract` (`herdr-plugins.tui-surfaces/v1`), `status`
+(`implemented:#NNN`/`planned:#NNN`/`legacy`), `panels` (subset of
+`primary|context|expanded|overlay|command`), `pointer` (implemented
+crossterm mouse scope — every pointer op keeps a keyboard equivalent),
+`narrow` (`sheet|stacked|expanded-only` context-panel degradation),
+`breakpoint_cols` (plugin-declared collapse threshold), and `evidence`
+(`docs/research/` verification paths). The normative contract is
+[`docs/contracts/tui-surfaces-v1.md`](../contracts/tui-surfaces-v1.md).
+v2-migrated surfaces additionally record `placements`, `elements`,
+`narrow_mode`, and `coexistence_evidence` per
+[`tui-surfaces-v2.md`](../contracts/tui-surfaces-v2.md) §10.
 
 ## Summary by plugin
 
 | plugin | contract | ticket | commands | declared actions | interactive-TUI plan |
 | --- | --- | --- | --- | --- | --- |
-| rebuildup.inbox | inbox/v1 stable | #230 | 17 | 9 | **implemented #237**: inbox browser + organize verbs + links/transitions + explicit reconcile |
-| rebuildup.git (+forge) | git/v1 stable | #230 | 17 | 7 | **implemented #238**: status/files/diff/log/compare browser + stage/commit/branch/push; **implemented #239**: PR/issue forge workflows (pane `forge` + `open-forge`) |
-| rebuildup.projects | projects/v1 stable | #231 | 13 | 2 (`open`, `open-scripts`) | implemented #240 — registry browser + repos membership + settings + scripts/run/stop + worktree info; implemented #241 — dedicated scripts surface (project/repo-path target, run, stop, results, logs) |
-| rebuildup.checkpoints | checkpoints/v1 stable | #231 | 12 | 2 (`create`, `open`) | implemented #242 — list/show/diff/plan + guarded create/save/restore/delete + groups + gc/prune dry-run-first |
-| rebuildup.automations | automations/v1 stable | #231 | 14 | 1 (`open`) | implemented #243 — task list + create/edit forms (schedule/destination) + enable/disable + run-now + runs history + driver diagnostics (schedule install/uninstall/status, tick-now, detached watch; all explicit + confirm-gated) |
-| rebuildup.conversations | conversations/v1 stable | #232 | 8 | 1 (`open`) | **implemented #244**: sessions/history/search browser + event detail; `index` via confirm-gated `i` |
-| rebuildup.usage | usage/v1 stable | #232 | 5 | 1 (`open`) | **implemented #244**: usage/quota/cost/divergence reports with provider + period filters |
-| rebuildup.controls | controls/v1 stable | #232 | 8 | 1 (`open`) | implemented #245 — agent list/detail + send/command/wait/interrupt/read/rename + agent.start with launch options |
-| rebuildup.handoff | handoff/v1 stable | #232 | 9 | 1 (`open`) | implemented #245 — record list/detail + create/execute/delegate/merge-back + resume-info/focus-source |
-| rebuildup.textgen | textgen/v1 stable | #232 | 5 | 1 (`open`) | implemented #246 — task picker + input form + provider select + confirm-gated generate; result review/copy only (not persisted, #249); config stays CLI |
-| rebuildup.artifacts | artifacts/v1 stable | #233 | 10 | 1 (`open`) | implemented #247 — registry browser + register/search + verify + delete(force-confirm)/deliver/gc(dry-run first); payload never rendered |
-| rebuildup.secrets | secrets/v1 stable | #233 | 5 | 1 (`open`) | implemented #247 — binding browser + metadata-only resolve + explicit run/inject + config init; values never displayed (ADR-0027) |
-| rebuildup.machines | machines/v1 draft | #233 | 3 | 1 (`open`) | implemented #247 — inventory browser + on-demand probe (progress+cancel) + capability info; read-only, lifecycle stays `herdr machine` |
-| rebuildup.mcp | mcp/v1 stable | #233 | 3 CLI + 24 tools | 1 (`open`) | implemented #248 — diagnostics only (capability/access/tools/plugins); the stdio server is NOT screen-ified |
+| rebuildup.inbox | inbox/v1 stable | #230 | 17 | 9 | **implemented #237**: inbox browser + organize verbs + links/transitions + explicit reconcile; **panel-centric surface #394** (`tui-surfaces/v1`: primary+context+expanded+overlay, click+wheel, sheet<92col) |
+| rebuildup.git (+forge) | git/v1 stable | #230 | 17 | 7 | **implemented #238**: status/files/diff/log/compare browser + stage/commit/branch/push; **implemented #239**: PR/issue forge workflows (pane `forge` + `open-forge`); **panel-centric surfaces #397 (main) + #412 (forge)** (`tui-surfaces/v1`: primary+context+expanded+overlay, click+wheel, sheet<92col) |
+| rebuildup.projects | projects/v1 stable | #231 | 13 | 2 (`open`, `open-scripts`) | implemented #240 — registry browser + repos membership + settings + scripts/run/stop + worktree info; implemented #241 — dedicated scripts surface (project/repo-path target, run, stop, results, logs); **panel-centric surfaces #398 (registry) + #413 (scripts)** (`tui-surfaces/v1`: primary+context+expanded+overlay, click+wheel, sheet<92col) |
+| rebuildup.checkpoints | checkpoints/v1 stable | #231 | 12 | 2 (`create`, `open`) | implemented #242 — list/show/diff/plan + guarded create/save/restore/delete + groups + gc/prune dry-run-first; **panel-centric surface #399** (`tui-surfaces/v1`: primary+context+expanded+overlay, click+wheel, sheet<92col) |
+| rebuildup.automations | automations/v1 stable | #231 | 14 | 1 (`open`) | implemented #243 — task list + create/edit forms (schedule/destination) + enable/disable + run-now + runs history + driver diagnostics (schedule install/uninstall/status, tick-now, detached watch; all explicit + confirm-gated); **panel-centric surface #400** (`tui-surfaces/v1`: primary+context+expanded+overlay, click+wheel, sheet<92col) |
+| rebuildup.conversations | conversations/v1 stable | #232 | 8 | 1 (`open`) | **implemented #244**: sessions/history/search browser + event detail; `index` via confirm-gated `i`; **panel-centric surface #401** (`tui-surfaces/v1`: primary+context+expanded+overlay, click+wheel, sheet<92col) |
+| rebuildup.usage | usage/v1 stable | #232 | 5 | 1 (`open`) | **implemented #244**: usage/quota/cost/divergence reports with provider + period filters; **panel-centric surface #402** (`tui-surfaces/v1`: primary+context+expanded, click+wheel, sheet<92col) |
+| rebuildup.controls | controls/v1 stable | #232 | 8 | 1 (`open`) | implemented #245 — agent list/detail + send/command/wait/interrupt/read/rename + agent.start with launch options; **panel-centric surface #403** (`tui-surfaces/v1`: primary+context+expanded+overlay, click+wheel, sheet<92col) |
+| rebuildup.handoff | handoff/v1 stable | #232 | 9 | 1 (`open`) | implemented #245 — record list/detail + create/execute/delegate/merge-back + resume-info/focus-source; **panel-centric surface #404** (`tui-surfaces/v1`: primary+context+expanded+overlay, click+wheel, sheet<92col) |
+| rebuildup.textgen | textgen/v1 stable | #232 | 5 | 1 (`open`) | implemented #246 — task picker + input form + provider select + confirm-gated generate; result review/copy only (not persisted, #249); config stays CLI; **panel-centric surface #405** (`tui-surfaces/v1`: primary+context+expanded+overlay, click+wheel, sheet<92col) |
+| rebuildup.artifacts | artifacts/v1 stable | #233 | 10 | 1 (`open`) | implemented #247 — registry browser + register/search + verify + delete(force-confirm)/deliver/gc(dry-run first); payload never rendered; **panel-centric surface #406** (`tui-surfaces/v1`: primary+context+expanded+overlay, click+wheel, sheet<92col) |
+| rebuildup.secrets | secrets/v1 stable | #233 | 5 | 1 (`open`) | implemented #247 — binding browser + metadata-only resolve + explicit run/inject + config init; values never displayed (ADR-0027); **panel-centric surface #407** (`tui-surfaces/v1`: primary+context+expanded+overlay, click+wheel, sheet<92col) |
+| rebuildup.machines | machines/v1 draft | #233 | 3 | 1 (`open`) | implemented #247 — inventory browser + on-demand probe (progress+cancel) + capability info; read-only, lifecycle stays `herdr machine`; **panel-centric surface #408** (`tui-surfaces/v1`: primary+context+expanded, click+wheel, sheet<92col) |
+| rebuildup.mcp | mcp/v1 stable | #233 | 3 CLI + 24 tools | 1 (`open`) | implemented #248 — diagnostics only (capability/access/tools/plugins); the stdio server is NOT screen-ified; **panel-centric surface #409** (`tui-surfaces/v1`: primary+context+expanded+overlay, click+wheel, sheet<92col) |
 
 ## Foundation row (#236)
 

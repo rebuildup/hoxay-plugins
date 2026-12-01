@@ -1,0 +1,31 @@
+# scenario=main step=08-help-expanded size=100x30 bg_rows=[]
+┌ expanded — help — keymap ────────────────────────────────────────────────────────────────────────┐
+│secrets — secret bindings browser (ADR-0027: values never displayed)                              │
+│                                                                                                  │
+│  ↑/k ↓/j        move                                                                             │
+│  /              filter                                                                           │
+│  enter          binding detail                                                                   │
+│  r              resolve preview (metadata only)                                                  │
+│  n              run command w/ env (confirm)                                                     │
+│  i              inject into new surface (confirm)                                                │
+│  c              capability / provider info                                                       │
+│  w              init starter config (confirm)                                                    │
+│  R              refresh                                                                          │
+│  ?/h            help                                                                             │
+│  esc/q          back / close                                                                     │
+│                                                                                                  │
+│Secret values are never rendered — binding names only (ADR-0027).                                 │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                        esc — back│
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+no bindings selected — cancelled

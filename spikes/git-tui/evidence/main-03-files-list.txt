@@ -1,0 +1,33 @@
+# scenario=main step=03-files-list size=110x32 bg_rows=[]
+repo: /private/tmp/git-tui-repo
+┌ files — 2 ───────────────────────────────────────────────────────────┐┌ context —  M modified  a.txt ──────┐
+│❯  M modified  a.txt                                                  ││repo: /private/tmp/git-tui-repo     │
+│  ?? untracked  c.txt                                                 ││HEAD: 2b47fa3                       │
+│  1/2                                                                 ││branch: main (no upstream)          │
+│                                                                      ││changes: unstaged 1 · untracked 1   │
+│                                                                      ││                                    │
+│                                                                      ││path: a.txt                         │
+│                                                                      ││modified · unstaged                 │
+│                                                                      ││porcelain:  /M                      │
+│                                                                      ││diff scope: worktree                │
+│                                                                      ││                                    │
+│                                                                      ││enter/d — diff · s — stage · u —    │
+│                                                                      ││unstage                             │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+└���─────────────────────────────────────────────────────────────────────┘└───────────────────────────────────
+ main (no upstream) · unstaged 1 · untracked 1 · ? help · q quit

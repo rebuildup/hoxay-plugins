@@ -1,0 +1,33 @@
+# scenario=main step=09-expanded-raw size=110x32 bg_rows=[]
+ MCP diagnostics v0.7.0 — no pinned target 24/30 · tools
+┌ expanded — capability (raw JSON) ──────────────────────────────────────────────────────────────────────────┐
+│◂ capability (raw JSON)                                                                                     │
+│                                                                                                            │
+│{   "contract": "herdr-plugins.mcp/v1",   "contract_status": "stable",   "surfaces": {     "read": "stable",│
+│"mutation": "stable",     "events": "stable"   },   "plugin": "rebuildup.mcp",   "version": "0.7.0",        │
+│"build": {     "git_sha": "a7afc60d6a32dce10d5e3ee8d10268a9824b8a08",     "rustc": "rustc 1.100.1 (20ddd0171│
+│2026-11-25)"   },   "commands": [     "capability",     "serve",     "help"   ],   "actions": [],           │
+│"events": [],   "startup": [],   "state_file": null,   "config_dir": "/Use…                                 │
+│                                                                                                            │
+│esc/q/enter — back · j/k scroll                                                                             │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+─┘· enter detail · o/i/v views · ? help · q quit

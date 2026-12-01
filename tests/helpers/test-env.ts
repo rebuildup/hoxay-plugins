@@ -12,7 +12,7 @@
  * not a per-file patch.
  *
  * #211 — fake herdr socket servers must bind the same transport endpoint
- * the production client dials. `socketEndpoint()` (packages/herdr-client)
+ * the production client dials. The Rust client (crates/herdr-client)
  * maps the logical socket path to `\\.\pipe\<path>` on win32; fakes must
  * `listen()` on `herdrSocketEndpoint(socketPath)`, never the raw path.
  */
@@ -20,8 +20,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { sanitizedChildEnv } from "../../packages/git-core/src/git-env";
-import { socketEndpoint } from "../../packages/herdr-client/src/socket";
+import { sanitizedChildEnv } from "./env-sanitize";
 
 /**
  * Case-insensitive environment lookup (issue #225). On Windows the ambient
@@ -245,5 +244,10 @@ export function socketConsistentEnv(
  * what `request()`/`subscribe()` dial for the same logical path (#211).
  */
 export function herdrSocketEndpoint(socketPath: string): string {
-  return socketEndpoint(socketPath);
+  // Mirrors crates/herdr-client socket endpoint mapping (#211): on win32
+  // the herdr socket is a Windows named pipe, elsewhere a filesystem path.
+  if (process.platform === "win32") {
+    return `\\\\.\\pipe\\${socketPath}`;
+  }
+  return socketPath;
 }

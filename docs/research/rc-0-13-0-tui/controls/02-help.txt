@@ -1,0 +1,40 @@
+ Controls v0.6.0 — session rc298t · ws w1 · pane w1:pF
+┌help─────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│Controls TUI keymap                                                                                                  │
+│                                                                                                                     │
+│  ↑/k ↓/j                move                                                                                        │
+│  /                      filter                                                                                      │
+│  enter                  open agent                                                                                  │
+│  s                      start agent on shell pane                                                                   │
+│  r/R                    refresh                                                                                     │
+│  esc/q                  close/back                                                                                  │
+│  detail: s              send message (agent.prompt)                                                                 │
+│  detail: c              provider slash command (fragile)                                                            │
+│  detail: w              wait for status                                                                             │
+│  detail: i              PTY-level interrupt keys                                                                    │
+│  detail: v              scrollback read                                                                             │
+│  detail: n              rename agent                                                                                │
+│  detail: f              focus pane                                                                                  │
+│                                                                                                                     │
+│Mutations go through the controls CLI contract (agent.* socket API) — the TUI never writes agent state directly.     │
+│                                                                                                                     │
+│                                                                                                                     │
+│                                                                                                                     │
+│                                                                                                                     │
+│                                                                                                                     │
+│                                                                                                                     │
+│                                                                                                                     │
+│                                                                                                                     │
+│                                                                                                                     │
+│                                                                                                                     │
+│                                                                                                                     │
+│                                                                                                                     │
+│                                                                                                                     │
+│                                                                                                                     │
+│                                                                                                                     │
+│                                                                                                                     │
+│                                                                                                                     │
+│                                                                                                                     │
+│                                                                                                                     │
+└─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+  · ? help · q quit

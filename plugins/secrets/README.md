@@ -11,21 +11,31 @@ values have exactly two sinks: the wrapped child's environment (`run`)
 and herdr surface-creation `env` params (`inject`). Values are never
 persisted, logged, placed in argv, or emitted.
 
+## Status
+
+Native Rust port landed in #327 (ADR-0035): the plugin ships a
+committed prebuilt binary (`bin/secrets`) — no Bun required;
+verified platform is macOS arm64, other platforms are declared
+honestly once their binaries exist (#315). TS↔Rust output parity is
+enforced by `scripts/diff-secrets.ts`.
+
 ## Commands
 
 ```bash
-bun run src/cli.ts capability [--probe]
-bun run src/cli.ts resolve  --binding <name>...
-bun run src/cli.ts run      --binding <name>... -- <cmd> [args...]
-bun run src/cli.ts inject   --binding <name>... --surface <workspace|tab|pane> [...]
-bun run src/cli.ts config   [--init]
+./bin/secrets capability [--probe]
+./bin/secrets resolve  --binding <name>...
+./bin/secrets run      --binding <name>... -- <cmd> [args...]
+./bin/secrets inject   --binding <name>... --surface <workspace|tab|pane> [...]
+./bin/secrets config   [--init]
+./bin/secrets tui      [open|main]
 ```
 
 See `docs/specs/secrets.md` and `docs/contracts/secrets-v1.md`.
 
 ## Prerequisites
 
-- [Bun](https://bun.sh) runtime (same as every plugin here).
+- The committed `bin/secrets` binary (macOS arm64; other platforms
+  pending #315) — or a locally built `cargo build -p secrets`.
 - The official `infisical` CLI on `PATH` (or `--infisical-bin`),
   authenticated via `infisical login` / `INFISICAL_TOKEN` /
   Machine Identity — the plugin stores no credentials itself.
@@ -56,21 +66,21 @@ wildcards and no ambient-env harvesting.
 
 ```toml
 # herdr-plugin.toml (already declared)
-[[panes]] id = "main"  placement = "tab"  command = ["bun","run","src/tui.ts","main"]
-[[actions]] id = "open" contexts = ["pane","workspace"]  command = ["bun","run","src/tui.ts","open"]
+[[panes]] id = "main"  placement = "tab"  command = ["./bin/secrets","tui","main"]
+[[actions]] id = "open" contexts = ["pane","workspace"]  command = ["./bin/secrets","tui","open"]
 ```
 
 - `open` pins the origin context once and calls `plugin.pane.open`
   with `placement = "tab"`, forwarding the pins as `HERDR_TUI_*` env
   vars. `HERDR_PANE_ID` inside the UI is the UI pane's own surface
   identity — never a mutation target.
-- The UI consumes this plugin's own CLI (`src/cli.ts`) for every read
+- The UI consumes this plugin's own CLI (`bin/secrets`) for every read
   and mutation. Opening performs reads only (`config`/`capability`).
 - Surfaces: declared-binding list (invalid bindings shown
   disabled-with-reason), per-binding detail, multi-binding selection,
   `r`esolve metadata-only preview (name/env/ref/status — values are
   never part of the payload), `n` run a command with injected env
-  (confirm; the TUI restores the terminal, runs `cli.ts run` with
+  (confirm; the TUI restores the terminal, runs `secrets run` with
   inherited stdio, then reopens), `i`nject into a new herdr surface
   (confirm; env names only), `c`apability/provider info, `w` init
   starter config (confirm).

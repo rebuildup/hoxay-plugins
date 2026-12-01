@@ -1,0 +1,31 @@
+# scenario=main step=01-machines-panels size=100x30 bg_rows=[]
+┌ machines v0.1.0 — 4 ─────────────────────────────────────────┐┌ context — Alpha ─────────────────┐
+│❯ Alpha (aa11bb22cc33dd44ee55ff6600112233)                    ││target: alpha.example.com ·       │
+│  Bravo (bb22cc33dd44ee55ff66001122334455) [probe:unreachab…  ││session: default                  │
+│  Charlie (cc33dd44ee55ff660011223344556677) [disabled]       ││enabled: true · selected: false   │
+│  Delta Lab (dd44ee55ff6600112233445566778899)                ││probe: ok · v0.9.5 · proto 22 ·   │
+│                                                              ││surface supported · at            │
+│                                                              ││2026-11-30T10:00:00.000Z          │
+│                                                              ││p probe this machine · a probe all│
+│                                                              ││· R refresh                       │
+│                                                              ││                                  │
+│                                                              ││enter — detail · p probe · /      │
+│                                                              ││filter                            │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+└──────────────────────────────────────────────────────────────┘└──────────────────────────────────┘
+4 machine(s) — p probe selected · a probe all · i capability

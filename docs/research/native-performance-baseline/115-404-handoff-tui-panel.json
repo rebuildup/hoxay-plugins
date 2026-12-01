@@ -1,0 +1,46 @@
+{
+  "label": "404-handoff-tui-panel",
+  "command": "target/debug/handoff tui",
+  "runs": 10,
+  "warmup": 2,
+  "pty": "120x40",
+  "first_byte_ms": {
+    "n": 10,
+    "min": 2.2,
+    "p50": 2.3,
+    "p95": 4.8,
+    "p99": 4.8,
+    "max": 4.8,
+    "mean": 2.8,
+    "stdev": 1.0
+  },
+  "advance_ms": {
+    "n": 0
+  },
+  "data_usable_ms": {
+    "n": 10,
+    "min": 3.4,
+    "p50": 3.6,
+    "p95": 6.8,
+    "p99": 6.8,
+    "max": 6.8,
+    "mean": 4.2,
+    "stdev": 1.2
+  },
+  "marker_found": 10,
+  "exit_codes": [0],
+  "maxrss_kb": {
+    "n": 0
+  },
+  "pgid_peak_rss_kb": {
+    "n": 10,
+    "min": 9040,
+    "p50": 9104,
+    "p95": 9120,
+    "p99": 9120,
+    "max": 9120,
+    "mean": 9099.2,
+    "stdev": 24.8
+  },
+  "note": "first_byte = first PTY output; data_usable = first output matching --marker regex (post-load content); maxrss = top-level child only; pgid_peak_rss = summed RSS of process group sampled ~30ms (includes TUI-spawned CLI children, double-counts shared pages)"
+}

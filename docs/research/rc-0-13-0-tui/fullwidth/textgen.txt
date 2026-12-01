@@ -1,0 +1,6 @@
+❯ thread_title                                                   │ thread_title
+  branch_name                                                    │ Short title summarizing a conversation/thread
+  commit_message                                                 │ context.
+  pr_content                                                     │ paths: agent/api · output: text · requires context
+  review_guide · OPT-IN (expensive)                              │ fields: context, instruction
+  next_prompt                                                    │

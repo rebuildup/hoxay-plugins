@@ -1,0 +1,40 @@
+ Inbox — rc298t · scope:inbox 2/2
+
+❯ w1:p1                                                                                                              w1
+  w1:p3                                                                                                              w1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 2 inbox · 0 attention · ? help · q quit

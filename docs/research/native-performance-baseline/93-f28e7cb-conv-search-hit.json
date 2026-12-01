@@ -1,0 +1,17 @@
+{
+  "label": "93-f28e7cb-conv-search-hit",
+  "command": "./plugins/conversations/bin/conversations search database migration --offline",
+  "runs": 40,
+  "warmup": 5,
+  "failures": 0,
+  "wall_ms": {
+    "n": 40,
+    "min": 10,
+    "p50": 11,
+    "p95": 13,
+    "p99": 13,
+    "max": 13,
+    "mean": 11.3,
+    "stdev": 0.9
+  }
+}

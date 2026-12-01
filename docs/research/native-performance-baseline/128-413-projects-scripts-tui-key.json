@@ -1,0 +1,164 @@
+{
+  "label": "projects-scripts-tui-key",
+  "command": "./target/release/projects tui-scripts main",
+  "keys": ["j", "k"],
+  "samples_per_run": 60,
+  "runs": 5,
+  "quiet_ms": 100,
+  "burst_ms": 50,
+  "key_timeout_ms": 2000,
+  "budget": {
+    "p95_ms": 16,
+    "p99_ms": 33
+  },
+  "note": "first_byte = key write -> first response byte; settled = key write -> last byte of the post-key burst (gap > burst_ms ends it; periodic UI ticks excluded). misses = keypresses with no output within key_timeout (boundary/empty-list no-ops).",
+  "first_byte_ms": {
+    "n": 300,
+    "min": 0.16,
+    "p50": 0.23,
+    "p95": 0.99,
+    "p99": 1.13,
+    "max": 1.23,
+    "mean": 0.34,
+    "stdev": 0.24
+  },
+  "settled_ms": {
+    "n": 300,
+    "min": 0.16,
+    "p50": 0.23,
+    "p95": 0.99,
+    "p99": 1.13,
+    "max": 1.23,
+    "mean": 0.34,
+    "stdev": 0.24
+  },
+  "misses": 0,
+  "samples": 300,
+  "per_run": [
+    {
+      "samples": 60,
+      "misses": 0,
+      "first_byte_ms": {
+        "n": 60,
+        "min": 0.2,
+        "p50": 0.71,
+        "p95": 1.13,
+        "p99": 1.23,
+        "max": 1.23,
+        "mean": 0.69,
+        "stdev": 0.29
+      },
+      "settled_ms": {
+        "n": 60,
+        "min": 0.2,
+        "p50": 0.71,
+        "p95": 1.13,
+        "p99": 1.23,
+        "max": 1.23,
+        "mean": 0.69,
+        "stdev": 0.29
+      },
+      "output_bytes": 49301
+    },
+    {
+      "samples": 60,
+      "misses": 0,
+      "first_byte_ms": {
+        "n": 60,
+        "min": 0.16,
+        "p50": 0.22,
+        "p95": 0.43,
+        "p99": 1.09,
+        "max": 1.09,
+        "mean": 0.28,
+        "stdev": 0.14
+      },
+      "settled_ms": {
+        "n": 60,
+        "min": 0.16,
+        "p50": 0.22,
+        "p95": 0.43,
+        "p99": 1.09,
+        "max": 1.09,
+        "mean": 0.28,
+        "stdev": 0.14
+      },
+      "output_bytes": 49301
+    },
+    {
+      "samples": 60,
+      "misses": 0,
+      "first_byte_ms": {
+        "n": 60,
+        "min": 0.16,
+        "p50": 0.21,
+        "p95": 0.41,
+        "p99": 0.46,
+        "max": 0.46,
+        "mean": 0.23,
+        "stdev": 0.07
+      },
+      "settled_ms": {
+        "n": 60,
+        "min": 0.16,
+        "p50": 0.21,
+        "p95": 0.41,
+        "p99": 0.46,
+        "max": 0.46,
+        "mean": 0.23,
+        "stdev": 0.07
+      },
+      "output_bytes": 49301
+    },
+    {
+      "samples": 60,
+      "misses": 0,
+      "first_byte_ms": {
+        "n": 60,
+        "min": 0.17,
+        "p50": 0.23,
+        "p95": 0.51,
+        "p99": 1.0,
+        "max": 1.0,
+        "mean": 0.29,
+        "stdev": 0.15
+      },
+      "settled_ms": {
+        "n": 60,
+        "min": 0.17,
+        "p50": 0.23,
+        "p95": 0.51,
+        "p99": 1.0,
+        "max": 1.0,
+        "mean": 0.29,
+        "stdev": 0.15
+      },
+      "output_bytes": 49301
+    },
+    {
+      "samples": 60,
+      "misses": 0,
+      "first_byte_ms": {
+        "n": 60,
+        "min": 0.17,
+        "p50": 0.2,
+        "p95": 0.28,
+        "p99": 0.35,
+        "max": 0.35,
+        "mean": 0.21,
+        "stdev": 0.04
+      },
+      "settled_ms": {
+        "n": 60,
+        "min": 0.17,
+        "p50": 0.2,
+        "p95": 0.28,
+        "p99": 0.35,
+        "max": 0.35,
+        "mean": 0.21,
+        "stdev": 0.04
+      },
+      "output_bytes": 49301
+    }
+  ]
+}

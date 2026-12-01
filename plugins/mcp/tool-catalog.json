@@ -1,0 +1,849 @@
+{
+  "contract": "herdr-plugins.mcp/tool-catalog/v1",
+  "generated_from": "mcp serve tools/list",
+  "tools": [
+    {
+      "name": "herdr_capability",
+      "description": "Contract version, negotiated access level, resolved session target, tool table, and sibling-plugin availability for herdr-plugins.mcp/v1.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "session_snapshot",
+      "description": "Live herdr session.snapshot: workspaces, tabs, panes, agents.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "agent_list",
+      "description": "List agents in the resolved herdr session (agent.list).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "agent_get",
+      "description": "Resolve an agent target to its live AgentInfo (pane/workspace/tab identity, status, state_change_seq, agent_session). Optional expect_* args refuse stale identities with stale_generation.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "description": "herdr agent target (pane id or agent name)"
+          },
+          "expect_state_seq": {
+            "type": "number",
+            "description": "refuse with stale_generation on mismatch"
+          },
+          "expect_agent_session": {
+            "type": "string",
+            "description": "expected live agent_session.value"
+          },
+          "expect_pane": {
+            "type": "string",
+            "description": "expected live pane_id"
+          }
+        },
+        "required": ["target"],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "agent_read",
+      "description": "Bounded agent scrollback read (agent.read). Structured history is conversations_search/show.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "description": "herdr agent target (pane id or agent name)"
+          },
+          "source": {
+            "type": "string",
+            "enum": ["visible", "recent", "recent_unwrapped", "detection"],
+            "description": "read source (default recent)"
+          },
+          "lines": {
+            "type": "number",
+            "description": "max lines"
+          },
+          "format": {
+            "type": "string",
+            "enum": ["text", "ansi"],
+            "description": "default text"
+          },
+          "strip_ansi": {
+            "type": "boolean",
+            "description": "strip ANSI escapes (default true)"
+          },
+          "expect_state_seq": {
+            "type": "number",
+            "description": "refuse with stale_generation on mismatch"
+          },
+          "expect_agent_session": {
+            "type": "string",
+            "description": "expected live agent_session.value"
+          },
+          "expect_pane": {
+            "type": "string",
+            "description": "expected live pane_id"
+          }
+        },
+        "required": ["target"],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "workspace_list",
+      "description": "List workspaces in the resolved herdr session (from session.snapshot).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "pane_list",
+      "description": "List panes with their agent state (flattened session.snapshot).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "conversations_search",
+      "description": "Search the rebuildup.conversations transcript index (substring match over event fields; paged via cursor).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "case-insensitive substring query"
+          },
+          "pane": {
+            "type": "string",
+            "description": "filter by pane_id"
+          },
+          "session_id": {
+            "type": "string",
+            "description": "filter by provider session id"
+          },
+          "provider": {
+            "type": "string",
+            "description": "filter by provider id"
+          },
+          "type": {
+            "type": "string",
+            "description": "filter by event type"
+          },
+          "limit": {
+            "type": "number",
+            "description": "max results per page"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "opaque next_cursor from a previous page"
+          }
+        },
+        "required": ["query"],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "conversations_show",
+      "description": "Show indexed conversation events matching a ref (event_id / tool_use_id / session id) via rebuildup.conversations show.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "event id, tool_use_id, or session reference"
+          },
+          "pane": {
+            "type": "string",
+            "description": "filter by pane_id"
+          },
+          "session_id": {
+            "type": "string",
+            "description": "filter by provider session id"
+          },
+          "provider": {
+            "type": "string",
+            "description": "filter by provider id"
+          }
+        },
+        "required": ["ref"],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "git_status",
+      "description": "Git status for the repository containing a pane's cwd (rebuildup.git status).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pane_id": {
+            "type": "string"
+          }
+        },
+        "required": ["pane_id"],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "git_files",
+      "description": "Changed-file list for the repository containing a pane's cwd (rebuildup.git files).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pane_id": {
+            "type": "string"
+          },
+          "path": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "pathspec filters"
+          }
+        },
+        "required": ["pane_id"],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "git_log",
+      "description": "Git log for the repository containing a pane's cwd (rebuildup.git log).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pane_id": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "number"
+          },
+          "skip": {
+            "type": "number"
+          },
+          "all": {
+            "type": "boolean"
+          },
+          "first_parent": {
+            "type": "boolean"
+          },
+          "author": {
+            "type": "string"
+          },
+          "grep": {
+            "type": "string"
+          },
+          "since": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          },
+          "path": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["pane_id"],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "projects_list",
+      "description": "List registered projects (rebuildup.projects list).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "all": {
+            "type": "boolean",
+            "description": "include archived"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "usage_report",
+      "description": "Provider-reported token usage totals over the rebuildup.conversations index (rebuildup.usage usage). Read-only; does not refresh the index.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "ISO timestamp window start"
+          },
+          "to": {
+            "type": "string",
+            "description": "ISO timestamp window end"
+          },
+          "pane": {
+            "type": "string",
+            "description": "filter by pane_id"
+          },
+          "session_id": {
+            "type": "string",
+            "description": "filter by provider session id"
+          },
+          "provider": {
+            "type": "string",
+            "description": "filter by provider id"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "agent_prompt",
+      "description": "Submit prompt text to an agent (rebuildup.controls send → agent.prompt; blocked agents are refused upstream_gap/requires_interactive_input). Optional wait_until/timeout_ms observe post-submit status. expect_* args pin the agent generation; stale targets fail stale_generation before any input is sent.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "description": "herdr agent target (pane id or agent name)"
+          },
+          "text": {
+            "type": "string",
+            "description": "prompt text (must not start with '--')"
+          },
+          "wait": {
+            "type": "boolean",
+            "description": "wait for a post-submit status (controls --wait)"
+          },
+          "wait_until": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["idle", "working", "blocked", "done", "unknown"]
+            },
+            "description": "statuses to wait for after submission"
+          },
+          "timeout_ms": {
+            "type": "number",
+            "description": "wait timeout in ms"
+          },
+          "expect_state_seq": {
+            "type": "number",
+            "description": "refuse with stale_generation on mismatch"
+          },
+          "expect_agent_session": {
+            "type": "string",
+            "description": "expected live agent_session.value"
+          },
+          "expect_pane": {
+            "type": "string",
+            "description": "expected live pane_id"
+          }
+        },
+        "required": ["target", "text"],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "agent_wait",
+      "description": "Block until an agent reaches one of until[] (default upstream idle/done/blocked) or timeout_ms elapses (rebuildup.controls wait → agent.wait). Read-level blocking observation; no mutation.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "description": "herdr agent target (pane id or agent name)"
+          },
+          "until": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["idle", "working", "blocked", "done", "unknown"]
+            },
+            "description": "statuses to wait for"
+          },
+          "timeout_ms": {
+            "type": "number",
+            "description": "wait timeout in ms"
+          },
+          "expect_state_seq": {
+            "type": "number",
+            "description": "refuse with stale_generation on mismatch"
+          },
+          "expect_agent_session": {
+            "type": "string",
+            "description": "expected live agent_session.value"
+          },
+          "expect_pane": {
+            "type": "string",
+            "description": "expected live pane_id"
+          }
+        },
+        "required": ["target"],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "agent_interrupt",
+      "description": "PTY-level key injection into an agent's terminal (rebuildup.controls interrupt → agent.send_keys; default esc). NOT a structured interrupt API — effect depends on the provider's keybindings.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "description": "herdr agent target (pane id or agent name)"
+          },
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "key names to inject (e.g. [\"esc\"], [\"ctrl+c\"]); default [\"esc\"]"
+          },
+          "expect_state_seq": {
+            "type": "number",
+            "description": "refuse with stale_generation on mismatch"
+          },
+          "expect_agent_session": {
+            "type": "string",
+            "description": "expected live agent_session.value"
+          },
+          "expect_pane": {
+            "type": "string",
+            "description": "expected live pane_id"
+          }
+        },
+        "required": ["target"],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "agent_start",
+      "description": "Launch an agent in an existing shell pane (rebuildup.controls start → agent.start with the per-provider launch table). permission_mode is capped by the negotiated access level: supervised allows only 'supervised'; full allows all modes. extra_args are denylist-screened provider passthrough (no --unsafe-args equivalent).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pane_id": {
+            "type": "string",
+            "description": "existing pane at an interactive shell prompt"
+          },
+          "agent": {
+            "type": "string",
+            "description": "provider agent kind (e.g. claude, codex)"
+          },
+          "name": {
+            "type": "string",
+            "description": "agent name ([a-z][a-z0-9_-]{0,31})"
+          },
+          "model": {
+            "type": "string"
+          },
+          "reasoning": {
+            "type": "string"
+          },
+          "permission_mode": {
+            "type": "string",
+            "enum": ["supervised", "auto-accept-edits", "auto", "full-access"],
+            "description": "provider permission mode; capped by access level"
+          },
+          "resume": {
+            "type": "string",
+            "description": "raw provider session value to resume"
+          },
+          "resume_from": {
+            "type": "string",
+            "description": "agent target whose reported agent_session to resume"
+          },
+          "extra_args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "provider CLI arg passthrough (--arg; denylist enforced, no unsafe opt-out)"
+          },
+          "timeout_ms": {
+            "type": "number",
+            "description": "startup readiness timeout (3000,300000]"
+          },
+          "wait": {
+            "type": "boolean",
+            "description": "post-launch agent.wait observation"
+          },
+          "wait_until": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["idle", "working", "blocked", "done", "unknown"]
+            }
+          },
+          "wait_timeout_ms": {
+            "type": "number"
+          },
+          "expect_state_seq": {
+            "type": "number",
+            "description": "refuse with stale_generation on mismatch"
+          },
+          "expect_agent_session": {
+            "type": "string",
+            "description": "expected live agent_session.value"
+          },
+          "expect_pane": {
+            "type": "string",
+            "description": "expected live pane_id"
+          }
+        },
+        "required": ["pane_id", "agent"],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "workspace_create",
+      "description": "Create a dedicated workspace+tab+root pane (herdr workspace.create). No env passthrough in v1 — pane environment is herdr's authority and tool arguments must never carry secrets.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cwd": {
+            "type": "string",
+            "description": "working directory for the root pane"
+          },
+          "label": {
+            "type": "string",
+            "description": "workspace label"
+          },
+          "focus": {
+            "type": "boolean",
+            "description": "focus the new workspace (herdr default applies when omitted)"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "handoff_invoke",
+      "description": "Invoke rebuildup.handoff execute/delegate/merge-back (ADR-0021 boundaries; same-session only, --remote is not exposed in v1). The handoff plugin owns record state and staleness gates; this tool only forwards the contract CLI call.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": ["execute", "delegate", "merge-back"],
+            "description": "handoff operation"
+          },
+          "id": {
+            "type": "string",
+            "description": "handoff id (execute) / parent handoff id (delegate) / child handoff id (merge-back)"
+          },
+          "target_pane": {
+            "type": "string"
+          },
+          "target_workspace": {
+            "type": "string"
+          },
+          "new_workspace": {
+            "type": "boolean"
+          },
+          "worktree": {
+            "type": "boolean",
+            "description": "execute/delegate: herdr worktree.create target"
+          },
+          "worktree_branch": {
+            "type": "string"
+          },
+          "worktree_base": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string",
+            "description": "opaque provider/route hint"
+          },
+          "model": {
+            "type": "string"
+          },
+          "strategy": {
+            "type": "string",
+            "enum": ["native_resume", "portable_context"]
+          },
+          "task": {
+            "type": "string",
+            "description": "delegate/merge-back task text"
+          },
+          "note": {
+            "type": "string"
+          },
+          "requirement": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "conversation": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "checkpoint": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "external": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "handoff": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "link_note": {
+            "type": "string"
+          },
+          "wait_ms": {
+            "type": "number"
+          },
+          "cleanup_on_failure": {
+            "type": "boolean"
+          },
+          "no_execute": {
+            "type": "boolean",
+            "description": "delegate/merge-back: record intent only"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "preview without mutating"
+          }
+        },
+        "required": ["operation", "id"],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "events_subscribe",
+      "description": "Subscribe to herdr session events (events.subscribe surface) as an in-process MCP subscription. types[] selects subscription types (default pane.agent_status_changed); filters pane_id/workspace_id/agent_status/agent narrow delivery client-side; pane-parameterized types are expanded across the resolved pane set. Returns subscription_id, covered pane_ids, an initial session.snapshot baseline, and the reconnect policy. Read-only observation; events are pulled via events_poll/events_wait — a socket drop is always reported as gap+resync notices, never as 'no events'.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "subscription types (e.g. pane.agent_status_changed, pane.output_matched, pane.scroll_changed, workspace.created, pane.closed, layout.updated); default [pane.agent_status_changed]"
+          },
+          "pane_id": {
+            "type": "string",
+            "description": "restrict to one pane (must exist live)"
+          },
+          "workspace_id": {
+            "type": "string",
+            "description": "restrict to panes in one workspace (must exist live)"
+          },
+          "agent_status": {
+            "type": "string",
+            "enum": ["idle", "working", "blocked", "done", "unknown"],
+            "description": "client-side + upstream filter on agent_status"
+          },
+          "agent": {
+            "type": "string",
+            "description": "client-side filter on event agent/display_agent"
+          },
+          "match": {
+            "type": "object",
+            "description": "required with pane.output_matched: {type: substring|regex, value}",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": ["substring", "regex"]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": ["type", "value"],
+            "additionalProperties": false
+          },
+          "source": {
+            "type": "string",
+            "enum": ["visible", "recent", "recent_unwrapped", "detection"],
+            "description": "pane.output_matched read source (default recent)"
+          },
+          "lines": {
+            "type": "number",
+            "description": "pane.output_matched read window"
+          },
+          "strip_ansi": {
+            "type": "boolean",
+            "description": "pane.output_matched strip ANSI (default true upstream)"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "events_poll",
+      "description": "Non-blocking read of a subscription's buffered events/notices newer than cursor (default 0 = whole retained buffer, capped at 1000 items). Returns events[], gap/resync notices[], next_cursor, status, reconnects.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subscription_id": {
+            "type": "string"
+          },
+          "cursor": {
+            "type": "number",
+            "description": "seq cursor from a previous next_cursor"
+          }
+        },
+        "required": ["subscription_id"],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "events_wait",
+      "description": "Block until an event newer than cursor arrives on the subscription (or timeout_ms, default 30000, cap 120000). types[] optionally narrows matching event names. Returns the same shape as events_poll plus timed_out; gap/resync notices never satisfy the wait but are returned.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subscription_id": {
+            "type": "string"
+          },
+          "cursor": {
+            "type": "number"
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "canonical event names to wait for"
+          },
+          "timeout_ms": {
+            "type": "number"
+          }
+        },
+        "required": ["subscription_id"],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "events_unsubscribe",
+      "description": "Tear down an event subscription; buffered items are discarded (counted in discarded_items).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subscription_id": {
+            "type": "string"
+          }
+        },
+        "required": ["subscription_id"],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    }
+  ]
+}

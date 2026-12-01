@@ -1,0 +1,40 @@
+ Inbox — rc298t · scope:all 2/2
+
+❯ [settled] w1:p1                                                                                                    w1
+  w1:p3                                                                                                              w1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ settle w1:p1 · ? help · q quit

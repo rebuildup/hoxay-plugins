@@ -1,0 +1,37 @@
+# scenario=mouse step=04-context-focused size=120x36 bg_rows=[]
+ quota — provider: all
+┌ quota — 3 ───────────────────────────────────────────────────────────────────────┐┌ context — opencode ──────────────┐
+│  cache ttl=300s · providers=3 · f — refresh sources                              ││unsupported · opencode auth.json  │
+│  claude  credential_expired · Claude OAuth token expired at 2026-11-25T13:31:20.…││stores per-provider API keys; no  │
+│  codex  ok · Session 100%, Weekly 95%                                            ││subscription quota artifact exists│
+│❯ opencode  unsupported · opencode auth.json stores per-provider API keys; no sub…││                                  │
+│                                                                                  ││{                                 │
+│                                                                                  ││"cache": {                        │
+│                                                                                  ││"age_seconds": null,              │
+│                                                                                  ││"hit": false,                     │
+│                                                                                  ││"ttl_seconds": 300                │
+│                                                                                  ││},                                │
+│                                                                                  ││"checked_at": null,               │
+│                                                                                  ││"detail": "opencode auth.json     │
+│                                                                                  ││stores per-provider API keys; no  │
+│                                                                                  ││subscription quota artifact       │
+│                                                                                  ││exists",                          │
+│                                                                                  ││"fetched_at":                     │
+│                                                                                  ││"2026-12-01T09:52:58.922Z",       │
+│                                                                                  ││"plan": null,                     │
+│                                                                                  ││"provider": "opencode",           │
+│                                                                                  ││"reset_credits_available": null,  │
+│                                                                                  ││"stale": false,                   │
+│                                                                                  ││"stale_reason": null,             │
+│                                                                                  ││"status": "unsupported",          │
+│                                                                                  ││"windows": []                     │
+│                                                                                  ││}                                 │
+│                                                                                  ││                                  │
+│                                                                                  ││enter — detail · / filter · esc — │
+│                                                                                  ││back                              │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+└──────────────────────────────────────────────────────────────────────────────────┘└──────────────────────────────────┘
+ ↑↓/jk move · enter detail · / filter · r reload · p provider · f refresh · tab focus · esc back · ctx

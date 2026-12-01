@@ -1,0 +1,46 @@
+{
+  "label": "405-textgen-tui-panel",
+  "command": "env HERDR_SOCKET_PATH=/tmp/herdr-iso-tui394/xdg-config/herdr/sessions/tui394/herdr.sock target/debug/textgen tui",
+  "runs": 10,
+  "warmup": 2,
+  "pty": "120x40",
+  "first_byte_ms": {
+    "n": 10,
+    "min": 5.4,
+    "p50": 5.7,
+    "p95": 6.9,
+    "p99": 6.9,
+    "max": 6.9,
+    "mean": 5.8,
+    "stdev": 0.4
+  },
+  "advance_ms": {
+    "n": 0
+  },
+  "data_usable_ms": {
+    "n": 10,
+    "min": 6.9,
+    "p50": 7.2,
+    "p95": 8.3,
+    "p99": 8.3,
+    "max": 8.3,
+    "mean": 7.3,
+    "stdev": 0.4
+  },
+  "marker_found": 10,
+  "exit_codes": [0],
+  "maxrss_kb": {
+    "n": 0
+  },
+  "pgid_peak_rss_kb": {
+    "n": 10,
+    "min": 9824,
+    "p50": 9936,
+    "p95": 9984,
+    "p99": 9984,
+    "max": 9984,
+    "mean": 9932.8,
+    "stdev": 41.6
+  },
+  "note": "first_byte = first PTY output; data_usable = first output matching --marker regex (post-load content); maxrss = top-level child only; pgid_peak_rss = summed RSS of process group sampled ~30ms (includes TUI-spawned CLI children, double-counts shared pages)"
+}

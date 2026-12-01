@@ -1,0 +1,46 @@
+{
+  "label": "400-automations-tui-panel",
+  "command": "env HERDR_PLUGIN_STATE_DIR=/tmp/auto-tui-state HERDR_PLUGIN_CONFIG_DIR=/tmp/auto-tui-config ./target/release/automations tui main",
+  "runs": 10,
+  "warmup": 2,
+  "pty": "120x40",
+  "first_byte_ms": {
+    "n": 10,
+    "min": 4.1,
+    "p50": 4.6,
+    "p95": 5.2,
+    "p99": 5.2,
+    "max": 5.2,
+    "mean": 4.7,
+    "stdev": 0.3
+  },
+  "advance_ms": {
+    "n": 0
+  },
+  "data_usable_ms": {
+    "n": 10,
+    "min": 205.8,
+    "p50": 207.1,
+    "p95": 207.8,
+    "p99": 207.8,
+    "max": 207.8,
+    "mean": 207.0,
+    "stdev": 0.5
+  },
+  "marker_found": 10,
+  "exit_codes": [0],
+  "maxrss_kb": {
+    "n": 0
+  },
+  "pgid_peak_rss_kb": {
+    "n": 10,
+    "min": 9232,
+    "p50": 9280,
+    "p95": 9328,
+    "p99": 9328,
+    "max": 9328,
+    "mean": 9291.2,
+    "stdev": 31.2
+  },
+  "note": "first_byte = first PTY output; data_usable = first output matching --marker regex (post-load content); maxrss = top-level child only; pgid_peak_rss = summed RSS of process group sampled ~30ms (includes TUI-spawned CLI children, double-counts shared pages)"
+}

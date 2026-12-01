@@ -1,0 +1,17 @@
+{
+  "label": "96-f28e7cb-inbox-list",
+  "command": "./plugins/inbox/bin/inbox list",
+  "runs": 30,
+  "warmup": 3,
+  "failures": 30,
+  "wall_ms": {
+    "n": 30,
+    "min": 10,
+    "p50": 11,
+    "p95": 13,
+    "p99": 13,
+    "max": 13,
+    "mean": 11.5,
+    "stdev": 0.9
+  }
+}

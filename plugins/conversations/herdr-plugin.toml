@@ -1,28 +1,43 @@
 id = "rebuildup.conversations"
 name = "Conversations"
-version = "0.6.0"
+version = "0.7.0"
 min_herdr_version = "0.9.0"
 description = "Provider transcript indexer: normalizes claude/codex/opencode session transcripts into structured conversation events (turn/user/assistant/tool/usage) under herdr-plugins.conversations/v1."
 platforms = ["linux", "macos", "windows"]
 
-# No build step: the plugin is dependency-free TypeScript executed by Bun
-# (runtime prerequisite, see plugins/conversations/README.md).
+# No build step for normal installs: the plugin ships a committed
+# prebuilt native binary (ADR-0035).
+# Verified platforms: macOS arm64, Linux x86_64, Windows x86_64 —
+# payloads committed and install-path verified on real hardware (#315,
+# #366). Other platforms are declared honestly once their binaries exist.
 #
 # Interactive TUI (contract docs/contracts/tui-v1.md, ADR-0031/0032/0033):
 # `main` is the session/history/search browser pane; `open` asks herdr to
 # place it in a tab and returns promptly. Reads only on open; `index` is
 # reachable inside the UI only via an explicit confirm-gated action.
 
+
+# Windows spawn shim (#373): herdr runs manifest argv via
+# CreateProcessW, which cannot exec the POSIX `bin/conversations` launcher —
+# the extensionless file shadows CreateProcess's `.exe` appending
+# (error 193). Copy the committed `conversations.exe` over it at install time
+# so `./bin/conversations` resolves to a real Win32 binary. `platforms` scopes
+# this to Windows installs only; `plugin link` skips build commands,
+# so linked checkouts on Windows need the copy done manually.
+[[build]]
+platforms = ["windows"]
+command = ["cmd", "/c", "copy /y bin\\conversations.exe bin\\conversations"]
+
 [[panes]]
 id = "main"
 title = "Conversations"
 platforms = ["linux", "macos", "windows"]
 placement = "tab"
-command = ["bun", "run", "src/tui.ts", "main"]
+command = ["./bin/conversations", "tui", "main"]
 
 [[actions]]
 id = "open"
 title = "Conversations: open UI"
 description = "Open the conversations browser (sessions, history, search) in a herdr tab."
 contexts = ["workspace", "pane"]
-command = ["bun", "run", "src/tui.ts", "--open"]
+command = ["./bin/conversations", "tui", "--open"]

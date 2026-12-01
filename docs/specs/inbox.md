@@ -1,7 +1,8 @@
 # Spec: Inbox plugin (`rebuildup.inbox`)
 
 Port of T3 Code's thread inbox / settle / snooze / pin / archive / manual
-ordering semantics to standalone herdr plugins, per `rebuildup/herdr-t3`
+ordering semantics to standalone herdr plugins, per `rebuildup/hoxay`
+(formerly `rebuildup/herdr-t3`)
 issue #173, `docs/design/info-architecture.md` §6.2, and hoxay-plugins
 issues #33/#176/#177 (upstream refs `docs/user/thread-sidebar.md`,
 `docs/user/triage.md` @ `9cc4018c`).
@@ -10,7 +11,7 @@ issues #33/#176/#177 (upstream refs `docs/user/thread-sidebar.md`,
 
 - T3 Code: `packages/client-runtime/src/state/threadInbox.ts`,
   `threadSettled.ts` (upstream `pingdotgg/t3code` @ `9cc4018c`).
-- herdr-t3 §6.2: settle/snooze are UI-layer state keyed by pane identity +
+- hoxay §6.2: settle/snooze are UI-layer state keyed by pane identity +
   generation signal; herdr state is untouched; auto-restore on generation
   advance.
 - herdr socket API: `session.snapshot`, `pane.report_metadata`,
@@ -56,7 +57,7 @@ On every read (`list`, `reconcile`, event hook) each mark is resolved:
    `agent_session` → mark cleared (stale organize state never applies to a
    different agent generation).
 3. **Generation advance** — live `state_change_seq > mark.seq` → mark
-   cleared (auto-restore, per herdr-t3 §6.2).
+   cleared (auto-restore, per hoxay §6.2).
 
 If every mark is cleared the entry is deleted (entries that still carry a
 pin or an order rank are retained). Marks recorded without an
@@ -123,7 +124,7 @@ fingerprint (the explicit re-validation path).
 
 Boundary with the git plugin (#174): inbox owns **pane-scoped work
 associations** — "this pane is working on X" — stored in inbox state and
-projected via `list`/`links` for consumers such as herdr-t3's Linked
+projected via `list`/`links` for consumers such as hoxay's Linked
 items. The git plugin owns **repo-scoped tracker operations** (`pr`/`issue`
 list/view/create/edit/comment) and any forge-side linkage it chooses to
 record. The two never share state: inbox links are declarations, not
@@ -314,7 +315,7 @@ are untouched.
 ## Agent View
 
 Not used in v0.1. `agent.view.set` is a single global slot; claiming it
-would conflict with other plugins and herdr-t3's own views. See ADR-0004.
+would conflict with other plugins and hoxay's own views. See ADR-0004.
 
 ## Event hooks and startup
 
@@ -361,13 +362,13 @@ with no `--until` uses `defaultSnooze` from the plugin `config.json`.
 
 ## Out of scope
 
-- TUI inbox pane / Agent View projection (herdr-t3 consumes the contract).
+- TUI inbox pane / Agent View projection (hoxay consumes the contract).
 - Multi-session namespacing beyond socket selection.
 - `pane.output_matched`-driven attention inference.
 - Checkpoint/handoff features (separate plugins/issues).
 - Work groups / side-chat semantics: mapped onto herdr workspace/tab +
   `handoff-v1` lineage in ADR-0029; no `group` field is added to
-  organize state, and side-chat presentation is herdr-t3 scope (#7).
+  organize state, and side-chat presentation is hoxay scope (#7).
 - Issue-link watching: `watch-pr` covers `pr` links only; issue updates
   have no git-plugin public read surface yet (follow-up candidate).
 - Non-DIRTY `mergeStateStatus` transitions, draft flips, and review

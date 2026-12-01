@@ -5,8 +5,11 @@ min_herdr_version = "0.9.0"
 description = "Text generation contract (herdr-plugins.textgen/v1): six generation tasks (thread title, branch name, commit message, PR content, review guide, next prompt) resolved across agent-pane providers and opt-in API generators, with a strict input boundary and validated outputs. Generation only — git/forge execution stays with the caller."
 platforms = ["linux", "macos", "windows"]
 
-# No build step: the plugin is dependency-free TypeScript executed by Bun
-# (runtime prerequisite, see plugins/textgen/README.md).
+# No build step for normal installs: the plugin ships a committed
+# prebuilt binary at ./bin/textgen (see plugins/textgen/README.md).
+# Verified platforms: macOS arm64, Linux x86_64, Windows x86_64 —
+# payloads committed and install-path verified on real hardware (#315,
+# #366). Other platforms are declared honestly once their binaries exist.
 #
 # Execution paths (ADR-0017): the default `agent` path drives a dedicated
 # herdr pane via the Socket API (`workspace.create` → `agent.start` →
@@ -27,17 +30,29 @@ platforms = ["linux", "macos", "windows"]
 # and results are review/copy only — generation is never auto-applied
 # and the contract persists nothing (#249).
 
+
+# Windows spawn shim (#373): herdr runs manifest argv via
+# CreateProcessW, which cannot exec the POSIX `bin/textgen` launcher —
+# the extensionless file shadows CreateProcess's `.exe` appending
+# (error 193). Copy the committed `textgen.exe` over it at install time
+# so `./bin/textgen` resolves to a real Win32 binary. `platforms` scopes
+# this to Windows installs only; `plugin link` skips build commands,
+# so linked checkouts on Windows need the copy done manually.
+[[build]]
+platforms = ["windows"]
+command = ["cmd", "/c", "copy /y bin\\textgen.exe bin\\textgen"]
+
 [[panes]]
 id = "main"
 title = "TextGen: generate"
 description = "Generation console: pick a task, fill contract input fields, choose provider, review the result. Results are not persisted and never auto-applied."
 platforms = ["linux", "macos", "windows"]
 placement = "tab"
-command = ["bun", "run", "src/tui.ts", "main"]
+command = ["./bin/textgen", "tui", "main"]
 
 [[actions]]
 id = "open"
 title = "TextGen: open generate UI"
 description = "Open the textgen generation TUI in a new tab."
 contexts = ["pane", "workspace"]
-command = ["bun", "run", "src/tui.ts", "open"]
+command = ["./bin/textgen", "tui", "open"]

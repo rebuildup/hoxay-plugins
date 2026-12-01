@@ -1,0 +1,46 @@
+{
+  "label": "mcp-tui-panel409",
+  "command": "./plugins/mcp/bin/mcp tui",
+  "runs": 10,
+  "warmup": 2,
+  "pty": "120x40",
+  "first_byte_ms": {
+    "n": 10,
+    "min": 8.4,
+    "p50": 8.8,
+    "p95": 15.2,
+    "p99": 15.2,
+    "max": 15.2,
+    "mean": 9.7,
+    "stdev": 2.0
+  },
+  "advance_ms": {
+    "n": 0
+  },
+  "data_usable_ms": {
+    "n": 10,
+    "min": 211.9,
+    "p50": 213.2,
+    "p95": 217.3,
+    "p99": 217.3,
+    "max": 217.3,
+    "mean": 213.8,
+    "stdev": 1.8
+  },
+  "marker_found": 10,
+  "exit_codes": [0],
+  "maxrss_kb": {
+    "n": 0
+  },
+  "pgid_peak_rss_kb": {
+    "n": 10,
+    "min": 7744,
+    "p50": 7808,
+    "p95": 7920,
+    "p99": 7920,
+    "max": 7920,
+    "mean": 7832.0,
+    "stdev": 50.7
+  },
+  "note": "first_byte = first PTY output; data_usable = first output matching --marker regex (post-load content); maxrss = top-level child only; pgid_peak_rss = summed RSS of process group sampled ~30ms (includes TUI-spawned CLI children, double-counts shared pages)"
+}

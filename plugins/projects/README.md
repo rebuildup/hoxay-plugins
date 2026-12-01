@@ -8,30 +8,30 @@ Project registry for herdr panes (`herdr-plugins.projects/v1`).
 herdr plugin install rebuildup/hoxay-plugins/plugins/projects
 ```
 
-Prerequisites: herdr ≥ 0.9.0, Bun on `PATH`, `git` on `PATH`.
+Prerequisites: herdr ≥ 0.9.0, `git` on `PATH`.
 `discover` additionally needs a reachable herdr session.
 
 ## Usage
 
 ```bash
 # from the plugin root (see `herdr plugin list --json` → plugin_root)
-bun run src/cli.ts capability
-bun run src/cli.ts list [--all]
-bun run src/cli.ts show <id>
-bun run src/cli.ts discover [--session NAME]
-bun run src/cli.ts register <repo-path> [--title T] [--id ID]
-bun run src/cli.ts update <id> [--title T] [--pinned|--unpinned]
+./bin/projects capability
+./bin/projects list [--all]
+./bin/projects show <id>
+./bin/projects discover [--session NAME]
+./bin/projects register <repo-path> [--title T] [--id ID]
+./bin/projects update <id> [--title T] [--pinned|--unpinned]
     [--archived|--unarchived] [--repo-add PATH]... [--repo-remove PATH]...
-bun run src/cli.ts archive|unarchive|pin|unpin <id>
-bun run src/cli.ts settings get|set|unset <id> [key] [value]
-bun run src/cli.ts scripts list <project|repo> [--repo PATH]
-bun run src/cli.ts scripts run <project> <name> [--repo PATH] [--shell auto|sh|cmd|powershell]
-bun run src/cli.ts scripts stop <run-id|project>
-bun run src/cli.ts scripts results [project]
-bun run src/cli.ts scripts logs <run-id>
-bun run src/cli.ts scripts tick
-bun run src/cli.ts repos list <project>
-bun run src/cli.ts repos add|remove <project> --path DIR [--path DIR]...
+./bin/projects archive|unarchive|pin|unpin <id>
+./bin/projects settings get|set|unset <id> [key] [value]
+./bin/projects scripts list <project|repo> [--repo PATH]
+./bin/projects scripts run <project> <name> [--repo PATH] [--shell auto|sh|cmd|powershell]
+./bin/projects scripts stop <run-id|project>
+./bin/projects scripts results [project]
+./bin/projects scripts logs <run-id>
+./bin/projects scripts tick
+./bin/projects repos list <project>
+./bin/projects repos add|remove <project> --path DIR [--path DIR]...
 ```
 
 Registry mutations are explicit-argument CLI invocations (never pane
@@ -79,17 +79,17 @@ The plugin ships a tab-placed pane entrypoint plus an `open` action
 
 ```toml
 # herdr-plugin.toml (already declared)
-[[panes]] id = "main"     placement = "tab"  command = ["bun","run","src/tui.ts","main"]
-[[panes]] id = "scripts"  placement = "tab"  command = ["bun","run","src/tui-scripts.ts","main"]
-[[actions]] id = "open"         contexts = ["pane","workspace"]  command = ["bun","run","src/tui.ts","open"]
-[[actions]] id = "open-scripts" contexts = ["pane","workspace"]  command = ["bun","run","src/tui-scripts.ts","open"]
+[[panes]] id = "main"     placement = "tab"  command = ["./bin/projects","tui","main"]
+[[panes]] id = "scripts"  placement = "tab"  command = ["./bin/projects","tui-scripts","main"]
+[[actions]] id = "open"         contexts = ["pane","workspace"]  command = ["./bin/projects","tui","open"]
+[[actions]] id = "open-scripts" contexts = ["pane","workspace"]  command = ["./bin/projects","tui-scripts","open"]
 ```
 
 - `open` pins the origin context (workspace/tab/focused pane/cwd) once
   and calls `plugin.pane.open` with `placement = "tab"`, forwarding the
   pins as `HERDR_TUI_*` env vars. `HERDR_PANE_ID` inside the UI is the
   UI pane's own surface identity — never a mutation target.
-- The UI consumes this plugin's own CLI (`src/cli.ts`) for every read
+- The UI consumes this plugin's own CLI (`./bin/projects`) for every read
   and mutation, so the public contract stays the single source of
   truth and CLI/MCP/GUI behavior cannot drift. Opening performs reads
   only — no lazy trigger drain runs implicitly.
@@ -129,7 +129,7 @@ A second tab-placed entrypoint (`[[panes]] id = "scripts"`, action
   result on the next read; `unknown` is shown honestly — never guessed.
 - Reads never mutate implicitly: `results`/`logs` (which lazily
   reconcile run records) run only on explicit keys.
-- Non-TTY: `bun run src/tui-scripts.ts main [project|repo]` prints a
+- Non-TTY: `./bin/projects tui-scripts main [project|repo]` prints a
   plain `scripts list` for the target (or a registry overview without
   one) — the GUI-less path for dev-server operation.
 

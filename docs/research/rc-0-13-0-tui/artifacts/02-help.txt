@@ -1,0 +1,15 @@
+keys
+  ↑/↓ j/k        move
+  PgUp/PgDn      page
+  /              filter list
+  Enter          open detail / select
+  s              search
+  n              register artifact
+  v              verify all
+  g              gc (dry-run first)
+  R/r            refresh
+  d              delete (detail)
+  l              deliver (detail)
+  o              open externally (detail)
+  Esc/q          back / close
+  Ctrl-C ×2      exit

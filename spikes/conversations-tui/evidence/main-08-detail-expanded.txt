@@ -1,0 +1,31 @@
+# scenario=main step=08-detail-expanded size=100x30 bg_rows=[]
+ rebuildup.conversations — sessions
+┌ expanded — message · evt-012 ────────────────────────────────────────────────────────────────────┐
+│type:        message                                                                              │
+│event_id:    evt-012                                                                              │
+│session:     claude:sess-aaa                                                                      │
+│turn:        4                                                                                    │
+│timestamp:   2025-12-20T10:02:24Z                                                                 │
+│model:       claude-sonnet-4-5                                                                    │
+│usage:       in=4200 out=1800 cache_read=3100 cache_write=900 thinking=640                        │
+│cost_usd:    0.0831                                                                               │
+│                                                                                                  │
+│text:                                                                                             │
+│Long assistant analysis: the panel-centric TUI migration requires every plugin surface to degrade │
+│identically — docked context at >=92 cols, on-demand sheet below, expanded views for detail, modal│
+│overlays for prompts. Long assistant analysis: the panel-centric TUI migration requires every     │
+│plugin surface to degrade identically — docked context at >=92 cols, on-demand sheet below,       │
+│expanded views for detail, modal overlays for prompts. Long assistant analysis: the panel-centric │
+│TUI migration requires every plugin surface to degrade identically — docked context at >=92 cols, │
+│on-demand sheet below, expanded views for detail, modal overlays for prompts. Long assistant      │
+│analysis: the panel-centric TUI migration requires every plugin surface to degrade identically —  │
+│docked context at >=92 cols, on-demand sheet below, expanded views for detail, modal overlays for │
+│prompts. Long assistant analysis: the panel-centric TUI migration requires every plugin surface to│
+│degrade identically — docked context at >=92 cols, on-demand sheet below, expanded views for      │
+│detail, modal overlays for prompts. Long assistant analysis: the panel-centric TUI migration      │
+│requires every plugin surface to degrade identically — docked context at >=92 cols, on-demand     │
+│sheet below, expanded views for detail, modal overlays for prompts. Long assistant analysis: the  │
+│panel-centric TUI migration requires every plugin surface to degrade identically — docked context │
+│at >=92 cols, on-demand sheet below, expanded views for detail, modal overlays for prompts. Long  │
+└───────────────────────────────────────────────────────────────────────���─────────────────────────
+─┘↓/jk scroll · pgup/pgdn page · esc back

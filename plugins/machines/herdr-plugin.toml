@@ -5,18 +5,36 @@ min_herdr_version = "0.9.0"
 description = "Remote machines inventory: read-only list/probe/capability over herdr saved machines — reachability, remote herdr version/protocol, and plugin surface via the ADR-0020 SavedSshApiBridge path. Machine lifecycle stays with the herdr CLI; no credential handling (herdr-plugins.machines/v1)."
 platforms = ["linux", "macos", "windows"]
 
-# No build step: the plugin is dependency-free TypeScript executed by Bun
-# (runtime prerequisite, see plugins/machines/README.md).
-#
+# No build step for normal installs: the plugin ships a committed
+# prebuilt native binary (ADR-0035).
+# Verified platforms: macOS arm64, Linux x86_64, Windows x86_64 —
+# payloads committed and install-path verified on real hardware (#315,
+# #366). Other platforms are declared honestly once their binaries exist.
+
 # No [[events]] / [[startup]]: inventory and probe are explicit
 # invocations. Issue #161 (parent #34, ADR-0028): read-only
 # inventory/probe only — machine add/remove/enable/disable is never
 # reimplemented.
 #
-# TUI surface (#247, contract herdr-plugins.tui/v1, ADR-0031/0032/0033):
-# `main` pane = machines browser (list + on-demand probe + capability
-# info; read-only — no mutating affordance); `open` action opens it in
-# a tab. CLI behavior is unchanged.
+# TUI surface (#247, contract herdr-plugins.tui/v1, ADR-0031/0032/0033;
+# native port #326): `main` pane = machines browser (list + on-demand
+# probe + capability info; read-only — no mutating affordance); `open`
+# action opens it in a tab. The TUI calls the plugin's own domain
+# functions in-process, so the public contract
+# `herdr-plugins.machines/v1` stays the single source of truth. CLI
+# behavior is unchanged.
+
+
+# Windows spawn shim (#373): herdr runs manifest argv via
+# CreateProcessW, which cannot exec the POSIX `bin/machines` launcher —
+# the extensionless file shadows CreateProcess's `.exe` appending
+# (error 193). Copy the committed `machines.exe` over it at install time
+# so `./bin/machines` resolves to a real Win32 binary. `platforms` scopes
+# this to Windows installs only; `plugin link` skips build commands,
+# so linked checkouts on Windows need the copy done manually.
+[[build]]
+platforms = ["windows"]
+command = ["cmd", "/c", "copy /y bin\\machines.exe bin\\machines"]
 
 [[panes]]
 id = "main"
@@ -24,11 +42,11 @@ title = "Machines: inventory"
 description = "Saved machines browser: list with last-known probe state, on-demand probe (progress + cancel), plugin-surface support, capability info. Read-only."
 platforms = ["linux", "macos", "windows"]
 placement = "tab"
-command = ["bun", "run", "src/tui.ts", "main"]
+command = ["./bin/machines", "tui", "main"]
 
 [[actions]]
 id = "open"
 title = "Machines: open inventory UI"
 description = "Open the machines inventory TUI in a new tab."
 contexts = ["pane", "workspace"]
-command = ["bun", "run", "src/tui.ts", "open"]
+command = ["./bin/machines", "tui", "open"]

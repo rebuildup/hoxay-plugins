@@ -5,8 +5,11 @@ min_herdr_version = "0.9.0"
 description = "Token usage aggregation over the rebuildup.conversations normalized index: per provider/model/host/project/session/pane totals, subscription quota/reset reports, quota-vs-measured divergence, and clearly-labeled estimated API cost — all with honest missing-data reporting under herdr-plugins.usage/v1."
 platforms = ["linux", "macos", "windows"]
 
-# No build step: the plugin is dependency-free TypeScript executed by Bun
-# (runtime prerequisite, see plugins/usage/README.md).
+# No build step for normal installs: the plugin ships a committed
+# prebuilt native binary (ADR-0035).
+# Verified platforms: macOS arm64, Linux x86_64, Windows x86_64 —
+# payloads committed and install-path verified on real hardware (#315,
+# #366). Other platforms are declared honestly once their binaries exist.
 #
 # Read-only aggregation: all commands are CLI-invoked; the plugin keeps
 # no durable state of its own (totals are recomputed from the
@@ -17,16 +20,28 @@ platforms = ["linux", "macos", "windows"]
 # herdr to place it in a tab and returns promptly. The plugin has no
 # mutation commands — the TUI is read-only (source refresh is explicit).
 
+
+# Windows spawn shim (#373): herdr runs manifest argv via
+# CreateProcessW, which cannot exec the POSIX `bin/usage` launcher —
+# the extensionless file shadows CreateProcess's `.exe` appending
+# (error 193). Copy the committed `usage.exe` over it at install time
+# so `./bin/usage` resolves to a real Win32 binary. `platforms` scopes
+# this to Windows installs only; `plugin link` skips build commands,
+# so linked checkouts on Windows need the copy done manually.
+[[build]]
+platforms = ["windows"]
+command = ["cmd", "/c", "copy /y bin\\usage.exe bin\\usage"]
+
 [[panes]]
 id = "main"
 title = "Usage"
 platforms = ["linux", "macos", "windows"]
 placement = "tab"
-command = ["bun", "run", "src/tui.ts", "main"]
+command = ["./bin/usage", "tui", "main"]
 
 [[actions]]
 id = "open"
 title = "Usage: open UI"
 description = "Open the usage reports browser (usage, quota, cost, divergence) in a herdr tab."
 contexts = ["workspace", "pane"]
-command = ["bun", "run", "src/tui.ts", "--open"]
+command = ["./bin/usage", "tui", "--open"]

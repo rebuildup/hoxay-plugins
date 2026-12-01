@@ -1,0 +1,31 @@
+# scenario=narrow step=01-narrow-no-sheet size=70x30 bg_rows=[]
+ Inbox — /tmp/herdr-iso-tui394/xdg-config/herdr/sessions/tui394/herdr.
+┌ items — 4 ─────────────────────────────────────────────────────────┐
+│❯ [!] w1:p1                                               w1:p1 bloc│
+│  w1:p2                                                   w1:p2 work│
+│  w1:p3                                                      w1:p3 i│
+│  w1:p4                                                      w1:p4 i│
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+└────────────────────────────────────────────────────────────────────┘
+ 4 inbox · 1 attention · ? help · q quit

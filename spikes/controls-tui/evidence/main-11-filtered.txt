@@ -1,0 +1,31 @@
+# scenario=main step=11-filtered size=100x30 bg_rows=[]
+ Controls v0.6.0 — no pinned target
+┌ agents · /claude — 3 ────────────────────────────────────────┐┌ context — w1:p1 ─────────────────┐
+│❯ w1:p1  claude  blocked                                      ││pane: w1:p1                       │
+│  w1:p2  claude  working                                      ││agent: claude · status: blocked   │
+│  w1:p4  claude  idle                                         ││state_change_seq: 1               │
+│                                                              ││workspace: w1 · tab: w1:t1        │
+│                                                              ││cwd: /private/tmp                 │
+│                                                              ││session: unknown                  │
+│                                                              ││                                  │
+│                                                              ││enter — detail · / filter         │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              │���                                │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+└──────────────────────────────────────────────────────────────┘└──────────────────────────────────┘
+┘cancelled · ? help · q quit

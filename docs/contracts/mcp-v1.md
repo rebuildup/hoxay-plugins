@@ -22,8 +22,18 @@ detect what is implemented.
   `2024-10-07`, `2024-11-05`, `2025-03-26`, `2025-06-18` (newest
   preferred; an unsupported request falls back to the newest
   supported). stdout is protocol-only; diagnostics go to stderr.
+
+  **Supported-version matrix (#297/C3 decision record):** the server
+  supports the four revisions above. `2025-11-25` and `2026-07-28`
+  are intentionally unsupported in v1: `2026-07-28` removes the
+  `initialize` handshake this contract is built on (`_meta`-carried
+  versioning, `server/discover`, `ping` removal,
+  `subscriptions/listen`) — a breaking transport revision that gets
+  its own contract revision (`/v2`) if adopted. Clients requesting a
+  newer revision negotiate down honestly to `2025-06-18` per the
+  fallback rule; nothing silently upgrades.
 - One server process per MCP client (spawned by the client config,
-  e.g. `bun run <plugin_root>/src/cli.ts serve --access-level
+  e.g. `./bin/mcp serve --access-level
   read-only --session <name>`). No daemon, no resident process
   (ADR-0002). The process exits when the client's stdin closes.
 - `tools/call` results carry `structuredContent` (the structured
@@ -344,6 +354,22 @@ structured content, per the negotiated protocol revision) carrying:
   in `herdr_capability.upstream_gaps`).
 - Never fabricate: empty results are `[]`/`null` with explicit
   `coverage`/`missing` fields, not invented data.
+
+## Tool catalog and conformance
+
+- `plugins/mcp/tool-catalog.json` is the published, machine-readable
+  projection of `tools/list` (contract `herdr-plugins.mcp/tool-catalog/v1`).
+  Regenerate with `bun scripts/mcp-tool-catalog.ts`; it is drift-checked
+  by `tests/mcp-conformance.test.ts`.
+- `tests/mcp-conformance.test.ts` is the in-repo black-box conformance
+  harness over the `serve` argv/stdio contract: version-negotiation
+  matrix, wire-schema assertions on every response, protocol error
+  codes, `tools/list` hygiene (name format, deterministic order,
+  `additionalProperties: false` schemas), access-level denial, and the
+  catalog drift check. Official `modelcontextprotocol/conformance`
+  runner integration remains a follow-up (#297 Phase B).
+- Client config examples for Claude Code, Codex, and generic stdio
+  clients live under `plugins/mcp/examples/`.
 
 ## CLI surface (plugin's own commands)
 

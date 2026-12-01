@@ -1,0 +1,33 @@
+# scenario=main step=08-help-overlay size=110x32 bg_rows=[]
+⎇ main (no upstream)   unstaged 1 · untracked 1   repo: /private/tmp/git-tui-repo   HEAD: 2b47fa3
+┌ actions — 13 ────────────────────────────────────────────────────────┐┌ context — Changed files ───────────┐
+│❯ Changed files                                                       ││repo: /private/tmp/git-tui-repo     │
+│  Diff                                                                ││HEAD: 2b47fa3                       │
+│  Commit history┌help──────────────────────────────────────────────────────────────────────┐tream)          │
+│  Compare       │Git TUI keymap                                                            │· untracked 1   │
+│  Branches      │                                                                          │                │
+│  Remotes       │  tab                      focus list ↔ context (narrow: sheet)           │s               │
+│  Stage all chan│  j/k · ↑/↓                move selection (context: scroll)               │tage / diff     │
+│  Unstage all ch│  pgup/pgdn · space        page                                           │                │
+│  Commit… (nothi│  home/end                 top/bottom                                     │ r — refresh    │
+│  Fetch…        │  /                        filter list                                    │                │
+│  Push…         │  enter                    open / select / run action                     │                │
+│  Set upstream… │  d                        file diff (files)                              │                │
+│  Refresh       │  s                        stage file (files)                             │                │
+│  1/13          │  u                        unstage file / set upstream (files/branches)   │                │
+│                │  n                        new branch (branches)                          │                │
+│                │  r/R                      reload / refresh                               │                │
+│                │  tab                      cycle diff scope (diff)                        │                │
+│                │  b                        set base revision (compare)                    │                │
+│                │  mouse                    click select/focus · wheel scroll              │                │
+│                │  ?                        help                                           │                │
+│                │  esc/q                    back / quit / cancel task                      │                │
+│                │                                                                          │                │
+│                │Mutations are confirm-gated and revalidate the pinned target before       │                │
+│                │running.                                                                  │                │
+│                └──────────��───────────────────────────────────────────────────────────────┘               │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+└───────────��──────────────────────────────────────────────────────────┘└────────────────────────────────────
+┘┘ain (no upstream) · unstaged 1 · untracked 1 · esc back · q quit

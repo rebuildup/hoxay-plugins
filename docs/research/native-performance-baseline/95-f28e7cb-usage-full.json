@@ -1,0 +1,17 @@
+{
+  "label": "95-f28e7cb-usage-full",
+  "command": "./plugins/usage/bin/usage usage --offline",
+  "runs": 30,
+  "warmup": 3,
+  "failures": 0,
+  "wall_ms": {
+    "n": 30,
+    "min": 81,
+    "p50": 99,
+    "p95": 120,
+    "p99": 121,
+    "max": 121,
+    "mean": 100.1,
+    "stdev": 15
+  }
+}

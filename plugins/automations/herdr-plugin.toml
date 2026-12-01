@@ -5,13 +5,17 @@ min_herdr_version = "0.9.0"
 description = "Scheduled and triggered agent runs: interval/fixed_time/once tasks fired by OS schedulers or an opt-in watch process, plus event schedules fired by herdr lifecycle hooks (contract herdr-plugins.automations/v1, stable). Webhook triggers are unsupported in v1 — upstream gap, ADR-0026."
 platforms = ["linux", "macos", "windows"]
 
-# No build step: dependency-free TypeScript executed by Bun
-# (ADR-0003). T3 (#145): firing drivers (`fire`/`tick`/`watch`/
+# No build step for normal installs: the plugin ships a committed
+# prebuilt native binary (ADR-0035, native port #329).
+# Verified platforms: macOS arm64, Linux x86_64, Windows x86_64 —
+# payloads committed and install-path verified on real hardware (#315,
+# #366). Other platforms are declared honestly once their binaries exist.
+# T3 (#145): firing drivers (`fire`/`tick`/`watch`/
 # `schedule install|uninstall|status`), run delivery via
 # agent.prompt/agent.start, idempotent task_id+scheduled_for runs,
 # misfire policies, driver.state reporting. T4 (#146): `event`
 # schedules — every herdr plugin-hook event is recorded as a pending
-# mark by src/hook.ts and drained lazily by the next `tick` (no
+# mark by the `hook` entrypoint and drained lazily by the next `tick` (no
 # daemon, checkpoints auto-capture precedent); agent_status_changed
 # also folds observed status into delivered runs. T5 (#147): webhook
 # triggers resolved as an upstream gap (ADR-0026) — no `serve`,
@@ -29,20 +33,32 @@ platforms = ["linux", "macos", "windows"]
 # (tick drain, reconcile, schedule status) are explicit-only — never
 # implicit on open.
 
+
+# Windows spawn shim (#373): herdr runs manifest argv via
+# CreateProcessW, which cannot exec the POSIX `bin/automations` launcher —
+# the extensionless file shadows CreateProcess's `.exe` appending
+# (error 193). Copy the committed `automations.exe` over it at install time
+# so `./bin/automations` resolves to a real Win32 binary. `platforms` scopes
+# this to Windows installs only; `plugin link` skips build commands,
+# so linked checkouts on Windows need the copy done manually.
+[[build]]
+platforms = ["windows"]
+command = ["cmd", "/c", "copy /y bin\\automations.exe bin\\automations"]
+
 [[panes]]
 id = "main"
 title = "Automations: tasks"
 description = "Automation task browser: list/search, create/edit tasks (schedule + destination forms), enable/disable, run-now, runs history, driver diagnostics (OS scheduler/watch/tick)."
 platforms = ["linux", "macos", "windows"]
 placement = "tab"
-command = ["bun", "run", "src/tui.ts", "main"]
+command = ["./bin/automations", "tui", "main"]
 
 [[actions]]
 id = "open"
 title = "Automations: open UI"
 description = "Open the automations TUI in a new tab."
 contexts = ["pane", "workspace"]
-command = ["bun", "run", "src/tui.ts", "open"]
+command = ["./bin/automations", "tui", "open"]
 
 # Event hooks (#146): one [[events]] entry per upstream
 # PLUGIN_HOOK_EVENT_KINDS name so `event` schedules can subscribe to
@@ -53,88 +69,88 @@ command = ["bun", "run", "src/tui.ts", "open"]
 
 [[events]]
 on = "workspace.created"
-command = ["bun", "run", "src/hook.ts"]
+command = ["./bin/automations", "hook"]
 
 [[events]]
 on = "workspace.updated"
-command = ["bun", "run", "src/hook.ts"]
+command = ["./bin/automations", "hook"]
 
 [[events]]
 on = "workspace.closed"
-command = ["bun", "run", "src/hook.ts"]
+command = ["./bin/automations", "hook"]
 
 [[events]]
 on = "workspace.renamed"
-command = ["bun", "run", "src/hook.ts"]
+command = ["./bin/automations", "hook"]
 
 [[events]]
 on = "workspace.moved"
-command = ["bun", "run", "src/hook.ts"]
+command = ["./bin/automations", "hook"]
 
 [[events]]
 on = "workspace.reordered"
-command = ["bun", "run", "src/hook.ts"]
+command = ["./bin/automations", "hook"]
 
 [[events]]
 on = "workspace.focused"
-command = ["bun", "run", "src/hook.ts"]
+command = ["./bin/automations", "hook"]
 
 [[events]]
 on = "worktree.created"
-command = ["bun", "run", "src/hook.ts"]
+command = ["./bin/automations", "hook"]
 
 [[events]]
 on = "worktree.opened"
-command = ["bun", "run", "src/hook.ts"]
+command = ["./bin/automations", "hook"]
 
 [[events]]
 on = "worktree.removed"
-command = ["bun", "run", "src/hook.ts"]
+command = ["./bin/automations", "hook"]
 
 [[events]]
 on = "tab.created"
-command = ["bun", "run", "src/hook.ts"]
+command = ["./bin/automations", "hook"]
 
 [[events]]
 on = "tab.closed"
-command = ["bun", "run", "src/hook.ts"]
+command = ["./bin/automations", "hook"]
 
 [[events]]
 on = "tab.renamed"
-command = ["bun", "run", "src/hook.ts"]
+command = ["./bin/automations", "hook"]
 
 [[events]]
 on = "tab.moved"
-command = ["bun", "run", "src/hook.ts"]
+command = ["./bin/automations", "hook"]
 
 [[events]]
 on = "tab.focused"
-command = ["bun", "run", "src/hook.ts"]
+command = ["./bin/automations", "hook"]
 
 [[events]]
 on = "pane.created"
-command = ["bun", "run", "src/hook.ts"]
+command = ["./bin/automations", "hook"]
 
 [[events]]
 on = "pane.closed"
-command = ["bun", "run", "src/hook.ts"]
+command = ["./bin/automations", "hook"]
 
 [[events]]
 on = "pane.focused"
-command = ["bun", "run", "src/hook.ts"]
+command = ["./bin/automations", "hook"]
 
 [[events]]
 on = "pane.moved"
-command = ["bun", "run", "src/hook.ts"]
+command = ["./bin/automations", "hook"]
 
 [[events]]
 on = "pane.exited"
-command = ["bun", "run", "src/hook.ts"]
+command = ["./bin/automations", "hook"]
 
 [[events]]
 on = "pane.agent_detected"
-command = ["bun", "run", "src/hook.ts"]
+command = ["./bin/automations", "hook"]
 
 [[events]]
 on = "pane.agent_status_changed"
-command = ["bun", "run", "src/hook.ts"]
+command = ["./bin/automations", "hook"]

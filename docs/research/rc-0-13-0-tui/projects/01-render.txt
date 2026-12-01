@@ -1,0 +1,2 @@
+active projects · session rc298t · ws w1 · pane w1:p1 · cwd /Users/rebui/work/herdr-plugin
+  registry empty — n register · d discover from session

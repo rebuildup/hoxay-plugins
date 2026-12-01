@@ -3,6 +3,12 @@
 Status: Accepted (release-0-6-0 candidate, Issue #106 / parent #6 T4 —
 final ticket of the #6 decomposition)
 
+> Boundary note (2026-12, Issue #348): handoff `delegate`/`merge-back`
+> are explicit, individually-invoked operations. Autonomous,
+> self-driving multi-agent coordination (marker ownership, terms,
+> leases) is owned by rebuildup/mace; any mace↔handoff interop is an
+> optional contract, never a dependency.
+
 ## Context
 
 T1–T3 (#103/#104/#105) shipped the handoff record, payload contract,

@@ -1,0 +1,15 @@
+# scenario=narrow step=02-narrow-sheet-open size=70x14 bg_rows=[]
+┌ bindings v0.2.0 — 8 ───────────────────────────────────────────────┐
+│❯ api-token → API_TOKEN         ┌ context — api-token ─────────────┐│
+│  bad-ref → ?                   │binding api-token                 ││
+│  db-password → DB_PASSWORD     │env: API_TOKEN                    ││
+│  github-pat → GITHUB_PAT       │ref: infisical:prod:/app/api:token││
+│  herdr-env → ?                 │                                  ││
+│  openai-key → OPENAI_API_KEY   │secret values are never displayed ││
+│  slack-webhook → SLACK_WEBHOOK_│(ADR-0027)                        ││
+│  stripe-key → STRIPE_SECRET_KEY│                                  ││
+│                                │enter — detail · r resolve · n run││
+│                                │ 1/2                              ││
+│                                └──────────────────────────────────┘│
+└────────────────────────────────────────────────────────────────────┘
+8 binding(s) — enter detail · r resolve · n run · i inject · c capabil

@@ -1,0 +1,30 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/herdr-client",
+    "crates/tui",
+    "plugins/artifacts",
+    "plugins/conversations",
+    "plugins/inbox",
+    "plugins/git",
+    "plugins/machines",
+    "plugins/usage",
+    "plugins/controls",
+    "plugins/secrets",
+    "plugins/checkpoints",
+    "plugins/automations",
+    "plugins/handoff",
+    "plugins/textgen",
+    "plugins/mcp",
+    "plugins/projects",
+]
+
+[workspace.package]
+edition = "2021"
+license = "MIT"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

@@ -5,8 +5,11 @@ min_herdr_version = "0.9.0"
 description = "Worktree checkpoints as hidden git refs: capture, list, show, diff, plan, safe restore, multi-repo save/restore groups, and retention GC."
 platforms = ["linux", "macos", "windows"]
 
-# No build step: the plugin is dependency-free TypeScript executed by Bun
-# (runtime prerequisite, see plugins/checkpoints/README.md).
+# No build step for normal installs: the plugin ships a committed
+# prebuilt native binary (ADR-0035).
+# Verified platforms: macOS arm64, Linux x86_64, Windows x86_64 —
+# payloads committed and install-path verified on real hardware (#315,
+# #366). Other platforms are declared honestly once their binaries exist.
 #
 # Interactive TUI surface (#242, contract docs/contracts/tui-v1.md,
 # ADR-0031/0032/0033): one tab-placed pane entrypoint plus an `open`
@@ -21,35 +24,47 @@ platforms = ["linux", "macos", "windows"]
 # HERDR_PLUGIN_CONTEXT_JSON. list/show/diff/delete take checkpoint ids and
 # stay CLI/agent-invoked only.
 
+
+# Windows spawn shim (#373): herdr runs manifest argv via
+# CreateProcessW, which cannot exec the POSIX `bin/checkpoints` launcher —
+# the extensionless file shadows CreateProcess's `.exe` appending
+# (error 193). Copy the committed `checkpoints.exe` over it at install time
+# so `./bin/checkpoints` resolves to a real Win32 binary. `platforms` scopes
+# this to Windows installs only; `plugin link` skips build commands,
+# so linked checkouts on Windows need the copy done manually.
+[[build]]
+platforms = ["windows"]
+command = ["cmd", "/c", "copy /y bin\\checkpoints.exe bin\\checkpoints"]
+
 [[panes]]
 id = "main"
 title = "Checkpoints: browser"
 description = "Checkpoint browser: list/search, show/diff/plan preview, guarded create/save/restore/delete, groups, gc/prune dry-run-first."
 platforms = ["linux", "macos", "windows"]
 placement = "tab"
-command = ["bun", "run", "src/tui.ts", "main"]
+command = ["./bin/checkpoints", "tui", "main"]
 
 [[actions]]
 id = "open"
 title = "Checkpoints: open UI"
 description = "Open the checkpoints browser TUI in a new tab."
 contexts = ["pane", "workspace"]
-command = ["bun", "run", "src/tui.ts", "open"]
+command = ["./bin/checkpoints", "tui", "open"]
 
 [[actions]]
 id = "create"
 title = "Checkpoints: capture pane state"
 description = "Capture the focused pane repository's worktree state as a hidden-ref checkpoint."
 contexts = ["pane"]
-command = ["bun", "run", "src/cli.ts", "create"]
+command = ["./bin/checkpoints", "create"]
 
 # Event hooks (Issue #74): a working→idle/done agent-status transition
 # records a capture-pending mark — the hook does no git work; the next
 # CLI invocation captures lazily. pane.closed drops the pane's marks.
 [[events]]
 on = "pane.agent_status_changed"
-command = ["bun", "run", "src/hook.ts"]
+command = ["./bin/checkpoints", "hook"]
 
 [[events]]
 on = "pane.closed"
-command = ["bun", "run", "src/hook.ts"]
+command = ["./bin/checkpoints", "hook"]

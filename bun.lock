@@ -10,74 +10,6 @@
         "typescript": "5.9.3",
       },
     },
-    "packages/git-core": {
-      "name": "@hoxay-plugins/git-core",
-      "version": "0.1.0",
-    },
-    "packages/herdr-client": {
-      "name": "@hoxay-plugins/client",
-      "version": "0.1.0",
-    },
-    "packages/tui": {
-      "name": "@hoxay-plugins/tui",
-      "version": "0.1.0",
-    },
-    "plugins/artifacts": {
-      "name": "@hoxay-plugins/artifacts",
-      "version": "0.2.0",
-    },
-    "plugins/automations": {
-      "name": "@hoxay-plugins/automations",
-      "version": "0.8.0",
-    },
-    "plugins/checkpoints": {
-      "name": "@hoxay-plugins/checkpoints",
-      "version": "0.4.0",
-    },
-    "plugins/controls": {
-      "name": "@hoxay-plugins/controls",
-      "version": "0.6.0",
-    },
-    "plugins/conversations": {
-      "name": "@hoxay-plugins/conversations",
-      "version": "0.6.0",
-    },
-    "plugins/git": {
-      "name": "@hoxay-plugins/git",
-      "version": "0.6.0",
-    },
-    "plugins/handoff": {
-      "name": "@hoxay-plugins/handoff",
-      "version": "0.7.0",
-    },
-    "plugins/inbox": {
-      "name": "@hoxay-plugins/inbox",
-      "version": "0.7.0",
-    },
-    "plugins/machines": {
-      "name": "@hoxay-plugins/machines",
-      "version": "0.1.0",
-    },
-    "plugins/mcp": {
-      "name": "@hoxay-plugins/mcp",
-      "version": "0.1.0",
-    },
-    "plugins/projects": {
-      "name": "@hoxay-plugins/projects",
-      "version": "0.4.0",
-    },
-    "plugins/secrets": {
-      "name": "@hoxay-plugins/secrets",
-      "version": "0.2.0",
-    },
-    "plugins/textgen": {
-      "name": "@hoxay-plugins/textgen",
-      "version": "0.8.0",
-    },
-    "plugins/usage": {
-      "name": "@hoxay-plugins/usage",
-      "version": "0.6.0",
-    },
   },
   "packages": {
     "@biomejs/biome": ["@biomejs/biome@2.2.4", "", { "optionalDependencies": { "@biomejs/cli-darwin-arm64": "2.2.4", "@biomejs/cli-darwin-x64": "2.2.4", "@biomejs/cli-linux-arm64": "2.2.4", "@biomejs/cli-linux-arm64-musl": "2.2.4", "@biomejs/cli-linux-x64": "2.2.4", "@biomejs/cli-linux-x64-musl": "2.2.4", "@biomejs/cli-win32-arm64": "2.2.4", "@biomejs/cli-win32-x64": "2.2.4" }, "bin": { "biome": "bin/biome" } }, "sha512-TBHU5bUy/Ok6m8c0y3pZiuO/BZoY/OcGxoLlrfQof5s8ISVwbVBdFINPQZyFfKwil8XibYWb7JMwnT8wT4WVPg=="],
@@ -97,40 +29,6 @@
     "@biomejs/cli-win32-arm64": ["@biomejs/cli-win32-arm64@2.2.4", "", { "os": "win32", "cpu": "arm64" }, "sha512-NXnfTeKHDFUWfxAefa57DiGmu9VyKi0cDqFpdI+1hJWQjGJhJutHPX0b5m+eXvTKOaf+brU+P0JrQAZMb5yYaQ=="],
 
     "@biomejs/cli-win32-x64": ["@biomejs/cli-win32-x64@2.2.4", "", { "os": "win32", "cpu": "x64" }, "sha512-3Y4V4zVRarVh/B/eSHczR4LYoSVyv3Dfuvm3cWs5w/HScccS0+Wt/lHOcDTRYeHjQmMYVC3rIRWqyN2EI52+zg=="],
-
-    "@hoxay-plugins/artifacts": ["@hoxay-plugins/artifacts@workspace:plugins/artifacts"],
-
-    "@hoxay-plugins/automations": ["@hoxay-plugins/automations@workspace:plugins/automations"],
-
-    "@hoxay-plugins/checkpoints": ["@hoxay-plugins/checkpoints@workspace:plugins/checkpoints"],
-
-    "@hoxay-plugins/client": ["@hoxay-plugins/client@workspace:packages/herdr-client"],
-
-    "@hoxay-plugins/controls": ["@hoxay-plugins/controls@workspace:plugins/controls"],
-
-    "@hoxay-plugins/conversations": ["@hoxay-plugins/conversations@workspace:plugins/conversations"],
-
-    "@hoxay-plugins/git": ["@hoxay-plugins/git@workspace:plugins/git"],
-
-    "@hoxay-plugins/git-core": ["@hoxay-plugins/git-core@workspace:packages/git-core"],
-
-    "@hoxay-plugins/handoff": ["@hoxay-plugins/handoff@workspace:plugins/handoff"],
-
-    "@hoxay-plugins/inbox": ["@hoxay-plugins/inbox@workspace:plugins/inbox"],
-
-    "@hoxay-plugins/machines": ["@hoxay-plugins/machines@workspace:plugins/machines"],
-
-    "@hoxay-plugins/mcp": ["@hoxay-plugins/mcp@workspace:plugins/mcp"],
-
-    "@hoxay-plugins/projects": ["@hoxay-plugins/projects@workspace:plugins/projects"],
-
-    "@hoxay-plugins/secrets": ["@hoxay-plugins/secrets@workspace:plugins/secrets"],
-
-    "@hoxay-plugins/textgen": ["@hoxay-plugins/textgen@workspace:plugins/textgen"],
-
-    "@hoxay-plugins/tui": ["@hoxay-plugins/tui@workspace:packages/tui"],
-
-    "@hoxay-plugins/usage": ["@hoxay-plugins/usage@workspace:plugins/usage"],
 
     "@types/bun": ["@types/bun@1.3.14", "", { "dependencies": { "bun-types": "1.3.14" } }, "sha512-h1hFqFVcvAvD9j9K7ZW7vd82aSA+rTdznZa+5bwvCwqSB1jmmfLcbIWhOLx1/+boy/xmjgCs/OMUL8hRJSmnPw=="],
 

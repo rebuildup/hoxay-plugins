@@ -1,0 +1,31 @@
+# scenario=main step=08-help-expanded size=100x30 bg_rows=[]
+┌ expanded — help — keymap ────────────────────────────────────────────────────────────────────────┐
+│machines — read-only saved-machine inventory                                                      │
+│                                                                                                  │
+│  ↑/k/↓/j                move selection                                                           │
+│  pgup/pgdn              page                                                                     │
+│  home/end               first / last                                                             │
+│  /                      filter machines                                                          │
+│  enter                  machine detail                                                           │
+│  p                      probe selected machine (slow SSH; esc cancels)                           │
+│  a                      probe all machines (slow SSH; esc cancels)    �                          │
+│  i                      capability / contract info                                               │
+│  R                      refresh list (read-only)                                                 │
+│  ?/h                    this help                                                                │
+│  q/esc                  back / close                                                             │
+│  ctrl-c                 cancel running probe                                                     │
+│                                                                                                  │
+│Read-only: machine lifecycle stays with `herdr machine …`; probes go through the                  │
+│SavedSshApiBridge.                                                                                │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                              1/17│
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+┘┘machine(s) — p probe selected · a probe all · i capability

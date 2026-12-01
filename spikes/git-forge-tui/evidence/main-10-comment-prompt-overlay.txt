@@ -1,0 +1,33 @@
+# scenario=main step=10-comment-prompt-overlay size=110x32 bg_rows=[]
+Git Forge v0.7.0 — pane w1:p5
+┌ expanded — pr #7 ──────────────────────────────────────────────────────────────────────────────────────────┐
+│#7 Add forge TUI parity fixes                                                                               │
+│state: open                                                                                                 │
+│author: octo                                                                                                │
+│head: feat/forge-parity → base: main                                                                        │
+│mergeable: mergeable                                                                                        │
+│mergeState: CLEAN                                                                                           │
+│reviewDecision: APPROVED                                                                                    │
+│diff: +12/-3 in 2 files                                                                                     │
+│created: 2025-01-01T00:00:00Z · updated: 2025-01-02T00:00:00Z                                               │
+│url: https://github.com/octo/repo/pull/7                                                                    │
+│--- body ---                                                                                                │
+│Body text for the ┌git forge─────────────────────────────────────────────────────────────┐                  │
+│head sha (expect-h│PR comment body (required)                                            │                  │
+│                  │> hello from panel tui█                                               │                  │
+│                  │enter submit · esc cancel                                             │                  │
+│                  └──────────────────────────────────────────────────────────────────────┘                  │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│c comments · v reviews · t checks · l logs · m comment · r review · e reviewers · g merge · u url · R   1/13│
+└──────────────────────────────────────────────────────────���────────────────────────────────────────────────
+─┘it Forge

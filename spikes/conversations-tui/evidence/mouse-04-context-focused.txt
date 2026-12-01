@@ -1,0 +1,31 @@
+# scenario=mouse step=04-context-focused size=100x30 bg_rows=[]
+ rebuildup.conversations — sessions
+┌ sessions — 5 ────────────────────────────────────────────────┐┌ context — opencode:sess-ddd ─────┐
+│  claude:sess-aaa ok · 40 events · 10 turns · last 12-20 10:3…││provider:  opencode               │
+│  claude:sess-bbb ok · 0 events · 0 turns · last 12-19 09:15 …││session:   sess-ddd               │
+│  codex:sess-ccc ok · 8 events · 2 turns · last 12-18 18:45 ·…││key:        opencode:sess-ddd     │
+│❯ opencode:sess-ddd ok · 0 events · 0 turns · last 12-17 12:0…││status:     ok                    │
+│  claude:sess-eee ok · 0 events · 0 turns · last 12-16 08:20 …││events:     0 · turns: 0          │
+│                                                              ││last:       12-17 12:00           │
+│                                                              ││cwd:        /tmp/scratch          │
+│                                                              ││                                  │
+│                                                              ││enter — history · s search · i    │
+│                                                              ││reindex · / filter                │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              │││                                 │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+└──────────────────────────────────────────────────────────────┘└──────────────────────────────────┘
+  · ? help · q quit · ctx

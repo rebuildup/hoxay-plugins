@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "purpose": "Per-command TUI/GUI/CLI coverage ledger for program #228 (TUI-first-class plugin surface). Foundation designed in #229; implementation tickets #230-#233; acceptance #234.",
   "verified_against": {
     "herdr_version": "0.9.5",
@@ -38,9 +38,31 @@
     "cli": "implemented = CLI command exists and is contract-covered",
     "tui_action": "none = no manifest [[actions]] entry today; 'declared:<id>' = exists",
     "interactive_tui": "implemented:#NNN = interactive TUI shipped in that ticket; planned:#NNN = scheduled in that implementation ticket; 'n/a' variants = not a human-interactive surface",
-    "gui": "GUI is owned by herdr-t3 (#7); this repo records consumption intent only — GUI-done NEVER implies TUI-done",
+    "gui": "GUI is owned by hoxay — formerly herdr-t3 — (#7); this repo records consumption intent only — GUI-done NEVER implies TUI-done",
     "real_machine_evidence": "paths under docs/research/ with live/real verification; absence does not imply untested, only no recorded real-machine run",
     "upstream_gap": "non-null = blocked on herdr/T3Code upstream; never worked around by PTY guessing"
+  },
+  "surface_coverage": {
+    "contract": "docs/contracts/tui-surfaces-v2.md",
+    "contract_v1": "docs/contracts/tui-surfaces-v1.md",
+    "adr": "docs/adr/0039-tui-auxiliary-panel-gui-operation-model.md",
+    "adr_v1": "docs/adr/0038-panel-centric-tui-information-architecture.md",
+    "program": "#392",
+    "applies_to": "optional per-plugin `tui_surface` object; absent = legacy herdr-plugins.tui/v1-only surface",
+    "migration": "surfaces report tui-surfaces/v1 until migrated to v2 (Git #430, Inbox #431 are reference implementations); v2 fields below apply once contract is herdr-plugins.tui-surfaces/v2",
+    "fields": {
+      "contract": "herdr-plugins.tui-surfaces/v1 (legacy) | herdr-plugins.tui-surfaces/v2 (migrated)",
+      "status": "implemented:#NNN | planned:#NNN | legacy",
+      "panels": "subset of primary|context|expanded|overlay|command actually used (v1 frame model; v2 surfaces record element usage instead)",
+      "pointer": "none | click | click+wheel | click+wheel+hover | click+wheel+drag — implemented crossterm mouse scope; every pointer op keeps a keyboard equivalent",
+      "narrow": "sheet | stacked | expanded-only — context-panel degradation strategy below breakpoint_cols (v1); v2 uses width modes >=92|56-91|40-55|<40 per contract §6",
+      "breakpoint_cols": "terminal column width at which the context panel collapses (plugin-declared; v1 only)",
+      "evidence": "docs/research/ paths recording real-screen/transition/narrow/input/visual/perf verification",
+      "placements": "v2: subset of tab|split|overlay|zoomed actually supported/verified",
+      "elements": "v2: per-element coverage of action|field|menu|state|expanded|overlay as implemented|partial|none|n/a",
+      "narrow_mode": "v2: verified width modes, e.g. '40-55,56-91,>=92'",
+      "coexistence_evidence": "v2: docs/research/ path proving split-pane coexistence with an agent pane, or null"
+    }
   },
   "plugins": {
     "rebuildup.inbox": {
@@ -55,12 +77,13 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "implemented:#237",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
             "docs/research/inbox-tui-v237-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/inbox-native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "inbox browser: attention/search/filter/organize state; TUI browser itself (read-only open)"
@@ -72,12 +95,13 @@
           "cli": "implemented",
           "tui_action": "declared:settle",
           "interactive_tui": "implemented:#237",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
             "docs/research/inbox-tui-v237-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/inbox-native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "organize verb; also manifest action 'settle'; TUI key s (confirm)"
@@ -89,12 +113,13 @@
           "cli": "implemented",
           "tui_action": "declared:snooze",
           "interactive_tui": "implemented:#237",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
             "docs/research/inbox-tui-v237-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/inbox-native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "organize verb; also manifest action 'snooze'; TUI key n (confirm + spec prompt)"
@@ -106,12 +131,13 @@
           "cli": "implemented",
           "tui_action": "declared:restore",
           "interactive_tui": "implemented:#237",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
             "docs/research/inbox-tui-v237-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/inbox-native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "organize verb; also manifest action 'restore'; TUI key r (confirm)"
@@ -123,12 +149,13 @@
           "cli": "implemented",
           "tui_action": "declared:pin",
           "interactive_tui": "implemented:#237",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
             "docs/research/inbox-tui-v237-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/inbox-native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "organize verb; also manifest action 'pin'; TUI key p (confirm)"
@@ -140,12 +167,13 @@
           "cli": "implemented",
           "tui_action": "declared:unpin",
           "interactive_tui": "implemented:#237",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
             "docs/research/inbox-tui-v237-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/inbox-native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "organize verb; also manifest action 'unpin'; TUI key p (confirm)"
@@ -157,12 +185,13 @@
           "cli": "implemented",
           "tui_action": "declared:archive",
           "interactive_tui": "implemented:#237",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
             "docs/research/inbox-tui-v237-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/inbox-native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "organize verb; also manifest action 'archive'; TUI key a (confirm)"
@@ -174,12 +203,13 @@
           "cli": "implemented",
           "tui_action": "declared:unarchive",
           "interactive_tui": "implemented:#237",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
             "docs/research/inbox-tui-v237-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/inbox-native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "organize verb; also manifest action 'unarchive'; TUI key a (confirm)"
@@ -191,12 +221,13 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "implemented:#237",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
             "docs/research/inbox-tui-v237-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/inbox-native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "manual ordering; pane-scoped layout hint; TUI keys [ / ] (confirm)"
@@ -208,12 +239,13 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "implemented:#237",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
             "docs/research/inbox-tui-v237-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/inbox-native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "explicit PR/Issue link on pane; TUI key l (confirm + spec prompt)"
@@ -225,12 +257,13 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "implemented:#237",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
             "docs/research/inbox-tui-v237-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/inbox-native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "remove PR/Issue link; TUI key u (confirm)"
@@ -242,12 +275,13 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "implemented:#237",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
             "docs/research/inbox-tui-v237-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/inbox-native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "list links for pane/session; links surfaced in TUI detail/status via list payload"
@@ -259,12 +293,13 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "implemented:#237",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
             "docs/research/inbox-tui-v237-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/inbox-native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "startup+explicit reconcile; lazy-clear semantics, TUI shows status not auto-run; TUI key c (explicit, confirm; never on open)"
@@ -276,12 +311,13 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "implemented:#237",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
             "docs/research/inbox-v0-2-0-live-verification.md",
             "docs/research/inbox-tui-v237-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/inbox-native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "organize-transition log; powers settle-trigger consumers; TUI key t (read-only log view)"
@@ -293,10 +329,11 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
-            "docs/research/inbox-v0-2-0-live-verification.md"
+            "docs/research/inbox-v0-2-0-live-verification.md",
+            "docs/research/inbox-native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "opt-in watch process; daemon lifecycle stays CLI/systemd"
@@ -308,10 +345,11 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
-            "docs/research/inbox-v0-2-0-live-verification.md"
+            "docs/research/inbox-v0-2-0-live-verification.md",
+            "docs/research/inbox-native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "opt-in PR watcher daemon; TUI may show status via list/runs only"
@@ -323,15 +361,29 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-1-0-verification.md",
-            "docs/research/inbox-v0-2-0-live-verification.md"
+            "docs/research/inbox-v0-2-0-live-verification.md",
+            "docs/research/inbox-native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "discovery document"
         }
-      ]
+      ],
+      "tui_surface": {
+        "contract": "herdr-plugins.tui-surfaces/v1",
+        "status": "implemented:#394",
+        "panels": ["primary", "context", "expanded", "overlay"],
+        "pointer": "click+wheel",
+        "narrow": "sheet",
+        "breakpoint_cols": 92,
+        "evidence": [
+          "spikes/inbox-tui/evidence/",
+          "docs/research/native-performance-baseline/97-394-inbox-tui-panel.json",
+          "docs/research/native-performance-baseline/98-394-inbox-tui-key.json"
+        ]
+      }
     },
     "rebuildup.git": {
       "contract": "herdr-plugins.git/v1 + forge surface",
@@ -345,13 +397,15 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#238",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
             "docs/research/git-pr-merge-verification.md",
             "docs/research/git-issue-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/git-native-rust.md",
+            "spikes/git-tui/evidence/"
           ],
           "upstream_gap": null,
           "notes": "status view per repo/pane — TUI surface in Git UI pane (#238)"
@@ -363,13 +417,15 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#238",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
             "docs/research/git-pr-merge-verification.md",
             "docs/research/git-issue-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/git-native-rust.md",
+            "spikes/git-tui/evidence/"
           ],
           "upstream_gap": null,
           "notes": "changed-file list feeding diff viewer — TUI surface in Git UI pane (#238)"
@@ -381,13 +437,15 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#238",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
             "docs/research/git-pr-merge-verification.md",
             "docs/research/git-issue-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/git-native-rust.md",
+            "spikes/git-tui/evidence/"
           ],
           "upstream_gap": null,
           "notes": "bounded patch view; terminal-friendly already — TUI surface in Git UI pane (#238)"
@@ -399,13 +457,15 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#238",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
             "docs/research/git-pr-merge-verification.md",
             "docs/research/git-issue-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/git-native-rust.md",
+            "spikes/git-tui/evidence/"
           ],
           "upstream_gap": null,
           "notes": "commit history / compare base — TUI surface in Git UI pane (#238)"
@@ -417,13 +477,15 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#238",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
             "docs/research/git-pr-merge-verification.md",
             "docs/research/git-issue-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/git-native-rust.md",
+            "spikes/git-tui/evidence/"
           ],
           "upstream_gap": null,
           "notes": "branch comparison — TUI surface in Git UI pane (#238)"
@@ -435,13 +497,15 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#238",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
             "docs/research/git-pr-merge-verification.md",
             "docs/research/git-issue-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/git-native-rust.md",
+            "spikes/git-tui/evidence/"
           ],
           "upstream_gap": null,
           "notes": "per-file stage; needs confirm on bulk — TUI surface in Git UI pane (#238)"
@@ -453,13 +517,15 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#238",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
             "docs/research/git-pr-merge-verification.md",
             "docs/research/git-issue-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/git-native-rust.md",
+            "spikes/git-tui/evidence/"
           ],
           "upstream_gap": null,
           "notes": "per-file unstage — TUI surface in Git UI pane (#238)"
@@ -471,13 +537,15 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#238",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
             "docs/research/git-pr-merge-verification.md",
             "docs/research/git-issue-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/git-native-rust.md",
+            "spikes/git-tui/evidence/"
           ],
           "upstream_gap": null,
           "notes": "commit editor surface; irreversible-ish -> confirm — TUI surface in Git UI pane (#238)"
@@ -489,13 +557,15 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#238",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
             "docs/research/git-pr-merge-verification.md",
             "docs/research/git-issue-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/git-native-rust.md",
+            "spikes/git-tui/evidence/"
           ],
           "upstream_gap": null,
           "notes": "branch ops (create/switch/delete guards) — TUI surface in Git UI pane (#238)"
@@ -507,13 +577,15 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#238",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
             "docs/research/git-pr-merge-verification.md",
             "docs/research/git-issue-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/git-native-rust.md",
+            "spikes/git-tui/evidence/"
           ],
           "upstream_gap": null,
           "notes": "set/unset upstream — TUI surface in Git UI pane (#238)"
@@ -525,13 +597,15 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#238",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
             "docs/research/git-pr-merge-verification.md",
             "docs/research/git-issue-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/git-native-rust.md",
+            "spikes/git-tui/evidence/"
           ],
           "upstream_gap": null,
           "notes": "fetch remotes — TUI surface in Git UI pane (#238)"
@@ -543,13 +617,15 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#238",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
             "docs/research/git-pr-merge-verification.md",
             "docs/research/git-issue-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/git-native-rust.md",
+            "spikes/git-tui/evidence/"
           ],
           "upstream_gap": null,
           "notes": "push; --force guarded, confirm required — TUI surface in Git UI pane (#238)"
@@ -561,13 +637,15 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#238",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
             "docs/research/git-pr-merge-verification.md",
             "docs/research/git-issue-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/git-native-rust.md",
+            "spikes/git-tui/evidence/"
           ],
           "upstream_gap": null,
           "notes": "remote list — TUI surface in Git UI pane (#238)"
@@ -579,13 +657,15 @@
           "cli": "implemented",
           "tui_action": "declared:open-forge",
           "interactive_tui": "implemented:#239",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
             "docs/research/git-pr-merge-verification.md",
             "docs/research/git-issue-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/git-native-rust.md",
+            "spikes/git-tui/evidence/"
           ],
           "upstream_gap": null,
           "notes": "forge TUI pane 'forge': list/status/view + comments/reviews/checks/logs reads, confirm-gated create/review/comment/reply/reviewers/merge with fresh --expect-head revalidation; merge keeps release-train guard; repo-status TUI still planned:#230"
@@ -597,13 +677,15 @@
           "cli": "implemented",
           "tui_action": "declared:open-forge",
           "interactive_tui": "implemented:#239",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
             "docs/research/git-pr-merge-verification.md",
             "docs/research/git-issue-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/git-native-rust.md",
+            "spikes/git-tui/evidence/"
           ],
           "upstream_gap": null,
           "notes": "forge TUI pane 'forge': list/view + confirm-gated create/edit/comment/close-reopen with updated_at drift revalidation (no head sha analog); pane link/unlink/links stay CLI-only"
@@ -615,12 +697,14 @@
           "cli": "implemented",
           "tui_action": "declared:project",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
             "docs/research/git-pr-merge-verification.md",
-            "docs/research/git-issue-verification.md"
+            "docs/research/git-issue-verification.md",
+            "docs/research/git-native-rust.md",
+            "spikes/git-tui/evidence/"
           ],
           "upstream_gap": null,
           "notes": "pane metadata projection refresh; agent-facing, no interactive TUI surface"
@@ -632,17 +716,38 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/git-pr-read-verification.md",
             "docs/research/git-pr-mutation-verification.md",
             "docs/research/git-pr-merge-verification.md",
-            "docs/research/git-issue-verification.md"
+            "docs/research/git-issue-verification.md",
+            "docs/research/git-native-rust.md",
+            "spikes/git-tui/evidence/"
           ],
           "upstream_gap": null,
           "notes": "discovery document"
         }
-      ]
+      ],
+      "tui_surface": {
+        "contract": "herdr-plugins.tui-surfaces/v1",
+        "status": "implemented:#397,#412",
+        "panels": ["primary", "context", "expanded", "overlay"],
+        "pointer": "click+wheel",
+        "narrow": "sheet",
+        "breakpoint_cols": 92,
+        "evidence": [
+          "spikes/git-tui/evidence/",
+          "docs/research/git-tui-panel-397.md",
+          "docs/research/native-performance-baseline/101-397-git-tui-panel.json",
+          "docs/research/native-performance-baseline/102-397-git-tui-key.json",
+          "spikes/git-forge-tui/evidence/",
+          "docs/research/git-forge-tui-panel-412.md",
+          "docs/research/native-performance-baseline/125-412-git-forge-tui-panel.json",
+          "docs/research/native-performance-baseline/126-412-git-forge-tui-key.json"
+        ],
+        "notes": "both surfaces migrated: `git tui` main (#397) and `git tui forge` (#412) use tui-surfaces/v1 panels (primary+context+expanded+overlay), click+wheel, sheet<92col"
+      }
     },
     "rebuildup.projects": {
       "contract": "herdr-plugins.projects/v1",
@@ -656,7 +761,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#240",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/projects-180-live-verification.md",
             "docs/research/projects-184-live-verification.md",
@@ -672,7 +777,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#240",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/projects-180-live-verification.md",
             "docs/research/projects-184-live-verification.md",
@@ -688,7 +793,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#240",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/projects-180-live-verification.md",
             "docs/research/projects-184-live-verification.md",
@@ -704,7 +809,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#240",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/projects-180-live-verification.md",
             "docs/research/projects-184-live-verification.md",
@@ -720,7 +825,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#240",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/projects-180-live-verification.md",
             "docs/research/projects-184-live-verification.md",
@@ -736,7 +841,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#240",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/projects-180-live-verification.md",
             "docs/research/projects-184-live-verification.md",
@@ -752,7 +857,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#240",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/projects-180-live-verification.md",
             "docs/research/projects-184-live-verification.md",
@@ -768,7 +873,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#240",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/projects-180-live-verification.md",
             "docs/research/projects-184-live-verification.md",
@@ -784,7 +889,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#240",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/projects-180-live-verification.md",
             "docs/research/projects-184-live-verification.md",
@@ -800,7 +905,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#240",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/projects-180-live-verification.md",
             "docs/research/projects-184-live-verification.md",
@@ -816,7 +921,7 @@
           "cli": "implemented",
           "tui_action": "declared:open-scripts",
           "interactive_tui": "implemented:#240,#241",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/projects-180-live-verification.md",
             "docs/research/projects-184-live-verification.md",
@@ -832,7 +937,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#240",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/projects-180-live-verification.md",
             "docs/research/projects-184-live-verification.md",
@@ -848,7 +953,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/projects-180-live-verification.md",
             "docs/research/projects-184-live-verification.md"
@@ -856,7 +961,26 @@
           "upstream_gap": null,
           "notes": "discovery document"
         }
-      ]
+      ],
+      "tui_surface": {
+        "contract": "herdr-plugins.tui-surfaces/v1",
+        "status": "implemented:#398,#413",
+        "panels": ["primary", "context", "expanded", "overlay"],
+        "pointer": "click+wheel",
+        "narrow": "sheet",
+        "breakpoint_cols": 92,
+        "evidence": [
+          "spikes/projects-tui/evidence/",
+          "docs/research/projects-tui-panel-398.md",
+          "docs/research/native-performance-baseline/103-398-projects-tui-panel.json",
+          "docs/research/native-performance-baseline/104-398-projects-tui-key.json",
+          "spikes/projects-scripts-tui/evidence/",
+          "docs/research/projects-scripts-tui-panel-413.md",
+          "docs/research/native-performance-baseline/127-413-projects-scripts-tui-panel.json",
+          "docs/research/native-performance-baseline/128-413-projects-scripts-tui-key.json"
+        ],
+        "notes": "both surfaces migrated: `projects tui` registry (#398) and `projects tui-scripts` (#413) use tui-surfaces/v1 panels (primary+context+expanded+overlay), click+wheel, sheet<92col"
+      }
     },
     "rebuildup.checkpoints": {
       "contract": "herdr-plugins.checkpoints/v1",
@@ -870,7 +994,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#242",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-4-0-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -885,7 +1009,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#242",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-4-0-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -900,7 +1024,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#242",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-4-0-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -915,7 +1039,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#242",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-4-0-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -930,7 +1054,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#242",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-4-0-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -945,7 +1069,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#242",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-4-0-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -960,7 +1084,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#242",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-4-0-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -975,7 +1099,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#242",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-4-0-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -990,7 +1114,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#242",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-4-0-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1005,7 +1129,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#242",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-4-0-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1020,7 +1144,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#242",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/rc-0-4-0-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1035,12 +1159,26 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/rc-0-4-0-verification.md"],
           "upstream_gap": null,
           "notes": "discovery document"
         }
-      ]
+      ],
+      "tui_surface": {
+        "contract": "herdr-plugins.tui-surfaces/v1",
+        "status": "implemented:#399",
+        "panels": ["primary", "context", "expanded", "overlay"],
+        "pointer": "click+wheel",
+        "narrow": "sheet",
+        "breakpoint_cols": 92,
+        "evidence": [
+          "spikes/checkpoints-tui/evidence/",
+          "docs/research/checkpoints-tui-panel-399.md",
+          "docs/research/native-performance-baseline/105-399-checkpoints-tui-panel.json",
+          "docs/research/native-performance-baseline/106-399-checkpoints-tui-key.json"
+        ]
+      }
     },
     "rebuildup.automations": {
       "contract": "herdr-plugins.automations/v1",
@@ -1054,7 +1192,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#243",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/automations-t4-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1069,7 +1207,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#243",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/automations-t4-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1084,7 +1222,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#243",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/automations-t4-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1099,7 +1237,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#243",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/automations-t4-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1114,7 +1252,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#243",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/automations-t4-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1129,7 +1267,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#243",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/automations-t4-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1144,7 +1282,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#243",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/automations-t4-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1159,7 +1297,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#243",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/automations-t4-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1174,7 +1312,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#243",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/automations-t4-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1189,7 +1327,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/automations-t4-live-verification.md"],
           "upstream_gap": null,
           "notes": "firing driver internals"
@@ -1201,7 +1339,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#243",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/automations-t4-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1216,7 +1354,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#243",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/automations-t4-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1231,7 +1369,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#243",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/automations-t4-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1246,12 +1384,26 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/automations-t4-live-verification.md"],
           "upstream_gap": null,
           "notes": "discovery document"
         }
-      ]
+      ],
+      "tui_surface": {
+        "contract": "herdr-plugins.tui-surfaces/v1",
+        "status": "implemented:#400",
+        "panels": ["primary", "context", "expanded", "overlay"],
+        "pointer": "click+wheel",
+        "narrow": "sheet",
+        "breakpoint_cols": 92,
+        "evidence": [
+          "spikes/automations-tui/evidence/",
+          "docs/research/automations-tui-panel-400.md",
+          "docs/research/native-performance-baseline/107-400-automations-tui-panel.json",
+          "docs/research/native-performance-baseline/108-400-automations-tui-key.json"
+        ]
+      }
     },
     "rebuildup.conversations": {
       "contract": "herdr-plugins.conversations/v1",
@@ -1265,7 +1417,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#244",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/conversations-v1-real-data-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1280,7 +1432,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#244",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/conversations-v1-real-data-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1295,7 +1447,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#244",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/conversations-v1-real-data-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1310,7 +1462,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#244",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/conversations-v1-real-data-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1325,7 +1477,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#244",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/conversations-v1-real-data-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1340,7 +1492,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#244",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/conversations-v1-real-data-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1355,7 +1507,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#244",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/conversations-v1-real-data-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1370,12 +1522,26 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/conversations-v1-real-data-verification.md"],
           "upstream_gap": null,
           "notes": "discovery document"
         }
-      ]
+      ],
+      "tui_surface": {
+        "contract": "herdr-plugins.tui-surfaces/v1",
+        "status": "implemented:#401",
+        "panels": ["primary", "context", "expanded", "overlay"],
+        "pointer": "click+wheel",
+        "narrow": "sheet",
+        "breakpoint_cols": 92,
+        "evidence": [
+          "spikes/conversations-tui/evidence/",
+          "docs/research/conversations-tui-panel-401.md",
+          "docs/research/native-performance-baseline/109-401-conversations-tui-panel.json",
+          "docs/research/native-performance-baseline/110-401-conversations-tui-key.json"
+        ]
+      }
     },
     "rebuildup.usage": {
       "contract": "herdr-plugins.usage/v1",
@@ -1389,10 +1555,11 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#244",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/usage-v1-real-data-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/usage-native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "totals by provider/model/host/project/session/pane + period filters"
@@ -1404,10 +1571,11 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#244",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/usage-v1-real-data-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/usage-native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "subscription quota/reset report"
@@ -1419,10 +1587,11 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#244",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/usage-v1-real-data-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/usage-native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "quota-vs-measured divergence"
@@ -1434,10 +1603,11 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#244",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/usage-v1-real-data-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/usage-native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "estimated API cost, labeled"
@@ -1449,12 +1619,26 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/usage-v1-real-data-verification.md"],
           "upstream_gap": null,
           "notes": "discovery document"
         }
-      ]
+      ],
+      "tui_surface": {
+        "contract": "herdr-plugins.tui-surfaces/v1",
+        "status": "implemented:#402",
+        "panels": ["primary", "context", "expanded"],
+        "pointer": "click+wheel",
+        "narrow": "sheet",
+        "breakpoint_cols": 92,
+        "evidence": [
+          "spikes/usage-tui/evidence/",
+          "docs/research/usage-tui-panel-402.md",
+          "docs/research/native-performance-baseline/111-402-usage-tui-panel.json",
+          "docs/research/native-performance-baseline/112-402-usage-tui-key.json"
+        ]
+      }
     },
     "rebuildup.controls": {
       "contract": "herdr-plugins.controls/v1",
@@ -1468,7 +1652,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#245",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/controls-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1483,7 +1667,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#245",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/controls-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1498,7 +1682,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#245",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/controls-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1513,7 +1697,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#245",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/controls-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1528,7 +1712,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#245",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/controls-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1543,7 +1727,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#245",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/controls-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1558,7 +1742,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#245",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/controls-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1573,12 +1757,26 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/controls-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "discovery document; also exposes providers/dialogs tables"
         }
-      ]
+      ],
+      "tui_surface": {
+        "contract": "herdr-plugins.tui-surfaces/v1",
+        "status": "implemented:#403",
+        "panels": ["primary", "context", "expanded", "overlay"],
+        "pointer": "click+wheel",
+        "narrow": "sheet",
+        "breakpoint_cols": 92,
+        "evidence": [
+          "spikes/controls-tui/evidence/",
+          "docs/research/controls-tui-panel-403.md",
+          "docs/research/native-performance-baseline/113-403-controls-tui-panel.json",
+          "docs/research/native-performance-baseline/114-403-controls-tui-key.json"
+        ]
+      }
     },
     "rebuildup.handoff": {
       "contract": "herdr-plugins.handoff/v1",
@@ -1592,7 +1790,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#245",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/handoff-v1-live-verification.md",
             "docs/research/handoff-remote-api-verification.md",
@@ -1608,7 +1806,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#245",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/handoff-v1-live-verification.md",
             "docs/research/handoff-remote-api-verification.md",
@@ -1624,7 +1822,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#245",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/handoff-v1-live-verification.md",
             "docs/research/handoff-remote-api-verification.md",
@@ -1640,7 +1838,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#245",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/handoff-v1-live-verification.md",
             "docs/research/handoff-remote-api-verification.md",
@@ -1656,7 +1854,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#245",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/handoff-v1-live-verification.md",
             "docs/research/handoff-remote-api-verification.md",
@@ -1672,7 +1870,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#245",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/handoff-v1-live-verification.md",
             "docs/research/handoff-remote-api-verification.md",
@@ -1688,7 +1886,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#245",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/handoff-v1-live-verification.md",
             "docs/research/handoff-remote-api-verification.md",
@@ -1704,7 +1902,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#245",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/handoff-v1-live-verification.md",
             "docs/research/handoff-remote-api-verification.md",
@@ -1720,7 +1918,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/handoff-v1-live-verification.md",
             "docs/research/handoff-remote-api-verification.md"
@@ -1728,7 +1926,21 @@
           "upstream_gap": null,
           "notes": "discovery document"
         }
-      ]
+      ],
+      "tui_surface": {
+        "contract": "herdr-plugins.tui-surfaces/v1",
+        "status": "implemented:#404",
+        "panels": ["primary", "context", "expanded", "overlay"],
+        "pointer": "click+wheel",
+        "narrow": "sheet",
+        "breakpoint_cols": 92,
+        "evidence": [
+          "spikes/handoff-tui/evidence/",
+          "docs/research/handoff-tui-panel-404.md",
+          "docs/research/native-performance-baseline/115-404-handoff-tui-panel.json",
+          "docs/research/native-performance-baseline/116-404-handoff-tui-key.json"
+        ]
+      }
     },
     "rebuildup.textgen": {
       "contract": "herdr-plugins.textgen/v1",
@@ -1742,7 +1954,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#246",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/textgen-v1-agent-pane-verification.md",
             "docs/research/textgen-v1-real-provider-verification.md",
@@ -1758,7 +1970,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#246",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/textgen-v1-agent-pane-verification.md",
             "docs/research/textgen-v1-real-provider-verification.md",
@@ -1774,7 +1986,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/textgen-v1-agent-pane-verification.md",
             "docs/research/textgen-v1-real-provider-verification.md"
@@ -1789,7 +2001,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "planned:#232",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/textgen-v1-agent-pane-verification.md",
             "docs/research/textgen-v1-real-provider-verification.md"
@@ -1804,7 +2016,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/textgen-v1-agent-pane-verification.md",
             "docs/research/textgen-v1-real-provider-verification.md"
@@ -1812,7 +2024,21 @@
           "upstream_gap": null,
           "notes": "discovery document"
         }
-      ]
+      ],
+      "tui_surface": {
+        "contract": "herdr-plugins.tui-surfaces/v1",
+        "status": "implemented:#405",
+        "panels": ["primary", "context", "expanded", "overlay"],
+        "pointer": "click+wheel",
+        "narrow": "sheet",
+        "breakpoint_cols": 92,
+        "evidence": [
+          "spikes/textgen-tui/evidence/",
+          "docs/research/textgen-tui-panel-405.md",
+          "docs/research/native-performance-baseline/117-405-textgen-tui-panel.json",
+          "docs/research/native-performance-baseline/118-405-textgen-tui-key.json"
+        ]
+      }
     },
     "rebuildup.artifacts": {
       "contract": "herdr-plugins.artifacts/v1",
@@ -1826,7 +2052,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#247",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/artifacts-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1841,7 +2067,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#247",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/artifacts-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1856,7 +2082,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#247",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/artifacts-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1871,7 +2097,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#247",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/artifacts-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1886,7 +2112,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#247",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/artifacts-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1901,7 +2127,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#247",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/artifacts-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1916,7 +2142,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#247",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/artifacts-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1931,7 +2157,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#247",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/artifacts-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1946,7 +2172,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#247",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/artifacts-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1961,12 +2187,26 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/artifacts-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "discovery document"
         }
-      ]
+      ],
+      "tui_surface": {
+        "contract": "herdr-plugins.tui-surfaces/v1",
+        "status": "implemented:#406",
+        "panels": ["primary", "context", "expanded", "overlay"],
+        "pointer": "click+wheel",
+        "narrow": "sheet",
+        "breakpoint_cols": 92,
+        "evidence": [
+          "spikes/artifacts-tui/evidence/",
+          "docs/research/artifacts-tui-panel-406.md",
+          "docs/research/native-performance-baseline/119-406-artifacts-tui-panel.json",
+          "docs/research/native-performance-baseline/120-406-artifacts-tui-key.json"
+        ]
+      }
     },
     "rebuildup.secrets": {
       "contract": "herdr-plugins.secrets/v1",
@@ -1980,7 +2220,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#247",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/secrets-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -1995,7 +2235,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#247",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/secrets-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -2010,7 +2250,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#247",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/secrets-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -2025,7 +2265,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#247",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/secrets-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -2040,12 +2280,26 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/secrets-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "discovery document; provider/auth status"
         }
-      ]
+      ],
+      "tui_surface": {
+        "contract": "herdr-plugins.tui-surfaces/v1",
+        "status": "implemented:#407",
+        "panels": ["primary", "context", "expanded", "overlay"],
+        "pointer": "click+wheel",
+        "narrow": "sheet",
+        "breakpoint_cols": 92,
+        "evidence": [
+          "spikes/secrets-tui/evidence/",
+          "docs/research/secrets-tui-panel-407.md",
+          "docs/research/native-performance-baseline/121-407-secrets-tui-panel.json",
+          "docs/research/native-performance-baseline/122-407-secrets-tui-key.json"
+        ]
+      }
     },
     "rebuildup.machines": {
       "contract": "herdr-plugins.machines/v1",
@@ -2059,10 +2313,11 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#247",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/machines-v1-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/machines-native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "machine inventory table"
@@ -2074,10 +2329,11 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#247",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/machines-v1-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/tui-rc-0-11-0-verification.md",
+            "docs/research/machines-native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "reachability/version/plugin-surface probe; progress+cancel"
@@ -2089,12 +2345,26 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/machines-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "discovery document"
         }
-      ]
+      ],
+      "tui_surface": {
+        "contract": "herdr-plugins.tui-surfaces/v1",
+        "status": "implemented:#408",
+        "panels": ["primary", "context", "expanded"],
+        "pointer": "click+wheel",
+        "narrow": "sheet",
+        "breakpoint_cols": 92,
+        "evidence": [
+          "spikes/machines-tui/evidence/",
+          "docs/research/machines-tui-panel-408.md",
+          "docs/research/native-performance-baseline/123-408-machines-tui-panel.json",
+          "docs/research/native-performance-baseline/124-408-machines-tui-key.json"
+        ]
+      }
     },
     "rebuildup.mcp": {
       "contract": "herdr-plugins.mcp/v1",
@@ -2108,7 +2378,7 @@
           "cli": "implemented",
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#248",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
             "docs/research/mcp-v1-live-verification.md",
             "docs/research/tui-rc-0-11-0-verification.md"
@@ -2123,7 +2393,7 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "stdio MCP server; NOT screen-ified (ADR-0025)"
@@ -2135,10 +2405,22 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "usage text"
+        },
+        {
+          "command": "tui",
+          "mutating": false,
+          "class": "diagnostic",
+          "cli": "implemented",
+          "tui_action": "declared:open",
+          "interactive_tui": "implemented:#409",
+          "gui": "consumer:hoxay (#7)",
+          "real_machine_evidence": ["docs/research/mcp-tui-panel-409.md"],
+          "upstream_gap": null,
+          "notes": "diagnostics-only capability browser; MCP server itself not screen-ified"
         }
       ],
       "mcp_tools": [
@@ -2149,7 +2431,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2161,7 +2443,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2173,7 +2455,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2185,7 +2467,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2197,7 +2479,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2209,7 +2491,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2221,7 +2503,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2233,7 +2515,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2245,7 +2527,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2257,7 +2539,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2269,7 +2551,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2281,7 +2563,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2293,7 +2575,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2305,7 +2587,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2317,7 +2599,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2329,7 +2611,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2341,7 +2623,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2353,7 +2635,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2365,7 +2647,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2377,7 +2659,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2389,7 +2671,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2401,7 +2683,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2413,7 +2695,7 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
@@ -2425,12 +2707,21 @@
           "cli": "n/a (MCP tool, not CLI command)",
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
-          "gui": "consumer:herdr-t3 (#7)",
+          "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
         }
-      ]
+      ],
+      "tui_surface": {
+        "contract": "herdr-plugins.tui-surfaces/v1",
+        "status": "implemented:#409",
+        "panels": ["primary", "context", "expanded", "overlay"],
+        "pointer": "click+wheel",
+        "narrow": "sheet",
+        "breakpoint_cols": 92,
+        "evidence": ["spikes/mcp-tui/evidence/", "docs/research/mcp-tui-panel-409.md"]
+      }
     }
   }
 }

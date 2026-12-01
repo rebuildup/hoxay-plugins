@@ -235,7 +235,7 @@ as pane metadata `textgen_next_prompt` and emitted as JSONL
 Generations are sequential, debounced (`--debounce-ms`, default 5 s),
 bounded by `--max-triggers`/`--once`/per-task timeout, and each uses a
 dedicated workspace cleaned up by the agent executor. Composer/
-notification UI stays with the caller (herdr-t3). Only observed
+notification UI stays with the caller (hoxay, formerly herdr-t3). Only observed
 transitions trigger — statuses are seeded from `session.snapshot` and
 a missed `working` edge never fires.
 

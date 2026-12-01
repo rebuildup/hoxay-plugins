@@ -14,7 +14,7 @@ surface.
 
 ## Purpose
 
-Give agents, the TUI, the CLI, and external clients (herdr-t3) one
+Give agents, the TUI, the CLI, and external clients (hoxay, formerly herdr-t3) one
 versioned way to operate detected agents — submit prompts, await
 status transitions, interrupt, inspect scrollback, and rename —
 without any plugin reimplementing PTY handling or inventing agent
@@ -157,6 +157,10 @@ being submitted *as an open dialog's answer* (#6081, #5263; closed
   could not honestly report `agent_status`/`blocked`; it edges toward
   the forbidden "independent provider execution foundation". Revisit
   only if upstream sanctions a plugin-facing structured channel.
+  Autonomous coordination over ACP is owned by rebuildup/mace
+  (Concept v1.0 / Technical Design v1.0); controls remains an
+  individual-operation capability and any mace interop is optional,
+  never a dependency.
 - **v1 declares dialogs `unsupported`**: `capability.dialogs` lists
   `approval`, `question`, `attachments`, `goals`,
   `subagent_approvals` — all `unsupported` with reasons — plus
@@ -166,7 +170,7 @@ being submitted *as an open dialog's answer* (#6081, #5263; closed
   prompt text via `send`/`command` are the only v1 route (provider
   TUI decides; unverified). Goal *state* is unsupported; `/goal`-style
   commands pass through `command` as fragile text. GUI composer
-  features remain herdr-t3 scope.
+  features remain hoxay scope.
 
 ## Upstream gaps (recorded, not worked around)
 

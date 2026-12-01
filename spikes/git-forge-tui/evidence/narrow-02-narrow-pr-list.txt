@@ -1,0 +1,17 @@
+# scenario=narrow step=02-narrow-pr-list size=70x16 bg_rows=[]
+Git Forge v0.7.0 — pane w1:p5
+┌ prs (open) — 2 ────────────────────────────────────────────────────┐
+│❯ #7 Add forge TUI parity fixes (open)                              │
+│  #8 Port git plugin CLI to Rust (open,draft)                       │
+│  1/2                                                               │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+└──────────────────────────────────────────────────────���────────────
+ Git Forge

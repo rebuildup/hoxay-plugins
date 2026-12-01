@@ -1,0 +1,33 @@
+# scenario=main step=06c-kind-plugins size=110x32 bg_rows=[]
+ MCP diagnostics v0.7.0 — no pinned target 6/30 · plugins
+┌ items — 6 ─────────────────────────────────────────────────────────┐┌ context — rebuildup.conversations ───┐
+│❯ plugin rebuildup.conversations                        available   ││plugin: rebuildup.conversations       │
+│  plugin rebuildup.git                                  available   ││status: available                     │
+│  plugin rebuildup.projects                             available   ││                                      │
+│  plugin rebuildup.usage                                available   ││contract: herdr-plugins.conversations/│
+│  plugin rebuildup.controls                             available   ││resolved: sibling                     │
+│  plugin rebuildup.handoff                              available   ││                                      │
+│                                                                    ││enter — expanded detail               │
+│                                                                    ││                                      │
+│                                                                    ││                                      │
+│                                                                    ││                                      │
+│                                                                    ││                                      │
+│                                                                    ││                                      │
+│                                                                    ││                                      │
+│                                                                    ││                                      │
+│                                                                    ││                                      │
+│                                                                    ││                                      │
+│                                                                    ││                                      │
+│                                                                    ││                                      │
+│                                                                    ││                                      │
+│                                                                    ││                                      │
+│                                                                    ││                                      │
+│                                                                    ││                                      │
+│                                                                    ││                                      │
+│                                                                    ││                                      │
+│�                                                                   ││                                      │
+│                                                                    ││                                      │
+│                                                                    ││                                      │
+│                                                                    ││                                      │
+└────────────────────────────────────────────────────────────────────┘└──────────────────────────────────────┘
+─ · enter detail · o/i/v views · ? help · q quit

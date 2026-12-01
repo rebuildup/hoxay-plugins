@@ -5,11 +5,12 @@ min_herdr_version = "0.9.0"
 description = "Project registry for herdr panes: multi-repo grouping, pin/archive, settings overrides, project-defined scripts, runOnWorktreeCreate auto-triggers, the read-only repo↔worktree/diff association on repos list, and runOnSettle/stopOnSettle triggers via the inbox organize-transition log (contract herdr-plugins.projects/v1, stable; additive v0.4.0)."
 platforms = ["linux", "macos", "windows"]
 
-# No build step: the plugin is dependency-free TypeScript executed by Bun
-# (runtime prerequisite, see plugins/projects/README.md).
+# Native Rust plugin (ADR-0035): `./bin/projects` is the single entrypoint
+# for panes, actions, and the worktree.created hook. Cargo workspace member
+# `plugins/projects`; prebuilt binaries ship per verified platform.
 #
 # Event hooks (#180): `worktree.created` appends a pending trigger mark
-# (src/hook.ts — no socket/git work, must never affect herdr, ADR-0002).
+# (./bin/projects hook — no socket/git work, must never affect herdr, ADR-0002).
 # Marks drain lazily on the next `scripts`-family CLI call; no daemon,
 # no polling (same mechanism as plugins/automations #146).
 #
@@ -21,13 +22,25 @@ platforms = ["linux", "macos", "windows"]
 # the single source of truth; mutations are confirm-gated and checked
 # against `capability`/`mutation_commands`.
 
+
+# Windows spawn shim (#373): herdr runs manifest argv via
+# CreateProcessW, which cannot exec the POSIX `bin/projects` launcher —
+# the extensionless file shadows CreateProcess's `.exe` appending
+# (error 193). Copy the committed `projects.exe` over it at install time
+# so `./bin/projects` resolves to a real Win32 binary. `platforms` scopes
+# this to Windows installs only; `plugin link` skips build commands,
+# so linked checkouts on Windows need the copy done manually.
+[[build]]
+platforms = ["windows"]
+command = ["cmd", "/c", "copy /y bin\\projects.exe bin\\projects"]
+
 [[panes]]
 id = "main"
 title = "Projects: registry"
 description = "Project registry browser: list/search/select, register+discover, repo membership, settings, scripts, repo↔worktree info."
 platforms = ["linux", "macos", "windows"]
 placement = "tab"
-command = ["bun", "run", "src/tui.ts", "main"]
+command = ["./bin/projects", "tui", "main"]
 
 [[panes]]
 id = "scripts"
@@ -35,22 +48,22 @@ title = "Projects: scripts"
 description = "Script browser per project or repo path: list/select, run, stop, results and logs."
 platforms = ["linux", "macos", "windows"]
 placement = "tab"
-command = ["bun", "run", "src/tui-scripts.ts", "main"]
+command = ["./bin/projects", "tui-scripts", "main"]
 
 [[actions]]
 id = "open"
 title = "Projects: open registry UI"
 description = "Open the projects registry TUI in a new tab."
 contexts = ["pane", "workspace"]
-command = ["bun", "run", "src/tui.ts", "open"]
+command = ["./bin/projects", "tui", "open"]
 
 [[actions]]
 id = "open-scripts"
 title = "Projects: open scripts UI"
 description = "Open the project scripts TUI in a new tab."
 contexts = ["pane", "workspace"]
-command = ["bun", "run", "src/tui-scripts.ts", "open"]
+command = ["./bin/projects", "tui-scripts", "open"]
 
 [[events]]
 on = "worktree.created"
-command = ["bun", "run", "src/hook.ts"]
+command = ["./bin/projects", "hook"]

@@ -1,0 +1,31 @@
+# scenario=main step=07-delete-confirm size=100x30 bg_rows=[]
+┌ expanded — artifact art-3f5ded9b622f9d4c79baf4f4 ────────────────────────────────────────────────┐
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                   ┌ ⚠ confirm ───────────────────────────────────────────────┐                   │
+│                   │Delete artifact?                                          │                   │
+│                   │artifact: art-3f5ded9b622f9d4c79baf4f4                    │                   │
+│                   │kind: file · text/plain · /tmp/artifacts-tui-state/artifac│                   │
+│                   │storage: state_copy                                       │                   │
+│                   │removes the index record and the state_copy payload; pat  │                   │
+│                   │h_ref external file is never touched                      │                   │
+│                   │                                                          │                   │
+│                   │                 [ Delete ]  [ Cancel ]                   │                   │
+│                   │tab/left/right switch · enter activate · y confirm · n/esc│                   │
+│                   └──────────────────────────────────────────────────────────┘                   │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+┘

@@ -1,0 +1,32 @@
+[package]
+name = "textgen"
+version = "0.8.0"
+edition.workspace = true
+license.workspace = true
+description = "rebuildup.textgen — text generation contract (native Rust port)"
+
+[lib]
+name = "textgen"
+path = "src/lib.rs"
+
+[[bin]]
+name = "textgen"
+path = "src/main.rs"
+
+[dependencies]
+hoxay-herdr-client = { path = "../../crates/herdr-client" }
+hoxay-tui = { path = "../../crates/tui" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+chrono = { version = "0.4", features = ["serde"] }
+regex = "1"
+indexmap = { version = "2", features = ["serde"] }
+ureq = { version = "2", features = ["json"] }
+ratatui = "0.30"
+crossterm = "0.29"
+unicode-width = "0.2"
+libc = "0.2"
+signal-hook = "0.3"
+
+[dev-dependencies]
+tempfile = "3"

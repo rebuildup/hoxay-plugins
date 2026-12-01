@@ -111,10 +111,10 @@ returned `{plugins: []}` consistent with its plugin-less
 ## Commands
 
 ```bash
-bun run src/cli.ts capability
-bun run src/cli.ts list
-bun run src/cli.ts probe <machine-id|label>
-bun run src/cli.ts probe --all
+./bin/machines capability
+./bin/machines list
+./bin/machines probe <machine-id|label>
+./bin/machines probe --all
 ```
 
 - `list` — live `herdr machine list --json` merged with
@@ -145,5 +145,5 @@ Exit codes: 0 success, 1 handled error, 2 usage (`machine_not_found`,
 
 ## Consumers
 
-herdr-t3 remote-machines display, the #30 MCP server, and automation
+hoxay — formerly herdr-t3 — remote-machines display, the #30 MCP server, and automation
 targeting consume `herdr-plugins.machines/v1` — never plugin internals.

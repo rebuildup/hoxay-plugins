@@ -1,0 +1,31 @@
+# scenario=main step=08-help-overlay size=100x30 bg_rows=[]
+┌ artifacts — 1 ───────────────────────────────────────────────┐┌ context — art-3f5ded9b622f9d4c79b┐
+│filter: artifact-3                                            ││kind: file · mime: text/plain · si│
+│❯ art-3f5ded9b622f9d4c79baf4f4 · file — artifact-3            ││ze: 64 B                          │
+│                                                              ││path: /tmp/artifacts-tui-state/art│
+│                                                              ││ifacts/art-3f5ded9b622f9d4c79baf4f│
+│                                                              ││4/stdin                           │
+│                     ┌help──────────────────────────────────────────────────┐e_copy · created: 202│
+│                     │keys                                                  │:22.123Z             │
+│                     │  up/down j/k    move                                 │ · by cli            │
+│                     │  pgup/pgdn      page                                 │3146dcfcfccb7cf61cf82│
+│                     │  /              filter list                          │a408cb4595df50c6c8309│
+│                     │  enter          open detail / select                 │                     │
+│                     │  s              search                               │                     │
+│                     │  n              register artifact                    │l · / filter · n regi│
+│                     │  v              verify all                           │                     │
+│                     │  g              gc (dry-run first)                   │                     │
+│                     │  R/r            refresh                              │                     │
+│                     │  d              delete (detail)                      │                     │
+│                     │  l              deliver (detail)                     │                     │
+│                     │  o              open externally (detail)             │                     │
+│                     │  tab            focus context panel                  │                     │
+│                     │  esc/q          back / close                         │                     │
+│                     │  ctrl-c x2      exit                                 │                     │
+│                     └──────────────────────────────────────────────────────┘                     │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+└──────────────────────────────────────────────────────────────┘└──────────────────────────────────┘
+┘

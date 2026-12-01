@@ -1,0 +1,33 @@
+# scenario=main step=09-runs-panels size=120x32 bg_rows=[]
+┌ runs — Beta CLI Tools (beta) — 1 ────────────────────────────────────────────────┐┌ context — run-2026-0003 — build (┐
+│❯ run-2026-0003 — build (failed)                                                  ││filter: Beta CLI Tools (beta)     │
+│                                                                                  ││                                  │
+│                                                                                  ││run: run-2026-0003 — build        │
+│                                                                                  ││(failed)                          │
+│                                                                                  ││result: failed                    │
+│                                                                                  ││exit: 1                           │
+│                                                                                  ││repo: /tmp/repos/beta-cli         │
+│                                                                                  ││pane: w1:p11                      │
+│                                                                                  ││started: 2026-11-27T09:00:00Z     │
+│                                                                                  ││                                  │
+│                                                                                  ││enter — detail · s — stop · l —   │
+│                                                                                  ││logs · r — reload                 │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││             ┘                    │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+└──────────────────────────────────────────────────────────────────────────────────┘└─────────────────────────────��────
+

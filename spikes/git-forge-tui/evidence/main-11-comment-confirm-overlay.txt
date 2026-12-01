@@ -1,0 +1,33 @@
+# scenario=main step=11-comment-confirm-overlay size=110x32 bg_rows=[]
+Git Forge v0.7.0 — pane w1:p5
+┌ expanded — pr #7 ──────────────────────────────────────────────────────────────────────────────────────────┐
+│#7 Add forge TUI parity fixes                                                                               │
+│state: open                                                                                                 │
+│author: octo                                                                                                │
+│head: feat/forge-parity → base: main                                                                        │
+│mergeable: mergeable                                                                                        │
+│mergeState: CLEAN                                                                                           │
+│reviewDecision:┌confirm─────────────────────────────────────────────────────────────────────┐               │
+│diff: +12/-3 in│Post PR comment?                                                            │               │
+│created: 2025-0│                                                                            │               │
+│url: https://gi│pr: #7 Add forge TUI parity fixes                                           │               │
+│--- body ---   │repo: (pane repo)                                                           │               │
+│Body text for t│pane: w1:p5                                                                 │               │
+│head sha (expec│head: 0123456789ab (fresh head verified before write)                       │               │
+│               │state: OPEN                                                                 │               │
+│               │mergeState: CLEAN                                                           │               │
+│               │target: pane w1:p5                                                          │               │
+│               │body: hello from panel tui                                                  │               │
+│               │                                                                            │               │
+│               │posts a public comment on the pull request                                  │               │
+│               │enter/y Post · esc/Cancel cancel                                            │               │
+│               └────────────────────────────────────────────────────────────────────────────┘               │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│c comments · v reviews · t checks · l logs · m comment · r review · e reviewers · g merge · u url · R   1/13│
+└──────────────────────────────────────────────────────────���────────────────────────────────────────────────
+─┘it Forge

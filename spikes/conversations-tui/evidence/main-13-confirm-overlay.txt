@@ -1,0 +1,31 @@
+# scenario=main step=13-confirm-overlay size=100x30 bg_rows=[]
+ rebuildup.conversations — sessions
+┌ sessions — 5 ────────────────────────────────────────────────┐┌ context — claude:sess-aaa ───────┐
+│❯ claude:sess-aaa ok · 40 events · 10 turns · last 12-20 10:3…││provider:  claude                 │
+│  claude:sess-bbb ok · 0 events · 0 turns · last 12-19 09:15 …││session:   sess-aaa               │
+│  codex:sess-ccc ok · 8 events · 2 turns · last 12-18 18:45 ·…││key:        claude:sess-aaa       │
+│  opencode:sess-ddd ok · 0 events · 0 turns · last 12-17 12:0…││status:     ok                    │
+│  claude:sess-eee ok · 0 events · 0 turns · last 12-16 08:20 …││events:     40 · turns: 10        │
+│                                                              ││last:       12-20 10:30           │
+│                                                              ││cwd:                              │
+│       ┌confirm───────────────────────────────────────────────────────────────────────────┐gin    │
+│       │Reindex conversations                                                             │       │
+│       │                                                                                  │· i    │
+│       │scope: every agent pane transcript visible to herdr in this session               │       │
+│       │writes: <stateDir>/events/*.jsonl + state.json (opencode logs are rewritten)      │       │
+│       │                                                                                  │       │
+│       │Re-scans provider transcripts and rewrites normalized event logs.                 │       │
+│       │This is the plugin's only mutation; it never touches PTY or agent state.          │       │
+│       │enter/y apply · esc cancel                                                        │       │
+│       │                                                                                  │       │
+│       │                                                                                  │       │
+│       └──────────────────────────────────────────────────────────────────────────────────┘       │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+└──────────────────────────────────────────────────────────────┘└──────────────────────────────────┘
+─

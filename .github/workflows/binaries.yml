@@ -1,0 +1,64 @@
+name: binaries
+
+# Artifact producer for ADR-0037 payloads that cannot be built/verified
+# on the dev host (Windows x86_64 today; other arches on demand).
+# Committed payloads are built from source and committed in a follow-up
+# commit — this workflow only produces candidates for review/install.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            suffix: x86_64-pc-windows-msvc
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            suffix: x86_64-unknown-linux-gnu
+          - os: macos-15
+            target: aarch64-apple-darwin
+            suffix: aarch64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --workspace --target ${{ matrix.target }}
+      - name: smoke capability
+        shell: bash
+        run: |
+          set -e
+          for p in plugins/*/; do
+            name=$(basename "$p")
+            bin="target/${{ matrix.target }}/release/$name"
+            [ -x "$bin" ] || { echo "missing $bin"; exit 1; }
+            "$bin" capability | grep -q '"contract"'
+          done
+      - name: package payloads
+        shell: bash
+        run: |
+          mkdir -p out
+          for p in plugins/*/; do
+            name=$(basename "$p")
+            bin="target/${{ matrix.target }}/release/$name"
+            # Windows payloads ship as bin/<name>.exe (ADR-0037:
+            # CreateProcess appends .exe to the manifest argv).
+            if [ "${{ matrix.os }}" = "windows-latest" ]; then
+              cp "$bin" "out/$name.exe"
+            else
+              cp "$bin" "out/$name-${{ matrix.suffix }}"
+            fi
+          done
+          tar -czf "payloads-${{ matrix.suffix }}.tar.gz" -C out .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: payloads-${{ matrix.suffix }}
+          path: payloads-${{ matrix.suffix }}.tar.gz
