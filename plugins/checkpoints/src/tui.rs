@@ -39,11 +39,14 @@ use std::io::{self, IsTerminal, Write};
 use std::sync::mpsc;
 use std::time::Duration;
 
-use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+use crossterm::event::{
+    self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent,
+    MouseEventKind,
+};
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::Paragraph;
+use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use ratatui::Terminal;
 use serde_json::{json, Map, Value};
 use unicode_width::UnicodeWidthStr;
@@ -51,6 +54,7 @@ use unicode_width::UnicodeWidthStr;
 use hoxay_herdr_client::socket;
 use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions};
 use hoxay_tui::safety::sanitize_display;
+use hoxay_tui::shell;
 use hoxay_tui::text::{clip, ellipsize, pad_end, pad_start, wrap_text};
 
 use crate::cli::{self, CliFailure};
@@ -58,6 +62,12 @@ use crate::state::{load_state, session_key_for, CheckpointEntry, PLUGIN_ID};
 
 const PLUGIN_VERSION: &str = "0.4.0";
 const LIST_LIMIT: usize = 500;
+
+/// `tui-surfaces/v1` §6: below this width the docked `context` panel
+/// collapses to an on-demand right-edge sheet.
+const CONTEXT_BREAKPOINT_COLS: u16 = 92;
+/// Desired docked/sheet width of the `context` panel.
+const CONTEXT_COLS: u16 = 36;
 
 // --- pinned target identity -------------------------------------------------
 
@@ -1077,6 +1087,50 @@ impl<T: Clone> SelectList<T> {
         self.items.get(self.cursor)
     }
 
+    /// Whether `/` filter editing is active (tui-surfaces/v1 §4 — while
+    /// editing, every key belongs to the list, never to panel focus).
+    fn filtering(&self) -> bool {
+        self.filter_active
+    }
+
+    /// Whether the `/` filter line is rendered (editing or committed).
+    fn filter_line_visible(&self) -> bool {
+        self.filter_active || !self.committed_filter.is_empty()
+    }
+
+    /// Number of rows in the filtered view (tui-surfaces/v1 §5 mouse
+    /// hit-testing maps a clicked row back to a filtered position).
+    fn filtered_len(&self) -> usize {
+        self.filtered_indices().len()
+    }
+
+    /// `scroll_top` after the last `render*` call (filtered positions).
+    fn scroll_top(&self) -> usize {
+        self.scroll_top
+    }
+
+    /// Move the cursor to a filtered-view position (mouse click).
+    fn set_cursor_filtered(&mut self, pos: usize) {
+        let f = self.filtered_indices();
+        if let Some(&idx) = f.get(pos) {
+            self.cursor = idx;
+            self.clamp_cursor();
+        }
+    }
+
+    /// Wheel-style cursor move: `delta` filtered positions, clamped at
+    /// both ends (no wrap).
+    fn nudge_clamped(&mut self, delta: isize) {
+        let f = self.filtered_indices();
+        if f.is_empty() {
+            return;
+        }
+        let n = f.len() as isize;
+        let pos = (self.filtered_position() as isize + delta).clamp(0, n - 1) as usize;
+        self.cursor = f[pos];
+        self.clamp_cursor();
+    }
+
     /// Handle a key inside the list.
     fn handle_key(&mut self, ev: &KeyEvent) -> ListKeyResult {
         if ev.kind != KeyEventKind::Press {
@@ -1170,9 +1224,26 @@ impl<T: Clone> SelectList<T> {
 
     /// Render the list into styled lines for `width`×`height`.
     fn render(&mut self, width: usize, height: usize) -> Vec<Line<'static>> {
+        self.render_impl(width, height, true)
+    }
+
+    /// Render only the list column — no trailing detail pane. Used by
+    /// `tui-surfaces/v1` primary panels, where the `context` panel
+    /// carries the selection detail instead.
+    fn render_list_only(&mut self, width: usize, height: usize) -> Vec<Line<'static>> {
+        self.render_impl(width, height, false)
+    }
+
+    fn render_impl(
+        &mut self,
+        width: usize,
+        height: usize,
+        allow_detail: bool,
+    ) -> Vec<Line<'static>> {
         let f = self.filtered_indices();
         let list_len = f.len();
-        let use_detail = width >= 60
+        let use_detail = allow_detail
+            && width >= 60
             && self
                 .selected()
                 .map(|i| !i.detail.is_empty())
@@ -1552,6 +1623,45 @@ enum Screen {
     Scroll(ScrollScreen),
 }
 
+/// Panel focus target for `tui-surfaces/v1` list surfaces (ADR-0038).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Focus {
+    Primary,
+    Context,
+}
+
+/// Geometry of the panels drawn in the last frame, for mouse
+/// hit-testing (tui-surfaces/v1 §5). Inner rects exclude the 1-cell
+/// border of each panel block; `list_top`/`list_chrome`/`list_rows`
+/// map a clicked row back to a filtered-list position.
+#[derive(Clone, Copy)]
+struct PanelRects {
+    /// Inner content rect of the `primary` list panel.
+    primary_inner: Rect,
+    /// Inner content rect of the `context` panel when visible
+    /// (docked, or open as a narrow-width sheet).
+    context_inner: Option<Rect>,
+    /// Whether the context panel is currently docked (wide layout).
+    context_docked: bool,
+    /// `scroll_top` of the list at render time (filtered positions).
+    list_top: usize,
+    /// Rows reserved above the items (1 when the filter line shows).
+    list_chrome: usize,
+    /// Item rows actually rendered — clicks beyond this hit the
+    /// position indicator or blank space and must not select.
+    list_rows: usize,
+}
+
+/// Screens rendered as `primary` + `context` panels
+/// (tui-surfaces/v1 §3). `Detail`/`Diff`/`Retention`/`Scroll` are
+/// `expanded` views; `modal` is the `overlay`.
+fn is_panel_screen(s: &Screen) -> bool {
+    matches!(
+        s,
+        Screen::List(_) | Screen::GroupList(_) | Screen::GroupDetail(_)
+    )
+}
+
 // --- tasks ------------------------------------------------------------------------
 
 /// What a finished CLI task should do with its payload.
@@ -1705,6 +1815,14 @@ struct App {
     pending_restore_id: Option<String>,
     /// Checkpoint id awaiting a delete confirm.
     pending_delete_id: Option<String>,
+    /// Panel focus for `tui-surfaces/v1` list surfaces.
+    focus: Focus,
+    /// Scroll offset of the docked `context` panel.
+    context_scroll: usize,
+    /// Whether the narrow-width context sheet is open.
+    context_sheet: bool,
+    /// Panel geometry of the last frame (mouse hit-testing).
+    panels: Option<PanelRects>,
 }
 
 impl App {
@@ -1721,6 +1839,10 @@ impl App {
             quit: false,
             pending_restore_id: None,
             pending_delete_id: None,
+            focus: Focus::Primary,
+            context_scroll: 0,
+            context_sheet: false,
+            panels: None,
         }
     }
 
@@ -1734,12 +1856,22 @@ impl App {
 
     fn push(&mut self, screen: Screen) {
         self.stack.push(screen);
+        self.reset_panel_state();
     }
 
     fn pop(&mut self) {
         if self.stack.len() > 1 {
             self.stack.pop();
+            self.reset_panel_state();
         }
+    }
+
+    /// Panel focus/scroll/sheet state is per-view: reset whenever the
+    /// screen stack changes so a stale sheet cannot leak across views.
+    fn reset_panel_state(&mut self) {
+        self.focus = Focus::Primary;
+        self.context_scroll = 0;
+        self.context_sheet = false;
     }
 
     fn set_status_left(&mut self, left: &str) {
@@ -2661,15 +2793,25 @@ impl App {
         ])
         .split(area);
         self.render_screen(frame, chunks[0]);
+        // `· ctx` marks context-panel focus on list surfaces
+        // (tui-surfaces/v1 §4).
+        let ctx_tag = if is_panel_screen(self.top())
+            && (self.focus == Focus::Context || self.context_sheet)
+        {
+            " · ctx"
+        } else {
+            ""
+        };
         // Status line.
         let status = format!(
-            "{}{}",
+            "{}{}{}",
             if self.status_left.is_empty() {
                 String::new()
             } else {
                 format!("{}  ", self.status_left)
             },
-            self.status_right
+            self.status_right,
+            ctx_tag
         );
         frame.render_widget(
             Paragraph::new(clip(&status, chunks[1].width as usize))
@@ -2682,6 +2824,14 @@ impl App {
     }
 
     fn render_screen(&mut self, frame: &mut ratatui::Frame, area: Rect) {
+        // `primary` + `context` panels for loaded list surfaces
+        // (tui-surfaces/v1 §3); expanded views and loading states keep
+        // the full body.
+        if is_panel_screen(self.top()) && self.top_panel_ready() {
+            self.render_panels(frame, area);
+            return;
+        }
+        self.panels = None;
         let width = area.width as usize;
         let height = area.height as usize;
         let target_label = format_target_label(&self.target);
@@ -2748,6 +2898,21 @@ impl App {
                     frame.render_widget(Paragraph::new(lines), area);
                     return;
                 }
+                // `expanded` view: bordered full-body frame
+                // (tui-surfaces/v1 §3).
+                let title = s
+                    .entry
+                    .as_ref()
+                    .and_then(|e| e.label.clone())
+                    .filter(|l| !l.is_empty())
+                    .unwrap_or_else(|| short_id(&s.checkpoint_id).to_string());
+                let block = Block::default()
+                    .borders(Borders::ALL)
+                    .title(format!(" expanded — {} ", sanitize_display(&title)));
+                let inner = block.inner(area);
+                frame.render_widget(block, area);
+                let width = inner.width as usize;
+                let height = inner.height as usize;
                 let header = s
                     .entry
                     .as_ref()
@@ -2791,7 +2956,7 @@ impl App {
                     Style::default().add_modifier(Modifier::DIM),
                 )));
                 lines.truncate(height);
-                frame.render_widget(Paragraph::new(lines), area);
+                frame.render_widget(Paragraph::new(lines), inner);
             }
             Screen::Diff(s) => {
                 if s.phase == Phase::Loading {
@@ -2817,15 +2982,22 @@ impl App {
                     frame.render_widget(Paragraph::new(lines), area);
                     return;
                 }
+                // `expanded` view: bordered full-body frame
+                // (tui-surfaces/v1 §3).
+                let block = Block::default()
+                    .borders(Borders::ALL)
+                    .title(format!(" expanded — {} ", sanitize_display(&s.title)));
+                let inner = block.inner(area);
+                frame.render_widget(block, area);
                 let lines = render_scroll_body(
                     &s.title,
                     &s.source_lines,
                     &mut s.scroll,
-                    width,
-                    height,
+                    inner.width as usize,
+                    inner.height as usize,
                     "esc back",
                 );
-                frame.render_widget(Paragraph::new(lines), area);
+                frame.render_widget(Paragraph::new(lines), inner);
             }
             Screen::GroupList(s) => {
                 if s.phase != Phase::Ready {
@@ -2911,26 +3083,40 @@ impl App {
                 } else {
                     "a apply for real (confirm) · r re-run dry-run · esc back"
                 };
+                // `expanded` view: bordered full-body frame
+                // (tui-surfaces/v1 §3).
+                let block = Block::default()
+                    .borders(Borders::ALL)
+                    .title(format!(" expanded — {} ", sanitize_display(&s.title)));
+                let inner = block.inner(area);
+                frame.render_widget(block, area);
                 let lines = render_scroll_body(
                     &s.title,
                     &s.source_lines,
                     &mut s.scroll,
-                    width,
-                    height,
+                    inner.width as usize,
+                    inner.height as usize,
                     footer,
                 );
-                frame.render_widget(Paragraph::new(lines), area);
+                frame.render_widget(Paragraph::new(lines), inner);
             }
             Screen::Scroll(s) => {
+                // `expanded` view: bordered full-body frame
+                // (tui-surfaces/v1 §3).
+                let block = Block::default()
+                    .borders(Borders::ALL)
+                    .title(format!(" expanded — {} ", sanitize_display(&s.title)));
+                let inner = block.inner(area);
+                frame.render_widget(block, area);
                 let lines = render_scroll_body(
                     &s.title,
                     &s.lines,
                     &mut s.scroll,
-                    width,
-                    height,
+                    inner.width as usize,
+                    inner.height as usize,
                     "esc back",
                 );
-                frame.render_widget(Paragraph::new(lines), area);
+                frame.render_widget(Paragraph::new(lines), inner);
             }
         }
     }
@@ -3105,6 +3291,472 @@ impl App {
         self.modal = Some(Modal::Confirm(Box::new(c)));
     }
 
+    // --- panel focus / context card / mouse (tui-surfaces/v1) -------------------
+
+    /// Whether the top screen is a list surface with loaded data —
+    /// those render as `primary` + `context` panels.
+    fn top_panel_ready(&self) -> bool {
+        match self.top() {
+            Screen::List(s) => s.phase == Phase::Ready,
+            Screen::GroupList(s) => s.phase == Phase::Ready,
+            Screen::GroupDetail(s) => s.phase == Phase::Ready,
+            _ => false,
+        }
+    }
+
+    /// `(scroll_top, filter_line_visible, filtered_len)` of the top
+    /// panel screen's list — mouse hit-test geometry.
+    fn top_list_state(&self) -> (usize, bool, usize) {
+        match self.top() {
+            Screen::List(s) => (
+                s.list.scroll_top(),
+                s.list.filter_line_visible(),
+                s.list.filtered_len(),
+            ),
+            Screen::GroupList(s) => (
+                s.list.scroll_top(),
+                s.list.filter_line_visible(),
+                s.list.filtered_len(),
+            ),
+            Screen::GroupDetail(s) => (
+                s.list.scroll_top(),
+                s.list.filter_line_visible(),
+                s.list.filtered_len(),
+            ),
+            _ => (0, false, 0),
+        }
+    }
+
+    /// Border title of the `primary` panel for the top screen.
+    fn panel_title(&self) -> String {
+        match self.top() {
+            Screen::List(s) => format!(
+                "checkpoints · {}",
+                s.repo_filter.as_deref().unwrap_or("all repos")
+            ),
+            Screen::GroupList(_) => "groups".to_string(),
+            Screen::GroupDetail(s) => format!("group {}", short_id(&s.group_id)),
+            _ => "view".to_string(),
+        }
+    }
+
+    /// `primary` + `context` panels for a loaded list surface
+    /// (tui-surfaces/v1 §3/§6): docked when wide, an on-demand sheet
+    /// when narrow. Records panel geometry for mouse hit-testing.
+    fn render_panels(&mut self, frame: &mut ratatui::Frame, area: Rect) {
+        let card = self.context_card();
+        let title = self.panel_title();
+        let layout = shell::context_layout(area, CONTEXT_BREAKPOINT_COLS, CONTEXT_COLS);
+        let mut panels = PanelRects {
+            primary_inner: area,
+            context_inner: None,
+            context_docked: false,
+            list_top: 0,
+            list_chrome: 0,
+            list_rows: 0,
+        };
+        match layout {
+            shell::PanelLayout::Docked { primary, context } => {
+                panels.context_docked = true;
+                panels.primary_inner = self.render_primary(
+                    frame,
+                    primary,
+                    self.focus == Focus::Primary,
+                    &title,
+                    &mut panels,
+                );
+                let (t, lines) = card.unwrap_or_else(|| ("context".to_string(), Vec::new()));
+                panels.context_inner = Some(render_context_panel(
+                    frame,
+                    context,
+                    self.focus == Focus::Context,
+                    t,
+                    lines,
+                    &mut self.context_scroll,
+                ));
+            }
+            shell::PanelLayout::Narrow { primary } => {
+                let primary_focused = self.focus == Focus::Primary && !self.context_sheet;
+                panels.primary_inner =
+                    self.render_primary(frame, primary, primary_focused, &title, &mut panels);
+                if self.context_sheet {
+                    match shell::sheet_rect(area, CONTEXT_COLS) {
+                        Some(sheet) => {
+                            frame.render_widget(Clear, sheet);
+                            let (t, lines) =
+                                card.unwrap_or_else(|| ("context".to_string(), Vec::new()));
+                            panels.context_inner = Some(render_context_panel(
+                                frame,
+                                sheet,
+                                true,
+                                t,
+                                lines,
+                                &mut self.context_scroll,
+                            ));
+                        }
+                        None => {
+                            // Too small for a sheet — close it honestly.
+                            self.context_sheet = false;
+                            self.focus = Focus::Primary;
+                        }
+                    }
+                }
+            }
+        }
+        // Reset focus state that outlived its panel.
+        if self.focus == Focus::Context && panels.context_inner.is_none() {
+            self.focus = Focus::Primary;
+            self.context_sheet = false;
+        }
+        self.panels = Some(panels);
+    }
+
+    /// `primary` panel: bordered block whose border style marks focus.
+    /// Renders the top screen's `SelectList` without its built-in
+    /// detail column (the `context` panel carries it). Records
+    /// hit-test geometry into `panels`; returns the inner rect.
+    fn render_primary(
+        &mut self,
+        frame: &mut ratatui::Frame,
+        area: Rect,
+        focused: bool,
+        title: &str,
+        panels: &mut PanelRects,
+    ) -> Rect {
+        let border_style = if focused {
+            Style::default().fg(Color::Cyan)
+        } else {
+            Style::default().add_modifier(Modifier::DIM)
+        };
+        let count = self.filtered_len_top();
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(border_style)
+            .title(format!(" {} — {} ", title, count));
+        let inner = block.inner(area);
+        frame.render_widget(block, area);
+
+        let lines = match self.top_mut() {
+            Screen::List(s) => s
+                .list
+                .render_list_only(inner.width as usize, inner.height as usize),
+            Screen::GroupList(s) => s
+                .list
+                .render_list_only(inner.width as usize, inner.height as usize),
+            Screen::GroupDetail(s) => s
+                .list
+                .render_list_only(inner.width as usize, inner.height as usize),
+            _ => Vec::new(),
+        };
+        frame.render_widget(Paragraph::new(lines), inner);
+
+        // Hit-test geometry: item rows start after the filter line and
+        // number `min(visible, remaining)` — mirror SelectList::render.
+        let (top, filter_visible, len) = self.top_list_state();
+        panels.list_top = top;
+        panels.list_chrome = usize::from(filter_visible);
+        let chrome_impl = usize::from(filter_visible) + usize::from(len > 0);
+        let visible = (inner.height as usize)
+            .saturating_sub(chrome_impl + 1)
+            .max(1);
+        panels.list_rows = visible.min(len.saturating_sub(top));
+        panels.primary_inner = inner;
+        inner
+    }
+
+    /// `context` panel card for the top list screen's selection:
+    /// `(panel title, body lines)`. `None` for expanded views — they
+    /// have no context panel.
+    fn context_card(&self) -> Option<(String, Vec<String>)> {
+        match self.top() {
+            Screen::List(s) => {
+                if s.phase != Phase::Ready {
+                    return None;
+                }
+                let mut header = vec![
+                    s.repo_filter
+                        .as_ref()
+                        .map(|r| format!("repo: {r}"))
+                        .unwrap_or_else(|| "all repos".to_string()),
+                    match s.pending_count {
+                        None => "pending auto-captures: unknown".to_string(),
+                        Some(0) => "no pending auto-captures".to_string(),
+                        Some(n) => {
+                            format!("{n} pending auto-capture(s) — a drains explicitly")
+                        }
+                    },
+                    format_target_label(&self.target),
+                ];
+                match s.list.selected() {
+                    Some(item) => {
+                        let mut lines = header;
+                        lines.push(String::new());
+                        lines.extend(item.detail.lines().map(str::to_string));
+                        lines.push(String::new());
+                        lines.push(
+                            "enter — open · p plan · d diff · o side · r restore · x delete · g group"
+                                .to_string(),
+                        );
+                        Some((ellipsize(&sanitize_display(&item.label), 30), lines))
+                    }
+                    None => {
+                        header.push(String::new());
+                        header.push(
+                            "no checkpoints — c capture · w by repo · s save group".to_string(),
+                        );
+                        Some(("checkpoints".to_string(), header))
+                    }
+                }
+            }
+            Screen::GroupList(s) => {
+                if s.phase != Phase::Ready {
+                    return None;
+                }
+                match s.list.selected() {
+                    Some(item) => {
+                        let g = &item.value;
+                        let mut lines = vec![
+                            format!("group: {}", g.group_id),
+                            format!("latest: {}", g.latest),
+                            format!("repos: {}", g.repos.len()),
+                        ];
+                        for r in &g.repos {
+                            lines.push(format!("  {}", repo_basename(r)));
+                        }
+                        lines.push(format!("members: {}", g.members.len()));
+                        lines.push(String::new());
+                        lines.push("enter — open group · r — refresh".to_string());
+                        Some((format!("group {}", short_id(&g.group_id)), lines))
+                    }
+                    None => Some((
+                        "groups".to_string(),
+                        vec!["no groups — save one from the list (s)".to_string()],
+                    )),
+                }
+            }
+            Screen::GroupDetail(s) => {
+                if s.phase != Phase::Ready {
+                    return None;
+                }
+                let mut lines = vec![
+                    format!("group: {}", s.group_id),
+                    format!("members: {}", s.members.len()),
+                ];
+                let mut repos: Vec<String> =
+                    s.members.iter().map(|m| m.repo_root.clone()).collect();
+                repos.sort();
+                repos.dedup();
+                for r in &repos {
+                    lines.push(format!("repo: {}", repo_basename(r)));
+                }
+                lines.push(String::new());
+                if let Some(item) = s.list.selected() {
+                    lines.extend(item.detail.lines().map(str::to_string));
+                    lines.push(String::new());
+                    lines.push("enter — open checkpoint · r — restore group".to_string());
+                } else {
+                    lines.push("no members — group may have been deleted".to_string());
+                }
+                Some((format!("group {}", short_id(&s.group_id)), lines))
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether the top panel screen's `/` filter is being edited —
+    /// while it is, every key belongs to the list, never to panel focus.
+    fn top_filtering(&self) -> bool {
+        match self.top() {
+            Screen::List(s) => s.list.filtering(),
+            Screen::GroupList(s) => s.list.filtering(),
+            Screen::GroupDetail(s) => s.list.filtering(),
+            _ => false,
+        }
+    }
+
+    /// Tab/BackTab: cycle primary ↔ context focus; on narrow layouts
+    /// Tab toggles the context sheet instead (§4/§6). Returns true
+    /// when the key was consumed by panel navigation.
+    fn panel_key(&mut self, ev: &KeyEvent) -> bool {
+        if !is_panel_screen(self.top()) || self.top_filtering() {
+            return false;
+        }
+        match ev.code {
+            KeyCode::Tab | KeyCode::BackTab => {
+                self.toggle_focus();
+                return true;
+            }
+            KeyCode::Esc => {
+                // Esc step-back: close the narrow sheet first, then
+                // unfocus the context panel; only then does the key
+                // reach the screen's own back/quit handling (§4).
+                if self.context_sheet {
+                    self.context_sheet = false;
+                    self.focus = Focus::Primary;
+                    return true;
+                }
+                if self.focus == Focus::Context {
+                    self.focus = Focus::Primary;
+                    return true;
+                }
+                return false;
+            }
+            _ => {}
+        }
+        if self.focus == Focus::Context {
+            let delta = match ev.code {
+                KeyCode::Up | KeyCode::Char('k') => Some(-1isize),
+                KeyCode::Down | KeyCode::Char('j') => Some(1),
+                KeyCode::PageUp => Some(-10),
+                KeyCode::PageDown => Some(10),
+                KeyCode::Home => {
+                    self.context_scroll = 0;
+                    return true;
+                }
+                KeyCode::End => {
+                    self.context_scroll = usize::MAX;
+                    return true;
+                }
+                _ => None,
+            };
+            if let Some(d) = delta {
+                let plain = !ev
+                    .modifiers
+                    .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
+                let is_char = matches!(ev.code, KeyCode::Char('j') | KeyCode::Char('k'));
+                if !is_char || plain {
+                    self.scroll_context(d);
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    fn toggle_focus(&mut self) {
+        if self.panels.map(|p| !p.context_docked).unwrap_or(true) {
+            self.context_sheet = !self.context_sheet;
+            self.focus = if self.context_sheet {
+                Focus::Context
+            } else {
+                Focus::Primary
+            };
+            return;
+        }
+        self.focus = match self.focus {
+            Focus::Primary => Focus::Context,
+            Focus::Context => Focus::Primary,
+        };
+    }
+
+    fn scroll_context(&mut self, delta: isize) {
+        if delta < 0 {
+            self.context_scroll = self.context_scroll.saturating_sub(delta.unsigned_abs());
+        } else {
+            self.context_scroll += delta as usize;
+        }
+    }
+
+    /// Mouse handling (tui-surfaces/v1 §5): click selects a list row
+    /// or focuses the context panel; wheel scrolls the focused panel
+    /// (or the expanded view). The modal overlay ignores the pointer —
+    /// every operation has a keyboard equivalent.
+    fn handle_mouse(&mut self, mouse: MouseEvent) {
+        if self.modal.is_some() {
+            return;
+        }
+        let (col, row) = (mouse.column, mouse.row);
+        match mouse.kind {
+            MouseEventKind::ScrollDown | MouseEventKind::ScrollUp => {
+                let delta: isize = if mouse.kind == MouseEventKind::ScrollDown {
+                    3
+                } else {
+                    -3
+                };
+                match self.top_mut() {
+                    Screen::Detail(s) => {
+                        s.scroll = (s.scroll as isize + delta).max(0) as usize;
+                        return;
+                    }
+                    Screen::Diff(s) => {
+                        s.scroll = (s.scroll as isize + delta).max(0) as usize;
+                        return;
+                    }
+                    Screen::Retention(s) => {
+                        s.scroll = (s.scroll as isize + delta).max(0) as usize;
+                        return;
+                    }
+                    Screen::Scroll(s) => {
+                        s.scroll = (s.scroll as isize + delta).max(0) as usize;
+                        return;
+                    }
+                    _ => {}
+                }
+                if is_panel_screen(self.top()) {
+                    if self.focus == Focus::Context {
+                        self.scroll_context(delta);
+                    } else {
+                        self.nudge_top_list(delta);
+                    }
+                }
+            }
+            MouseEventKind::Down(MouseButton::Left) => {
+                if !is_panel_screen(self.top()) {
+                    return;
+                }
+                let Some(p) = self.panels else { return };
+                let inside = |r: Rect| {
+                    col >= r.x && col < r.x + r.width && row >= r.y && row < r.y + r.height
+                };
+                if inside(p.primary_inner) {
+                    let pos = (row - p.primary_inner.y) as usize;
+                    if pos >= p.list_chrome && pos - p.list_chrome < p.list_rows {
+                        let filtered_pos = p.list_top + (pos - p.list_chrome);
+                        self.set_cursor_filtered(filtered_pos);
+                        self.focus = Focus::Primary;
+                    }
+                } else if p.context_inner.map(inside).unwrap_or(false) {
+                    self.focus = Focus::Context;
+                    if !p.context_docked {
+                        self.context_sheet = true;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Filtered item count of the top panel screen's list.
+    fn filtered_len_top(&self) -> usize {
+        match self.top() {
+            Screen::List(s) => s.list.filtered_len(),
+            Screen::GroupList(s) => s.list.filtered_len(),
+            Screen::GroupDetail(s) => s.list.filtered_len(),
+            _ => 0,
+        }
+    }
+
+    /// Wheel-style cursor move on the top panel screen's list.
+    fn nudge_top_list(&mut self, delta: isize) {
+        match self.top_mut() {
+            Screen::List(s) => s.list.nudge_clamped(delta),
+            Screen::GroupList(s) => s.list.nudge_clamped(delta),
+            Screen::GroupDetail(s) => s.list.nudge_clamped(delta),
+            _ => {}
+        }
+    }
+
+    /// Move the top panel screen's list cursor to a filtered position.
+    fn set_cursor_filtered(&mut self, pos: usize) {
+        match self.top_mut() {
+            Screen::List(s) => s.list.set_cursor_filtered(pos),
+            Screen::GroupList(s) => s.list.set_cursor_filtered(pos),
+            Screen::GroupDetail(s) => s.list.set_cursor_filtered(pos),
+            _ => {}
+        }
+    }
+
+
     // --- key handling ----------------------------------------------------------------
 
     fn handle_key(&mut self, ev: &KeyEvent) {
@@ -3120,6 +3772,9 @@ impl App {
             if matches!(ev.code, KeyCode::Esc) {
                 self.cancel_task();
             }
+            return;
+        }
+        if self.panel_key(ev) {
             return;
         }
         self.handle_screen_key(ev);
@@ -3172,6 +3827,19 @@ impl App {
             }
             KeyAct::PushRetention(mode) => {
                 self.push(Screen::Retention(RetentionScreen::new(mode)));
+                // TS parity: the view dry-runs on open (`r` only
+                // re-runs); without this the screen sat at
+                // "… dry-run…" until a keypress.
+                let label = match mode {
+                    RetentionMode::Gc => "gc dry-run",
+                    RetentionMode::Prune => "prune dry-run",
+                };
+                self.start_task(
+                    TaskKind::RetentionRun,
+                    label,
+                    read_args(&[mode.command(), "--dry-run"]),
+                    TaskDone::ScreenLoad,
+                );
             }
             KeyAct::OpenCheckpoint(id) => {
                 self.push(Screen::Detail(Box::new(DetailScreen::new(&id))));
@@ -3319,6 +3987,71 @@ impl App {
             }
         }
     }
+}
+
+/// `context` panel chrome shared by every list surface
+/// (tui-surfaces/v1 §3): bordered block whose border style marks
+/// focus, wrapped body lines, and a scroll-position hint when the
+/// card overflows. Returns the inner content rect for hit-testing.
+fn render_context_panel(
+    frame: &mut ratatui::Frame,
+    area: Rect,
+    focused: bool,
+    title: String,
+    lines: Vec<String>,
+    scroll: &mut usize,
+) -> Rect {
+    let border_style = if focused {
+        Style::default().fg(Color::Cyan)
+    } else {
+        Style::default().add_modifier(Modifier::DIM)
+    };
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_style(border_style)
+        .title(format!(" context — {} ", title));
+    let inner = block.inner(area);
+    frame.render_widget(block, area);
+
+    let wrapped: Vec<Line> = lines
+        .iter()
+        .flat_map(|l| {
+            wrap_text(&sanitize_display(l), inner.width as usize)
+                .into_iter()
+                .map(Line::from)
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    let visible = (inner.height as usize).saturating_sub(1).max(1);
+    let max_scroll = wrapped.len().saturating_sub(visible);
+    if *scroll > max_scroll {
+        *scroll = max_scroll;
+    }
+    let body_area = if max_scroll > 0 && inner.height > 1 {
+        Rect {
+            height: inner.height - 1,
+            ..inner
+        }
+    } else {
+        inner
+    };
+    frame.render_widget(
+        Paragraph::new(wrapped).scroll((*scroll as u16, 0)),
+        body_area,
+    );
+    if max_scroll > 0 {
+        let hint = format!(" {}/{} ", *scroll + 1, max_scroll + 1);
+        frame.render_widget(
+            Paragraph::new(hint).style(Style::default().add_modifier(Modifier::DIM)),
+            Rect {
+                x: inner.x,
+                y: inner.y + inner.height.saturating_sub(1),
+                width: inner.width,
+                height: 1,
+            },
+        );
+    }
+    inner
 }
 
 // --- key handling (free fns so `App` methods stay borrowable) --------------------
@@ -3828,6 +4561,10 @@ fn tui_main(_args: &[String]) -> i32 {
             return 1;
         }
     };
+    let _ = crossterm::execute!(
+        io::stdout(),
+        crossterm::event::EnableMouseCapture
+    );
     let result = (|| -> io::Result<()> {
         loop {
             terminal.draw(|f| app.render(f, f.area()))?;
@@ -3836,16 +4573,20 @@ fn tui_main(_args: &[String]) -> i32 {
                 break;
             }
             if event::poll(Duration::from_millis(100))? {
-                if let Event::Key(key) = event::read()? {
-                    app.handle_key(&key);
-                } else if let Event::Resize(_, _) = event::read()? {
-                    // handled next draw
+                match event::read()? {
+                    Event::Key(key) => app.handle_key(&key),
+                    Event::Mouse(mouse) => app.handle_mouse(mouse),
+                    _ => {}
                 }
             }
         }
         Ok(())
     })();
 
+    let _ = crossterm::execute!(
+        io::stdout(),
+        crossterm::event::DisableMouseCapture
+    );
     let _ = crossterm::execute!(io::stdout(), crossterm::terminal::LeaveAlternateScreen);
     crossterm::terminal::disable_raw_mode().ok();
     let _ = writeln!(io::stdout(), "{title}");

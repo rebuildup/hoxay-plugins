@@ -1149,7 +1149,21 @@
           "upstream_gap": null,
           "notes": "discovery document"
         }
-      ]
+      ],
+      "tui_surface": {
+        "contract": "herdr-plugins.tui-surfaces/v1",
+        "status": "implemented:#399",
+        "panels": ["primary", "context", "expanded", "overlay"],
+        "pointer": "click+wheel",
+        "narrow": "sheet",
+        "breakpoint_cols": 92,
+        "evidence": [
+          "spikes/checkpoints-tui/evidence/",
+          "docs/research/checkpoints-tui-panel-399.md",
+          "docs/research/native-performance-baseline/105-399-checkpoints-tui-panel.json",
+          "docs/research/native-performance-baseline/106-399-checkpoints-tui-key.json"
+        ]
+      }
     },
     "rebuildup.automations": {
       "contract": "herdr-plugins.automations/v1",
