@@ -1,0 +1,17 @@
+{
+  "label": "d66b9c0-inbox-list-b",
+  "command": "env -u HERDR_SESSION -u HERDR_PANE_ID -u HERDR_WORKSPACE_ID -u HERDR_TAB_ID -u HERDR_PLUGIN_CONTEXT_JSON -u HERDR_BIN_PATH -u HERDR_ENV -u HERDR_PLUGIN_STATE_DIR -u HERDR_PLUGIN_CONFIG_DIR -u HERDR_PLUGIN_ID -u HERDR_PLUGIN_ROOT HERDR_SOCKET_PATH=/tmp/herdr-rc298v/xdg-config/herdr/sessions/rc298v/herdr.sock XDG_CONFIG_HOME=/var/tmp/np287-fixtures/config XDG_STATE_HOME=/var/tmp/np287-fixtures/state XDG_DATA_HOME=/var/tmp/np287-fixtures/data ./plugins/inbox/bin/inbox list",
+  "runs": 30,
+  "warmup": 10,
+  "failures": 0,
+  "wall_ms": {
+    "n": 30,
+    "min": 9,
+    "p50": 10,
+    "p95": 10,
+    "p99": 10,
+    "max": 10,
+    "mean": 9.6,
+    "stdev": 0.2
+  }
+}

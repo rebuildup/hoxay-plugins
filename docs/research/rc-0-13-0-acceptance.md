@@ -6,11 +6,15 @@ RC を触って受入判定する**ための最短手順である。
 
 ## 対象ビルド
 
-- ブランチ `release-0-13-0`（payload build provenance `aae6c16`。
-  ブランチ HEAD は docs/証跡の差分のみでバイナリに影響しない）
-- 配布 payload: 14 plugin × 3 OS、
-  `scripts/check-binary-freshness.sh` 14/14 OK
+- ブランチ `release-0-13-0` HEAD `d66b9c0`
+  （panel-centric TUI rollout #392 全完了後の最新候補。
+  `check-binary-freshness.sh` 14/14 OK を同 HEAD で確認）
+- 配布 payload: 14 plugin × 3 OS
 - herdr `0.9.5` で検証
+- 旧候補（payload `aae6c16`）からの差分: 全 14 plugin の TUI が
+  `tui-surfaces/v1` panel IA（主一覧 + context panel + expanded
+  view + overlay、<92col は sheet、mouse click/wheel 対応）へ
+  再実装（#393–#413）。CLI・manifest・配布形式は不変。
 
 ## インストール（通常利用経路）
 
@@ -30,21 +34,26 @@ main マージ後は `--ref` なしの通常 install で同一内容が入る。
 ## 受入チェックリスト
 
 1. **全 14 TUI の実画面確認** — herdr TUI で各 plugin の pane を開き、
-   `docs/research/rc-0-13-0-screen/` の JPEG 14 枚と見比べる。
-   特に `git.jpg`（ブランチ/変更ファイル表示）は前回レビューで
-   唯一テキストフレームと差異があった 1 枚。実 repo 状態を
-   正しく描画しているか目視で確認されたい。
+   `docs/research/rc-0-13-0-screen-panel/` の JPEG 14 枚と見比べる。
+   新 IA の見どころ: 一覧の右に docked context panel（Tab または
+   `c` で focus、`· ctx` マーカー）、詳細は expanded view、
+   92 列未満では context が sheet に退避、mouse click/wheel が
+   keyboard と等価に動く。`rc-0-13-0-screen/`（旧 TUI の v2 証跡）
+   とは画面構成が異なるのが正しい。
 2. **主要操作** — inbox の settle/snooze/restore、conversations の
    検索、usage の集計表示、git の status/diff が実データで動くこと。
-   （agent 側では隔離セッション `rc298t` で pane open → send-keys →
-   フォーム/ヘルプ → close を全 14 pane で実施済み。手順は
-   `rc-0-13-0-screen/README.md` の対話受入パス表。）
+   （agent 側では隔離セッション `rc298v`/`rc298t` で pane open →
+   send-keys → フォーム/ヘルプ → close を実施済み。panel TUI の
+   操作遷移・狭幅 sheet・expanded・overlay・mouse の証跡は
+   `spikes/<plugin>-tui*/evidence/` と `docs/program/tui-coverage.json`。
+   契約は `docs/contracts/tui-surfaces-v1.md` + ADR-0038。）
 3. **既知の観測事項**（不具合ではないが認識しておくこと）:
    - TUI クライアントのアタッチ前に CLI で開いた pane が一時的に
      空白描画になる herdr core の挙動を観測（再オープンで復旧）。
      upstream herdrdev/herdr の Issue 候補として記録済み。
    - git-forge 画面下端に ` Git Forge` の stray fragment が残る
-     cosmetic artifact（wave1-rc-gate 記録済み）。
+     cosmetic artifact（wave1-rc-gate 記録済み）。forge TUI は
+     panel 化（#412）で再実装済み — 現行画面での再確認を求める。
    - `plugin link`（開発用リンク）は Windows で `[[build]]` を
      実行しない。linked checkout の Windows 利用時は
      `bin/<name>.exe` を `bin/<name>` へ手動コピー（manifest と

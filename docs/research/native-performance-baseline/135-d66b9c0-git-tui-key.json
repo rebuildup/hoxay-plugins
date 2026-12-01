@@ -1,0 +1,64 @@
+{
+  "label": "d66b9c0-git-tui-key",
+  "command": "env XDG_CONFIG_HOME=/tmp/herdr-rc298v/xdg-config XDG_STATE_HOME=/tmp/herdr-rc298v/xdg-state XDG_DATA_HOME=/tmp/herdr-rc298v/xdg-data HERDR_CONFIG_PATH=/tmp/herdr-rc298v/config.toml HERDR_SOCKET_PATH=/tmp/herdr-rc298v/xdg-config/herdr/sessions/rc298v/herdr.sock plugins/git/bin/git tui main",
+  "keys": ["j", "k"],
+  "samples_per_run": 60,
+  "runs": 1,
+  "quiet_ms": 100,
+  "burst_ms": 50,
+  "key_timeout_ms": 2000,
+  "budget": {
+    "p95_ms": 16,
+    "p99_ms": 33
+  },
+  "note": "first_byte = key write -> first response byte; settled = key write -> last byte of the post-key burst (gap > burst_ms ends it; periodic UI ticks excluded). misses = keypresses with no output within key_timeout (boundary/empty-list no-ops).",
+  "first_byte_ms": {
+    "n": 60,
+    "min": 0.2,
+    "p50": 0.51,
+    "p95": 0.58,
+    "p99": 0.69,
+    "max": 0.69,
+    "mean": 0.48,
+    "stdev": 0.08
+  },
+  "settled_ms": {
+    "n": 60,
+    "min": 0.2,
+    "p50": 0.51,
+    "p95": 0.58,
+    "p99": 0.69,
+    "max": 0.69,
+    "mean": 0.48,
+    "stdev": 0.08
+  },
+  "misses": 0,
+  "samples": 60,
+  "per_run": [
+    {
+      "samples": 60,
+      "misses": 0,
+      "first_byte_ms": {
+        "n": 60,
+        "min": 0.2,
+        "p50": 0.51,
+        "p95": 0.58,
+        "p99": 0.69,
+        "max": 0.69,
+        "mean": 0.48,
+        "stdev": 0.08
+      },
+      "settled_ms": {
+        "n": 60,
+        "min": 0.2,
+        "p50": 0.51,
+        "p95": 0.58,
+        "p99": 0.69,
+        "max": 0.69,
+        "mean": 0.48,
+        "stdev": 0.08
+      },
+      "output_bytes": 4049
+    }
+  ]
+}

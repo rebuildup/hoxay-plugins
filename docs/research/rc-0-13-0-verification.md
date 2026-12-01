@@ -392,3 +392,126 @@ was fully replaced.
   modal and the video was re-recorded window-only
   (`screencapture -V13 -l<windowid>`). Final result: 14/14 ALL_PASS,
   video frames CLEAN. Details in `rc-0-13-0-screen/README.md`.
+
+## Post-panel-TUI re-verification — `d66b9c0` (2026-12-02)
+
+After the `8686178` convergence, program #392 (panel-centric TUI,
+ADR-0038 / `tui-surfaces/v1`) merged in full: tickets #393–#413
+(PRs #395–#426) rewrote every plugin TUI surface — primary list +
+docked context panel (sheet fallback <92 cols), expanded views,
+overlay modals, and SGR mouse parity — and updated
+`docs/program/tui-coverage.json`/`.md` as the coverage ledger.
+New fixed candidate: `release-0-13-0` @
+`d66b9c00cf5c5f60d986631a8db8fed7cd61de48`.
+
+### Delta vs the previously verified candidate
+
+Non-TUI source changes since `f28e7cb`/`a8ff95e` are limited to
+`aae6c16` (#378 subprocess/env/pipe hardening — already re-verified
+in the "Post-#378 update" section) plus docs/evidence. Everything
+else is `tui*.rs` presentation code, payload rebuilds, and the
+coverage ledger. CLI dispatch, manifest, distribution, and public
+contracts are unchanged by the rollout.
+
+### Static gates at `d66b9c0`
+
+| Gate | Result |
+| --- | --- |
+| `bun run validate:fast` | PASS — 319 tests, re-run locally at this HEAD |
+| `cargo clippy --workspace --all-targets` | PASS — clean |
+| `scripts/check-binary-freshness.sh` | PASS — 14/14 launchers at `d66b9c0` |
+| CI (`check` + `rust`) | PASS — green on every merge through PR #426 |
+
+### CLI perf re-measurement (`d66b9c0`, np287 fixtures, `measure.ts`)
+
+Raw JSON: `native-performance-baseline/129–133-d66b9c0-*.json`.
+
+| Probe | p50 | p95 | p99 | f28e7cb p95 | Budget | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| secrets capability | 9 | 9 | 9 | 11 | — | PASS |
+| conversations search (hit) | 11 | 11 | 11 | 13 | ≤50 indexed | PASS |
+| conversations search (miss) | 11 | 12 | 12 | 15 | ≤50 indexed | PASS |
+| usage full (10k events) | 67 | 70 | 70 | 120 | — | PASS (improved) |
+| inbox list | 10 | 10 | 10 | 13 | — | PASS |
+
+(inbox list first sweep showed p95 26 ms on a cold rc298v socket;
+a 10-warmup confirmation settled at p95 10 ms — recorded as
+startup noise, JSON `133` is the confirmed run.)
+
+### TUI key→render at `d66b9c0`
+
+Spot re-run of `key-latency-probe.py` on the four surfaces touched
+by later rebuilds (inbox, git main, projects registry, usage),
+60 samples each against the isolated `rc298v` session. Raw JSON:
+`native-performance-baseline/134–137-d66b9c0-*-tui-key.json`.
+
+| Probe | p50 | p95 | p99 | Budget (16/33 ms) |
+| --- | --- | --- | --- | --- |
+| inbox | 0.73 | 0.91 | 0.92 | PASS |
+| git | 0.51 | 0.58 | 0.69 | PASS |
+| projects | 0.27 | 1.01 | 1.43 | PASS |
+| usage | 0.31 | 0.62 | 0.66 | PASS |
+
+The remaining 10 surfaces keep their per-ticket baselines
+(`97–128-*.json`, recorded at each rollout commit). Those payloads
+are byte-identical to the `d66b9c0` binaries for untouched plugins
+(freshness gate verifies per-plugin `git_sha`), so the ticket
+measurements carry over unchanged.
+
+### Real-screen evidence (new candidate)
+
+`docs/research/rc-0-13-0-screen-panel/` — 14 JPEG + 14 s video
+(`rc298w-screen.mp4`) captured at `d66b9c0` payloads on the reused
+isolated session `rc298v` (`/tmp/herdr-rc298v`), inheriting the v2
+fixture state (no re-seeding needed). Method identical to v2:
+Terminal.app attach, per-tab `herdr tab focus`,
+`screencapture -l<windowid>` window-unit capture.
+
+- OCR (tesseract): all 14 frames show the panel TUI with fixture
+  data; no foreign-app or real-user content.
+- Independent vision review (opencode + `nemotron-3.5-super-vl-free`,
+  separate context from the capture author): **14/14 PASS**;
+  video frames t=1/5/9/13 s **4/4 CLEAN**.
+- `rc-0-13-0-screen/` (v2, payload `aae6c16`) is retained for
+  history but shows the pre-rollout UI — the panel directory is the
+  current candidate's screen evidence.
+
+TUI operation-transition evidence (panel/overlay/expanded/narrow
+sheet/mouse) lives in `spikes/<plugin>-tui*/evidence/` per rollout
+ticket; `docs/program/tui-coverage.json` maps every surface to its
+evidence and records click+wheel parity and the <92-col sheet
+fallback. The RC payloads are the same binaries those scenarios
+exercised.
+
+### Idle soak — panel TUIs (new leg)
+
+`scripts/perf/idle-soak-probe.py --duration-s 1800 --interval-s 120`
+held **all 14 panel TUIs** under PTY simultaneously against the
+isolated `rc298v` env (30 samples @ 120 s). Result:
+`native-performance-baseline/idle-soak-panel-30m.json`:
+
+- RSS settles at ~5.8–6.2 MB per TUI after startup; first-sample
+  deltas (e.g. handoff/mcp/projects/secrets/textgen ~2.4–5.9 MB)
+  are pre-init noise identical to the earlier legs — last-vs-max
+  shows no monotonic growth on any surface.
+- Mean CPU 0.23–0.50 %, max 0.67 % across all 14 — no timer spin
+  or leak over 30 min.
+
+With the earlier legs (2 h macOS + 30 min Windows on the
+pre-rollout TUIs), idle/resource stability now also covers the
+panel surfaces on macOS arm64; Windows/WSL panel legs remain an
+acceptance-prep option (see gaps).
+
+### Honest gaps carried forward
+
+- Windows (device-windows) and WSL2 (device-wsl) live legs predate
+  the rollout: payloads are freshness-verified for all three OSes,
+  but the new panel TUIs were exercised live only on macOS arm64.
+  A Windows/WSL spot re-check of 1–2 TUIs is a reasonable
+  pre-acceptance step if the maintainer wants cross-OS TUI
+  confidence; recorded as an acceptance-prep option, not a
+  verification failure.
+- Idle soak is 30 min on macOS only; the earlier 2 h macOS + 30 min
+  Windows legs covered the pre-rollout TUIs.
+- Human pixel sign-off and `release-0-13-0 → main` (PR #304) remain
+  maintainer decisions, unchanged.

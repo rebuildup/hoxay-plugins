@@ -1,0 +1,1034 @@
+{
+  "duration_s": 1800.0,
+  "interval_s": 120.0,
+  "pty": "40x120",
+  "summary": {
+    "inbox": {
+      "rss_first_kb": 5904,
+      "rss_last_kb": 6208,
+      "rss_min_kb": 5904,
+      "rss_max_kb": 8432,
+      "rss_growth_kb": 304,
+      "cpu_pct_mean": 0.35,
+      "cpu_pct_max": 0.48,
+      "samples": 15
+    },
+    "conversations": {
+      "rss_first_kb": 6016,
+      "rss_last_kb": 6128,
+      "rss_min_kb": 6016,
+      "rss_max_kb": 7968,
+      "rss_growth_kb": 112,
+      "cpu_pct_mean": 0.27,
+      "cpu_pct_max": 0.36,
+      "samples": 15
+    },
+    "usage": {
+      "rss_first_kb": 5232,
+      "rss_last_kb": 6096,
+      "rss_min_kb": 5232,
+      "rss_max_kb": 7440,
+      "rss_growth_kb": 864,
+      "cpu_pct_mean": 0.48,
+      "cpu_pct_max": 0.65,
+      "samples": 15
+    },
+    "git": {
+      "rss_first_kb": 6624,
+      "rss_last_kb": 5904,
+      "rss_min_kb": 5904,
+      "rss_max_kb": 7136,
+      "rss_growth_kb": -720,
+      "cpu_pct_mean": 0.43,
+      "cpu_pct_max": 0.56,
+      "samples": 15
+    },
+    "artifacts": {
+      "rss_first_kb": 5920,
+      "rss_last_kb": 5968,
+      "rss_min_kb": 5920,
+      "rss_max_kb": 7904,
+      "rss_growth_kb": 48,
+      "cpu_pct_mean": 0.27,
+      "cpu_pct_max": 0.37,
+      "samples": 15
+    },
+    "automations": {
+      "rss_first_kb": 9696,
+      "rss_last_kb": 6160,
+      "rss_min_kb": 6160,
+      "rss_max_kb": 10096,
+      "rss_growth_kb": -3536,
+      "cpu_pct_mean": 0.27,
+      "cpu_pct_max": 0.35,
+      "samples": 15
+    },
+    "checkpoints": {
+      "rss_first_kb": 6752,
+      "rss_last_kb": 6032,
+      "rss_min_kb": 6032,
+      "rss_max_kb": 7504,
+      "rss_growth_kb": -720,
+      "cpu_pct_mean": 0.42,
+      "cpu_pct_max": 0.59,
+      "samples": 15
+    },
+    "controls": {
+      "rss_first_kb": 5920,
+      "rss_last_kb": 5808,
+      "rss_min_kb": 5808,
+      "rss_max_kb": 7488,
+      "rss_growth_kb": -112,
+      "cpu_pct_mean": 0.23,
+      "cpu_pct_max": 0.31,
+      "samples": 15
+    },
+    "handoff": {
+      "rss_first_kb": 160,
+      "rss_last_kb": 6016,
+      "rss_min_kb": 160,
+      "rss_max_kb": 8112,
+      "rss_growth_kb": 5856,
+      "cpu_pct_mean": 0.25,
+      "cpu_pct_max": 0.34,
+      "samples": 15
+    },
+    "machines": {
+      "rss_first_kb": 4336,
+      "rss_last_kb": 5824,
+      "rss_min_kb": 4336,
+      "rss_max_kb": 7088,
+      "rss_growth_kb": 1488,
+      "cpu_pct_mean": 0.45,
+      "cpu_pct_max": 0.6,
+      "samples": 15
+    },
+    "mcp": {
+      "rss_first_kb": 544,
+      "rss_last_kb": 5888,
+      "rss_min_kb": 544,
+      "rss_max_kb": 7856,
+      "rss_growth_kb": 5344,
+      "cpu_pct_mean": 0.38,
+      "cpu_pct_max": 0.53,
+      "samples": 15
+    },
+    "projects": {
+      "rss_first_kb": 2416,
+      "rss_last_kb": 5984,
+      "rss_min_kb": 2416,
+      "rss_max_kb": 7600,
+      "rss_growth_kb": 3568,
+      "cpu_pct_mean": 0.4,
+      "cpu_pct_max": 0.56,
+      "samples": 15
+    },
+    "secrets": {
+      "rss_first_kb": 2448,
+      "rss_last_kb": 5984,
+      "rss_min_kb": 2448,
+      "rss_max_kb": 7312,
+      "rss_growth_kb": 3536,
+      "cpu_pct_mean": 0.5,
+      "cpu_pct_max": 0.67,
+      "samples": 15
+    },
+    "textgen": {
+      "rss_first_kb": 2416,
+      "rss_last_kb": 6080,
+      "rss_min_kb": 2416,
+      "rss_max_kb": 7936,
+      "rss_growth_kb": 3664,
+      "cpu_pct_mean": 0.28,
+      "cpu_pct_max": 0.37,
+      "samples": 15
+    }
+  },
+  "samples": [
+    {
+      "t": 0.0,
+      "inbox": {
+        "rss_kb": 5904,
+        "cpu_pct": null
+      },
+      "conversations": {
+        "rss_kb": 6016,
+        "cpu_pct": null
+      },
+      "usage": {
+        "rss_kb": 5232,
+        "cpu_pct": null
+      },
+      "git": {
+        "rss_kb": 6624,
+        "cpu_pct": null
+      },
+      "artifacts": {
+        "rss_kb": 5920,
+        "cpu_pct": null
+      },
+      "automations": {
+        "rss_kb": 9696,
+        "cpu_pct": null
+      },
+      "checkpoints": {
+        "rss_kb": 6752,
+        "cpu_pct": null
+      },
+      "controls": {
+        "rss_kb": 5920,
+        "cpu_pct": null
+      },
+      "handoff": {
+        "rss_kb": 160,
+        "cpu_pct": null
+      },
+      "machines": {
+        "rss_kb": 4336,
+        "cpu_pct": null
+      },
+      "mcp": {
+        "rss_kb": 544,
+        "cpu_pct": null
+      },
+      "projects": {
+        "rss_kb": 2416,
+        "cpu_pct": null
+      },
+      "secrets": {
+        "rss_kb": 2448,
+        "cpu_pct": null
+      },
+      "textgen": {
+        "rss_kb": 2416,
+        "cpu_pct": null
+      }
+    },
+    {
+      "t": 120.2,
+      "inbox": {
+        "rss_kb": 8432,
+        "cpu_pct": 0.42
+      },
+      "conversations": {
+        "rss_kb": 7968,
+        "cpu_pct": 0.32
+      },
+      "usage": {
+        "rss_kb": 7440,
+        "cpu_pct": 0.57
+      },
+      "git": {
+        "rss_kb": 7136,
+        "cpu_pct": 0.52
+      },
+      "artifacts": {
+        "rss_kb": 7904,
+        "cpu_pct": 0.32
+      },
+      "automations": {
+        "rss_kb": 10096,
+        "cpu_pct": 0.32
+      },
+      "checkpoints": {
+        "rss_kb": 7504,
+        "cpu_pct": 0.52
+      },
+      "controls": {
+        "rss_kb": 7488,
+        "cpu_pct": 0.27
+      },
+      "handoff": {
+        "rss_kb": 8112,
+        "cpu_pct": 0.3
+      },
+      "machines": {
+        "rss_kb": 7088,
+        "cpu_pct": 0.53
+      },
+      "mcp": {
+        "rss_kb": 7856,
+        "cpu_pct": 0.47
+      },
+      "projects": {
+        "rss_kb": 7600,
+        "cpu_pct": 0.49
+      },
+      "secrets": {
+        "rss_kb": 7312,
+        "cpu_pct": 0.6
+      },
+      "textgen": {
+        "rss_kb": 7936,
+        "cpu_pct": 0.33
+      }
+    },
+    {
+      "t": 240.3,
+      "inbox": {
+        "rss_kb": 6896,
+        "cpu_pct": 0.27
+      },
+      "conversations": {
+        "rss_kb": 6576,
+        "cpu_pct": 0.22
+      },
+      "usage": {
+        "rss_kb": 6336,
+        "cpu_pct": 0.38
+      },
+      "git": {
+        "rss_kb": 6048,
+        "cpu_pct": 0.34
+      },
+      "artifacts": {
+        "rss_kb": 6512,
+        "cpu_pct": 0.22
+      },
+      "automations": {
+        "rss_kb": 6704,
+        "cpu_pct": 0.21
+      },
+      "checkpoints": {
+        "rss_kb": 6448,
+        "cpu_pct": 0.32
+      },
+      "controls": {
+        "rss_kb": 6064,
+        "cpu_pct": 0.18
+      },
+      "handoff": {
+        "rss_kb": 6672,
+        "cpu_pct": 0.21
+      },
+      "machines": {
+        "rss_kb": 6032,
+        "cpu_pct": 0.36
+      },
+      "mcp": {
+        "rss_kb": 6240,
+        "cpu_pct": 0.3
+      },
+      "projects": {
+        "rss_kb": 6624,
+        "cpu_pct": 0.31
+      },
+      "secrets": {
+        "rss_kb": 6336,
+        "cpu_pct": 0.39
+      },
+      "textgen": {
+        "rss_kb": 6640,
+        "cpu_pct": 0.22
+      }
+    },
+    {
+      "t": 360.7,
+      "inbox": {
+        "rss_kb": 6896,
+        "cpu_pct": 0.44
+      },
+      "conversations": {
+        "rss_kb": 6576,
+        "cpu_pct": 0.34
+      },
+      "usage": {
+        "rss_kb": 6336,
+        "cpu_pct": 0.61
+      },
+      "git": {
+        "rss_kb": 6048,
+        "cpu_pct": 0.54
+      },
+      "artifacts": {
+        "rss_kb": 6512,
+        "cpu_pct": 0.34
+      },
+      "automations": {
+        "rss_kb": 6704,
+        "cpu_pct": 0.34
+      },
+      "checkpoints": {
+        "rss_kb": 6448,
+        "cpu_pct": 0.54
+      },
+      "controls": {
+        "rss_kb": 6064,
+        "cpu_pct": 0.28
+      },
+      "handoff": {
+        "rss_kb": 6672,
+        "cpu_pct": 0.32
+      },
+      "machines": {
+        "rss_kb": 6032,
+        "cpu_pct": 0.57
+      },
+      "mcp": {
+        "rss_kb": 6240,
+        "cpu_pct": 0.49
+      },
+      "projects": {
+        "rss_kb": 6624,
+        "cpu_pct": 0.52
+      },
+      "secrets": {
+        "rss_kb": 6336,
+        "cpu_pct": 0.63
+      },
+      "textgen": {
+        "rss_kb": 6640,
+        "cpu_pct": 0.35
+      }
+    },
+    {
+      "t": 481.1,
+      "inbox": {
+        "rss_kb": 6928,
+        "cpu_pct": 0.42
+      },
+      "conversations": {
+        "rss_kb": 6576,
+        "cpu_pct": 0.32
+      },
+      "usage": {
+        "rss_kb": 6336,
+        "cpu_pct": 0.57
+      },
+      "git": {
+        "rss_kb": 6048,
+        "cpu_pct": 0.51
+      },
+      "artifacts": {
+        "rss_kb": 6512,
+        "cpu_pct": 0.32
+      },
+      "automations": {
+        "rss_kb": 6704,
+        "cpu_pct": 0.31
+      },
+      "checkpoints": {
+        "rss_kb": 6448,
+        "cpu_pct": 0.52
+      },
+      "controls": {
+        "rss_kb": 6064,
+        "cpu_pct": 0.27
+      },
+      "handoff": {
+        "rss_kb": 6672,
+        "cpu_pct": 0.29
+      },
+      "machines": {
+        "rss_kb": 6032,
+        "cpu_pct": 0.52
+      },
+      "mcp": {
+        "rss_kb": 6240,
+        "cpu_pct": 0.47
+      },
+      "projects": {
+        "rss_kb": 6656,
+        "cpu_pct": 0.48
+      },
+      "secrets": {
+        "rss_kb": 6336,
+        "cpu_pct": 0.59
+      },
+      "textgen": {
+        "rss_kb": 6640,
+        "cpu_pct": 0.32
+      }
+    },
+    {
+      "t": 601.5,
+      "inbox": {
+        "rss_kb": 6896,
+        "cpu_pct": 0.44
+      },
+      "conversations": {
+        "rss_kb": 6576,
+        "cpu_pct": 0.34
+      },
+      "usage": {
+        "rss_kb": 6336,
+        "cpu_pct": 0.62
+      },
+      "git": {
+        "rss_kb": 6048,
+        "cpu_pct": 0.54
+      },
+      "artifacts": {
+        "rss_kb": 6512,
+        "cpu_pct": 0.34
+      },
+      "automations": {
+        "rss_kb": 6672,
+        "cpu_pct": 0.34
+      },
+      "checkpoints": {
+        "rss_kb": 6448,
+        "cpu_pct": 0.54
+      },
+      "controls": {
+        "rss_kb": 6064,
+        "cpu_pct": 0.29
+      },
+      "handoff": {
+        "rss_kb": 6672,
+        "cpu_pct": 0.32
+      },
+      "machines": {
+        "rss_kb": 6032,
+        "cpu_pct": 0.56
+      },
+      "mcp": {
+        "rss_kb": 6240,
+        "cpu_pct": 0.49
+      },
+      "projects": {
+        "rss_kb": 6624,
+        "cpu_pct": 0.51
+      },
+      "secrets": {
+        "rss_kb": 6336,
+        "cpu_pct": 0.62
+      },
+      "textgen": {
+        "rss_kb": 6640,
+        "cpu_pct": 0.35
+      }
+    },
+    {
+      "t": 721.9,
+      "inbox": {
+        "rss_kb": 6896,
+        "cpu_pct": 0.48
+      },
+      "conversations": {
+        "rss_kb": 6576,
+        "cpu_pct": 0.36
+      },
+      "usage": {
+        "rss_kb": 6336,
+        "cpu_pct": 0.65
+      },
+      "git": {
+        "rss_kb": 6048,
+        "cpu_pct": 0.56
+      },
+      "artifacts": {
+        "rss_kb": 6544,
+        "cpu_pct": 0.37
+      },
+      "automations": {
+        "rss_kb": 6672,
+        "cpu_pct": 0.35
+      },
+      "checkpoints": {
+        "rss_kb": 6448,
+        "cpu_pct": 0.59
+      },
+      "controls": {
+        "rss_kb": 6064,
+        "cpu_pct": 0.31
+      },
+      "handoff": {
+        "rss_kb": 6672,
+        "cpu_pct": 0.34
+      },
+      "machines": {
+        "rss_kb": 6064,
+        "cpu_pct": 0.6
+      },
+      "mcp": {
+        "rss_kb": 6240,
+        "cpu_pct": 0.53
+      },
+      "projects": {
+        "rss_kb": 6624,
+        "cpu_pct": 0.56
+      },
+      "secrets": {
+        "rss_kb": 6336,
+        "cpu_pct": 0.67
+      },
+      "textgen": {
+        "rss_kb": 6640,
+        "cpu_pct": 0.37
+      }
+    },
+    {
+      "t": 842.3,
+      "inbox": {
+        "rss_kb": 6928,
+        "cpu_pct": 0.22
+      },
+      "conversations": {
+        "rss_kb": 6576,
+        "cpu_pct": 0.18
+      },
+      "usage": {
+        "rss_kb": 6336,
+        "cpu_pct": 0.32
+      },
+      "git": {
+        "rss_kb": 6048,
+        "cpu_pct": 0.29
+      },
+      "artifacts": {
+        "rss_kb": 6512,
+        "cpu_pct": 0.17
+      },
+      "automations": {
+        "rss_kb": 6672,
+        "cpu_pct": 0.18
+      },
+      "checkpoints": {
+        "rss_kb": 6448,
+        "cpu_pct": 0.26
+      },
+      "controls": {
+        "rss_kb": 6064,
+        "cpu_pct": 0.15
+      },
+      "handoff": {
+        "rss_kb": 6672,
+        "cpu_pct": 0.17
+      },
+      "machines": {
+        "rss_kb": 6032,
+        "cpu_pct": 0.3
+      },
+      "mcp": {
+        "rss_kb": 6240,
+        "cpu_pct": 0.24
+      },
+      "projects": {
+        "rss_kb": 6624,
+        "cpu_pct": 0.24
+      },
+      "secrets": {
+        "rss_kb": 6336,
+        "cpu_pct": 0.33
+      },
+      "textgen": {
+        "rss_kb": 6640,
+        "cpu_pct": 0.18
+      }
+    },
+    {
+      "t": 962.6,
+      "inbox": {
+        "rss_kb": 6208,
+        "cpu_pct": 0.31
+      },
+      "conversations": {
+        "rss_kb": 6128,
+        "cpu_pct": 0.24
+      },
+      "usage": {
+        "rss_kb": 6064,
+        "cpu_pct": 0.44
+      },
+      "git": {
+        "rss_kb": 5936,
+        "cpu_pct": 0.39
+      },
+      "artifacts": {
+        "rss_kb": 5968,
+        "cpu_pct": 0.25
+      },
+      "automations": {
+        "rss_kb": 6160,
+        "cpu_pct": 0.23
+      },
+      "checkpoints": {
+        "rss_kb": 6032,
+        "cpu_pct": 0.36
+      },
+      "controls": {
+        "rss_kb": 5808,
+        "cpu_pct": 0.2
+      },
+      "handoff": {
+        "rss_kb": 6016,
+        "cpu_pct": 0.23
+      },
+      "machines": {
+        "rss_kb": 5824,
+        "cpu_pct": 0.41
+      },
+      "mcp": {
+        "rss_kb": 5888,
+        "cpu_pct": 0.33
+      },
+      "projects": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.34
+      },
+      "secrets": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.46
+      },
+      "textgen": {
+        "rss_kb": 6080,
+        "cpu_pct": 0.25
+      }
+    },
+    {
+      "t": 1083.0,
+      "inbox": {
+        "rss_kb": 6208,
+        "cpu_pct": 0.33
+      },
+      "conversations": {
+        "rss_kb": 6128,
+        "cpu_pct": 0.25
+      },
+      "usage": {
+        "rss_kb": 6096,
+        "cpu_pct": 0.46
+      },
+      "git": {
+        "rss_kb": 5936,
+        "cpu_pct": 0.41
+      },
+      "artifacts": {
+        "rss_kb": 5968,
+        "cpu_pct": 0.26
+      },
+      "automations": {
+        "rss_kb": 6160,
+        "cpu_pct": 0.25
+      },
+      "checkpoints": {
+        "rss_kb": 6032,
+        "cpu_pct": 0.41
+      },
+      "controls": {
+        "rss_kb": 5808,
+        "cpu_pct": 0.22
+      },
+      "handoff": {
+        "rss_kb": 6016,
+        "cpu_pct": 0.24
+      },
+      "machines": {
+        "rss_kb": 5824,
+        "cpu_pct": 0.42
+      },
+      "mcp": {
+        "rss_kb": 5888,
+        "cpu_pct": 0.37
+      },
+      "projects": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.38
+      },
+      "secrets": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.47
+      },
+      "textgen": {
+        "rss_kb": 6080,
+        "cpu_pct": 0.26
+      }
+    },
+    {
+      "t": 1203.4,
+      "inbox": {
+        "rss_kb": 6208,
+        "cpu_pct": 0.27
+      },
+      "conversations": {
+        "rss_kb": 6128,
+        "cpu_pct": 0.22
+      },
+      "usage": {
+        "rss_kb": 6096,
+        "cpu_pct": 0.39
+      },
+      "git": {
+        "rss_kb": 5936,
+        "cpu_pct": 0.34
+      },
+      "artifacts": {
+        "rss_kb": 5968,
+        "cpu_pct": 0.21
+      },
+      "automations": {
+        "rss_kb": 6160,
+        "cpu_pct": 0.21
+      },
+      "checkpoints": {
+        "rss_kb": 6032,
+        "cpu_pct": 0.32
+      },
+      "controls": {
+        "rss_kb": 5808,
+        "cpu_pct": 0.17
+      },
+      "handoff": {
+        "rss_kb": 6016,
+        "cpu_pct": 0.2
+      },
+      "machines": {
+        "rss_kb": 5824,
+        "cpu_pct": 0.36
+      },
+      "mcp": {
+        "rss_kb": 5888,
+        "cpu_pct": 0.29
+      },
+      "projects": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.3
+      },
+      "secrets": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.41
+      },
+      "textgen": {
+        "rss_kb": 6080,
+        "cpu_pct": 0.22
+      }
+    },
+    {
+      "t": 1323.8,
+      "inbox": {
+        "rss_kb": 6240,
+        "cpu_pct": 0.38
+      },
+      "conversations": {
+        "rss_kb": 6128,
+        "cpu_pct": 0.28
+      },
+      "usage": {
+        "rss_kb": 6096,
+        "cpu_pct": 0.51
+      },
+      "git": {
+        "rss_kb": 5936,
+        "cpu_pct": 0.47
+      },
+      "artifacts": {
+        "rss_kb": 5968,
+        "cpu_pct": 0.29
+      },
+      "automations": {
+        "rss_kb": 6160,
+        "cpu_pct": 0.28
+      },
+      "checkpoints": {
+        "rss_kb": 6032,
+        "cpu_pct": 0.47
+      },
+      "controls": {
+        "rss_kb": 5808,
+        "cpu_pct": 0.25
+      },
+      "handoff": {
+        "rss_kb": 6016,
+        "cpu_pct": 0.28
+      },
+      "machines": {
+        "rss_kb": 5824,
+        "cpu_pct": 0.47
+      },
+      "mcp": {
+        "rss_kb": 5920,
+        "cpu_pct": 0.42
+      },
+      "projects": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.44
+      },
+      "secrets": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.53
+      },
+      "textgen": {
+        "rss_kb": 6080,
+        "cpu_pct": 0.3
+      }
+    },
+    {
+      "t": 1444.2,
+      "inbox": {
+        "rss_kb": 6240,
+        "cpu_pct": 0.27
+      },
+      "conversations": {
+        "rss_kb": 6128,
+        "cpu_pct": 0.22
+      },
+      "usage": {
+        "rss_kb": 6096,
+        "cpu_pct": 0.37
+      },
+      "git": {
+        "rss_kb": 5936,
+        "cpu_pct": 0.33
+      },
+      "artifacts": {
+        "rss_kb": 5968,
+        "cpu_pct": 0.22
+      },
+      "automations": {
+        "rss_kb": 6160,
+        "cpu_pct": 0.21
+      },
+      "checkpoints": {
+        "rss_kb": 6032,
+        "cpu_pct": 0.32
+      },
+      "controls": {
+        "rss_kb": 5808,
+        "cpu_pct": 0.17
+      },
+      "handoff": {
+        "rss_kb": 6016,
+        "cpu_pct": 0.19
+      },
+      "machines": {
+        "rss_kb": 5824,
+        "cpu_pct": 0.35
+      },
+      "mcp": {
+        "rss_kb": 5920,
+        "cpu_pct": 0.29
+      },
+      "projects": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.3
+      },
+      "secrets": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.39
+      },
+      "textgen": {
+        "rss_kb": 6080,
+        "cpu_pct": 0.22
+      }
+    },
+    {
+      "t": 1564.5,
+      "inbox": {
+        "rss_kb": 6240,
+        "cpu_pct": 0.34
+      },
+      "conversations": {
+        "rss_kb": 6128,
+        "cpu_pct": 0.27
+      },
+      "usage": {
+        "rss_kb": 6096,
+        "cpu_pct": 0.48
+      },
+      "git": {
+        "rss_kb": 5904,
+        "cpu_pct": 0.42
+      },
+      "artifacts": {
+        "rss_kb": 5968,
+        "cpu_pct": 0.27
+      },
+      "automations": {
+        "rss_kb": 6160,
+        "cpu_pct": 0.27
+      },
+      "checkpoints": {
+        "rss_kb": 6032,
+        "cpu_pct": 0.42
+      },
+      "controls": {
+        "rss_kb": 5808,
+        "cpu_pct": 0.23
+      },
+      "handoff": {
+        "rss_kb": 6016,
+        "cpu_pct": 0.25
+      },
+      "machines": {
+        "rss_kb": 5824,
+        "cpu_pct": 0.45
+      },
+      "mcp": {
+        "rss_kb": 5920,
+        "cpu_pct": 0.37
+      },
+      "projects": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.39
+      },
+      "secrets": {
+        "rss_kb": 6016,
+        "cpu_pct": 0.49
+      },
+      "textgen": {
+        "rss_kb": 6080,
+        "cpu_pct": 0.27
+      }
+    },
+    {
+      "t": 1684.9,
+      "inbox": {
+        "rss_kb": 6208,
+        "cpu_pct": 0.28
+      },
+      "conversations": {
+        "rss_kb": 6128,
+        "cpu_pct": 0.22
+      },
+      "usage": {
+        "rss_kb": 6096,
+        "cpu_pct": 0.41
+      },
+      "git": {
+        "rss_kb": 5904,
+        "cpu_pct": 0.37
+      },
+      "artifacts": {
+        "rss_kb": 5968,
+        "cpu_pct": 0.23
+      },
+      "automations": {
+        "rss_kb": 6160,
+        "cpu_pct": 0.23
+      },
+      "checkpoints": {
+        "rss_kb": 6032,
+        "cpu_pct": 0.33
+      },
+      "controls": {
+        "rss_kb": 5808,
+        "cpu_pct": 0.19
+      },
+      "handoff": {
+        "rss_kb": 6016,
+        "cpu_pct": 0.22
+      },
+      "machines": {
+        "rss_kb": 5824,
+        "cpu_pct": 0.38
+      },
+      "mcp": {
+        "rss_kb": 5888,
+        "cpu_pct": 0.31
+      },
+      "projects": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.31
+      },
+      "secrets": {
+        "rss_kb": 5984,
+        "cpu_pct": 0.42
+      },
+      "textgen": {
+        "rss_kb": 6080,
+        "cpu_pct": 0.24
+      }
+    }
+  ]
+}
