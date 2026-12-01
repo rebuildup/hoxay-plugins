@@ -332,3 +332,17 @@ against the `aae6c16` `.exe` payloads. Result
 
 This closes the "Windows soak leg" gap; the multi-hour leg is covered
 by the macOS run below.
+
+### Idle soak — multi-hour leg (new)
+
+The same 4 TUIs were held **2 h** under PTY on macOS arm64
+(`idle-soak-probe.py`, 60 samples @ 120 s; raw
+`native-performance-baseline/idle-soak-2h.json`):
+
+- RSS stable ~5.5–6.8 MB per TUI after startup; no monotonic growth
+  (first-sample deltas are pre-init noise, same pattern as the 30 min leg)
+- mean CPU 0.19–0.42 %, max 0.81 % — no timer spin or leak over 2 h
+
+With the Windows 30 min leg above, the long-run/idle criterion now has
+macOS multi-hour + Windows coverage; a Windows multi-hour leg remains
+out of scope (recorded honestly).
