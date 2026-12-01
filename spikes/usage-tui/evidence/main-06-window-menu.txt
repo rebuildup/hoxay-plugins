@@ -1,0 +1,37 @@
+# scenario=main step=06-window-menu size=120x36 bg_rows=[]
+
+
+
+
+
+
+
+
+
+
+
+
+
+                        ┌ window ──────────────────────────────────────────────────────────────┐
+                        │▸ all time  no --from bound                                           │
+                        │  last 24h  bounded window                                            │
+                        │  last 7d  bounded window                                             │
+                        │  last 30d  bounded window                                            │
+                        │                                                                      │
+                        │                                                                      │
+                        │                                                                      │
+                        └──────────────────────────────────────────────────────────────────────┘
+
+
+
+
+
+
+
+
+
+
+
+
+
+

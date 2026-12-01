@@ -1,73 +1,128 @@
-# usage TUI — tui-surfaces/v2 IA mapping (#438)
+# Usage TUI v2 — IA mapping (#438, `tui-surfaces/v2` rollout)
 
-Program #392 rollout. Contract: `docs/contracts/tui-surfaces-v2.md`
-(ADR-0039). GUI counterpart: `rebuildup/hoxay`
-`src/components/UsageSurface.tsx` (+ `src/shell/usage.ts`).
+Status: implemented; evidence below. Contract:
+`docs/contracts/tui-surfaces-v2.md` (ADR-0039). Reference
+implementations: `plugins/git/src/tui.rs` (#430),
+`plugins/inbox/src/tui.rs` (#431). GUI counterpart:
+`rebuildup/hoxay` `src/components/UsageSurface.tsx`
+(FilterBar / QuotaSection / report bodies).
 
 ## 1. GUI counterpart and placement
 
 The GUI usage surface is a **report console**, not a master-detail
 browser:
 
-- Report-kind selector + machine scope (parent shell)
-- `FilterBar`: provider text input + `from`/`to` datetime inputs
-  (debounced aggregation)
-- `QuotaSection`: per-machine quota — provider cards and hub cards,
-  each with status badge, quota windows (used %, reset time), and
-  nested-account description
-- Usage report body: warnings/hint notes → totals metric row →
-  cache-token provider rows (status badge each) → breakdown tables by
-  dimension → coverage footer
+- `FilterBar`: provider input + window preset picker + breakdown
+  dimension picker + reload/force actions
+- Report-kind tabs: `usage | quota | cost | divergence`
+- Report body: totals/coverage/breakdown sections for usage; per-provider
+  quota rows with status for quota; cost/divergence tables
+- Row selection opens a detail view
 
-Placement: session-level auxiliary surface. `split` beside agent panes
-is the primary target (same as git/inbox); `tab` kept for
-workspace-scale use.
+Placement decision (same as git #430): the surface is contextual —
+auxiliary panel beside the agent/work pane is the primary target
+(`split`, `focus=false` on open), `tab` kept for workspace-scale use.
+The surface itself is placement-agnostic and renders honestly at any
+width.
 
 ## 2. Element mapping (GUI → TUI)
 
 | GUI element | TUI element (v2 §3.1) |
 | --- | --- |
-| Report-kind selector | **section tab strip** — `usage quota cost divergence` (the four `REPORTS` entries promoted from a picker screen to tabs) |
-| Machine scope | stays an entry-point arg / status-strip label (no GUI picker inside the surface) |
-| FilterBar provider/from/to inputs | **fields** on the tab strip or a dedicated filter row — `provider:` **field**, `from:`/`to:` **fields**; `/`-style focus keys, `Enter` commits and re-runs the report |
-| Quota provider/hub cards | **rows** grouped by provider with **state badges** (`quotaStatus`/`cacheStatus` → glyph+label, never color-only); quota windows as dim meta on the row |
-| Quota window bars | **state** text (`72% · resets 14:00`) — bars do not map to text; percent + reset is the honest equivalent |
-| Cache-token provider rows | rows with **state** badge (`reported`/`estimated`/`unavailable`) |
-| Breakdown tables | **sections** per dimension (provider/model/host/project/session/pane) with aligned columns; row → **expanded** pager for the full entry |
-| Totals metric row | **state strip** second line or a pinned totals row (label: value pairs) |
-| Warnings/hint/source-incomplete | **state** badges + dim note lines (never hidden) |
-| Coverage footer | dim status line (`coverage: n/m sessions`) |
-| Divergence verdicts | rows with **state** badge per verdict (`match`/`over`/`under`/`unknown`) |
-| Cost report | same breakdown-table treatment as usage; estimate disclaimer as state note |
-| `?` help | **overlay** keymap |
+| Report-kind tabs | **section tab strip** — `[ usage ] quota cost divergence`; `Tab`/`]`/`[` or `1`–`4` cycles; click hits per tab |
+| FilterBar provider input | **field** — `provider: [ all time ]` inline-editable; `p` focuses, Enter commits + reloads |
+| Window preset picker | **action chip** `[ all time ▾ ]` opening a **menu** overlay (`SelectKind::Window`) |
+| Breakdown dimension picker | **action chip** opening **menu** (`SelectKind::Breakdowns`); row drill-down opens `BreakdownRows { dim }` menu |
+| Reload / force-refresh icons | **action chips** `[ reload ]` / `[ force ]` with hit rects; `r`/`R` keys |
+| Usage report body (totals, cache tokens, coverage, breakdowns, sessions) | **scrollable body rows** — `BodyRow` list with j/k + wheel scroll, `1`–`4` section jump |
+| Quota provider rows | **list rows** with cursor; per-row state shown via glyph+label (supported/issues), Enter → detail |
+| Cost / divergence tables | same row model; Enter → **expanded** detail overlay pager |
+| Detail view | **expanded** overlay (`render_detail_overlay`) — pager-style body over the console |
+| Empty/error/loading states | honest inline states in the body area (unchanged semantics from v1 loaders) |
 
 ## 3. Per-section composition (narrow-first)
 
-- **usage / cost**: state strip → filter fields row → totals row →
-  breakdown **sections** → status/hint line. Dimension switcher is a
-  **menu** (`d` or click), not a separate screen.
-- **quota**: state strip → provider/hub grouped rows with badges and
-  window meta → status line. No filter fields (GUI shows all machines'
-  providers for the scoped machine).
-- **divergence**: state strip → verdict rows side-by-side (quota vs
-  measured) → status line.
-
-Width modes per contract §6: ≥92 full layout; 56–91 tabs + reduced
-columns; 40–55 abbreviated tabs, single-column rows, chips drop to
-menu/keys; <40 essential rows only.
+- Header row: `usage — <section> scroll x/y` + `[ reload ]`/`[ force ]`
+  chips right-aligned.
+- Tab row: section tabs left; `provider:` field + window chip right.
+  Below 56 cols the provider/window cluster is hidden entirely — the
+  keys (`p`/`w`) still work, and the status line says so.
+- Body: report rows; item-detail meta line drops below 56 cols.
+- Footer: key hints (`1-4 sections · tab cycle · p provider · w window
+  · b breakdowns · r reload · j/k move · enter detail`).
 
 ## 4. Deviations from GUI grouping (justified)
 
-- GUI debounces filter input; TUI commits on `Enter`/field blur —
-  report reload is explicit, matching the existing `Refresh` action.
-- GUI breakdown tables scroll horizontally; TUI ellipsizes columns at
-  narrow widths and offers the **expanded** pager for full rows.
-- Quota hub cards collapse to a single grouped row set — nested
-  accounts render as indented sub-rows, not cards.
+- GUI `FilterBar` is a dedicated toolbar row; at split widths (40–80
+  cols) a full toolbar would consume a third of the height, so provider
+  field + window chip share the tab row and hide below 56 cols rather
+  than wrapping.
+- Breakdown drill-down is a two-level menu (`Breakdowns` →
+  `BreakdownRows`) instead of the GUI's inline expandable sections —
+  menus keep the body scroll position stable and match the v2 menu
+  element.
+- Quota "state" is glyph+label text (`status=supported`, issue counts)
+  rather than colored badges only — color is never the sole signal
+  (contract §5).
 
-## 5. Mouse / keyboard parity
+## 5. State representations
 
-Every pointer op keeps a keyboard equivalent (contract §5): tab clicks
-↔ `1`–`4`/`Tab`, field clicks ↔ focus keys, dimension menu rows ↔
-`j/k`+`Enter`, row clicks ↔ `j/k`+`Enter` → expanded, refresh chip ↔
-`r`, wheel ↔ `j/k`/`pgup`/`pgdn`.
+- Report kind: highlighted tab label + `·` marker on the active tab.
+- Provider/window: field text shows committed value; menu selection
+  applies immediately.
+- Quota rows: provider name + status glyph + session/issue counts.
+- Attention: `!` notice line for failed reloads; stale/empty reports
+  render honest empty states (v1 loader semantics preserved).
+
+## 6. Proof plan
+
+- Coexistence: auxiliary `split` placement beside an agent pane —
+  same mechanism proven in `docs/research/tui-v2-coexistence/` for
+  git/inbox; usage is placement-agnostic.
+- Transitions: real-screen evidence — tab cycle, provider field
+  commit, window/breakdown menus, detail expanded pager, quota/cost/
+  divergence sections — before/after frames.
+- Independent design review: vision-model pass on captured frames.
+- Perf: key→render probe vs v1 baseline (`112-402-usage-tui-key.json`).
+- Coverage: `tui_surface` v2 fields (`placements`, `elements`,
+  `narrow_mode`, `coexistence_evidence`).
+
+## 7. Implementation notes (as built)
+
+- `plugins/usage/src/tui.rs` rewritten around a single
+  `Screen::Surface`-style console: `Section` enum
+  (`Usage`/`Quota`/`Cost`/`Divergence`) replaces the v1 report picker;
+  `SelectKind` is now `Window | Breakdowns | BreakdownRows{dim}`.
+- Direct-operation elements reuse `hoxay_tui::elements`:
+  `FieldState` for the provider filter, `SelectScreen`-style menu
+  overlays for window/breakdown pickers, `action_chip`-style `[ reload ]`
+  /`[ force ]`/tab hits, expanded detail overlay pager.
+- Hit ids: `HIT_REFRESH`/`HIT_FORCE`, `HIT_TAB_BASE+section`,
+  `HIT_PROVIDER`, `HIT_WINDOW`, `HIT_ITEM_BASE+row`, `HIT_MENU_BASE+row`.
+  Surface/tab hits register only while the console is topmost so menu
+  and detail overlays cannot be click-through-ed (the #436 lesson).
+- Every pointer op has a keyboard equivalent: tab clicks ↔ `Tab`/`1-4`,
+  provider field click ↔ `p`, window chip ↔ `w`, breakdown chip ↔ `b`,
+  reload/force ↔ `r`/`R`, row click ↔ cursor+Enter, wheel ↔ j/k scroll.
+- Width modes: provider+window cluster hidden <56 cols; item detail meta
+  drops <56; verified at 40/48/70/120.
+
+## 8. Evidence
+
+- `spikes/usage-tui/evidence/` — PTY+pyte drive harness, scenarios:
+  - `main` (14 snaps): console render, section scroll, breakdown menu,
+    breakdown rows, detail overlay, window menu + apply, provider
+    field draft + commit, quota/cost/divergence sections.
+  - `narrow` (6 snaps): 70-col usage/quota, 48-col, 40-col, sheet
+    scroll, wide-again restore.
+  - `mouse` (7 snaps): tab click → quota, row click → detail, wheel
+    scroll, provider field click → edit → apply, reload chip click.
+  All exits clean; stale v1 panel evidence removed.
+- Perf: `native-performance-baseline/138-438-usage-tui-key.json` —
+  key→render settled p95 0.82 ms / p99 0.83 ms (budget 16/33 ms),
+  0 misses / 60 samples @120x36; vs v1 `112-402` p95 0.79 ms — no
+  regression.
+- Fixture: `/tmp/conv-fixture` conversations state +
+  `/tmp/usage-tui-state` quota/pricing caches via
+  `HERDR_USAGE_CONVERSATIONS_*`/`HERDR_PLUGIN_STATE_DIR` against the
+  isolated `tui394` herdr session.

@@ -30,10 +30,10 @@ use std::time::{Duration, Instant};
 use crossterm::event::{
     self, Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
-use ratatui::layout::{Constraint, Direction, Layout, Rect};
+use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Borders, Clear, Paragraph, Wrap};
+use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use ratatui::Terminal;
 use serde_json::Value;
 use unicode_width::UnicodeWidthStr;
@@ -41,17 +41,11 @@ use unicode_width::UnicodeWidthStr;
 // Shared safety helpers (ADR-0036): every untrusted string that can
 // reach the renderer goes through `sanitize_display` first.
 use hoxay_tui::safety::sanitize_display;
-use hoxay_tui::shell;
-use hoxay_tui::text::{ellipsize, wrap_text};
+use hoxay_tui::text::ellipsize;
 
 const PLUGIN_ID: &str = "rebuildup.usage";
 const ENTRYPOINT_ID: &str = "main";
 const HERDR_BIN: &str = "herdr";
-/// `tui-surfaces/v1` §6: below this width the docked `context` panel
-/// collapses to an on-demand right-edge sheet.
-const CONTEXT_BREAKPOINT_COLS: u16 = 92;
-/// Desired docked/sheet width of the `context` panel.
-const CONTEXT_COLS: u16 = 36;
 /// Wall-clock bound for one report load — parity with the TS TUI's
 /// 90 s SIGKILL + 120 s task deadline. The worker thread is detached
 /// on expiry; only the UI state is bounded.
@@ -197,7 +191,9 @@ fn next_provider(current: &str, ids: &[String]) -> String {
 
 fn secret_key_re() -> &'static regex::Regex {
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    RE.get_or_init(|| regex::Regex::new("(?i)key|token|secret|credential|authorization|password").unwrap())
+    RE.get_or_init(|| {
+        regex::Regex::new("(?i)key|token|secret|credential|authorization|password").unwrap()
+    })
 }
 
 /// Deep-copy `value` dropping object keys that look like credential material.
@@ -284,8 +280,8 @@ fn rec(v: Option<&Value>) -> Option<&serde_json::Map<String, Value>> {
 
 /// Pretty JSON lines for a DetailView, bounded (mirrors `jsonLines`).
 fn json_lines(value: &Value, max_lines: usize) -> Vec<String> {
-    let text = serde_json::to_string_pretty(&redact_secrets(value))
-        .unwrap_or_else(|_| value.to_string());
+    let text =
+        serde_json::to_string_pretty(&redact_secrets(value)).unwrap_or_else(|_| value.to_string());
     let lines: Vec<String> = text.lines().map(|s| s.to_string()).collect();
     if lines.len() > max_lines {
         let mut out = lines[..max_lines].to_vec();
@@ -321,11 +317,13 @@ fn clip(text: &str, width: usize) -> String {
     out
 }
 
+#[cfg(test)]
 fn display_width(text: &str) -> usize {
     UnicodeWidthStr::width(text)
 }
 
 /// Word-wrap a plain line to `width` cells (mirrors `wrapPlain`).
+#[cfg(test)]
 fn wrap_plain(s: &str, width: usize) -> Vec<String> {
     if display_width(s) <= width {
         return vec![s.to_string()];
@@ -433,7 +431,10 @@ impl ReportView {
     fn new(kind: ReportKind) -> Self {
         let mut v = ReportView {
             kind,
-            windowed: matches!(kind, ReportKind::Usage | ReportKind::Cost | ReportKind::Divergence),
+            windowed: matches!(
+                kind,
+                ReportKind::Usage | ReportKind::Cost | ReportKind::Divergence
+            ),
             refreshable: matches!(kind, ReportKind::Cost | ReportKind::Quota),
             provider: String::new(),
             window: WindowPreset::All,
@@ -747,13 +748,21 @@ fn quota_items(payload: &Value) -> Vec<ListItem> {
         let provider = jstr(p.get("provider")).unwrap_or_else(|| "?".to_string());
         let status = jstr(p.get("status")).unwrap_or_else(|| "?".to_string());
         let used = window_used(p.get("windows"));
-        let stale = if jbool(p.get("stale")) { " · STALE" } else { "" };
+        let stale = if jbool(p.get("stale")) {
+            " · STALE"
+        } else {
+            ""
+        };
         let detail_str = jstr(p.get("detail"));
         let detail = format!(
             "{}{}{}{}",
             status,
             stale,
-            if used.is_empty() { String::new() } else { format!(" · {}", used) },
+            if used.is_empty() {
+                String::new()
+            } else {
+                format!(" · {}", used)
+            },
             detail_str.map(|d| format!(" · {}", d)).unwrap_or_default(),
         );
         items.push(ListItem {
@@ -782,7 +791,11 @@ fn quota_items(payload: &Value) -> Vec<ListItem> {
                     "{}: {}{}",
                     provider,
                     status,
-                    if used.is_empty() { String::new() } else { format!(" · {}", used) },
+                    if used.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" · {}", used)
+                    },
                 ),
                 data: Value::Object(data),
             });
@@ -1034,11 +1047,7 @@ fn usage_report_lines(payload: &Value, title_is_cost: bool) -> Vec<String> {
         }
     }
 
-    let bd = breakdown_lines(
-        payload.get("breakdowns"),
-        &["by_provider", "by_model"],
-        12,
-    );
+    let bd = breakdown_lines(payload.get("breakdowns"), &["by_provider", "by_model"], 12);
     if !bd.is_empty() {
         lines.push(String::new());
         lines.push("breakdowns:".to_string());
@@ -1090,8 +1099,8 @@ struct SelectView {
 
 #[derive(Clone)]
 enum SelectKind {
-    /// Top-level report picker.
-    Reports,
+    /// Window preset picker (usage/cost/divergence).
+    Window,
     /// Breakdown dimension picker (needs parent payload — found on the stack).
     Breakdowns,
     /// Rows of one breakdown dimension.
@@ -1192,10 +1201,77 @@ enum SelectOutcome {
 
 // --- screens -------------------------------------------------------------------------
 
+// --- screens (tui-surfaces/v2, ADR-0039) --------------------------------------
+//
+// The GUI usage surface is a report console: a report-kind selector, a
+// filter bar (provider/from/to), quota cards with state badges, and
+// report bodies with totals/breakdown tables. The TUI mirrors that as
+// a single sectioned console — no docked panels:
+//
+//   state strip   report title + load state + [ reload ]/[ force ] chips
+//   tab strip     usage | quota | cost | divergence  (GUI report selector)
+//                 + provider field + window chip      (GUI FilterBar)
+//   body          item rows (quota/divergence) or report lines (usage/cost)
+//   status        hints
+//
+// Overlays: breakdown/window Select menus and the Detail expanded pager.
+// Every pointer op keeps a keyboard equivalent (contract §5).
+
+/// Report sections — the GUI report-kind selector as tabs.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Section {
+    Usage,
+    Quota,
+    Cost,
+    Divergence,
+}
+
+impl Section {
+    const ALL: [Section; 4] = [
+        Section::Usage,
+        Section::Quota,
+        Section::Cost,
+        Section::Divergence,
+    ];
+
+    fn label(self) -> &'static str {
+        match self {
+            Section::Usage => "usage",
+            Section::Quota => "quota",
+            Section::Cost => "cost",
+            Section::Divergence => "divergence",
+        }
+    }
+
+    fn kind(self) -> ReportKind {
+        match self {
+            Section::Usage => ReportKind::Usage,
+            Section::Quota => ReportKind::Quota,
+            Section::Cost => ReportKind::Cost,
+            Section::Divergence => ReportKind::Divergence,
+        }
+    }
+
+    fn index(self) -> usize {
+        Section::ALL.iter().position(|s| *s == self).unwrap_or(0)
+    }
+}
+
+/// Hit-id encoding for the console (topmost match wins).
+const HIT_REFRESH: u32 = 1;
+const HIT_FORCE: u32 = 2;
+const HIT_TAB_BASE: u32 = 10; // + section index
+const HIT_PROVIDER: u32 = 100;
+const HIT_WINDOW: u32 = 101;
+const HIT_ITEM_BASE: u32 = 1_000; // + filtered row position
+const HIT_MENU_BASE: u32 = 5_000; // + select row position
+
 enum Screen {
-    Reports(SelectView),
-    Report(ReportView),
+    /// The sectioned console (always the stack bottom).
+    Surface,
+    /// Menu overlay (window presets, breakdown dims/rows).
     Select(SelectView),
+    /// Expanded pager (item detail / breakdown entry).
     Detail {
         title: String,
         lines: Vec<String>,
@@ -1203,160 +1279,148 @@ enum Screen {
     },
 }
 
-/// Panel focus target for `tui-surfaces/v1` list surfaces (ADR-0038).
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Focus {
-    Primary,
-    Context,
-}
-
-/// Geometry of the panels drawn in the last frame, for mouse
-/// hit-testing (tui-surfaces/v1 §5). Inner rects exclude the 1-cell
-/// border of each panel block; `list_top`/`list_chrome`/`list_rows`
-/// map a clicked row back to a filtered-list position.
-#[derive(Clone, Copy)]
-struct PanelRects {
-    /// Inner content rect of the `primary` list panel.
-    primary_inner: Rect,
-    /// Inner content rect of the `context` panel when visible
-    /// (docked, or open as a narrow-width sheet).
-    context_inner: Option<Rect>,
-    /// Whether the context panel is currently docked (wide layout).
-    context_docked: bool,
-    /// `scroll_top` of the list at render time (filtered positions).
-    list_top: usize,
-    /// Rows reserved above the items (header notes / filter line).
-    list_chrome: usize,
-    /// Item rows actually rendered — clicks beyond this hit the
-    /// position indicator or blank space and must not select.
-    list_rows: usize,
-}
-
-/// Rendered lines plus the hit-test geometry of the item rows.
-#[derive(Default)]
-struct ListRender {
-    lines: Vec<Line<'static>>,
-    top: usize,
-    chrome: usize,
-    rows: usize,
-}
-
-/// Screens rendered as `primary` + `context` panels
-/// (tui-surfaces/v1 §3). `Report` in text mode (usage/cost) and
-/// `Detail` are `expanded` views. The plugin has no modal `overlay`
-/// screens — `/` filter editing is inline on the owning list.
-fn is_panel_screen(s: &Screen) -> bool {
-    match s {
-        Screen::Reports(_) | Screen::Select(_) => true,
-        Screen::Report(v) => v.list_mode(),
-        Screen::Detail { .. } => false,
-    }
-}
-
 struct App {
     screens: Vec<Screen>,
+    section: Section,
+    /// Lazily created report views, one per section.
+    views: Vec<Option<ReportView>>,
+    /// Provider filter field (GUI FilterBar provider input).
+    provider: hoxay_tui::elements::FieldState,
+    provider_focus: bool,
     notice: String,
-    /// Panel focus for `tui-surfaces/v1` surfaces (ADR-0038).
-    focus: Focus,
-    /// Scroll offset of the docked/sheet `context` card.
-    context_scroll: usize,
-    /// Narrow-width (< breakpoint) context sheet visibility.
-    context_sheet: bool,
-    /// Hit-test geometry of the panels drawn in the last frame.
-    panels: Option<PanelRects>,
+    hits: hoxay_tui::elements::HitMap,
 }
-
-const REPORTS: [(&str, &str, ReportKind); 4] = [
-    ("usage", "token totals by provider/model/host/project/session/pane", ReportKind::Usage),
-    ("quota", "subscription quota & reset windows (direct + hubs)", ReportKind::Quota),
-    ("cost", "estimated API cost (list-price estimate, never a bill)", ReportKind::Cost),
-    ("divergence", "quota vs measured usage, side by side", ReportKind::Divergence),
-];
 
 impl App {
     fn new() -> Self {
-        let items = REPORTS
-            .iter()
-            .map(|(id, detail, _)| ListItem {
-                label: id.to_string(),
-                detail: detail.to_string(),
-                data: serde_json::json!({ "report": id }),
-            })
-            .collect();
         App {
-            screens: vec![Screen::Reports(SelectView {
-                title: "rebuildup.usage".to_string(),
-                items,
-                filterable: false,
-                cursor: 0,
-                query: String::new(),
-                filter_mode: false,
-                kind: SelectKind::Reports,
-            })],
+            screens: vec![Screen::Surface],
+            section: Section::Usage,
+            views: vec![None, None, None, None],
+            provider: hoxay_tui::elements::FieldState::empty(),
+            provider_focus: false,
             notice: String::new(),
-            focus: Focus::Primary,
-            context_scroll: 0,
-            context_sheet: false,
-            panels: None,
+            hits: hoxay_tui::elements::HitMap::new(),
         }
     }
 
-    fn top(&self) -> Option<&Screen> {
-        self.screens.last()
+    fn view(&mut self) -> &mut ReportView {
+        let idx = self.section.index();
+        if self.views[idx].is_none() {
+            self.views[idx] = Some(ReportView::new(self.section.kind()));
+        }
+        self.views[idx].as_mut().unwrap()
     }
 
-    fn top_mut(&mut self) -> Option<&mut Screen> {
-        self.screens.last_mut()
+    fn view_ref(&self) -> Option<&ReportView> {
+        self.views[self.section.index()].as_ref()
     }
 
-    fn push(&mut self, screen: Screen) {
-        self.screens.push(screen);
-        self.reset_panel_state();
-    }
-
-    /// Panel focus/scroll/sheet state is per-view: reset whenever the
-    /// screen stack changes so a stale sheet cannot leak across views.
-    fn reset_panel_state(&mut self) {
-        self.focus = Focus::Primary;
-        self.context_scroll = 0;
-        self.context_sheet = false;
+    fn set_section(&mut self, section: Section) {
+        self.section = section;
+        self.provider_focus = false;
+        // Pre-create so the tab shows an honest loading state immediately.
+        let _ = self.view();
     }
 
     fn poll_loads(&mut self) {
-        if let Some(Screen::Report(v)) = self.screens.last_mut() {
+        for v in self.views.iter_mut().flatten() {
             v.poll_load();
         }
     }
 
-    /// Resolve a completed select (`Choose`) into follow-up screens.
+    /// Commit the provider field into the active view and reload.
+    fn commit_provider(&mut self) {
+        let text = self.provider.text.trim().to_string();
+        self.provider_focus = false;
+        let view = self.view();
+        if view.provider != text {
+            view.provider = text;
+            view.provider_ids.clear();
+            view.start_load(false);
+        }
+    }
+
+    fn open_window_menu(&mut self) {
+        let items = WINDOW_ORDER
+            .iter()
+            .map(|w| ListItem {
+                label: w.label().to_string(),
+                detail: match w.span_ms() {
+                    Some(_) => "bounded window".to_string(),
+                    None => "no --from bound".to_string(),
+                },
+                data: serde_json::json!({ "window": w.label() }),
+            })
+            .collect();
+        self.screens.push(Screen::Select(SelectView {
+            title: "window".to_string(),
+            items,
+            filterable: false,
+            cursor: 0,
+            query: String::new(),
+            filter_mode: false,
+            kind: SelectKind::Window,
+        }));
+    }
+
+    /// 'b' on usage/cost: breakdown-dimension menu (payload rows only).
+    fn open_breakdown_menu(&mut self) {
+        let dims: Vec<ListItem> = BREAKDOWN_DIMS
+            .iter()
+            .filter_map(|d| {
+                let rows = self
+                    .view_ref()?
+                    .payload
+                    .as_ref()?
+                    .get("breakdowns")?
+                    .get(*d)?
+                    .as_array()?;
+                if rows.is_empty() {
+                    return None;
+                }
+                Some(ListItem {
+                    label: d.to_string(),
+                    detail: format!("{} rows", rows.len()),
+                    data: serde_json::json!({ "dim": d }),
+                })
+            })
+            .collect();
+        if dims.is_empty() {
+            self.notice = "no breakdown rows in current report".to_string();
+        } else {
+            self.screens.push(Screen::Select(SelectView {
+                title: "breakdowns".to_string(),
+                items: dims,
+                filterable: true,
+                cursor: 0,
+                query: String::new(),
+                filter_mode: false,
+                kind: SelectKind::Breakdowns,
+            }));
+        }
+    }
+
     fn resolve_select(&mut self, item: ListItem, kind: SelectKind) {
         match kind {
-            SelectKind::Reports => {
-                let id = item.label.as_str();
-                let kind = REPORTS
-                    .iter()
-                    .find(|(rid, _, _)| *rid == id)
-                    .map(|(_, _, k)| *k);
-                if let Some(kind) = kind {
-                    self.push(Screen::Report(ReportView::new(kind)));
+            SelectKind::Window => {
+                let label = item.label.clone();
+                if let Some(w) = WINDOW_ORDER.iter().find(|w| w.label() == label) {
+                    let view = self.view();
+                    view.window = *w;
+                    view.scroll = 0;
+                    view.start_load(false);
                 }
             }
             SelectKind::Breakdowns => {
                 let dim = item.label.clone();
-                // Rows of this dimension from the nearest Report below.
                 let rows = self
-                    .screens
-                    .iter()
-                    .rev()
-                    .find_map(|s| match s {
-                        Screen::Report(v) => v.payload.as_ref().and_then(|p| {
-                            p.get("breakdowns")
-                                .and_then(|b| b.get(dim.as_str()))
-                                .and_then(|v| v.as_array())
-                                .cloned()
-                        }),
-                        _ => None,
-                    })
+                    .view_ref()
+                    .and_then(|v| v.payload.as_ref())
+                    .and_then(|p| p.get("breakdowns"))
+                    .and_then(|b| b.get(dim.as_str()))
+                    .and_then(|v| v.as_array())
+                    .cloned()
                     .unwrap_or_default();
                 let items = rows
                     .iter()
@@ -1370,7 +1434,7 @@ impl App {
                         data: r.clone(),
                     })
                     .collect();
-                self.push(Screen::Select(SelectView {
+                self.screens.push(Screen::Select(SelectView {
                     title: dim.clone(),
                     items,
                     filterable: true,
@@ -1382,7 +1446,7 @@ impl App {
             }
             SelectKind::BreakdownRows { dim } => {
                 let key = jstr(item.data.get("key")).unwrap_or_else(|| "(none)".to_string());
-                self.push(Screen::Detail {
+                self.screens.push(Screen::Detail {
                     title: format!("{} — {}", dim, key),
                     lines: json_lines(&item.data, 400),
                     scroll: 0,
@@ -1391,1026 +1455,731 @@ impl App {
         }
     }
 
-    // --- panel surfaces (tui-surfaces/v1, ADR-0038) -----------------------------
+    // --- input ------------------------------------------------------------------
 
-    /// Border title of the `primary` panel for the top screen.
-    fn panel_title(&self) -> String {
-        match self.top() {
-            Some(Screen::Reports(_)) => "reports".to_string(),
-            Some(Screen::Select(sel)) => sel.title.clone(),
-            Some(Screen::Report(v)) => v.title().to_string(),
-            _ => String::new(),
-        }
-    }
-
-    /// Filtered item count of the top panel screen's list.
-    fn filtered_len_top(&self) -> usize {
-        match self.top() {
-            Some(Screen::Reports(sel)) | Some(Screen::Select(sel)) => sel.filtered().len(),
-            Some(Screen::Report(v)) if v.list_mode() => v.filtered_indices().len(),
-            _ => 0,
-        }
-    }
-
-    /// `context` panel card for the top panel screen's selection:
-    /// `(panel title, body lines)`. `None` for expanded views — they
-    /// have no context panel.
-    fn context_card(&self) -> Option<(String, Vec<String>)> {
-        match self.top()? {
-            Screen::Reports(sel) => {
-                let filtered = sel.filtered();
-                let item = filtered.get(sel.cursor.min(filtered.len().saturating_sub(1)))?;
-                Some((
-                    ellipsize(&sanitize_display(&item.label), 30),
-                    vec![
-                        sanitize_display(&item.detail),
-                        String::new(),
-                        "enter — open report".to_string(),
-                    ],
-                ))
-            }
-            Screen::Select(sel) => {
-                let filtered = sel.filtered();
-                let item = filtered.get(sel.cursor.min(filtered.len().saturating_sub(1)))?;
-                let mut lines = vec![sanitize_display(&item.detail)];
-                if matches!(sel.kind, SelectKind::BreakdownRows { .. }) {
-                    lines.push(String::new());
-                    lines.extend(json_lines(&item.data, 60));
-                }
-                lines.push(String::new());
-                lines.push("enter — select · / filter · esc — back".to_string());
-                Some((ellipsize(&sanitize_display(&item.label), 30), lines))
-            }
-            Screen::Report(v) if v.list_mode() => {
-                if v.loading && v.payload.is_none() {
-                    return Some((
-                        v.title().to_string(),
-                        vec!["loading…".to_string()],
-                    ));
-                }
-                if let Some(err) = &v.error {
-                    return Some((
-                        v.title().to_string(),
-                        vec![
-                            format!("error: {}", sanitize_display(err)),
-                            String::new(),
-                            "r — retry · esc — back".to_string(),
-                        ],
-                    ));
-                }
-                let indices = v.filtered_indices();
-                let idx = indices.get(v.sel).copied()?;
-                let item = &v.items[idx];
-                let mut lines = vec![sanitize_display(&item.detail)];
-                lines.push(String::new());
-                lines.extend(json_lines(&item.data, 120));
-                lines.push(String::new());
-                lines.push("enter — detail · / filter · esc — back".to_string());
-                Some((ellipsize(&sanitize_display(&item.label), 30), lines))
-            }
-            _ => None,
-        }
-    }
-
-    /// Whether the top panel screen's `/` filter is being edited —
-    /// while it is, every key belongs to the list, never to panel focus.
-    fn top_filtering(&self) -> bool {
-        match self.top() {
-            Some(Screen::Reports(sel)) | Some(Screen::Select(sel)) => sel.filter_mode,
-            Some(Screen::Report(v)) => v.filter_mode,
-            _ => false,
-        }
-    }
-
-    /// Tab/BackTab: cycle primary ↔ context focus; on narrow layouts
-    /// Tab toggles the context sheet instead (§4/§6). Returns true
-    /// when the key was consumed by panel navigation.
-    fn panel_key(&mut self, ev: &KeyEvent) -> bool {
-        if self.top().map(is_panel_screen) != Some(true) || self.top_filtering() {
-            return false;
-        }
-        match ev.code {
-            KeyCode::Tab | KeyCode::BackTab => {
-                self.toggle_focus();
-                return true;
-            }
-            KeyCode::Esc => {
-                // Esc step-back: close the narrow sheet first, then
-                // unfocus the context panel; only then does the key
-                // reach the screen's own back/quit handling (§4).
-                if self.context_sheet {
-                    self.context_sheet = false;
-                    self.focus = Focus::Primary;
-                    return true;
-                }
-                if self.focus == Focus::Context {
-                    self.focus = Focus::Primary;
-                    return true;
-                }
-                return false;
-            }
-            _ => {}
-        }
-        if self.focus == Focus::Context {
-            let delta = match ev.code {
-                KeyCode::Up | KeyCode::Char('k') => Some(-1isize),
-                KeyCode::Down | KeyCode::Char('j') => Some(1),
-                KeyCode::PageUp => Some(-10),
-                KeyCode::PageDown => Some(10),
-                KeyCode::Home => {
-                    self.context_scroll = 0;
-                    return true;
-                }
-                KeyCode::End => {
-                    self.context_scroll = usize::MAX;
-                    return true;
-                }
-                _ => None,
-            };
-            if let Some(d) = delta {
-                let plain = !ev
-                    .modifiers
-                    .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
-                let is_char = matches!(ev.code, KeyCode::Char('j') | KeyCode::Char('k'));
-                if !is_char || plain {
-                    self.scroll_context(d);
-                    return true;
-                }
-            }
-        }
-        false
-    }
-
-    fn toggle_focus(&mut self) {
-        if self.panels.map(|p| !p.context_docked).unwrap_or(true) {
-            self.context_sheet = !self.context_sheet;
-            self.focus = if self.context_sheet {
-                Focus::Context
-            } else {
-                Focus::Primary
-            };
-            return;
-        }
-        self.focus = match self.focus {
-            Focus::Primary => Focus::Context,
-            Focus::Context => Focus::Primary,
-        };
-    }
-
-    fn scroll_context(&mut self, delta: isize) {
-        if delta < 0 {
-            self.context_scroll = self.context_scroll.saturating_sub(delta.unsigned_abs());
-        } else {
-            self.context_scroll += delta as usize;
-        }
-    }
-
-    /// Mouse handling (tui-surfaces/v1 §5): click selects a list row
-    /// or focuses the context panel; wheel scrolls the focused panel
-    /// (or the expanded view). Every operation has a keyboard
-    /// equivalent.
-    fn handle_mouse(&mut self, mouse: MouseEvent) {
-        if self.top_filtering() {
-            return;
-        }
-        let (col, row) = (mouse.column, mouse.row);
-        match mouse.kind {
-            MouseEventKind::ScrollDown | MouseEventKind::ScrollUp => {
-                let delta: isize = if mouse.kind == MouseEventKind::ScrollDown {
-                    3
-                } else {
-                    -3
-                };
-                match self.top_mut() {
-                    Some(Screen::Detail { scroll, lines, .. }) => {
-                        *scroll = (*scroll as isize + delta).max(0) as usize;
-                        *scroll = (*scroll).min(lines.len().saturating_sub(1));
-                        return;
-                    }
-                    Some(Screen::Report(v)) if !v.list_mode() => {
-                        v.scroll = (v.scroll as isize + delta).max(0) as usize;
-                        return;
-                    }
-                    _ => {}
-                }
-                if self.top().map(is_panel_screen) == Some(true) {
-                    if self.focus == Focus::Context {
-                        self.scroll_context(delta);
-                    } else {
-                        self.nudge_top_list(delta);
-                    }
-                }
-            }
-            MouseEventKind::Down(MouseButton::Left) => {
-                if self.top().map(is_panel_screen) != Some(true) {
-                    return;
-                }
-                let Some(p) = self.panels else { return };
-                let inside = |r: Rect| {
-                    col >= r.x && col < r.x + r.width && row >= r.y && row < r.y + r.height
-                };
-                if inside(p.primary_inner) {
-                    let pos = (row - p.primary_inner.y) as usize;
-                    if pos >= p.list_chrome && pos - p.list_chrome < p.list_rows {
-                        let filtered_pos = p.list_top + (pos - p.list_chrome);
-                        self.set_cursor_filtered(filtered_pos);
-                        self.focus = Focus::Primary;
-                    }
-                } else if p.context_inner.map(inside).unwrap_or(false) {
-                    self.focus = Focus::Context;
-                    if !p.context_docked {
-                        self.context_sheet = true;
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-
-    /// Wheel-style cursor move on the top panel screen's list.
-    fn nudge_top_list(&mut self, delta: isize) {
-        match self.top_mut() {
-            Some(Screen::Reports(sel)) | Some(Screen::Select(sel)) => {
-                let n = sel.filtered().len();
-                if n > 0 {
-                    sel.cursor = (sel.cursor as isize + delta)
-                        .clamp(0, n as isize - 1) as usize;
-                }
-            }
-            Some(Screen::Report(v)) if v.list_mode() => {
-                let n = v.filtered_indices().len();
-                if n > 0 {
-                    v.sel = (v.sel as isize + delta).clamp(0, n as isize - 1) as usize;
-                }
-            }
-            _ => {}
-        }
-    }
-
-    /// Move the top panel screen's list cursor to a filtered position.
-    fn set_cursor_filtered(&mut self, pos: usize) {
-        match self.top_mut() {
-            Some(Screen::Reports(sel)) | Some(Screen::Select(sel)) => {
-                let n = sel.filtered().len();
-                sel.cursor = pos.min(n.saturating_sub(1));
-            }
-            Some(Screen::Report(v)) if v.list_mode() => {
-                let n = v.filtered_indices().len();
-                v.sel = pos.min(n.saturating_sub(1));
-            }
-            _ => {}
-        }
-    }
-
-    /// Rendered lines of the top panel screen's `primary` list plus
-    /// the hit-test geometry of its item rows.
-    fn primary_lines(&mut self, width: usize, height: usize) -> ListRender {
-        match self.top_mut() {
-            Some(Screen::Reports(sel)) | Some(Screen::Select(sel)) => {
-                select_render(sel, width, height)
-            }
-            Some(Screen::Report(v)) if v.list_mode() => report_list_render(v, width, height),
-            _ => ListRender::default(),
-        }
-    }
-
-    /// `primary` + `context` panels for the top panel screen
-    /// (tui-surfaces/v1 §3).
-    fn render_panels(&mut self, frame: &mut ratatui::Frame, area: Rect) {
-        let card = self.context_card();
-        let title = self.panel_title();
-        let count = self.filtered_len_top();
-        let layout = shell::context_layout(area, CONTEXT_BREAKPOINT_COLS, CONTEXT_COLS);
-        let mut panels = PanelRects {
-            primary_inner: area,
-            context_inner: None,
-            context_docked: false,
-            list_top: 0,
-            list_chrome: 0,
-            list_rows: 0,
-        };
-        match layout {
-            shell::PanelLayout::Docked { primary, context } => {
-                panels.context_docked = true;
-                panels.primary_inner = self.render_primary(
-                    frame,
-                    primary,
-                    self.focus == Focus::Primary,
-                    &title,
-                    count,
-                    &mut panels,
-                );
-                let (t, lines) = card.unwrap_or_else(|| ("context".to_string(), Vec::new()));
-                panels.context_inner = Some(render_context_panel(
-                    frame,
-                    context,
-                    self.focus == Focus::Context,
-                    t,
-                    lines,
-                    &mut self.context_scroll,
-                ));
-            }
-            shell::PanelLayout::Narrow { primary } => {
-                let primary_focused = self.focus == Focus::Primary && !self.context_sheet;
-                panels.primary_inner = self.render_primary(
-                    frame,
-                    primary,
-                    primary_focused,
-                    &title,
-                    count,
-                    &mut panels,
-                );
-                if self.context_sheet {
-                    match shell::sheet_rect(area, CONTEXT_COLS) {
-                        Some(sheet) => {
-                            frame.render_widget(Clear, sheet);
-                            let (t, lines) =
-                                card.unwrap_or_else(|| ("context".to_string(), Vec::new()));
-                            panels.context_inner = Some(render_context_panel(
-                                frame,
-                                sheet,
-                                true,
-                                t,
-                                lines,
-                                &mut self.context_scroll,
-                            ));
-                        }
-                        None => {
-                            // Too small for a sheet — close it honestly.
-                            self.context_sheet = false;
-                            self.focus = Focus::Primary;
-                        }
-                    }
-                }
-            }
-        }
-        // Reset focus state that outlived its panel.
-        if self.focus == Focus::Context && panels.context_inner.is_none() {
-            self.focus = Focus::Primary;
-            self.context_sheet = false;
-        }
-        self.panels = Some(panels);
-    }
-
-    /// `primary` panel: bordered block whose border style marks focus.
-    /// Renders the top screen's list lines; records hit-test geometry
-    /// into `panels`; returns the inner rect.
-    fn render_primary(
-        &mut self,
-        frame: &mut ratatui::Frame,
-        area: Rect,
-        focused: bool,
-        title: &str,
-        count: usize,
-        panels: &mut PanelRects,
-    ) -> Rect {
-        let border_style = if focused {
-            Style::default().fg(Color::Cyan)
-        } else {
-            Style::default().add_modifier(Modifier::DIM)
-        };
-        let block = Block::default()
-            .borders(Borders::ALL)
-            .border_style(border_style)
-            .title(format!(" {} — {} ", title, count));
-        let inner = block.inner(area);
-        frame.render_widget(block, area);
-
-        let lr = self.primary_lines(inner.width as usize, inner.height as usize);
-        frame.render_widget(Paragraph::new(lr.lines), inner);
-        panels.list_top = lr.top;
-        panels.list_chrome = lr.chrome;
-        panels.list_rows = lr.rows;
-        panels.primary_inner = inner;
-        inner
-    }
-
-    /// Returns true to keep running, false to quit.
     fn handle_key(&mut self, key: KeyEvent) -> bool {
         if key.kind != event::KeyEventKind::Press {
             return true;
         }
-        if self.panel_key(&key) {
-            return true;
-        }
-        // Take the top screen out to satisfy the borrow checker, then
-        // put it back (or replace it) once handled.
-        let Some(mut screen) = self.screens.pop() else {
-            return false;
-        };
-        enum Action {
-            Keep,
-            Pop,
-            Quit,
-            Choose { item: ListItem, kind: SelectKind },
-        }
-        let action = match &mut screen {
-            Screen::Reports(sel) | Screen::Select(sel) => {
+        self.poll_loads();
+        match self.screens.last_mut() {
+            Some(Screen::Select(sel)) => {
                 let kind = sel.kind.clone();
                 match sel.handle_key(key) {
-                    SelectOutcome::Consumed => Action::Keep,
+                    SelectOutcome::Consumed => true,
                     SelectOutcome::Pop => {
-                        if matches!(kind, SelectKind::Reports) {
-                            Action::Quit
-                        } else {
-                            Action::Pop
-                        }
+                        self.screens.pop();
+                        true
                     }
-                    SelectOutcome::Choose(item) => Action::Choose { item, kind },
+                    SelectOutcome::Choose(item) => {
+                        self.screens.pop();
+                        // Choosing a breakdown row consumes both menus —
+                        // detail Esc should land on the console, not
+                        // resurface the dimension picker.
+                        if matches!(kind, SelectKind::BreakdownRows { .. })
+                            && matches!(
+                                self.screens.last(),
+                                Some(Screen::Select(s))
+                                    if matches!(s.kind, SelectKind::Breakdowns)
+                            )
+                        {
+                            self.screens.pop();
+                        }
+                        self.resolve_select(item, kind);
+                        true
+                    }
                 }
             }
-            Screen::Report(view) => {
-                // 'b' on usage/cost opens the breakdown-dimension picker.
-                if key.code == KeyCode::Char('b')
-                    && matches!(view.kind, ReportKind::Usage | ReportKind::Cost)
-                {
-                    let dims: Vec<ListItem> = BREAKDOWN_DIMS
-                        .iter()
-                        .filter_map(|d| {
-                            let rows = view
-                                .payload
-                                .as_ref()
-                                .and_then(|p| p.get("breakdowns"))
-                                .and_then(|b| b.get(*d))
-                                .and_then(|v| v.as_array())?;
-                            if rows.is_empty() {
-                                return None;
-                            }
-                            Some(ListItem {
-                                label: d.to_string(),
-                                detail: format!("{} rows", rows.len()),
-                                data: serde_json::json!({ "dim": d }),
-                            })
-                        })
-                        .collect();
-                    if dims.is_empty() {
-                        self.notice = "no breakdown rows in current report".to_string();
-                    } else {
-                        self.push(screen);
-                        self.push(Screen::Select(SelectView {
-                            title: "breakdowns".to_string(),
-                            items: dims,
-                            filterable: true,
-                            cursor: 0,
-                            query: String::new(),
-                            filter_mode: false,
-                            kind: SelectKind::Breakdowns,
-                        }));
-                        return true;
+            Some(Screen::Detail { scroll, lines, .. }) => match key.code {
+                KeyCode::Esc | KeyCode::Char('q') | KeyCode::Enter => {
+                    self.screens.pop();
+                    true
+                }
+                KeyCode::Down | KeyCode::Char('j') => {
+                    *scroll = (*scroll + 1).min(lines.len().saturating_sub(1));
+                    true
+                }
+                KeyCode::Up | KeyCode::Char('k') => {
+                    *scroll = scroll.saturating_sub(1);
+                    true
+                }
+                KeyCode::PageDown | KeyCode::Char(' ') => {
+                    *scroll = (*scroll + 10).min(lines.len().saturating_sub(1));
+                    true
+                }
+                KeyCode::PageUp => {
+                    *scroll = scroll.saturating_sub(10);
+                    true
+                }
+                KeyCode::Home => {
+                    *scroll = 0;
+                    true
+                }
+                KeyCode::End => {
+                    *scroll = usize::MAX / 2;
+                    true
+                }
+                _ => true,
+            },
+            _ => self.handle_surface_key(key),
+        }
+    }
+
+    fn handle_surface_key(&mut self, key: KeyEvent) -> bool {
+        // Provider field editing has priority while focused.
+        if self.provider_focus {
+            match key.code {
+                KeyCode::Esc => self.provider_focus = false,
+                KeyCode::Enter => self.commit_provider(),
+                KeyCode::Backspace => self.provider.backspace(),
+                KeyCode::Delete => self.provider.delete(),
+                KeyCode::Left => self.provider.move_left(),
+                KeyCode::Right => self.provider.move_right(),
+                KeyCode::Home => self.provider.cursor = 0,
+                KeyCode::End => self.provider.cursor = self.provider.text.chars().count(),
+                KeyCode::Char(c) if !key.modifiers.contains(KeyModifiers::CONTROL) => {
+                    self.provider.insert(c)
+                }
+                _ => {}
+            }
+            return true;
+        }
+
+        // Section tabs: 1-4 and Tab/Shift-Tab cycle.
+        if let KeyCode::Char(c @ '1'..='4') = key.code {
+            if !key.modifiers.contains(KeyModifiers::CONTROL) {
+                self.set_section(Section::ALL[(c as usize) - ('1' as usize)]);
+                return true;
+            }
+        }
+        match key.code {
+            KeyCode::Tab => {
+                let i = (self.section.index() + 1) % Section::ALL.len();
+                self.set_section(Section::ALL[i]);
+                return true;
+            }
+            KeyCode::BackTab => {
+                let i = (self.section.index() + Section::ALL.len() - 1) % Section::ALL.len();
+                self.set_section(Section::ALL[i]);
+                return true;
+            }
+            _ => {}
+        }
+
+        // Console-level keys intercepted before delegating to the view:
+        // 'p' focuses the provider field (was: cycle providers), 'w'
+        // opens the window preset menu (was: cycle), 'b' breakdowns.
+        match key.code {
+            KeyCode::Char('p') => {
+                self.provider_focus = true;
+                return true;
+            }
+            KeyCode::Char('w') if self.view_ref().map(|v| v.windowed).unwrap_or(false) => {
+                self.open_window_menu();
+                return true;
+            }
+            KeyCode::Char('b') if matches!(self.section, Section::Usage | Section::Cost) => {
+                self.open_breakdown_menu();
+                return true;
+            }
+            _ => {}
+        }
+
+        // Enter on a list-mode view opens the detail pager.
+        if key.code == KeyCode::Enter {
+            let open = self
+                .view_ref()
+                .map(|v| v.list_mode() && !v.filtered_indices().is_empty())
+                .unwrap_or(false);
+            if open {
+                let view = self.view();
+                let idx = view.filtered_indices().get(view.sel).copied();
+                if let Some(idx) = idx {
+                    let item = view.items[idx].clone();
+                    self.screens.push(Screen::Detail {
+                        title: item.label.clone(),
+                        lines: json_lines(&item.data, 400),
+                        scroll: 0,
+                    });
+                    return true;
+                }
+            }
+        }
+
+        // Everything else belongs to the active report view
+        // (scroll/select/filter/reload keys). Esc quits at the root.
+        let consumed = self.view().handle_key(key);
+        consumed || key.code != KeyCode::Esc
+    }
+
+    fn handle_mouse(&mut self, mouse: MouseEvent) {
+        self.poll_loads();
+        match mouse.kind {
+            MouseEventKind::Down(MouseButton::Left) => {
+                if let Some(id) = self.hits.hit(mouse.column, mouse.row) {
+                    self.dispatch_hit(id);
+                } else if matches!(self.screens.last(), Some(Screen::Select(_))) {
+                    // Outside-click closes the menu (contract §3.1).
+                    self.screens.pop();
+                }
+            }
+            MouseEventKind::ScrollUp => self.scroll_wheel(-3),
+            MouseEventKind::ScrollDown => self.scroll_wheel(3),
+            _ => {}
+        }
+    }
+
+    fn scroll_wheel(&mut self, delta: isize) {
+        match self.screens.last_mut() {
+            Some(Screen::Detail { scroll, lines, .. }) => {
+                let max = lines.len().saturating_sub(1);
+                *scroll = (*scroll as isize + delta).clamp(0, max as isize) as usize;
+            }
+            Some(Screen::Select(sel)) => {
+                sel.cursor = (sel.cursor as isize + delta.signum())
+                    .clamp(0, sel.filtered().len().saturating_sub(1) as isize)
+                    as usize;
+            }
+            _ => {
+                let view = self.view();
+                if view.list_mode() {
+                    let n = view.filtered_indices().len();
+                    if n > 0 {
+                        view.sel =
+                            (view.sel as isize + delta.signum()).clamp(0, n as isize - 1) as usize;
+                    }
+                } else {
+                    view.scroll = (view.scroll as isize + delta).max(0) as usize;
+                }
+            }
+        }
+    }
+
+    fn dispatch_hit(&mut self, id: u32) {
+        if id == HIT_REFRESH {
+            self.view().start_load(false);
+            return;
+        }
+        if id == HIT_FORCE {
+            if self.view_ref().map(|v| v.refreshable).unwrap_or(false) {
+                self.view().start_load(true);
+            }
+            return;
+        }
+        if (HIT_TAB_BASE..HIT_TAB_BASE + 4).contains(&id) {
+            let i = (id - HIT_TAB_BASE) as usize;
+            if let Some(s) = Section::ALL.get(i) {
+                self.set_section(*s);
+            }
+            return;
+        }
+        match id {
+            HIT_PROVIDER => self.provider_focus = true,
+            HIT_WINDOW => self.open_window_menu(),
+            id if (HIT_MENU_BASE..HIT_MENU_BASE + 1_000).contains(&id) => {
+                // Menu row click: move cursor and choose, like Enter.
+                let pos = (id - HIT_MENU_BASE) as usize;
+                if let Some(Screen::Select(sel)) = self.screens.last_mut() {
+                    let n = sel.filtered().len();
+                    if pos < n {
+                        sel.cursor = pos;
+                        let item = sel.filtered()[pos].clone();
+                        let kind = sel.kind.clone();
+                        self.screens.pop();
+                        self.resolve_select(item, kind);
                     }
                 }
-                // Enter on a list view (quota / divergence) opens detail.
-                if key.code == KeyCode::Enter && view.list_mode() {
-                    let idx = view.filtered_indices().get(view.sel).copied();
-                    if let Some(idx) = idx {
+            }
+            _ => {
+                if (HIT_ITEM_BASE..HIT_ITEM_BASE + 900).contains(&id) {
+                    // Item row click: select + open detail (keyboard:
+                    // j/k then Enter).
+                    let pos = (id - HIT_ITEM_BASE) as usize;
+                    let view = self.view();
+                    if let Some(idx) = view.filtered_indices().get(pos).copied() {
+                        view.sel = pos;
                         let item = view.items[idx].clone();
-                        self.push(screen);
-                        self.push(Screen::Detail {
+                        self.screens.push(Screen::Detail {
                             title: item.label.clone(),
                             lines: json_lines(&item.data, 400),
                             scroll: 0,
                         });
-                        return true;
                     }
                 }
-                if view.handle_key(key) {
-                    Action::Keep
-                } else if key.code == KeyCode::Esc {
-                    Action::Pop
+            }
+        }
+    }
+
+    // --- render -----------------------------------------------------------------
+
+    /// Body rows for the active section (text report or item list).
+    fn body_rows(&mut self, width: u16) -> Vec<BodyRow> {
+        let mut rows = Vec::new();
+        let view = self.view();
+        if view.loading && view.payload.is_none() && view.error.is_none() {
+            rows.push(BodyRow::plain(dim_line("loading…")));
+            return rows;
+        }
+        if let Some(err) = &view.error {
+            rows.push(BodyRow::plain(Line::from(Span::styled(
+                format!("error: {}", sanitize_display(err)),
+                Style::default().fg(Color::Red),
+            ))));
+            return rows;
+        }
+        if view.list_mode() {
+            let indices = view.filtered_indices();
+            if indices.is_empty() {
+                rows.push(BodyRow::plain(dim_line(if view.query.is_empty() {
+                    "no items"
                 } else {
-                    // Unbound keys are swallowed (TS: report views own
-                    // their keymap; unhandled keys never navigate).
-                    Action::Keep
-                }
+                    "no items match filter"
+                })));
+                return rows;
             }
-            Screen::Detail { scroll, lines, .. } => match key.code {
-                KeyCode::Esc | KeyCode::Char('q') | KeyCode::Enter => Action::Pop,
-                KeyCode::Down | KeyCode::Char('j') => {
-                    *scroll = (*scroll + 1).min(lines.len().saturating_sub(1));
-                    Action::Keep
-                }
-                KeyCode::Up | KeyCode::Char('k') => {
-                    *scroll = scroll.saturating_sub(1);
-                    Action::Keep
-                }
-                KeyCode::PageDown | KeyCode::Char(' ') => {
-                    *scroll = (*scroll + 10).min(lines.len().saturating_sub(1));
-                    Action::Keep
-                }
-                KeyCode::PageUp => {
-                    *scroll = scroll.saturating_sub(10);
-                    Action::Keep
-                }
-                KeyCode::Home => {
-                    *scroll = 0;
-                    Action::Keep
-                }
-                KeyCode::End => {
-                    *scroll = lines.len().saturating_sub(1);
-                    Action::Keep
-                }
-                _ => Action::Keep,
-            },
-        };
-        match action {
-            Action::Keep => {
-                self.screens.push(screen);
-            }
-            Action::Pop => {
-                // Drop the top screen; the parent is already below it.
-                self.reset_panel_state();
-            }
-            Action::Quit => return false,
-            Action::Choose { item, kind } => {
-                self.screens.push(screen);
-                self.resolve_select(item, kind);
-            }
-        }
-        true
-    }
-}
-
-// --- render --------------------------------------------------------------------------
-
-fn render(app: &mut App, frame: &mut ratatui::Frame) {
-    app.poll_loads();
-    let area = frame.area();
-    let chunks = Layout::default()
-        .direction(Direction::Vertical)
-        .constraints([
-            Constraint::Length(1),
-            Constraint::Min(1),
-            Constraint::Length(1),
-        ])
-        .split(area);
-
-    // Header.
-    let title = match app.top() {
-        Some(Screen::Report(v)) => {
-            let filter = if v.windowed {
-                format!(
-                    " — provider: {} · window: {}",
-                    if v.provider.is_empty() { "all" } else { &v.provider },
-                    v.window.label(),
-                )
-            } else {
-                format!(
-                    " — provider: {}",
-                    if v.provider.is_empty() { "all" } else { &v.provider },
-                )
-            };
-            format!(" {}{}", v.title(), filter)
-        }
-        Some(Screen::Detail { title, .. }) => format!(" {}", title),
-        Some(Screen::Select(sel)) => format!(" {}", sel.title),
-        Some(Screen::Reports(_)) => " rebuildup.usage".to_string(),
-        None => String::new(),
-    };
-    frame.render_widget(
-        Paragraph::new(sanitize_display(&title))
-            .style(Style::default().add_modifier(Modifier::BOLD)),
-        chunks[0],
-    );
-
-    // `primary` + `context` panels for list surfaces
-    // (tui-surfaces/v1 §3); text reports and details are `expanded`
-    // views.
-    if app.top().map(is_panel_screen) == Some(true) {
-        app.render_panels(frame, chunks[1]);
-    } else {
-        app.panels = None;
-        render_expanded(app, frame, chunks[1]);
-    }
-
-    // Footer. `· ctx` marks context-panel focus on list surfaces
-    // (tui-surfaces/v1 §4).
-    let ctx_tag = if app.top().map(is_panel_screen) == Some(true)
-        && (app.focus == Focus::Context || app.context_sheet)
-    {
-        " · ctx"
-    } else {
-        ""
-    };
-    let hint = match app.top() {
-        Some(Screen::Reports(_)) => " ↑↓/jk move · enter open · tab focus".to_string(),
-        Some(Screen::Select(sel)) if sel.filterable => {
-            " ↑↓/jk move · / filter · enter select · esc back · tab focus".to_string()
-        }
-        Some(Screen::Select(_)) => " ↑↓/jk move · enter open · esc back · tab focus".to_string(),
-        Some(Screen::Detail { .. }) => " ↑↓/jk scroll · pgup/pgdn page · esc back".to_string(),
-        Some(Screen::Report(v)) => {
-            let mut h = if v.list_mode() {
-                String::from(" ↑↓/jk move · enter detail · / filter · r reload")
-            } else {
-                String::from(" ↑↓/jk scroll · r reload")
-            };
-            if v.windowed {
-                h.push_str(" · w window");
-            }
-            h.push_str(" · p provider");
-            if v.refreshable {
-                h.push_str(" · f refresh");
-            }
-            if matches!(v.kind, ReportKind::Usage | ReportKind::Cost) {
-                h.push_str(" · b breakdowns");
-            }
-            if v.list_mode() {
-                h.push_str(" · tab focus");
-            }
-            h.push_str(" · esc back");
-            h
-        }
-        None => String::new(),
-    };
-    let hint = if app.notice.is_empty() {
-        format!("{}{}", hint, ctx_tag)
-    } else {
-        format!(" {} · {}{}", sanitize_display(&app.notice), hint, ctx_tag)
-    };
-    frame.render_widget(
-        Paragraph::new(sanitize_display(&hint)).style(Style::default().add_modifier(Modifier::DIM)),
-        chunks[2],
-    );
-}
-
-/// `expanded` views (tui-surfaces/v1 §3): the text-mode usage/cost
-/// report body and JSON detail pages render as bordered full-body
-/// frames.
-fn render_expanded(app: &mut App, frame: &mut ratatui::Frame, area: Rect) {
-    match app.top_mut() {
-        Some(Screen::Report(view)) => {
-            let filter = if view.windowed {
-                format!(
-                    " — provider: {} · window: {}",
-                    if view.provider.is_empty() { "all" } else { &view.provider },
-                    view.window.label(),
-                )
-            } else {
-                format!(
-                    " — provider: {}",
-                    if view.provider.is_empty() { "all" } else { &view.provider },
-                )
-            };
-            let title = format!("expanded — {}{}", view.title(), filter);
-            let block = Block::default()
-                .borders(Borders::ALL)
-                .title(sanitize_display(&title));
-            let inner = block.inner(area);
-            frame.render_widget(block, area);
-
-            let width = inner.width as usize;
-            let height = inner.height as usize;
-            let mut out: Vec<Line> = Vec::new();
-            // Text report (usage / cost): loading / error / body.
-            let body: Vec<String> = if view.loading && view.payload.is_none() {
-                vec!["loading…".to_string()]
-            } else if let Some(err) = &view.error {
-                vec![
-                    format!("error: {}", err),
-                    String::new(),
-                    "r — retry · esc — back".to_string(),
-                ]
-            } else if let Some(payload) = &view.payload {
-                usage_report_lines(payload, view.kind == ReportKind::Cost)
-            } else {
-                vec!["no usage data — run `rebuildup.conversations index` first".to_string()]
-            };
-            // Wrap each source line into display rows (bounded).
-            let mut wrapped: Vec<String> = Vec::new();
-            for l in &body {
-                for wl in wrap_plain(l, width.saturating_sub(2).max(10)) {
-                    wrapped.push(wl);
-                }
-                if wrapped.len() > 2000 {
-                    break;
-                }
-            }
-            let body_h = height.saturating_sub(1).max(1);
-            let max_scroll = wrapped.len().saturating_sub(body_h);
-            view.scroll = view.scroll.min(max_scroll);
-            for v in wrapped.iter().skip(view.scroll).take(body_h) {
-                out.push(Line::from(clip(v, width)));
-            }
-            while out.len() < height {
-                out.push(Line::from(""));
-            }
-            out.truncate(height.max(1));
-            frame.render_widget(Paragraph::new(out), inner);
-        }
-        Some(Screen::Detail {
-            title,
-            lines,
-            scroll,
-        }) => {
-            let max_scroll = lines.len().saturating_sub(1);
-            *scroll = (*scroll).min(max_scroll);
-            let block = Block::default()
-                .borders(Borders::ALL)
-                .title(format!(" expanded — {} ", sanitize_display(title)));
-            let inner = block.inner(area);
-            frame.render_widget(block, area);
-            let height = inner.height as usize;
-            let start = (*scroll).saturating_sub(height.saturating_sub(1));
-            let window: Vec<String> = lines
-                .iter()
-                .skip(start)
-                .take(height)
-                .map(|l| sanitize_display(l))
-                .collect();
-            frame.render_widget(
-                Paragraph::new(window.join("\n")).wrap(Wrap { trim: false }),
-                inner,
-            );
-        }
-        _ => {}
-    }
-}
-
-/// Select-list lines for the `primary` panel plus the hit-test
-/// geometry of the item rows (tui-surfaces/v1 §5).
-fn select_render(sel: &SelectView, width: usize, height: usize) -> ListRender {
-    let filtered = sel.filtered();
-    let visible = height.saturating_sub(1).max(1);
-    let n = filtered.len();
-    let mut top = 0usize;
-    // Keep the selection visible.
-    if n > 0 {
-        if sel.cursor >= top + visible {
-            top = sel.cursor + 1 - visible;
-        }
-        if sel.cursor < top {
-            top = sel.cursor;
-        }
-    }
-    let mut lines: Vec<Line> = Vec::new();
-    let mut lr = ListRender {
-        top,
-        chrome: 0,
-        rows: 0,
-        ..Default::default()
-    };
-    if n == 0 {
-        lines.push(Line::from(Span::styled(
-            "  (empty)",
-            Style::default().add_modifier(Modifier::DIM),
-        )));
-        lines.push(Line::from(if sel.query.is_empty() {
-            "  no items".to_string()
-        } else {
-            format!("  no items match \"{}\"", sel.query)
-        }));
-    } else {
-        let rendered = visible.min(n.saturating_sub(top));
-        lr.rows = rendered;
-        for i in 0..rendered {
-            let item = filtered[top + i];
-            let is_sel = top + i == sel.cursor;
-            let style = if is_sel {
-                Style::default().add_modifier(Modifier::BOLD)
-            } else {
-                Style::default()
-            };
-            let prefix = if is_sel { "❯ " } else { "  " };
-            let mut spans = vec![
-                Span::styled(prefix, style),
-                Span::styled(sanitize_display(&item.label), style),
-            ];
-            if !item.detail.is_empty() {
-                let used = prefix.chars().count()
-                    + UnicodeWidthStr::width(item.label.as_str())
-                    + 2;
-                if used < width {
-                    spans.push(Span::raw("  ".to_string()));
+            let show_detail = width >= 56;
+            for (pos, &idx) in indices.iter().enumerate() {
+                let item = &view.items[idx];
+                let cursor = pos == view.sel;
+                let mut spans = vec![Span::raw(if cursor { "▸ " } else { "  " }.to_string())];
+                spans.push(Span::styled(
+                    ellipsize(
+                        &item.label,
+                        (width as usize).saturating_sub(if show_detail { 40 } else { 2 }),
+                    ),
+                    if cursor {
+                        Style::default().add_modifier(Modifier::BOLD)
+                    } else {
+                        Style::default()
+                    },
+                ));
+                if show_detail && !item.detail.is_empty() {
                     spans.push(Span::styled(
-                        clip(&sanitize_display(&item.detail), width.saturating_sub(used)),
+                        format!("  {}", ellipsize(&sanitize_display(&item.detail), 60)),
                         Style::default().add_modifier(Modifier::DIM),
                     ));
                 }
+                rows.push(BodyRow {
+                    line: Line::from(spans),
+                    hits: vec![(HIT_ITEM_BASE + pos as u32, 0, width)],
+                });
             }
-            lines.push(Line::from(spans));
+            return rows;
         }
-        if n > visible {
-            lines.push(Line::from(Span::styled(
-                format!("  {}/{}", sel.cursor + 1, n),
+        // Text report (usage / cost): pre-rendered lines, scrollable.
+        let lines = view
+            .payload
+            .as_ref()
+            .map(|p| usage_report_lines(p, matches!(view.kind, ReportKind::Cost)))
+            .unwrap_or_default();
+        if lines.is_empty() {
+            rows.push(BodyRow::plain(dim_line(if view.payload.is_some() {
+                "empty report"
+            } else {
+                "no data yet"
+            })));
+            return rows;
+        }
+        let max_scroll = lines.len().saturating_sub(1);
+        view.scroll = view.scroll.min(max_scroll);
+        for (i, l) in lines.iter().enumerate() {
+            rows.push(BodyRow::plain(Line::from(Span::styled(
+                sanitize_display(l),
                 Style::default().add_modifier(Modifier::DIM),
-            )));
+            ))));
+            let _ = i;
         }
+        rows
     }
-    if sel.filter_mode {
-        lines.push(Line::from(Span::styled(
-            format!("  filter: /{}█", sanitize_display(&sel.query)),
-            Style::default().add_modifier(Modifier::DIM),
-        )));
-    }
-    while lines.len() < height {
-        lines.push(Line::from(""));
-    }
-    lines.truncate(height.max(1));
-    lr.lines = lines;
-    lr
 }
 
-/// List-mode report lines (quota / divergence) for the `primary`
-/// panel plus the hit-test geometry of the item rows.
-fn report_list_render(view: &mut ReportView, width: usize, height: usize) -> ListRender {
-    let mut out: Vec<Line> = Vec::new();
-    let mut lr = ListRender::default();
-
-    // Header rows (notes / hub count / cache line) precede the items.
-    if let Some(payload) = &view.payload {
-        if view.kind == ReportKind::Divergence {
-            for n in arr(payload.get("notes")) {
-                if let Some(n) = jstr(Some(n)) {
-                    out.push(Line::from(Span::styled(
-                        format!("  note: {}", clip(&n, width.saturating_sub(8))),
-                        Style::default().add_modifier(Modifier::DIM),
-                    )));
-                }
-            }
-            let hubs = arr(payload.get("hubs"));
-            if !hubs.is_empty() {
-                out.push(Line::from(Span::styled(
-                    format!("  hub readings (excluded from comparisons): {}", hubs.len()),
-                    Style::default().add_modifier(Modifier::DIM),
-                )));
-            }
-        }
-        if view.kind == ReportKind::Quota {
-            if let Some(cache) = payload.get("cache").and_then(|v| v.as_object()) {
-                out.push(Line::from(Span::styled(
-                    format!(
-                        "  cache ttl={}s · providers={} · f — refresh sources",
-                        fmt_int(num(cache.get("ttl_seconds"))),
-                        view.items.len(),
-                    ),
-                    Style::default().add_modifier(Modifier::DIM),
-                )));
-            }
-        }
-    }
-    lr.chrome = out.len();
-
-    if view.loading && view.payload.is_none() {
-        out.push(Line::from(Span::styled(
-            "  loading…",
-            Style::default().add_modifier(Modifier::DIM),
-        )));
-    } else if let Some(err) = &view.error {
-        out.push(Line::from(vec![
-            Span::styled(
-                "  error: ",
-                Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
-            ),
-            Span::styled(
-                clip(err, width.saturating_sub(10)),
-                Style::default().fg(Color::Red),
-            ),
-        ]));
-    } else if view.payload.is_some() {
-        let indices = view.filtered_indices();
-        let inner_h = height.saturating_sub(out.len() + 2).max(1);
-        let visible = inner_h;
-        let n = indices.len();
-        if view.sel >= n {
-            view.sel = n.saturating_sub(1);
-        }
-        let mut top = 0usize;
-        if n > 0 {
-            if view.sel >= top + visible {
-                top = view.sel + 1 - visible;
-            }
-            if view.sel < top {
-                top = view.sel;
-            }
-        }
-        lr.top = top;
-        if n == 0 {
-            out.push(Line::from(Span::styled(
-                match view.kind {
-                    ReportKind::Quota => "  (no quota providers — f to refresh sources)",
-                    _ => "  (no comparisons)",
-                },
-                Style::default().add_modifier(Modifier::DIM),
-            )));
-        } else {
-            let rendered = visible.min(n.saturating_sub(top));
-            lr.rows = rendered;
-            for i in 0..rendered {
-                let item = &view.items[indices[top + i]];
-                let is_sel = top + i == view.sel;
-                let style = if is_sel {
-                    Style::default().add_modifier(Modifier::BOLD)
-                } else {
-                    Style::default()
-                };
-                let prefix = if is_sel { "❯ " } else { "  " };
-                let mut spans = vec![
-                    Span::styled(prefix, style),
-                    Span::styled(sanitize_display(&item.label), style),
-                ];
-                if !item.detail.is_empty() {
-                    let used = prefix.chars().count()
-                        + UnicodeWidthStr::width(item.label.as_str())
-                        + 2;
-                    if used < width {
-                        spans.push(Span::raw("  ".to_string()));
-                        spans.push(Span::styled(
-                            clip(&sanitize_display(&item.detail), width.saturating_sub(used)),
-                            Style::default().add_modifier(Modifier::DIM),
-                        ));
-                    }
-                }
-                out.push(Line::from(spans));
-            }
-            if n > visible {
-                out.push(Line::from(Span::styled(
-                    format!("  {}/{}", view.sel + 1, n),
-                    Style::default().add_modifier(Modifier::DIM),
-                )));
-            }
-        }
-    } else {
-        out.push(Line::from(Span::styled(
-            match view.kind {
-                ReportKind::Quota => "  no quota providers reported",
-                ReportKind::Divergence => "  no divergence data",
-                _ => "  (no data)",
-            },
-            Style::default().add_modifier(Modifier::DIM),
-        )));
-    }
-
-    while out.len() < height {
-        out.push(Line::from(""));
-    }
-    out.truncate(height.max(1));
-    lr.lines = out;
-    lr
+struct BodyRow {
+    line: Line<'static>,
+    hits: Vec<(u32, u16, u16)>,
 }
 
-
-/// `context` panel: bordered card whose border style marks focus,
-/// body wrapped and scrollable with a position hint (tui-surfaces/v1
-/// §3/§4).
-fn render_context_panel(
-    frame: &mut ratatui::Frame,
-    area: Rect,
-    focused: bool,
-    title: String,
-    lines: Vec<String>,
-    scroll: &mut usize,
-) -> Rect {
-    let border_style = if focused {
-        Style::default().fg(Color::Cyan)
-    } else {
-        Style::default().add_modifier(Modifier::DIM)
-    };
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .border_style(border_style)
-        .title(format!(" context — {} ", title));
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-
-    let wrapped: Vec<Line> = lines
-        .iter()
-        .flat_map(|l| {
-            wrap_text(&sanitize_display(l), inner.width as usize)
-                .into_iter()
-                .map(Line::from)
-                .collect::<Vec<_>>()
-        })
-        .collect();
-    let visible = (inner.height as usize).saturating_sub(1).max(1);
-    let max_scroll = wrapped.len().saturating_sub(visible);
-    if *scroll > max_scroll {
-        *scroll = max_scroll;
-    }
-    let body_area = if max_scroll > 0 && inner.height > 1 {
-        Rect {
-            height: inner.height - 1,
-            ..inner
+impl BodyRow {
+    fn plain(line: Line<'static>) -> Self {
+        BodyRow {
+            line,
+            hits: Vec::new(),
         }
-    } else {
-        inner
+    }
+}
+
+fn dim_line(text: &str) -> Line<'static> {
+    Line::from(Span::styled(
+        text.to_string(),
+        Style::default().add_modifier(Modifier::DIM),
+    ))
+}
+
+fn render(app: &mut App, frame: &mut ratatui::Frame) {
+    app.hits.clear();
+    let area = frame.area();
+    if area.width < 20 || area.height < 6 {
+        return;
+    }
+    app.poll_loads();
+
+    // Chrome: state strip (1) + tab/filter strip (1) + status (1).
+    let chrome = 3u16;
+    let body = Rect {
+        x: area.x,
+        y: area.y + 2,
+        width: area.width,
+        height: area.height.saturating_sub(chrome),
     };
+
+    render_console(app, frame, area, body);
+
+    // Overlays draw on top of the console.
+    if matches!(app.screens.last(), Some(Screen::Select(_))) {
+        render_menu_overlay(app, frame, area);
+    } else if let Some(Screen::Detail {
+        title,
+        lines,
+        scroll,
+    }) = app.screens.last()
+    {
+        render_detail_overlay(frame, area, title, lines, *scroll);
+    }
+}
+
+fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, body: Rect) {
+    let width = area.width;
+    // Row 0: state strip — title, load state, action chips.
+    let view_title = app.view_ref().map(|v| v.title()).unwrap_or("usage");
+    let state = match app.view_ref() {
+        Some(v) if v.loading => "loading…".to_string(),
+        Some(v) if v.error.is_some() => format!("error: {}", v.error.as_deref().unwrap_or("")),
+        Some(v) if v.list_mode() => format!("{} items", v.filtered_indices().len()),
+        Some(v) => format!("scroll {}/{}", v.scroll + 1, report_line_count(v)),
+        None => String::new(),
+    };
+    let mut spans = vec![
+        Span::styled(
+            format!(" {} — {} ", view_title, app.section.label()),
+            Style::default().add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(state, Style::default().add_modifier(Modifier::DIM)),
+    ];
+    if !app.notice.is_empty() {
+        spans.push(Span::styled(
+            format!("  {}", sanitize_display(&app.notice)),
+            Style::default().fg(Color::Yellow),
+        ));
+    }
+    // Right-aligned action chips: [ reload ] always, [ force ] when the
+    // report supports --refresh (quota/cost).
+    let refreshable = app.view_ref().map(|v| v.refreshable).unwrap_or(false);
+    let chips: &[(&str, u32)] = if refreshable {
+        &[("[ reload ]", HIT_REFRESH), ("[ force ]", HIT_FORCE)]
+    } else {
+        &[("[ reload ]", HIT_REFRESH)]
+    };
+    let chip_w: usize = chips.iter().map(|(c, _)| c.len() + 1).sum();
+    let used: usize = spans.iter().map(|s| s.content.chars().count()).sum();
+    if (used + chip_w) as u16 <= width {
+        spans.push(Span::raw(
+            " ".repeat((width as usize).saturating_sub(used + chip_w)),
+        ));
+        for (i, (label, _)) in chips.iter().enumerate() {
+            if i > 0 {
+                spans.push(Span::raw(" "));
+            }
+            let (sp, _w) = hoxay_tui::elements::action_chip(
+                label.trim_matches(|c| c == '[' || c == ']' || c == ' '),
+                true,
+                i == 0,
+            );
+            spans.extend(sp);
+        }
+        // Recompute chip x positions for hits (right-aligned block).
+        let mut cx = width.saturating_sub(chip_w as u16);
+        for (_, id) in chips {
+            let label_len = chips
+                .iter()
+                .find(|(_, d)| d == id)
+                .map(|(c, _)| c.len())
+                .unwrap_or(0);
+            app.hits
+                .push(*id, Rect::new(cx, area.y, label_len as u16, 1));
+            cx += label_len as u16 + 1;
+        }
+    }
     frame.render_widget(
-        Paragraph::new(wrapped).scroll((*scroll as u16, 0)),
-        body_area,
+        Paragraph::new(Line::from(spans)),
+        Rect::new(area.x, area.y, width, 1),
     );
-    if max_scroll > 0 {
-        let hint = format!(" {}/{} ", *scroll + 1, max_scroll + 1);
-        frame.render_widget(
-            Paragraph::new(hint).style(Style::default().add_modifier(Modifier::DIM)),
-            Rect {
-                x: inner.x,
-                y: inner.y + inner.height.saturating_sub(1),
-                width: inner.width,
-                height: 1,
+
+    // Row 1: section tabs + provider field + window chip.
+    let y = area.y + 1;
+    let mut spans: Vec<Span> = Vec::new();
+    let mut x = area.x;
+    // Reserve room for the provider field + window chip on the right so
+    // tabs never collide with them at narrow widths.
+    // Below 56 cols the provider/window cluster is hidden entirely —
+    // tabs keep the full strip (fields remain keyboard-editable).
+    let show_cluster = width >= 56;
+    let right_reserve = if !show_cluster {
+        0
+    } else if app.view_ref().map(|v| v.windowed).unwrap_or(true) {
+        34
+    } else {
+        12
+    };
+    let tab_limit = area.x + width.saturating_sub(right_reserve);
+    for (i, s) in Section::ALL.iter().enumerate() {
+        let label = s.label();
+        let active = *s == app.section;
+        let w = label.len() as u16 + 2;
+        if x + w > tab_limit {
+            break;
+        }
+        let text = if active {
+            format!("[ {} ]", label)
+        } else {
+            format!(" {} ", label)
+        };
+        spans.push(Span::styled(
+            text,
+            if active {
+                Style::default().add_modifier(Modifier::BOLD)
+            } else {
+                Style::default().add_modifier(Modifier::DIM)
             },
+        ));
+        app.hits
+            .push(HIT_TAB_BASE + i as u32, Rect::new(x, y, w, 1));
+        x += w;
+    }
+    // Right side: provider field + window chip (drawn after the tab row).
+    frame.render_widget(
+        Paragraph::new(Line::from(spans)),
+        Rect::new(area.x, y, width, 1),
+    );
+
+    let field_text = format!(" provider: {}", app.provider.text);
+    let cursor_marker = if app.provider_focus { "▏" } else { "" };
+    let field_line = format!("{}{}", field_text, cursor_marker);
+    let win_label = app
+        .view_ref()
+        .map(|v| format!("[ {} ]", v.window.label()))
+        .unwrap_or_default();
+    let right_w = (field_line.chars().count() + win_label.len() + 2) as u16;
+    if show_cluster && right_w + 8 < width {
+        let rx = area.x + width - right_w - 1;
+        frame.render_widget(
+            Paragraph::new(Line::from(vec![
+                Span::styled(" provider: ", Style::default().add_modifier(Modifier::DIM)),
+                Span::styled(
+                    app.provider.text.clone(),
+                    if app.provider_focus {
+                        Style::default()
+                    } else {
+                        Style::default().add_modifier(Modifier::DIM)
+                    },
+                ),
+                Span::raw(if app.provider_focus { "▏" } else { "" }),
+            ])),
+            Rect::new(rx, y, (field_line.chars().count() + 1) as u16, 1),
+        );
+        app.hits
+            .push(HIT_PROVIDER, Rect::new(rx, y, 30.min(width / 3), 1));
+        let wx = rx + (field_line.chars().count() + 2) as u16;
+        frame.render_widget(
+            Paragraph::new(Span::styled(win_label.clone(), Style::default())),
+            Rect::new(wx, y, win_label.len() as u16, 1),
+        );
+        if app.view_ref().map(|v| v.windowed).unwrap_or(false) {
+            app.hits
+                .push(HIT_WINDOW, Rect::new(wx, y, win_label.len() as u16, 1));
+        }
+    }
+
+    // Body rows with scroll.
+    let rows = app.body_rows(body.width);
+    let visible = body.height as usize;
+    let max_scroll = rows.len().saturating_sub(visible);
+    // Scroll position: list-mode uses view.sel tracking; text mode uses
+    // view.scroll. Compute a unified top.
+    let (top, total) = body_scroll_state(app, &rows, visible);
+    let _ = (max_scroll, total);
+    for (i, row) in rows.iter().skip(top).take(visible).enumerate() {
+        let ry = body.y + i as u16;
+        for (hit, hx, hw) in &row.hits {
+            app.hits.push(*hit, Rect::new(body.x + hx, ry, *hw, 1));
+        }
+        frame.render_widget(
+            Paragraph::new(row.line.clone()),
+            Rect::new(body.x, ry, body.width, 1),
         );
     }
-    inner
+
+    // Status line.
+    let hints = "1-4 sections · tab cycle · p provider · w window · b breakdowns · r reload · j/k move · enter detail";
+    frame.render_widget(
+        Paragraph::new(Span::styled(
+            format!(" {}", hints),
+            Style::default().add_modifier(Modifier::DIM),
+        )),
+        Rect::new(area.x, area.y + area.height - 1, width, 1),
+    );
+}
+
+fn report_line_count(v: &ReportView) -> usize {
+    v.payload
+        .as_ref()
+        .map(|p| usage_report_lines(p, matches!(v.kind, ReportKind::Cost)).len())
+        .unwrap_or(0)
+}
+
+/// Unified scroll top for the body: list-mode tracks `sel`, text mode
+/// tracks `scroll`.
+fn body_scroll_state(app: &mut App, rows: &[BodyRow], visible: usize) -> (usize, usize) {
+    let view = app.view();
+    if view.list_mode() {
+        let top = view.sel.saturating_sub(visible.saturating_sub(1));
+        (top.min(rows.len().saturating_sub(1)), rows.len())
+    } else {
+        (
+            view.scroll.min(rows.len().saturating_sub(visible.max(1))),
+            rows.len(),
+        )
+    }
+}
+
+fn render_menu_overlay(app: &mut App, frame: &mut ratatui::Frame, area: Rect) {
+    let Some(Screen::Select(sel)) = app.screens.last() else {
+        return;
+    };
+    let title = sel.title.clone();
+    let filterable = sel.filterable;
+    let query = sel.query.clone();
+    let filter_mode = sel.filter_mode;
+    let cursor = sel.cursor;
+    let filtered: Vec<ListItem> = sel.filtered().into_iter().cloned().collect();
+
+    frame.render_widget(Clear, area);
+    let w = (area.width.saturating_sub(8)).min(72);
+    let h = (filtered.len() as u16 + 5).min(area.height.saturating_sub(2));
+    let x = area.x + (area.width.saturating_sub(w)) / 2;
+    let y = area.y + (area.height.saturating_sub(h)) / 2;
+    let rect = Rect::new(x, y, w, h);
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .title(format!(" {} ", sanitize_display(&title)));
+    let inner = block.inner(rect);
+    frame.render_widget(block, rect);
+
+    let mut ly = inner.y;
+    if filterable {
+        let q = if filter_mode {
+            format!("/{}▏", query)
+        } else if query.is_empty() {
+            "/ filter".to_string()
+        } else {
+            format!("/ {}", query)
+        };
+        frame.render_widget(
+            Paragraph::new(Span::styled(
+                q,
+                Style::default().add_modifier(Modifier::DIM),
+            )),
+            Rect::new(inner.x, ly, inner.width, 1),
+        );
+        ly += 1;
+    }
+    let visible = inner.height.saturating_sub(ly - inner.y) as usize;
+    let scroll_top = cursor.saturating_sub(visible.saturating_sub(1));
+    for (i, item) in filtered.iter().enumerate().skip(scroll_top).take(visible) {
+        let ry = ly + (i - scroll_top) as u16;
+        let active = i == cursor;
+        let mut spans = vec![Span::raw(if active { "▸ " } else { "  " }.to_string())];
+        spans.push(Span::styled(
+            ellipsize(&item.label, (inner.width as usize).saturating_sub(30)),
+            if active {
+                Style::default().add_modifier(Modifier::BOLD)
+            } else {
+                Style::default()
+            },
+        ));
+        if !item.detail.is_empty() {
+            spans.push(Span::styled(
+                format!("  {}", ellipsize(&item.detail, 40)),
+                Style::default().add_modifier(Modifier::DIM),
+            ));
+        }
+        frame.render_widget(
+            Paragraph::new(Line::from(spans)),
+            Rect::new(inner.x, ry, inner.width, 1),
+        );
+        app.hits.push(
+            HIT_MENU_BASE + i as u32,
+            Rect::new(inner.x, ry, inner.width, 1),
+        );
+    }
+    if filtered.is_empty() {
+        frame.render_widget(
+            Paragraph::new(Span::styled(
+                "(empty)",
+                Style::default().add_modifier(Modifier::DIM),
+            )),
+            Rect::new(inner.x, ly, inner.width, 1),
+        );
+    }
+}
+
+fn render_detail_overlay(
+    frame: &mut ratatui::Frame,
+    area: Rect,
+    title: &str,
+    lines: &[String],
+    scroll: usize,
+) {
+    frame.render_widget(Clear, area);
+    let w = (area.width.saturating_sub(8)).min(100);
+    let h = (area.height.saturating_sub(4)).min(30);
+    let x = area.x + (area.width.saturating_sub(w)) / 2;
+    let y = area.y + (area.height.saturating_sub(h)) / 2;
+    let rect = Rect::new(x, y, w, h);
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .title(format!(" {} ", sanitize_display(title)));
+    let inner = block.inner(rect);
+    frame.render_widget(block, rect);
+    let max_scroll = lines.len().saturating_sub(inner.height as usize);
+    let top = scroll.min(max_scroll);
+    for (i, l) in lines
+        .iter()
+        .skip(top)
+        .take(inner.height as usize)
+        .enumerate()
+    {
+        frame.render_widget(
+            Paragraph::new(Line::from(Span::styled(
+                sanitize_display(l),
+                Style::default(),
+            ))),
+            Rect::new(inner.x, inner.y + i as u16, inner.width, 1),
+        );
+    }
+    if max_scroll > 0 {
+        let hint = format!(" {}/{} ", top + 1, max_scroll + 1);
+        frame.render_widget(
+            Paragraph::new(Span::styled(
+                hint,
+                Style::default().add_modifier(Modifier::DIM),
+            )),
+            Rect::new(
+                inner.x,
+                inner.y + inner.height.saturating_sub(1),
+                inner.width,
+                1,
+            ),
+        );
+    }
 }
 
 // --- entrypoint ------------------------------------------------------------------------
@@ -2452,10 +2221,7 @@ fn open_pane() -> i32 {
             } else {
                 stderr.trim().to_string()
             };
-            eprintln!(
-                "usage: failed to open TUI pane (herdr {}): {}",
-                bin, detail
-            );
+            eprintln!("usage: failed to open TUI pane (herdr {}): {}", bin, detail);
             1
         }
         Err(e) => {

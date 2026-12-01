@@ -1,0 +1,37 @@
+# scenario=mouse step=01-console size=120x36 bg_rows=[]
+ usage — usage scroll 1/24                                                                                   [ reload ]
+[ usage ] quota  cost  divergence                                                              provider:   [ all time ]
+totals:
+  events=4 · sessions_with_usage=1
+  tokens: in=8,300 out=2,950 cache_read=5,500 cache_write=1,200 total=17,950 (thinking=640)
+  provider-reported cost: $0.1700 over 4 event(s) — not a bill
+
+cache tokens:
+  claude: reported · read=5,500 write=1,200
+  codex: reported · read=0 write=0
+  opencode: reported · read=0 write=0
+
+coverage: sessions=5 ok=2 issues=3 stale=0 events_missing=3
+  providers:
+    claude: status=supported sessions=3 ok=1 issues=2 usage_events=1
+    codex: status=supported sessions=1 ok=1 issues=0 usage_events=0
+    opencode: status=supported sessions=1 ok=0 issues=1 usage_events=0
+
+breakdowns:
+  by_provider:
+    claude                       ev=      4 in=     8,300 out=     2,950 total=      17,950 · cost $0.1700
+  by_model:
+    claude-sonnet-4-5            ev=      4 in=     8,300 out=     2,950 total=      17,950 · cost $0.1700
+
+sessions contributing: 1
+source: rebuildup.conversations via override · pages=1 complete=true
+
+
+
+
+
+
+
+
+
+ 1-4 sections · tab cycle · p provider · w window · b breakdowns · r reload · j/k move · enter detail
