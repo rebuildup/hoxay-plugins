@@ -1,0 +1,31 @@
+# scenario=main step=06-flow-modal size=100x30 bg_rows=[]
+┌ tasks — 1 ───────────────────────────────────────────────────┐┌ context — review_guide · OPT-IN (┐
+│/guide                                                        ││Read-only multi-step review guide │
+│❯ review_guide · OPT-IN (expensive)                           ││for a checkout/PR (agent providers│
+│                                                              ││only).                            │
+│                                                              ││paths: agent · output: text ·     │
+│                                                              ││requires target                   │
+│                                                              ││fields: target, instructions, cwd │
+│                                                              ││                                  │
+│                   ┌──────────────────────────────────────────────────────────┐e · / filter       │
+│                   │  review_guide requires opt-in                            │                   │
+│                   │                                                          │                   │
+│                   │   task: review_guide                                     │                   │
+│                   │   runs a multi-step read-only agent investigation        │                   │
+│                   │   largest subscription cost of any textgen task          │                   │
+│                   │                                                          │                   │
+│                   │   pass --allow-expensive for THIS run only? (config guar │                   │
+│                   │                                                          │                   │
+│                   │ [Allow this run]   [Esc] cancel                          │                   │
+│                   │                                                          │                   │
+│                   │                                                          │                   │
+│                   │                                                          │                   │
+│                   └──────────────────────────────────────────────────────────┘                   │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+└──────────────────────────────────────────────────────────────┘└──────────────────────────────────┘
+┘

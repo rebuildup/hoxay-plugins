@@ -1,0 +1,31 @@
+# scenario=main step=04-filter-draft size=100x30 bg_rows=[]
+┌ tasks — 1 ───────────────────────────────────────────────────┐┌ context — review_guide · OPT-IN (┐
+│/guide▌                                                       ││Read-only multi-step review guide │
+│❯ review_guide · OPT-IN (expensive)                           ││for a checkout/PR (agent providers│
+│                                                              ││only).                            │
+│                                                              ││paths: agent · output: text ·     │
+│                                                              ││requires target                   │
+│                                                              ││fields: target, instructions, cwd │
+│                                                              ││                                  │
+│                                                              ││enter — generate · / filter       │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+└──────────────────────────────────────────────────────────────┘└──────────────────────────────────┘
+┘

@@ -1,0 +1,64 @@
+{
+  "label": "405-textgen-tui-key",
+  "command": "env HERDR_SOCKET_PATH=/tmp/herdr-iso-tui394/xdg-config/herdr/sessions/tui394/herdr.sock target/debug/textgen tui",
+  "keys": ["j", "k"],
+  "samples_per_run": 60,
+  "runs": 1,
+  "quiet_ms": 100,
+  "burst_ms": 50,
+  "key_timeout_ms": 2000,
+  "budget": {
+    "p95_ms": 16,
+    "p99_ms": 33
+  },
+  "note": "first_byte = key write -> first response byte; settled = key write -> last byte of the post-key burst (gap > burst_ms ends it; periodic UI ticks excluded). misses = keypresses with no output within key_timeout (boundary/empty-list no-ops).",
+  "first_byte_ms": {
+    "n": 60,
+    "min": 1.91,
+    "p50": 4.2,
+    "p95": 4.92,
+    "p99": 4.94,
+    "max": 4.94,
+    "mean": 3.88,
+    "stdev": 0.82
+  },
+  "settled_ms": {
+    "n": 60,
+    "min": 1.91,
+    "p50": 4.2,
+    "p95": 4.92,
+    "p99": 4.94,
+    "max": 4.94,
+    "mean": 3.88,
+    "stdev": 0.82
+  },
+  "misses": 0,
+  "samples": 60,
+  "per_run": [
+    {
+      "samples": 60,
+      "misses": 0,
+      "first_byte_ms": {
+        "n": 60,
+        "min": 1.91,
+        "p50": 4.2,
+        "p95": 4.92,
+        "p99": 4.94,
+        "max": 4.94,
+        "mean": 3.88,
+        "stdev": 0.82
+      },
+      "settled_ms": {
+        "n": 60,
+        "min": 1.91,
+        "p50": 4.2,
+        "p95": 4.92,
+        "p99": 4.94,
+        "max": 4.94,
+        "mean": 3.88,
+        "stdev": 0.82
+      },
+      "output_bytes": 32588
+    }
+  ]
+}
