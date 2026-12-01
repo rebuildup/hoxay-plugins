@@ -134,6 +134,7 @@ class Session:
             self.proc.wait(timeout=3)
         except subprocess.TimeoutExpired:
             self.proc.kill()
+            self.proc.wait()
         self.typefile.close()
         print(f"exit status: {self.proc.poll()}")
 
@@ -143,123 +144,118 @@ def main():
     sc = sys.argv[1] if len(sys.argv) > 1 else "main"
 
     if sc == "main":
+        # tui-surfaces/v2 sectioned console: scope tabs, per-row action
+        # chips, actions menu, snooze preset menu, clickable confirm.
         s = Session("main")
         s.pump(0.8)
-        s.snap("01-list")
+        s.snap("01-console")
         s.send("j")
         s.snap("02-selected")
         s.send("\r")
         s.pump(0.3)
         s.snap("03-detail")
-        s.send("\x1b", settle=0.2)  # Esc: detail overlay back to main
-        # '/' filter: type a cwd fragment that narrows to one item.
-        query = "np291-b"
-        s.send("/")
-        s.send(query, settle=0.1)
-        s.snap("04-filter-draft")
-        s.send("\r", settle=0.3)
-        s.snap("05-filtered")
-        # Clear the filter: '/' reopens draft prefilled, backspace it out.
-        s.send("/")
-        for _ in range(len(query)):
-            s.send("\x7f", settle=0.02)
-        s.send("\r", settle=0.3)
-        s.snap("06-filter-cleared")
-        # Scope cycle: inbox → all → hidden → attention.
-        s.send("f", settle=0.3)
-        s.snap("06b-scope-all")
-        s.send("f", settle=0.3)
-        s.snap("06c-scope-hidden")
-        s.send("f", settle=0.3)
-        s.send("f", settle=0.3)  # back to inbox
-        # Help overlay.
-        s.send("?")
-        s.pump(0.3)
-        s.snap("07-help")
-        s.send("q", settle=0.2)
-        # Confirm-gated pane mutation: settle the cursor item (it leaves
-        # the inbox scope, so the refreshed list visibly shrinks).
-        s.send("s", settle=0.5)
-        s.snap("08-confirm-settle")
-        s.send("y", settle=0.8)
-        s.snap("09-after-settle")
-        # Snooze prompt (draft "+30m"), then Esc-cancel.
+        s.send("\x1b", settle=0.2)
+        # Sections: all / hidden / attention / back to inbox.
+        s.send("2", settle=0.3)
+        s.snap("04-section-all")
+        s.send("3", settle=0.3)
+        s.snap("05-section-hidden")
+        s.send("4", settle=0.3)
+        s.snap("06-section-attention")
+        s.send("1", settle=0.3)
+        # Actions menu (m) with disabled reasons.
+        s.send("m", settle=0.3)
+        s.snap("07-actions-menu")
+        s.send("\x1b", settle=0.2)
+        # Snooze preset menu (n).
         s.send("n", settle=0.3)
-        s.snap("10-snooze-prompt")
+        s.snap("08-snooze-menu")
         s.send("\x1b", settle=0.2)
-        # Confirm-gated session mutation: reconcile.
-        s.send("c", settle=0.4)
-        s.snap("11-confirm-reconcile")
+        # Filter field: '/' focuses, type, Enter commits live filter.
+        s.send("/")
+        s.send("p1", settle=0.2)
+        s.snap("09-filter-draft")
+        s.send("\r", settle=0.3)
+        s.snap("10-filtered")
+        s.send("/\x7f\x7f\r", settle=0.3)  # clear filter
+        s.snap("11-filter-cleared")
+        # Confirm-gated mutation: settle cursor item.
+        s.send("s", settle=0.5)
+        s.snap("12-confirm-settle")
         s.send("y", settle=0.8)
-        s.snap("12-after-reconcile")
-        # Transitions overlay.
-        s.send("t", settle=0.5)
-        s.snap("13-transitions")
-        s.send("q", settle=0.2)
-        s.quit()
-
-    elif sc == "panel":
-        # tui-surfaces/v1 wide layout: docked context panel, Tab focus,
-        # expanded detail, modal overlays.
-        s = Session("panel")
-        s.pump(0.8)
-        s.snap("01-docked")
-        s.send("\t")  # Tab → focus context panel
-        s.snap("02-context-focus")
-        s.send("j")   # scroll context down one line
-        s.pump(0.2)
-        s.snap("03-context-scrolled")
-        s.send("\t")  # back to list focus
+        s.snap("13-after-settle")
+        # Reconcile confirm.
+        s.send("c", settle=0.4)
+        s.snap("14-confirm-reconcile")
+        s.send("y", settle=0.8)
+        s.snap("15-after-reconcile")
+        # Transition log section (5).
+        s.send("5", settle=0.6)
+        s.snap("16-log")
         s.send("j")
-        s.send("\r")  # Enter → expanded item detail
-        s.pump(0.3)
-        s.snap("04-expanded-detail")
-        s.send("\x1b", settle=0.2)  # Esc → back to panels
-        s.send("?")
-        s.pump(0.3)
-        s.snap("05-help-overlay")
+        s.pump(0.2)
+        s.snap("17-log-scrolled")
+        s.send("1", settle=0.3)
+        # Help overlay.
+        s.send("?", settle=0.3)
+        s.snap("18-help")
         s.send("\x1b", settle=0.2)
-        s.send("s", settle=0.5)   # settle verb → confirm overlay
-        s.snap("06-confirm-overlay")
-        s.send("\x1b", settle=0.2)  # Esc cancels — no mutation
-        s.send("t", settle=0.5)   # transitions → expanded view
-        s.snap("07-expanded-transitions")
-        s.send("\x1b", settle=0.2)
-        s.quit()
-
-    elif sc == "narrow":
-        # tui-surfaces/v1 §6: below the breakpoint the context panel
-        # collapses to an on-demand sheet; resize restores docking.
-        s = Session("narrow")
-        s.set_size(70, 30)
-        s.pump(0.8)
-        s.snap("01-narrow-no-sheet")
-        s.send("\t")  # Tab → open context sheet
-        s.pump(0.3)
-        s.snap("02-narrow-sheet")
-        s.send("\x1b", settle=0.2)  # Esc → close sheet
-        s.snap("03-narrow-sheet-closed")
-        s.set_size(110, 30)  # widen → docked context returns
-        s.pump(0.5)
-        s.snap("04-wide-docked-again")
         s.quit()
 
     elif sc == "mouse":
-        # tui-surfaces/v1 §5: SGR mouse — click selects, wheel scrolls,
-        # click on context panel focuses it.
+        # tui-surfaces/v2 §5: click section tab, item row, action chip,
+        # menu row, confirm buttons; wheel scrolls the list.
         s = Session("mouse")
         s.pump(0.8)
-        s.snap("01-before-click")
-        # Click row 3 of the primary list (inner y≈2, x≈10; 1-based).
-        s.send("\x1b[<0;10;4M\x1b[<0;10;4m", settle=0.3)
-        s.snap("02-after-click-row3")
-        # Wheel down twice → selection moves down.
-        s.send("\x1b[<65;10;6M", settle=0.2)
-        s.send("\x1b[<65;10;6M", settle=0.2)
-        s.snap("03-after-wheel")
-        # Click inside the docked context panel (right side, x≈90).
-        s.send("\x1b[<0;90;6M\x1b[<0;90;6m", settle=0.3)
-        s.snap("04-context-focused")
+        s.snap("01-console")
+        # Click the "all" tab — tab strip is row 2 (0-based), tabs start
+        # at x=1; "all" is the 2nd tab ≈ x=10 (1-based SGR col 10, row 3).
+        s.send("\x1b[<0;10;3M\x1b[<0;10;3m", settle=0.4)
+        s.snap("02-tab-all")
+        s.send("1", settle=0.2)  # back to inbox section via key
+        # Click the second item row: body starts at 0-based y=3, so the
+        # second row is 0-based y=4 → SGR row 5.
+        s.send("\x1b[<0;20;5M\x1b[<0;20;5m", settle=0.3)
+        s.snap("03-row-click")
+        # Wheel down once → cursor wraps/moves (2-item inbox list).
+        s.send("\x1b[<65;20;6M", settle=0.2)
+        s.snap("04-wheel")
+        # Open actions menu via 'm', then click the "snooze" entry:
+        # overlay inner.y=9, entries start inner.y+2 → snooze (idx 2)
+        # sits at 0-based y=13 → SGR row 14.
+        s.send("m", settle=0.3)
+        s.snap("05-menu")
+        s.send("\x1b[<0;30;14M\x1b[<0;30;14m", settle=0.4)
+        s.snap("06-menu-click")
+        s.send("\x1b", settle=0.2)  # leave whatever opened; back to list
+        # Confirm overlay: 's' then click the [ yes ] chip. Confirm box
+        # inner.y≈11, button row ≈0-based y=20 → SGR 21; yes chip at
+        # inner.x+2 ≈ 0-based x=17 → SGR col 18.
+        s.send("s", settle=0.5)
+        s.snap("07-confirm")
+        s.send("\x1b[<0;18;20M\x1b[<0;18;20m", settle=0.8)
+        s.snap("08-after-confirm-click")
+        s.quit()
+
+    elif sc == "narrow":
+        # v2 degrade: 70 cols — abbreviated tabs, chips reduce to the
+        # actions menu, rows clip gracefully.
+        s = Session("narrow")
+        s.set_size(70, 30)
+        s.pump(0.8)
+        s.snap("01-narrow")
+        s.send("j")
+        s.send("m", settle=0.3)
+        s.snap("02-narrow-menu")
+        s.send("\x1b", settle=0.2)
+        s.send("2", settle=0.3)
+        s.snap("03-narrow-all")
+        s.set_size(48, 24)
+        s.pump(0.5)
+        s.snap("04-narrow-48")
+        s.set_size(36, 20)
+        s.pump(0.5)
+        s.snap("05-narrow-36")
         s.quit()
 
     else:

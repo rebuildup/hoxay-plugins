@@ -1,0 +1,64 @@
+{
+  "label": "inbox-tui-v2-431-key",
+  "command": "env HERDR_SOCKET_PATH=/tmp/herdr-iso-tui394/xdg-config/herdr/sessions/tui394/herdr.sock XDG_CONFIG_HOME=/tmp/herdr-iso-tui394/xdg-config XDG_STATE_HOME=/tmp/herdr-iso-tui394/xdg-state XDG_DATA_HOME=/tmp/herdr-iso-tui394/xdg-data /Users/rebui/work/herdr-plugin/target/debug/inbox tui",
+  "keys": ["j", "k"],
+  "samples_per_run": 60,
+  "runs": 1,
+  "quiet_ms": 100,
+  "burst_ms": 50,
+  "key_timeout_ms": 2000,
+  "budget": {
+    "p95_ms": 16,
+    "p99_ms": 33
+  },
+  "note": "tui-surfaces/v2 sectioned console (#431), isolated session tui394, debug build.",
+  "first_byte_ms": {
+    "n": 60,
+    "min": 0.68,
+    "p50": 2.57,
+    "p95": 2.91,
+    "p99": 3.09,
+    "max": 3.09,
+    "mean": 2.25,
+    "stdev": 0.72
+  },
+  "settled_ms": {
+    "n": 60,
+    "min": 0.68,
+    "p50": 2.57,
+    "p95": 2.91,
+    "p99": 3.09,
+    "max": 3.09,
+    "mean": 2.25,
+    "stdev": 0.72
+  },
+  "misses": 0,
+  "samples": 60,
+  "per_run": [
+    {
+      "samples": 60,
+      "misses": 0,
+      "first_byte_ms": {
+        "n": 60,
+        "min": 0.68,
+        "p50": 2.57,
+        "p95": 2.91,
+        "p99": 3.09,
+        "max": 3.09,
+        "mean": 2.25,
+        "stdev": 0.72
+      },
+      "settled_ms": {
+        "n": 60,
+        "min": 0.68,
+        "p50": 2.57,
+        "p95": 2.91,
+        "p99": 3.09,
+        "max": 3.09,
+        "mean": 2.25,
+        "stdev": 0.72
+      },
+      "output_bytes": 16759
+    }
+  ]
+}

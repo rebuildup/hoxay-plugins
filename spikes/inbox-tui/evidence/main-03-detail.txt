@@ -1,16 +1,20 @@
 # scenario=main step=03-detail size=100x30 bg_rows=[]
- Inbox — /var/tmp/np291-herdr/config/herdr/sessions/np291/herdr.sock · scope:inbox 2/4
-
-┌Inbox item — w1:p4────────────────────────────────────────────────────────────────────────────────┐
-│pane:      w1:p4                                                                                  │
+ inbox — /tmp/herdr-iso-tui394/xdg-config/herdr/sessions/tui394/herdr.sock  3/5                [ ⟳ ]
+ as of 2026-12-01T18:25:50.947Z  organized:3 attention:1
+ inbox  all  hidden  attention  log                                                         filter:
+┌Inbox item — w1:p1────────────────────────────────────────────────────────────────────────────────┐
+│pane:      w1:p1                                                                                  │
 │workspace: w1                                                                                     │
 │tab:       w1:t1                                                                                  │
-│cwd:       /Users/rebui                                                                           │
+│cwd:       /private/tmp                                                                           │
+│agent:     blocked                                                                                │
+│seq:       1                                                                                      │
 │pinned:    no                                                                                     │
-│attention: no                                                                                     │
+│attention: yes                                                                                    │
 │inbox:     visible                                                                                │
+│organize: settled since 2026-12-01T18:24:26.302Z                                                  │
 │links:     none                                                                                   │
-│generated: 2026-11-27T20:07:22.318Z                                                               │
+│generated: 2026-12-01T18:25:50.947Z                                                               │
 │                                                                                                  │
 │Mutations go through the inbox domain — the TUI never                                             │
 │writes organize state directly. `?` shows the keymap.                                             │
@@ -23,9 +27,5 @@
 │                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
- 2 inbox · 0 attention · ? help · q quit
+ 3 inbox · 1 attention j/k scroll · esc/q close
