@@ -22,7 +22,9 @@ implement against is [`docs/contracts/tui-v1.md`](../contracts/tui-v1.md).
 | `real_machine_evidence` | `docs/research/` paths recording live verification; absence means no recorded real-machine run, not necessarily untested |
 | `upstream_gap` | non-null = blocked on herdr/T3Code upstream; never worked around by PTY guessing |
 
-## Surface IA coverage (`tui-surfaces/v1`, program #392 / ADR-0038)
+## Surface IA coverage (`tui-surfaces`, program #392 / ADRs 0038–0039)
+
+**Migration target is `tui-surfaces/v2`** ([`docs/contracts/tui-surfaces-v2.md`](../contracts/tui-surfaces-v2.md), ADR-0039): auxiliary `split` placement beside agent panes + hoxay GUI operation-model elements, per-plugin IA. All surfaces below still honestly report **v1** until migrated (Git #430, Inbox #431 are the reference implementations).
 
 Per-plugin in-screen information architecture is recorded in the
 optional `tui_surface` object of `tui-coverage.json` (schema documented
@@ -35,6 +37,9 @@ crossterm mouse scope — every pointer op keeps a keyboard equivalent),
 `breakpoint_cols` (plugin-declared collapse threshold), and `evidence`
 (`docs/research/` verification paths). The normative contract is
 [`docs/contracts/tui-surfaces-v1.md`](../contracts/tui-surfaces-v1.md).
+v2-migrated surfaces additionally record `placements`, `elements`,
+`narrow_mode`, and `coexistence_evidence` per
+[`tui-surfaces-v2.md`](../contracts/tui-surfaces-v2.md) §10.
 
 ## Summary by plugin
 

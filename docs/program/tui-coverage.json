@@ -43,18 +43,25 @@
     "upstream_gap": "non-null = blocked on herdr/T3Code upstream; never worked around by PTY guessing"
   },
   "surface_coverage": {
-    "contract": "docs/contracts/tui-surfaces-v1.md",
-    "adr": "docs/adr/0038-panel-centric-tui-information-architecture.md",
+    "contract": "docs/contracts/tui-surfaces-v2.md",
+    "contract_v1": "docs/contracts/tui-surfaces-v1.md",
+    "adr": "docs/adr/0039-tui-auxiliary-panel-gui-operation-model.md",
+    "adr_v1": "docs/adr/0038-panel-centric-tui-information-architecture.md",
     "program": "#392",
     "applies_to": "optional per-plugin `tui_surface` object; absent = legacy herdr-plugins.tui/v1-only surface",
+    "migration": "surfaces report tui-surfaces/v1 until migrated to v2 (Git #430, Inbox #431 are reference implementations); v2 fields below apply once contract is herdr-plugins.tui-surfaces/v2",
     "fields": {
-      "contract": "herdr-plugins.tui-surfaces/v1 when implemented",
+      "contract": "herdr-plugins.tui-surfaces/v1 (legacy) | herdr-plugins.tui-surfaces/v2 (migrated)",
       "status": "implemented:#NNN | planned:#NNN | legacy",
-      "panels": "subset of primary|context|expanded|overlay|command actually used",
+      "panels": "subset of primary|context|expanded|overlay|command actually used (v1 frame model; v2 surfaces record element usage instead)",
       "pointer": "none | click | click+wheel | click+wheel+hover | click+wheel+drag — implemented crossterm mouse scope; every pointer op keeps a keyboard equivalent",
-      "narrow": "sheet | stacked | expanded-only — context-panel degradation strategy below breakpoint_cols",
-      "breakpoint_cols": "terminal column width at which the context panel collapses (plugin-declared)",
-      "evidence": "docs/research/ paths recording real-screen/transition/narrow/input/visual/perf verification"
+      "narrow": "sheet | stacked | expanded-only — context-panel degradation strategy below breakpoint_cols (v1); v2 uses width modes >=92|56-91|40-55|<40 per contract §6",
+      "breakpoint_cols": "terminal column width at which the context panel collapses (plugin-declared; v1 only)",
+      "evidence": "docs/research/ paths recording real-screen/transition/narrow/input/visual/perf verification",
+      "placements": "v2: subset of tab|split|overlay|zoomed actually supported/verified",
+      "elements": "v2: per-element coverage of action|field|menu|state|expanded|overlay as implemented|partial|none|n/a",
+      "narrow_mode": "v2: verified width modes, e.g. '40-55,56-91,>=92'",
+      "coexistence_evidence": "v2: docs/research/ path proving split-pane coexistence with an agent pane, or null"
     }
   },
   "plugins": {
