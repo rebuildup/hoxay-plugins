@@ -1,6 +1,6 @@
 # Checkpoints TUI v2 — IA mapping (#440, `tui-surfaces/v2` rollout)
 
-Status: mapping; implementation follows. Contract:
+Status: implemented. Contract:
 `docs/contracts/tui-surfaces-v2.md` (ADR-0039). Reference
 implementations: `plugins/git/src/tui.rs` (#430),
 `plugins/inbox/src/tui.rs` (#431), `plugins/usage/src/tui.rs` (#438).
@@ -103,8 +103,60 @@ width.
 
 ## 7. Implementation notes (as built)
 
-(filled in at implementation time)
+The console keeps the v1 screen stack but re-roots it on the v2
+contract: `Screen::List` is always rendered as the console body and
+every pushed screen (`Detail`, `Diff`, `GroupList`, `GroupDetail`,
+`Retention`, `Scroll`) floats above it as an `expanded` overlay —
+the same mechanism git #430 / usage #438 use. There are **no section
+tabs**: detail/diff/groups are reached by row actions (`Enter`,
+`d`, `g`, `G`) exactly as the mapping's deviation note anticipated,
+but they render as expanded overlays over the still-visible console
+rather than replacing it, which keeps filter/limit state visible.
+
+As-built element inventory:
+
+- Header row: bold title `checkpoints — <target> · <repo filter|all
+  repos> · pend:N` + right-aligned chips `[ refresh ]` `[ capture ]`
+  `[ save group ]` `[ groups ]` `[ maint ]`, plus `[ drain N ]` only
+  when `pending_count > 0`. Chips are width-tiered (`maint`/`drain`
+  hidden <72, `save group`/`groups` hidden <56); the title ellipsizes
+  before the chip zone so chips never overdraw it.
+- Controls row: `repo:` and `group:` inline fields (`f`/`F`, click
+  to focus, Enter commits → reload, Esc blurs) + `[ limit N ]` chip
+  → select-menu overlay (`l`/click). Group field and limit chip hide
+  below 56 cols; keys remain live at every width.
+- List body: checkpoint rows (kind glyph+label, title, repo, age)
+  with cursor; row actions `p plan · d diff · o side · r restore ·
+  x delete · c/w/s/g/m/a` shown in the footer hints.
+- Overlays: select menus (capture target, limit, maintenance,
+  restore-group, diff-side pickers) render as bordered Clear-backed
+  modals with clickable rows (`HIT_MODAL_ITEM_BASE+`); confirm
+  modals draw `[label]`/`[Esc] cancel` buttons with hit rects
+  (`HIT_MODAL_YES`/`HIT_MODAL_NO`); prompt modals keep the boxed
+  draft editor. All hit ids are gated to the topmost rendered layer.
+- Mouse: click selects rows/chips/fields/menu items/buttons, wheel
+  scrolls the console list; every pointer op has a keyboard
+  equivalent (tui-surfaces/v2 §5).
+
+Mapping deltas vs §2/§3 (recorded honestly): the `detail`/`diff`/
+`groups` "section tabs" became expanded overlays over the console
+(same information architecture, less chrome); `[ maintenance ]`
+shrank to `[ maint ]`; the limit menu reuses the existing
+`SelectModal` machinery rather than `MenuModel`, matching the
+plugin's established overlay stack.
 
 ## 8. Evidence
 
-(filled in at implementation time)
+- PTY scenarios (`spikes/checkpoints-tui/drive.py`, pyte harness,
+  `CKPT_TUI_STATE=/tmp/ckpt-tui-state` seeded fixture): `main` (9
+  snaps — console, selection, detail overlay, repo-field focus +
+  commit, limit menu, groups overlay, group-detail overlay),
+  `menus` (capture/maintenance menus + retention overlay),
+  `overlay` (repo-path prompt draft/cancel), `narrow` (70/48/40/wide
+  again), `mouse` (row click, wheel, field focus+type, limit-chip
+  click). 32 snapshot files under `spikes/checkpoints-tui/evidence/`.
+- Perf: `docs/research/native-performance-baseline/
+  139-440-checkpoints-tui-v2-key.json` — key→render settled p95
+  1.29 ms / p99 1.46 ms, 0 misses / 60 samples (budget 16/33 ms).
+- Coverage: `docs/program/tui-coverage.json` `rebuildup.checkpoints`
+  `tui_surface` migrated to the v2 schema.

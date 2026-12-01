@@ -1,0 +1,31 @@
+# scenario=main step=03-detail-overlay size=120x30 bg_rows=[]
+ checkpoints — no pinned target · all repos · pend:?         [ refresh ] [ capture ] [ save group ] [ groups ] [ maint ]
+ r┌ expanded — repo2 checkpoint ─────────────────────────────────────────────────────────────────────────────────────┐
+  │id: mx4f2iod-1480a92d                                                                                             │
+❯ │kind: manual                                                                                                      │
+  │repo: /private/tmp/ck-repo2                                                                                       │
+  │ref: refs/herdr-plugins/checkpoints/9d6fc0e6ede76d4f/mx4f2iod-1480a92d                                            │
+  │commit: 8073c43537f2380577dc0c3f8775e274c720b782                                                                  │
+  │head: cb1e5d4c9d71bcfd09f2f5eb5f4c9f4e01cc82e0 · branch: main                                                     │
+  │created: 2026-12-01T08:10:03.661Z                                                                                 │
+  │label: repo2 checkpoint                                                                                           │
+  │──────────────────────────────────────────────────────────────────────────────────────────────────────────────────│
+  │id: mx4f2iod-1480a92d                                                                                             │
+  │kind: manual                                                                                                      │
+  │repo: /private/tmp/ck-repo2                                                                                       │
+  │ref: refs/herdr-plugins/checkpoints/9d6fc0e6ede76d4f/mx4f2iod-1480a92d                                            │
+  │commit: 8073c43537f2380577dc0c3f8775e274c720b782                                                                  │
+  │head: cb1e5d4c9d71bcfd09f2f5eb5f4c9f4e01cc82e0 · branch: main                                                     │
+  │created: 2026-12-01T08:10:03.661Z                                                                                 │
+  │label: repo2 checkpoint                                                                                           │
+  │ref refs/herdr-plugins/checkpoints/9d6fc0e6ede76d4f/mx4f2iod-1480a92d: exists                                     │
+  │(8073c43537f2380577dc0c3f8775e274c720b782)                                                                        │
+  │--- git show ---                                                                                                  │
+  │commit 8073c43537f2380577dc0c3f8775e274c720b782                                                                   │
+  │Author: herdr checkpoints <checkpoints@hoxay-plugins.invalid>                                                     │
+  │Date:   Tue Dec 1 17:10:03 2026 +0900                                                                             │
+  │                                                                                                                  │
+  │1/21 · p plan · d diff HEAD · o diff side · r restore · x delete · g group                                        │
+  └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+enter detail · p plan · d diff · o side · r restore · x delete · c/w/s/g/m/a · f repo · F group · l limit · j/k move · /
+

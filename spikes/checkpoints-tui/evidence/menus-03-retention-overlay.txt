@@ -1,0 +1,33 @@
+# scenario=menus step=03-retention-overlay size=120x32 bg_rows=[]
+ checkpoints — no pinned target · all repos · pend:?         [ refresh ] [ capture ] [ save group ] [ groups ] [ maint ]
+ r┌ expanded — gc — dry-run ─────────────────────────────────────────────────────────────────────────────────────────┐
+❯ │gc — dry-run                                                                                                      │
+  │──────────────────────────────────────────────────────────────────────────────────────────────────────────────────│
+  │gc dry-run — ok: yes                                                                                              │
+  │policy: max_count=50 · max_age_days=30 · pre_restore_protect_days=7                                               │
+  │repo /private/tmp/ck-repo                                                                                         │
+  │evaluated: 3 · kept: 3                                                                                            │
+  │would delete: 0                                                                                                   │
+  │repo /private/tmp/ck-repo2                                                                                        │
+  │evaluated: 1 · kept: 1                                                                                            │
+  │would delete: 0                                                                                                   │
+  │repo /Users/rebui/work/herdr-plugin                                                                               │
+  │evaluated: 1 · kept: 1                                                                                            │
+  │would delete: 0                                                                                                   │
+  │totals: evaluated=5 · would_delete=0 · protected=0 · kept=5 · errors=0                                            │
+  │(dry-run — press a to apply, r to re-run)                                                                         │
+  │                                                                                                                  │
+  │                                                                                                                  │
+  │                                                                                                                  │
+  │                                                                                                                  │
+  │                                                                                                                  │
+  │                                                                                                                  │
+  │                                                                                                                  │
+  │                                                                                                                  │
+  │                                                                                                                  │
+  │                                                                                                                  │
+  │                                                                                                                  │
+  │1/13 · a apply for real (confirm) · r re-run dry-run · esc back                                                   │
+  └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+enter detail · p plan · d diff · o side · r restore · x delete · c/w/s/g/m/a · f repo · F group · l limit · j/k move · /
+

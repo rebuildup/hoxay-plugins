@@ -54,6 +54,7 @@ use unicode_width::UnicodeWidthStr;
 use hoxay_herdr_client::socket;
 use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions};
 use hoxay_tui::safety::sanitize_display;
+use hoxay_tui::elements::{action_chip, FieldState, HitMap};
 use hoxay_tui::shell;
 use hoxay_tui::text::{clip, ellipsize, pad_end, pad_start, wrap_text};
 
@@ -63,11 +64,6 @@ use crate::state::{load_state, session_key_for, CheckpointEntry, PLUGIN_ID};
 const PLUGIN_VERSION: &str = "0.4.0";
 const LIST_LIMIT: usize = 500;
 
-/// `tui-surfaces/v1` §6: below this width the docked `context` panel
-/// collapses to an on-demand right-edge sheet.
-const CONTEXT_BREAKPOINT_COLS: u16 = 92;
-/// Desired docked/sheet width of the `context` panel.
-const CONTEXT_COLS: u16 = 36;
 
 // --- pinned target identity -------------------------------------------------
 
@@ -1087,12 +1083,6 @@ impl<T: Clone> SelectList<T> {
         self.items.get(self.cursor)
     }
 
-    /// Whether `/` filter editing is active (tui-surfaces/v1 §4 — while
-    /// editing, every key belongs to the list, never to panel focus).
-    fn filtering(&self) -> bool {
-        self.filter_active
-    }
-
     /// Whether the `/` filter line is rendered (editing or committed).
     fn filter_line_visible(&self) -> bool {
         self.filter_active || !self.committed_filter.is_empty()
@@ -1410,13 +1400,58 @@ enum Phase {
     Applied,
 }
 
+/// Which inline filter field owns keyboard focus on the v2 console
+/// (`tui-surfaces/v2` §3.1 `field`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum FieldFocus {
+    None,
+    Repo,
+    Group,
+}
+
+/// GUI `LIMIT_OPTIONS` parity (`CheckpointsSurface.tsx`).
+const LIMIT_OPTIONS: [usize; 4] = [50, 100, 200, 500];
+
+/// Mouse hit ids for the console (`tui-surfaces/v2` §5). Item rows use
+/// `HIT_ITEM_BASE + filtered position`.
+const HIT_REFRESH: u32 = 1;
+const HIT_CAPTURE: u32 = 2;
+const HIT_SAVE_GROUP: u32 = 3;
+const HIT_GROUPS: u32 = 4;
+const HIT_MAINT: u32 = 5;
+const HIT_DRAIN: u32 = 6;
+const HIT_REPO_FIELD: u32 = 10;
+const HIT_GROUP_FIELD: u32 = 11;
+const HIT_LIMIT: u32 = 12;
+const HIT_ITEM_BASE: u32 = 100;
+/// Expanded-screen list rows (groups browser / group detail).
+const HIT_GROUPLIST_ITEM_BASE: u32 = 2_000;
+const HIT_GROUPDETAIL_ITEM_BASE: u32 = 3_000;
+/// Modal control hits (confirm buttons, select rows) — always the
+/// topmost regions because they are pushed last.
+const HIT_MODAL_YES: u32 = 9_000;
+const HIT_MODAL_NO: u32 = 9_001;
+const HIT_MODAL_ITEM_BASE: u32 = 9_100;
+
 struct ListScreen {
     list: SelectList<CheckpointEntry>,
     phase: Phase,
     error_text: String,
     repo_filter: Option<String>,
+    /// Server-side `--group` filter (GUI group filter input).
+    group_filter: Option<String>,
+    /// Server-side `--limit` (GUI limit select).
+    limit: usize,
     entries: Vec<CheckpointEntry>,
     pending_count: Option<usize>,
+    // --- tui-surfaces/v2 console state -------------------------------------
+    /// Inline `repo:` filter field (GUI repo filter input).
+    repo_field: FieldState,
+    /// Inline `group:` filter field.
+    group_field: FieldState,
+    field_focus: FieldFocus,
+    /// Index into `LIMIT_OPTIONS` for the `[ limit N ]` chip.
+    limit_index: usize,
 }
 
 impl ListScreen {
@@ -1426,8 +1461,17 @@ impl ListScreen {
             phase: Phase::Loading,
             error_text: String::new(),
             repo_filter: None,
+            group_filter: None,
+            limit: LIST_LIMIT,
             entries: Vec::new(),
             pending_count: None,
+            repo_field: FieldState::empty(),
+            group_field: FieldState::empty(),
+            field_focus: FieldFocus::None,
+            limit_index: LIMIT_OPTIONS
+                .iter()
+                .position(|n| *n == LIST_LIMIT)
+                .unwrap_or(3),
         }
     }
 }
@@ -1623,45 +1667,6 @@ enum Screen {
     Scroll(ScrollScreen),
 }
 
-/// Panel focus target for `tui-surfaces/v1` list surfaces (ADR-0038).
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Focus {
-    Primary,
-    Context,
-}
-
-/// Geometry of the panels drawn in the last frame, for mouse
-/// hit-testing (tui-surfaces/v1 §5). Inner rects exclude the 1-cell
-/// border of each panel block; `list_top`/`list_chrome`/`list_rows`
-/// map a clicked row back to a filtered-list position.
-#[derive(Clone, Copy)]
-struct PanelRects {
-    /// Inner content rect of the `primary` list panel.
-    primary_inner: Rect,
-    /// Inner content rect of the `context` panel when visible
-    /// (docked, or open as a narrow-width sheet).
-    context_inner: Option<Rect>,
-    /// Whether the context panel is currently docked (wide layout).
-    context_docked: bool,
-    /// `scroll_top` of the list at render time (filtered positions).
-    list_top: usize,
-    /// Rows reserved above the items (1 when the filter line shows).
-    list_chrome: usize,
-    /// Item rows actually rendered — clicks beyond this hit the
-    /// position indicator or blank space and must not select.
-    list_rows: usize,
-}
-
-/// Screens rendered as `primary` + `context` panels
-/// (tui-surfaces/v1 §3). `Detail`/`Diff`/`Retention`/`Scroll` are
-/// `expanded` views; `modal` is the `overlay`.
-fn is_panel_screen(s: &Screen) -> bool {
-    matches!(
-        s,
-        Screen::List(_) | Screen::GroupList(_) | Screen::GroupDetail(_)
-    )
-}
-
 // --- tasks ------------------------------------------------------------------------
 
 /// What a finished CLI task should do with its payload.
@@ -1757,8 +1762,6 @@ enum PromptKind {
     Label { run: LabeledRun },
     /// Repo path for `create --repo` — confirm, then label prompt.
     CreateRepoPath,
-    /// Repo path filter for the list (`list --repo`; empty = all).
-    RepoFilter,
 }
 
 #[derive(Clone)]
@@ -1768,6 +1771,12 @@ enum SelectPurpose {
         side_a: String,
         repo_root: Option<String>,
     },
+    /// `[ capture ]` chip target picker: "pane" | "repo".
+    CaptureTarget,
+    /// `[ limit N ]` chip picker: one of `LIMIT_OPTIONS` as a string.
+    Limit,
+    /// `[ maint ]` chip picker: "gc" | "prune" dry-run entry points.
+    Maintenance,
 }
 
 struct SelectModal {
@@ -1815,14 +1824,11 @@ struct App {
     pending_restore_id: Option<String>,
     /// Checkpoint id awaiting a delete confirm.
     pending_delete_id: Option<String>,
-    /// Panel focus for `tui-surfaces/v1` list surfaces.
-    focus: Focus,
-    /// Scroll offset of the docked `context` panel.
-    context_scroll: usize,
-    /// Whether the narrow-width context sheet is open.
-    context_sheet: bool,
-    /// Panel geometry of the last frame (mouse hit-testing).
-    panels: Option<PanelRects>,
+    /// Mouse hit regions recorded during the last render
+    /// (`tui-surfaces/v2` §5); cleared at each frame start. Console,
+    /// expanded-screen, and modal regions share the map — modal
+    /// regions are pushed last so they win overlaps.
+    hits: HitMap,
 }
 
 impl App {
@@ -1839,10 +1845,7 @@ impl App {
             quit: false,
             pending_restore_id: None,
             pending_delete_id: None,
-            focus: Focus::Primary,
-            context_scroll: 0,
-            context_sheet: false,
-            panels: None,
+            hits: HitMap::new(),
         }
     }
 
@@ -1856,22 +1859,12 @@ impl App {
 
     fn push(&mut self, screen: Screen) {
         self.stack.push(screen);
-        self.reset_panel_state();
     }
 
     fn pop(&mut self) {
         if self.stack.len() > 1 {
             self.stack.pop();
-            self.reset_panel_state();
         }
-    }
-
-    /// Panel focus/scroll/sheet state is per-view: reset whenever the
-    /// screen stack changes so a stale sheet cannot leak across views.
-    fn reset_panel_state(&mut self) {
-        self.focus = Focus::Primary;
-        self.context_scroll = 0;
-        self.context_sheet = false;
     }
 
     fn set_status_left(&mut self, left: &str) {
@@ -2186,14 +2179,7 @@ impl App {
         }
         let reload = match self.stack.get_mut(idx) {
             Some(Screen::List(s)) => {
-                let repo = s.repo_filter.clone();
-                let mut args =
-                    vec!["list".to_string(), "--limit".to_string(), LIST_LIMIT.to_string()];
-                if let Some(r) = repo {
-                    args.push("--repo".to_string());
-                    args.push(r);
-                }
-                args.push("--no-drain".to_string());
+                let args = Self::console_list_args(s);
                 s.phase = Phase::Loading;
                 Reload::Task(TaskKind::ListLoad, "list", args)
             }
@@ -2324,21 +2310,6 @@ impl App {
                         done: TaskDone::CreateStatus,
                     }),
                 });
-            }
-            PromptKind::RepoFilter => {
-                let value = draft.trim().to_string();
-                if value.is_empty() {
-                    self.set_status_left("repo filter cleared");
-                    if let Screen::List(s) = self.top_mut() {
-                        s.repo_filter = None;
-                    }
-                } else {
-                    if let Screen::List(s) = self.top_mut() {
-                        s.repo_filter = Some(value.clone());
-                    }
-                    self.set_status_left(&format!("repo filter: {value}"));
-                }
-                self.reload_root_list();
             }
         }
     }
@@ -2497,20 +2468,6 @@ impl App {
             "drain pending captures",
             vec!["list".to_string(), "--limit".to_string(), "1".to_string()],
             TaskDone::DrainReport,
-        );
-    }
-
-    /// `f` — repo filter for the list (`list --repo`).
-    fn filter_by_repo(&mut self) {
-        let current = match self.top() {
-            Screen::List(s) => s.repo_filter.clone().unwrap_or_default(),
-            _ => String::new(),
-        };
-        self.open_prompt(
-            PromptKind::RepoFilter,
-            "Repo path filter (absolute path inside the repo; empty = all repos)",
-            "",
-            &current,
         );
     }
 
@@ -2787,31 +2744,34 @@ impl App {
     // --- rendering ------------------------------------------------------------------
 
     fn render(&mut self, frame: &mut ratatui::Frame, area: Rect) {
+        self.hits.clear();
         let chunks = ratatui::layout::Layout::vertical([
             ratatui::layout::Constraint::Min(0),
             ratatui::layout::Constraint::Length(1),
         ])
         .split(area);
-        self.render_screen(frame, chunks[0]);
-        // `· ctx` marks context-panel focus on list surfaces
-        // (tui-surfaces/v1 §4).
-        let ctx_tag = if is_panel_screen(self.top())
-            && (self.focus == Focus::Context || self.context_sheet)
-        {
-            " · ctx"
-        } else {
-            ""
-        };
+        // The console (root `List` screen) always renders; pushed
+        // screens float above it as `expanded` overlays
+        // (tui-surfaces/v2 §3.1).
+        self.render_console(frame, chunks[0]);
+        if !matches!(self.top(), Screen::List(_)) {
+            let rect = shell::overlay_rect(
+                chunks[0],
+                chunks[0].width.saturating_sub(4),
+                chunks[0].height.saturating_sub(2),
+            );
+            frame.render_widget(Clear, rect);
+            self.render_screen(frame, rect);
+        }
         // Status line.
         let status = format!(
-            "{}{}{}",
+            "{}{}",
             if self.status_left.is_empty() {
                 String::new()
             } else {
                 format!("{}  ", self.status_left)
             },
             self.status_right,
-            ctx_tag
         );
         frame.render_widget(
             Paragraph::new(clip(&status, chunks[1].width as usize))
@@ -2823,60 +2783,247 @@ impl App {
         }
     }
 
-    fn render_screen(&mut self, frame: &mut ratatui::Frame, area: Rect) {
-        // `primary` + `context` panels for loaded list surfaces
-        // (tui-surfaces/v1 §3); expanded views and loading states keep
-        // the full body.
-        if is_panel_screen(self.top()) && self.top_panel_ready() {
-            self.render_panels(frame, area);
+    /// v2 console (`tui-surfaces/v2` §3): header action chips, inline
+    /// filter fields + limit chip, scrollable checkpoint rows with
+    /// recorded hit regions. Mirrors `CheckpointsSurface.tsx`'s
+    /// operations row + browser list.
+    fn render_console(&mut self, frame: &mut ratatui::Frame, area: Rect) {
+        let Screen::List(s) = &mut self.stack[0] else {
             return;
-        }
-        self.panels = None;
+        };
         let width = area.width as usize;
         let height = area.height as usize;
+        if height == 0 {
+            return;
+        }
+        if s.phase != Phase::Ready {
+            let lines = loading_error_lines(
+                s.phase,
+                "loading checkpoints…",
+                "failed to load checkpoints",
+                &s.error_text,
+                width,
+                height,
+                "R — retry",
+            );
+            frame.render_widget(Paragraph::new(lines), area);
+            return;
+        }
+
+        // Gate flags computed before the mutable list borrow below.
+        let can_create = mutation_allowed(self.capability.as_ref(), "create").allowed;
+        let can_save = mutation_allowed(self.capability.as_ref(), "save").allowed;
         let target_label = format_target_label(&self.target);
-        match self.top_mut() {
-            Screen::List(s) => {
-                if s.phase != Phase::Ready {
-                    let lines = loading_error_lines(
-                        s.phase,
-                        "loading checkpoints…",
-                        "failed to load checkpoints",
-                        &s.error_text,
-                        width,
-                        height,
-                        "R — retry · Esc — close",
-                    );
-                    frame.render_widget(Paragraph::new(lines), area);
-                    return;
-                }
-                let pending = match s.pending_count {
-                    None => "pending auto-captures: unknown".to_string(),
-                    Some(0) => "no pending auto-captures".to_string(),
-                    Some(n) => format!("{n} pending auto-capture(s) — a drains explicitly"),
-                };
-                let header = [
-                    s.repo_filter
-                        .as_ref()
-                        .map(|r| format!("repo: {r}"))
-                        .unwrap_or_else(|| "all repos".to_string()),
-                    pending,
-                    target_label.clone(),
-                ]
-                .join(" · ");
-                let body_h = height.saturating_sub(1).max(1);
-                let body = s.list.render(width, body_h);
-                let mut lines = vec![Line::from(Span::styled(
-                    clip(&header, width),
-                    Style::default().add_modifier(Modifier::DIM),
-                ))];
-                lines.extend(body);
-                lines.truncate(height);
-                while lines.len() < height {
-                    lines.push(Line::from(""));
-                }
-                frame.render_widget(Paragraph::new(lines), area);
+
+        // --- header row: title/state left, action chips right -----------
+        let pending = match s.pending_count {
+            None => "pend:?".to_string(),
+            Some(0) => "pend:0".to_string(),
+            Some(n) => format!("pend:{n}"),
+        };
+        // Chips right-aligned; narrower widths drop secondary chips
+        // first (keys remain live at every width). Placement is
+        // simulated first so the title can ellipsize before the chip
+        // zone instead of being overdrawn.
+        let mut chips: Vec<(u32, String, bool, u16)> = vec![
+            (HIT_REFRESH, "refresh".to_string(), true, 0),
+            (HIT_CAPTURE, "capture".to_string(), can_create, 0),
+            (HIT_SAVE_GROUP, "save group".to_string(), can_save, 56),
+            (HIT_GROUPS, "groups".to_string(), true, 56),
+            (HIT_MAINT, "maint".to_string(), true, 72),
+        ];
+        if matches!(s.pending_count, Some(n) if n > 0) {
+            chips.push((HIT_DRAIN, format!("drain {}", s.pending_count.unwrap_or(0)), true, 72));
+        }
+        // Right-to-left placement simulation → leftmost chip x.
+        let mut cx = area.x + area.width;
+        let mut chip_zone = area.x + area.width;
+        for (id, label, enabled, min_w) in chips.iter().rev() {
+            let (_, w) = action_chip(label, *enabled, *id == HIT_CAPTURE);
+            if area.width < *min_w {
+                continue;
             }
+            if cx < area.x + w + 8 {
+                continue;
+            }
+            cx = cx.saturating_sub(w + 1);
+            chip_zone = cx;
+        }
+        let left = format!(
+            " checkpoints — {} · {} · {} ",
+            sanitize_display(&target_label),
+            s.repo_filter
+                .as_deref()
+                .map(|r| format!("repo {r}"))
+                .unwrap_or_else(|| "all repos".to_string()),
+            pending,
+        );
+        let left_max = (chip_zone - area.x).saturating_sub(4) as usize;
+        frame.render_widget(
+            Paragraph::new(Line::from(Span::styled(
+                ellipsize(&left, left_max.max(8)),
+                Style::default().add_modifier(Modifier::BOLD),
+            ))),
+            Rect::new(area.x, area.y, area.width, 1),
+        );
+
+        // Real pass: draw + record hits for the chips that fit.
+        let mut cx = area.x + area.width;
+        let mut placed: Vec<(u32, u16, u16)> = Vec::new();
+        for (id, label, enabled, min_w) in chips.iter().rev() {
+            let (spans, w) = action_chip(label, *enabled, *id == HIT_CAPTURE);
+            if area.width < *min_w {
+                continue;
+            }
+            if cx.saturating_sub(w) < chip_zone {
+                continue;
+            }
+            cx = cx.saturating_sub(w);
+            frame.render_widget(
+                Paragraph::new(Line::from(spans)),
+                Rect::new(cx, area.y, w, 1),
+            );
+            placed.push((*id, cx, w));
+            cx = cx.saturating_sub(1);
+        }
+        for (id, x, w) in placed {
+            self.hits.push(id, Rect::new(x, area.y, w, 1));
+        }
+
+        // --- controls row: repo/group fields + limit chip ---------------
+        let cy = area.y + 1;
+        if cy >= area.y + area.height {
+            return;
+        }
+        let mut x = area.x;
+        // repo field
+        let repo_text = if s.repo_field.text.is_empty() && s.field_focus != FieldFocus::Repo {
+            "(all)".to_string()
+        } else {
+            s.repo_field.text.clone()
+        };
+        let repo_label = format!(" repo: {repo_text}");
+        let repo_w = (repo_label.chars().count() + 2) as u16;
+        if area.width >= 44 {
+            frame.render_widget(
+                Paragraph::new(Line::from(vec![
+                    Span::styled(" repo: ", Style::default().add_modifier(Modifier::DIM)),
+                    Span::styled(
+                        repo_text,
+                        if s.field_focus == FieldFocus::Repo {
+                            Style::default()
+                        } else {
+                            Style::default().add_modifier(Modifier::DIM)
+                        },
+                    ),
+                    Span::raw(if s.field_focus == FieldFocus::Repo { "▏" } else { "" }),
+                ])),
+                Rect::new(x, cy, repo_w.min(area.width), 1),
+            );
+            self.hits
+                .push(HIT_REPO_FIELD, Rect::new(x, cy, repo_w.min(area.width), 1));
+            x += repo_w + 2;
+        }
+        // group field (hidden <56 cols; `F` still works)
+        if area.width >= 56 {
+            let group_text = if s.group_field.text.is_empty()
+                && s.field_focus != FieldFocus::Group
+            {
+                "(all)".to_string()
+            } else {
+                s.group_field.text.clone()
+            };
+            let group_label = format!(" group: {group_text}");
+            let group_w = (group_label.chars().count() + 2) as u16;
+            if x + group_w + 10 < area.x + area.width {
+                frame.render_widget(
+                    Paragraph::new(Line::from(vec![
+                        Span::styled(" group: ", Style::default().add_modifier(Modifier::DIM)),
+                        Span::styled(
+                            group_text,
+                            if s.field_focus == FieldFocus::Group {
+                                Style::default()
+                            } else {
+                                Style::default().add_modifier(Modifier::DIM)
+                            },
+                        ),
+                        Span::raw(if s.field_focus == FieldFocus::Group { "▏" } else { "" }),
+                    ])),
+                    Rect::new(x, cy, group_w, 1),
+                );
+                self.hits
+                    .push(HIT_GROUP_FIELD, Rect::new(x, cy, group_w, 1));
+                x += group_w + 2;
+            }
+            // limit chip
+            let limit_label = format!("[ limit {} ]", LIMIT_OPTIONS[s.limit_index]);
+            let limit_w = limit_label.chars().count() as u16;
+            if x + limit_w + 4 < area.x + area.width {
+                frame.render_widget(
+                    Paragraph::new(Span::styled(limit_label, Style::default())),
+                    Rect::new(x, cy, limit_w, 1),
+                );
+                self.hits
+                    .push(HIT_LIMIT, Rect::new(x, cy, limit_w, 1));
+            }
+        }
+
+        // --- body: SelectList rows ---------------------------------------
+        let body_y = cy + 1;
+        // Reserve the last row for the hint line.
+        let body_h = (area.y + area.height).saturating_sub(body_y + 1) as usize;
+        if body_h == 0 {
+            return;
+        }
+        let body_area = Rect::new(area.x, body_y, area.width, body_h as u16);
+        let lines = s.list.render_list_only(width, body_h);
+        frame.render_widget(Paragraph::new(lines), body_area);
+
+        // Row hit geometry mirrors SelectList::render_impl: item rows
+        // start after the `/` filter line; each item is one row.
+        let filter_visible = usize::from(s.list.filter_line_visible());
+        let len = s.list.filtered_len();
+        let chrome_impl = filter_visible + usize::from(len > 0);
+        let visible = (body_h as u16)
+            .saturating_sub(chrome_impl as u16 + 1)
+            .max(1) as usize;
+        let top = s.list.scroll_top();
+        let rendered = visible.min(len.saturating_sub(top));
+        for i in 0..rendered {
+            let pos = top + i;
+            let ry = body_y + filter_visible as u16 + i as u16;
+            self.hits.push(
+                HIT_ITEM_BASE + pos as u32,
+                Rect::new(area.x, ry, area.width, 1),
+            );
+        }
+
+        // --- footer hint --------------------------------------------------
+        if body_h >= 2 {
+            let hint = "enter detail · p plan · d diff · o side · r restore · x delete · c/w/s/g/m/a · f repo · F group · l limit · j/k move · / filter";
+            frame.render_widget(
+                Paragraph::new(Line::from(Span::styled(
+                    clip(hint, width),
+                    Style::default().add_modifier(Modifier::DIM),
+                ))),
+                Rect::new(area.x, area.y + area.height - 1, area.width, 1),
+            );
+        }
+    }
+
+    /// `expanded` overlay bodies for every pushed screen
+    /// (`tui-surfaces/v2` §3.1). The root `List` console is rendered
+    /// separately by `render_console`.
+    fn render_screen(&mut self, frame: &mut ratatui::Frame, area: Rect) {
+        let width = area.width as usize;
+        let height = area.height as usize;
+        // Borrow the stack slot directly (not `top_mut`) so arms can
+        // also push mouse hit regions into `self.hits`.
+        match self.stack.last_mut().expect("stack never empty") {
+            // The root console renders via `render_console`; this arm
+            // only guards the impossible case of List on top of the
+            // stack while another screen is open.
+            Screen::List(_) => {}
             Screen::Detail(s) => {
                 if s.phase != Phase::Ready {
                     let title = if s.phase == Phase::Missing {
@@ -3013,8 +3160,36 @@ impl App {
                     frame.render_widget(Paragraph::new(lines), area);
                     return;
                 }
-                let body = s.list.render(width, height);
-                frame.render_widget(Paragraph::new(body), area);
+                // `expanded` overlay chrome (tui-surfaces/v2 §3.1).
+                let block = Block::default()
+                    .borders(Borders::ALL)
+                    .title(" groups ");
+                let inner = block.inner(area);
+                frame.render_widget(block, area);
+                let body = s
+                    .list
+                    .render(inner.width as usize, inner.height as usize);
+                frame.render_widget(Paragraph::new(body), inner);
+                // Row hit regions for click-to-select.
+                let filter_visible = usize::from(s.list.filter_line_visible());
+                let len = s.list.filtered_len();
+                let chrome_impl = filter_visible + usize::from(len > 0);
+                let visible = (inner.height as usize)
+                    .saturating_sub(chrome_impl + 1)
+                    .max(1);
+                let top = s.list.scroll_top();
+                for i in 0..visible.min(len.saturating_sub(top)) {
+                    let pos = top + i;
+                    self.hits.push(
+                        HIT_GROUPLIST_ITEM_BASE + pos as u32,
+                        Rect::new(
+                            inner.x,
+                            inner.y + filter_visible as u16 + i as u16,
+                            inner.width,
+                            1,
+                        ),
+                    );
+                }
             }
             Screen::GroupDetail(s) => {
                 if s.phase != Phase::Ready {
@@ -3041,18 +3216,43 @@ impl App {
                     s.members.len(),
                     repos.len()
                 );
-                let body_h = height.saturating_sub(1).max(1);
-                let body = s.list.render(width, body_h);
+                // `expanded` overlay chrome (tui-surfaces/v2 §3.1).
+                let block = Block::default()
+                    .borders(Borders::ALL)
+                    .title(format!(" group {} ", short_id(&s.group_id)));
+                let inner = block.inner(area);
+                frame.render_widget(block, area);
+                let iw = inner.width as usize;
+                let ih = inner.height as usize;
+                let body_h = ih.saturating_sub(1).max(1);
+                let body = s.list.render(iw, body_h);
                 let mut lines = vec![Line::from(Span::styled(
-                    clip(&header, width),
+                    clip(&header, iw),
                     Style::default().add_modifier(Modifier::BOLD),
                 ))];
                 lines.extend(body);
-                lines.truncate(height);
-                while lines.len() < height {
+                lines.truncate(ih);
+                while lines.len() < ih {
                     lines.push(Line::from(""));
                 }
-                frame.render_widget(Paragraph::new(lines), area);
+                frame.render_widget(Paragraph::new(lines), inner);
+                let filter_visible = usize::from(s.list.filter_line_visible());
+                let len = s.list.filtered_len();
+                let chrome_impl = filter_visible + usize::from(len > 0);
+                let visible = ih.saturating_sub(chrome_impl + 1).max(1);
+                let top = s.list.scroll_top();
+                for i in 0..visible.min(len.saturating_sub(top)) {
+                    let pos = top + i;
+                    self.hits.push(
+                        HIT_GROUPDETAIL_ITEM_BASE + pos as u32,
+                        Rect::new(
+                            inner.x,
+                            inner.y + 1 + filter_visible as u16 + i as u16,
+                            inner.width,
+                            1,
+                        ),
+                    );
+                }
             }
             Screen::Retention(s) => {
                 if s.phase == Phase::Loading {
@@ -3196,17 +3396,36 @@ impl App {
         let h = (area.height as usize * 3 / 5).clamp(8, 20);
         let x = area.x + (area.width.saturating_sub(w as u16)) / 2;
         let y = area.y + (area.height.saturating_sub(h as u16)) / 2;
-        let body = sel.list.render(w, h.saturating_sub(2));
-        let mut lines: Vec<Line> = vec![Line::from(Span::styled(
-            format!(" {}", sel.title),
-            Style::default().add_modifier(Modifier::BOLD),
-        ))];
-        lines.extend(body);
-        lines.truncate(h);
-        while lines.len() < h {
-            lines.push(Line::from(""));
+        let rect = Rect::new(x, y, w as u16, h as u16);
+        frame.render_widget(Clear, rect);
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .title(format!(" {} ", sel.title));
+        let inner = block.inner(rect);
+        frame.render_widget(block, rect);
+        let body = sel.list.render(inner.width as usize, inner.height as usize);
+        frame.render_widget(Paragraph::new(body), inner);
+        // Clickable rows: item k sits at body offset
+        // `filter_line + k` inside the bordered inner rect
+        // (tui-surfaces/v2 §3.1 overlay). Geometry mirrors
+        // SelectList::render_impl.
+        let filter_visible = usize::from(sel.list.filter_line_visible());
+        let len = sel.list.filtered_len();
+        let chrome = filter_visible + usize::from(len > 0);
+        let body_h = inner.height as usize;
+        let visible = body_h.saturating_sub(chrome + 1).max(1);
+        let top = sel.list.scroll_top();
+        for i in 0..visible.min(len.saturating_sub(top)) {
+            self.hits.push(
+                HIT_MODAL_ITEM_BASE + i as u32,
+                Rect::new(
+                    inner.x,
+                    inner.y + filter_visible as u16 + i as u16,
+                    inner.width,
+                    1,
+                ),
+            );
         }
-        frame.render_widget(Paragraph::new(lines), Rect::new(x, y, w as u16, h as u16));
         self.modal = Some(Modal::Select(sel));
     }
 
@@ -3259,7 +3478,24 @@ impl App {
             Span::raw("   "),
             Span::styled("[Esc] cancel", no_style),
         ]));
+        // Clickable confirm/cancel buttons (tui-surfaces/v2 §3.1
+        // overlay). The button row is the last content line; record
+        // its rect only when it survives the height clamp.
+        let btn_idx = lines.len() - 1;
         lines.truncate(h.saturating_sub(1));
+        if btn_idx < h.saturating_sub(1) {
+            let btn_y = y + 1 + btn_idx as u16;
+            let yes_w = (c.confirm_label.chars().count() + 2) as u16;
+            self.hits.push(
+                HIT_MODAL_YES,
+                Rect::new(x + 2, btn_y, yes_w, 1),
+            );
+            let no_x = x + 2 + yes_w + 3;
+            self.hits.push(
+                HIT_MODAL_NO,
+                Rect::new(no_x, btn_y, 12, 1),
+            );
+        }
         while lines.len() < h.saturating_sub(1) {
             lines.push(Line::from(""));
         }
@@ -3293,469 +3529,270 @@ impl App {
 
     // --- panel focus / context card / mouse (tui-surfaces/v1) -------------------
 
-    /// Whether the top screen is a list surface with loaded data —
-    /// those render as `primary` + `context` panels.
-    fn top_panel_ready(&self) -> bool {
-        match self.top() {
-            Screen::List(s) => s.phase == Phase::Ready,
-            Screen::GroupList(s) => s.phase == Phase::Ready,
-            Screen::GroupDetail(s) => s.phase == Phase::Ready,
-            _ => false,
+    // --- mouse + console dispatch (tui-surfaces/v2 §5) -------------------------
+
+    /// `list` argv shared by the console's reload paths: committed
+    /// repo/group filters + limit, always `--no-drain`.
+    fn console_list_args(s: &ListScreen) -> Vec<String> {
+        let mut args = vec![
+            "list".to_string(),
+            "--limit".to_string(),
+            s.limit.to_string(),
+        ];
+        if let Some(r) = &s.repo_filter {
+            args.push("--repo".to_string());
+            args.push(r.clone());
+        }
+        if let Some(g) = &s.group_filter {
+            args.push("--group".to_string());
+            args.push(g.clone());
+        }
+        args.push("--no-drain".to_string());
+        args
+    }
+
+    /// Reload the root list with the console's committed filters.
+    fn console_reload(&mut self) {
+        if let Screen::List(s) = self.stack.first_mut().expect("stack never empty") {
+            s.phase = Phase::Loading;
+            let args = Self::console_list_args(s);
+            self.start_task(TaskKind::ListLoad, "list", args, TaskDone::ScreenLoad);
         }
     }
 
-    /// `(scroll_top, filter_line_visible, filtered_len)` of the top
-    /// panel screen's list — mouse hit-test geometry.
-    fn top_list_state(&self) -> (usize, bool, usize) {
-        match self.top() {
-            Screen::List(s) => (
-                s.list.scroll_top(),
-                s.list.filter_line_visible(),
-                s.list.filtered_len(),
-            ),
-            Screen::GroupList(s) => (
-                s.list.scroll_top(),
-                s.list.filter_line_visible(),
-                s.list.filtered_len(),
-            ),
-            Screen::GroupDetail(s) => (
-                s.list.scroll_top(),
-                s.list.filter_line_visible(),
-                s.list.filtered_len(),
-            ),
-            _ => (0, false, 0),
-        }
-    }
-
-    /// Border title of the `primary` panel for the top screen.
-    fn panel_title(&self) -> String {
-        match self.top() {
-            Screen::List(s) => format!(
-                "checkpoints · {}",
-                s.repo_filter.as_deref().unwrap_or("all repos")
-            ),
-            Screen::GroupList(_) => "groups".to_string(),
-            Screen::GroupDetail(s) => format!("group {}", short_id(&s.group_id)),
-            _ => "view".to_string(),
-        }
-    }
-
-    /// `primary` + `context` panels for a loaded list surface
-    /// (tui-surfaces/v1 §3/§6): docked when wide, an on-demand sheet
-    /// when narrow. Records panel geometry for mouse hit-testing.
-    fn render_panels(&mut self, frame: &mut ratatui::Frame, area: Rect) {
-        let card = self.context_card();
-        let title = self.panel_title();
-        let layout = shell::context_layout(area, CONTEXT_BREAKPOINT_COLS, CONTEXT_COLS);
-        let mut panels = PanelRects {
-            primary_inner: area,
-            context_inner: None,
-            context_docked: false,
-            list_top: 0,
-            list_chrome: 0,
-            list_rows: 0,
-        };
-        match layout {
-            shell::PanelLayout::Docked { primary, context } => {
-                panels.context_docked = true;
-                panels.primary_inner = self.render_primary(
-                    frame,
-                    primary,
-                    self.focus == Focus::Primary,
-                    &title,
-                    &mut panels,
-                );
-                let (t, lines) = card.unwrap_or_else(|| ("context".to_string(), Vec::new()));
-                panels.context_inner = Some(render_context_panel(
-                    frame,
-                    context,
-                    self.focus == Focus::Context,
-                    t,
-                    lines,
-                    &mut self.context_scroll,
-                ));
-            }
-            shell::PanelLayout::Narrow { primary } => {
-                let primary_focused = self.focus == Focus::Primary && !self.context_sheet;
-                panels.primary_inner =
-                    self.render_primary(frame, primary, primary_focused, &title, &mut panels);
-                if self.context_sheet {
-                    match shell::sheet_rect(area, CONTEXT_COLS) {
-                        Some(sheet) => {
-                            frame.render_widget(Clear, sheet);
-                            let (t, lines) =
-                                card.unwrap_or_else(|| ("context".to_string(), Vec::new()));
-                            panels.context_inner = Some(render_context_panel(
-                                frame,
-                                sheet,
-                                true,
-                                t,
-                                lines,
-                                &mut self.context_scroll,
-                            ));
-                        }
-                        None => {
-                            // Too small for a sheet — close it honestly.
-                            self.context_sheet = false;
-                            self.focus = Focus::Primary;
-                        }
-                    }
-                }
-            }
-        }
-        // Reset focus state that outlived its panel.
-        if self.focus == Focus::Context && panels.context_inner.is_none() {
-            self.focus = Focus::Primary;
-            self.context_sheet = false;
-        }
-        self.panels = Some(panels);
-    }
-
-    /// `primary` panel: bordered block whose border style marks focus.
-    /// Renders the top screen's `SelectList` without its built-in
-    /// detail column (the `context` panel carries it). Records
-    /// hit-test geometry into `panels`; returns the inner rect.
-    fn render_primary(
-        &mut self,
-        frame: &mut ratatui::Frame,
-        area: Rect,
-        focused: bool,
-        title: &str,
-        panels: &mut PanelRects,
-    ) -> Rect {
-        let border_style = if focused {
-            Style::default().fg(Color::Cyan)
-        } else {
-            Style::default().add_modifier(Modifier::DIM)
-        };
-        let count = self.filtered_len_top();
-        let block = Block::default()
-            .borders(Borders::ALL)
-            .border_style(border_style)
-            .title(format!(" {} — {} ", title, count));
-        let inner = block.inner(area);
-        frame.render_widget(block, area);
-
-        let lines = match self.top_mut() {
-            Screen::List(s) => s
-                .list
-                .render_list_only(inner.width as usize, inner.height as usize),
-            Screen::GroupList(s) => s
-                .list
-                .render_list_only(inner.width as usize, inner.height as usize),
-            Screen::GroupDetail(s) => s
-                .list
-                .render_list_only(inner.width as usize, inner.height as usize),
-            _ => Vec::new(),
-        };
-        frame.render_widget(Paragraph::new(lines), inner);
-
-        // Hit-test geometry: item rows start after the filter line and
-        // number `min(visible, remaining)` — mirror SelectList::render.
-        let (top, filter_visible, len) = self.top_list_state();
-        panels.list_top = top;
-        panels.list_chrome = usize::from(filter_visible);
-        let chrome_impl = usize::from(filter_visible) + usize::from(len > 0);
-        let visible = (inner.height as usize)
-            .saturating_sub(chrome_impl + 1)
-            .max(1);
-        panels.list_rows = visible.min(len.saturating_sub(top));
-        panels.primary_inner = inner;
-        inner
-    }
-
-    /// `context` panel card for the top list screen's selection:
-    /// `(panel title, body lines)`. `None` for expanded views — they
-    /// have no context panel.
-    fn context_card(&self) -> Option<(String, Vec<String>)> {
-        match self.top() {
-            Screen::List(s) => {
-                if s.phase != Phase::Ready {
-                    return None;
-                }
-                let mut header = vec![
-                    s.repo_filter
-                        .as_ref()
-                        .map(|r| format!("repo: {r}"))
-                        .unwrap_or_else(|| "all repos".to_string()),
-                    match s.pending_count {
-                        None => "pending auto-captures: unknown".to_string(),
-                        Some(0) => "no pending auto-captures".to_string(),
-                        Some(n) => {
-                            format!("{n} pending auto-capture(s) — a drains explicitly")
-                        }
-                    },
-                    format_target_label(&self.target),
-                ];
-                match s.list.selected() {
-                    Some(item) => {
-                        let mut lines = header;
-                        lines.push(String::new());
-                        lines.extend(item.detail.lines().map(str::to_string));
-                        lines.push(String::new());
-                        lines.push(
-                            "enter — open · p plan · d diff · o side · r restore · x delete · g group"
-                                .to_string(),
-                        );
-                        Some((ellipsize(&sanitize_display(&item.label), 30), lines))
-                    }
-                    None => {
-                        header.push(String::new());
-                        header.push(
-                            "no checkpoints — c capture · w by repo · s save group".to_string(),
-                        );
-                        Some(("checkpoints".to_string(), header))
-                    }
-                }
-            }
-            Screen::GroupList(s) => {
-                if s.phase != Phase::Ready {
-                    return None;
-                }
-                match s.list.selected() {
-                    Some(item) => {
-                        let g = &item.value;
-                        let mut lines = vec![
-                            format!("group: {}", g.group_id),
-                            format!("latest: {}", g.latest),
-                            format!("repos: {}", g.repos.len()),
-                        ];
-                        for r in &g.repos {
-                            lines.push(format!("  {}", repo_basename(r)));
-                        }
-                        lines.push(format!("members: {}", g.members.len()));
-                        lines.push(String::new());
-                        lines.push("enter — open group · r — refresh".to_string());
-                        Some((format!("group {}", short_id(&g.group_id)), lines))
-                    }
-                    None => Some((
-                        "groups".to_string(),
-                        vec!["no groups — save one from the list (s)".to_string()],
-                    )),
-                }
-            }
-            Screen::GroupDetail(s) => {
-                if s.phase != Phase::Ready {
-                    return None;
-                }
-                let mut lines = vec![
-                    format!("group: {}", s.group_id),
-                    format!("members: {}", s.members.len()),
-                ];
-                let mut repos: Vec<String> =
-                    s.members.iter().map(|m| m.repo_root.clone()).collect();
-                repos.sort();
-                repos.dedup();
-                for r in &repos {
-                    lines.push(format!("repo: {}", repo_basename(r)));
-                }
-                lines.push(String::new());
-                if let Some(item) = s.list.selected() {
-                    lines.extend(item.detail.lines().map(str::to_string));
-                    lines.push(String::new());
-                    lines.push("enter — open checkpoint · r — restore group".to_string());
-                } else {
-                    lines.push("no members — group may have been deleted".to_string());
-                }
-                Some((format!("group {}", short_id(&s.group_id)), lines))
-            }
-            _ => None,
-        }
-    }
-
-    /// Whether the top panel screen's `/` filter is being edited —
-    /// while it is, every key belongs to the list, never to panel focus.
-    fn top_filtering(&self) -> bool {
-        match self.top() {
-            Screen::List(s) => s.list.filtering(),
-            Screen::GroupList(s) => s.list.filtering(),
-            Screen::GroupDetail(s) => s.list.filtering(),
-            _ => false,
-        }
-    }
-
-    /// Tab/BackTab: cycle primary ↔ context focus; on narrow layouts
-    /// Tab toggles the context sheet instead (§4/§6). Returns true
-    /// when the key was consumed by panel navigation.
-    fn panel_key(&mut self, ev: &KeyEvent) -> bool {
-        if !is_panel_screen(self.top()) || self.top_filtering() {
-            return false;
-        }
-        match ev.code {
-            KeyCode::Tab | KeyCode::BackTab => {
-                self.toggle_focus();
-                return true;
-            }
-            KeyCode::Esc => {
-                // Esc step-back: close the narrow sheet first, then
-                // unfocus the context panel; only then does the key
-                // reach the screen's own back/quit handling (§4).
-                if self.context_sheet {
-                    self.context_sheet = false;
-                    self.focus = Focus::Primary;
-                    return true;
-                }
-                if self.focus == Focus::Context {
-                    self.focus = Focus::Primary;
-                    return true;
-                }
-                return false;
-            }
-            _ => {}
-        }
-        if self.focus == Focus::Context {
-            let delta = match ev.code {
-                KeyCode::Up | KeyCode::Char('k') => Some(-1isize),
-                KeyCode::Down | KeyCode::Char('j') => Some(1),
-                KeyCode::PageUp => Some(-10),
-                KeyCode::PageDown => Some(10),
-                KeyCode::Home => {
-                    self.context_scroll = 0;
-                    return true;
-                }
-                KeyCode::End => {
-                    self.context_scroll = usize::MAX;
-                    return true;
-                }
-                _ => None,
+    /// Commit the inline repo/group fields and reload (GUI FilterBar
+    /// Enter semantics).
+    fn commit_console_fields(&mut self) {
+        if let Screen::List(s) = self.stack.first_mut().expect("stack never empty") {
+            s.repo_filter = {
+                let t = s.repo_field.text.trim().to_string();
+                if t.is_empty() { None } else { Some(t) }
             };
-            if let Some(d) = delta {
-                let plain = !ev
-                    .modifiers
-                    .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
-                let is_char = matches!(ev.code, KeyCode::Char('j') | KeyCode::Char('k'));
-                if !is_char || plain {
-                    self.scroll_context(d);
-                    return true;
+            s.group_filter = {
+                let t = s.group_field.text.trim().to_string();
+                if t.is_empty() { None } else { Some(t) }
+            };
+            s.field_focus = FieldFocus::None;
+        }
+        self.console_reload();
+    }
+
+    /// Focus an inline filter field (`f`/`F` keys or chip click).
+    fn focus_console_field(&mut self, focus: FieldFocus) {
+        if let Screen::List(s) = self.stack.first_mut().expect("stack never empty") {
+            s.field_focus = focus;
+            match focus {
+                FieldFocus::Repo => {
+                    s.repo_field = FieldState::new(s.repo_filter.clone().unwrap_or_default())
                 }
+                FieldFocus::Group => {
+                    s.group_field =
+                        FieldState::new(s.group_filter.clone().unwrap_or_default())
+                }
+                FieldFocus::None => {}
             }
         }
-        false
     }
 
-    fn toggle_focus(&mut self) {
-        if self.panels.map(|p| !p.context_docked).unwrap_or(true) {
-            self.context_sheet = !self.context_sheet;
-            self.focus = if self.context_sheet {
-                Focus::Context
-            } else {
-                Focus::Primary
-            };
-            return;
-        }
-        self.focus = match self.focus {
-            Focus::Primary => Focus::Context,
-            Focus::Context => Focus::Primary,
+    /// `[ capture ]` chip menu — GUI CreateForm target select.
+    fn open_capture_menu(&mut self) {
+        let mut list = SelectList::new("no targets");
+        list.set_items(vec![
+            SelectItem {
+                value: "pane".to_string(),
+                label: "focused pane (pinned at launch)".to_string(),
+                detail: "capture the pane's repo worktree".to_string(),
+            },
+            SelectItem {
+                value: "repo".to_string(),
+                label: "repository path".to_string(),
+                detail: "capture an explicit repo path".to_string(),
+            },
+        ]);
+        self.modal = Some(Modal::Select(SelectModal {
+            purpose: SelectPurpose::CaptureTarget,
+            list,
+            title: "capture target".to_string(),
+        }));
+    }
+
+    /// `[ limit N ]` chip menu — GUI limit select.
+    fn open_limit_menu(&mut self) {
+        let mut list = SelectList::new("no limits");
+        list.set_items(
+            LIMIT_OPTIONS
+                .iter()
+                .map(|n| SelectItem {
+                    value: n.to_string(),
+                    label: n.to_string(),
+                    detail: String::new(),
+                })
+                .collect(),
+        );
+        self.modal = Some(Modal::Select(SelectModal {
+            purpose: SelectPurpose::Limit,
+            list,
+            title: "list limit".to_string(),
+        }));
+    }
+
+    /// `[ maint ]` chip menu — GUI Maintenance dialog entry points
+    /// (dry-run first; `a` applies inside the retention view).
+    fn open_maintenance_menu(&mut self) {
+        let mut list = SelectList::new("no maintenance commands");
+        list.set_items(vec![
+            SelectItem {
+                value: "gc".to_string(),
+                label: "gc — garbage-collect unreachable checkpoints".to_string(),
+                detail: "dry-run first, apply inside the view".to_string(),
+            },
+            SelectItem {
+                value: "prune".to_string(),
+                label: "prune — prune expired checkpoints".to_string(),
+                detail: "dry-run first, apply inside the view".to_string(),
+            },
+        ]);
+        self.modal = Some(Modal::Select(SelectModal {
+            purpose: SelectPurpose::Maintenance,
+            list,
+            title: "maintenance".to_string(),
+        }));
+    }
+
+    /// Push the retention view + its dry-run task (shared by the
+    /// `G`/`p` keys and the maintenance menu).
+    fn open_retention(&mut self, mode: RetentionMode) {
+        self.push(Screen::Retention(RetentionScreen::new(mode)));
+        let label = match mode {
+            RetentionMode::Gc => "gc dry-run",
+            RetentionMode::Prune => "prune dry-run",
         };
+        self.start_task(
+            TaskKind::RetentionRun,
+            label,
+            read_args(&[mode.command(), "--dry-run"]),
+            TaskDone::ScreenLoad,
+        );
     }
 
-    fn scroll_context(&mut self, delta: isize) {
-        if delta < 0 {
-            self.context_scroll = self.context_scroll.saturating_sub(delta.unsigned_abs());
-        } else {
-            self.context_scroll += delta as usize;
-        }
-    }
-
-    /// Mouse handling (tui-surfaces/v1 §5): click selects a list row
-    /// or focuses the context panel; wheel scrolls the focused panel
-    /// (or the expanded view). The modal overlay ignores the pointer —
-    /// every operation has a keyboard equivalent.
+    /// Mouse handling (tui-surfaces/v2 §5): the hit map records every
+    /// clickable region during render — console chips/fields/rows,
+    /// expanded-screen rows, and modal controls (pushed last, so they
+    /// win overlaps). Every pointer op has a keyboard equivalent.
     fn handle_mouse(&mut self, mouse: MouseEvent) {
-        if self.modal.is_some() {
-            return;
-        }
         let (col, row) = (mouse.column, mouse.row);
         match mouse.kind {
             MouseEventKind::ScrollDown | MouseEventKind::ScrollUp => {
+                if self.modal.is_some() {
+                    return; // overlays keep keyboard scroll parity only
+                }
                 let delta: isize = if mouse.kind == MouseEventKind::ScrollDown {
                     3
                 } else {
                     -3
                 };
-                match self.top_mut() {
-                    Screen::Detail(s) => {
-                        s.scroll = (s.scroll as isize + delta).max(0) as usize;
-                        return;
-                    }
-                    Screen::Diff(s) => {
-                        s.scroll = (s.scroll as isize + delta).max(0) as usize;
-                        return;
-                    }
+                match self.stack.last_mut().expect("stack never empty") {
+                    Screen::Detail(s) => s.scroll = (s.scroll as isize + delta).max(0) as usize,
+                    Screen::Diff(s) => s.scroll = (s.scroll as isize + delta).max(0) as usize,
                     Screen::Retention(s) => {
-                        s.scroll = (s.scroll as isize + delta).max(0) as usize;
-                        return;
+                        s.scroll = (s.scroll as isize + delta).max(0) as usize
                     }
-                    Screen::Scroll(s) => {
-                        s.scroll = (s.scroll as isize + delta).max(0) as usize;
-                        return;
+                    Screen::Scroll(s) => s.scroll = (s.scroll as isize + delta).max(0) as usize,
+                    Screen::GroupDetail(s) => {
+                        s.list.nudge_clamped(delta);
                     }
-                    _ => {}
-                }
-                if is_panel_screen(self.top()) {
-                    if self.focus == Focus::Context {
-                        self.scroll_context(delta);
-                    } else {
-                        self.nudge_top_list(delta);
-                    }
+                    Screen::GroupList(s) => s.list.nudge_clamped(delta),
+                    Screen::List(s) => s.list.nudge_clamped(delta),
                 }
             }
             MouseEventKind::Down(MouseButton::Left) => {
-                if !is_panel_screen(self.top()) {
+                let Some(id) = self.hits.hit(col, row) else {
+                    return;
+                };
+                if self.modal.is_some() {
+                    // Only modal-range ids are live while an overlay
+                    // is open; everything beneath is click-through-safe
+                    // because modal regions were pushed last.
+                    if id >= HIT_MODAL_YES {
+                        self.dispatch_modal_hit(id);
+                    }
                     return;
                 }
-                let Some(p) = self.panels else { return };
-                let inside = |r: Rect| {
-                    col >= r.x && col < r.x + r.width && row >= r.y && row < r.y + r.height
-                };
-                if inside(p.primary_inner) {
-                    let pos = (row - p.primary_inner.y) as usize;
-                    if pos >= p.list_chrome && pos - p.list_chrome < p.list_rows {
-                        let filtered_pos = p.list_top + (pos - p.list_chrome);
-                        self.set_cursor_filtered(filtered_pos);
-                        self.focus = Focus::Primary;
-                    }
-                } else if p.context_inner.map(inside).unwrap_or(false) {
-                    self.focus = Focus::Context;
-                    if !p.context_docked {
-                        self.context_sheet = true;
-                    }
+                self.dispatch_hit(id);
+            }
+            _ => {}
+        }
+    }
+
+    /// Dispatch a console/expanded-screen hit id (mouse click).
+    fn dispatch_hit(&mut self, id: u32) {
+        match id {
+            HIT_REFRESH => self.console_reload(),
+            HIT_CAPTURE => self.open_capture_menu(),
+            HIT_SAVE_GROUP => self.save_group(),
+            HIT_GROUPS => self.apply_key_act(KeyAct::PushGroupList),
+            HIT_MAINT => self.open_maintenance_menu(),
+            HIT_DRAIN => self.drain_pending(),
+            HIT_REPO_FIELD => self.focus_console_field(FieldFocus::Repo),
+            HIT_GROUP_FIELD => self.focus_console_field(FieldFocus::Group),
+            HIT_LIMIT => self.open_limit_menu(),
+            _ if (HIT_ITEM_BASE..HIT_GROUPLIST_ITEM_BASE).contains(&id) => {
+                if let Screen::List(s) = self.stack.first_mut().expect("stack never empty") {
+                    let pos = (id - HIT_ITEM_BASE) as usize;
+                    s.list.set_cursor_filtered(pos);
+                }
+            }
+            _ if (HIT_GROUPLIST_ITEM_BASE..HIT_GROUPDETAIL_ITEM_BASE).contains(&id) => {
+                if let Screen::GroupList(s) = self.stack.last_mut().expect("stack never empty") {
+                    let pos = (id - HIT_GROUPLIST_ITEM_BASE) as usize;
+                    s.list.set_cursor_filtered(pos);
+                }
+            }
+            _ if (HIT_GROUPDETAIL_ITEM_BASE..HIT_MODAL_YES).contains(&id) => {
+                if let Screen::GroupDetail(s) = self.stack.last_mut().expect("stack never empty") {
+                    let pos = (id - HIT_GROUPDETAIL_ITEM_BASE) as usize;
+                    s.list.set_cursor_filtered(pos);
                 }
             }
             _ => {}
         }
     }
 
-    /// Filtered item count of the top panel screen's list.
-    fn filtered_len_top(&self) -> usize {
-        match self.top() {
-            Screen::List(s) => s.list.filtered_len(),
-            Screen::GroupList(s) => s.list.filtered_len(),
-            Screen::GroupDetail(s) => s.list.filtered_len(),
-            _ => 0,
+    /// Dispatch a modal hit id: confirm buttons and select rows.
+    fn dispatch_modal_hit(&mut self, id: u32) {
+        match self.modal.take() {
+            Some(Modal::Confirm(c)) => {
+                if id == HIT_MODAL_YES {
+                    let action = c.action;
+                    self.confirm_accepted(action);
+                }
+                // HIT_MODAL_NO / outside: drop the modal (cancel).
+            }
+            Some(Modal::Select(mut sel)) => {
+                if id >= HIT_MODAL_ITEM_BASE {
+                    // Clicked row k → filtered position scroll_top + k.
+                    let k = (id - HIT_MODAL_ITEM_BASE) as usize;
+                    let pos = sel.list.scroll_top() + k;
+                    sel.list.set_cursor_filtered(pos);
+                    let picked = sel.list.selected().map(|i| i.value.clone());
+                    match picked {
+                        Some(value) => {
+                            let purpose = sel.purpose.clone();
+                            self.resolve_select(purpose, value);
+                        }
+                        None => {
+                            self.modal = Some(Modal::Select(sel));
+                        }
+                    }
+                } else {
+                    self.modal = Some(Modal::Select(sel));
+                }
+            }
+            other => {
+                self.modal = other;
+            }
         }
     }
-
-    /// Wheel-style cursor move on the top panel screen's list.
-    fn nudge_top_list(&mut self, delta: isize) {
-        match self.top_mut() {
-            Screen::List(s) => s.list.nudge_clamped(delta),
-            Screen::GroupList(s) => s.list.nudge_clamped(delta),
-            Screen::GroupDetail(s) => s.list.nudge_clamped(delta),
-            _ => {}
-        }
-    }
-
-    /// Move the top panel screen's list cursor to a filtered position.
-    fn set_cursor_filtered(&mut self, pos: usize) {
-        match self.top_mut() {
-            Screen::List(s) => s.list.set_cursor_filtered(pos),
-            Screen::GroupList(s) => s.list.set_cursor_filtered(pos),
-            Screen::GroupDetail(s) => s.list.set_cursor_filtered(pos),
-            _ => {}
-        }
-    }
-
 
     // --- key handling ----------------------------------------------------------------
 
@@ -3772,9 +3809,6 @@ impl App {
             if matches!(ev.code, KeyCode::Esc) {
                 self.cancel_task();
             }
-            return;
-        }
-        if self.panel_key(ev) {
             return;
         }
         self.handle_screen_key(ev);
@@ -3809,7 +3843,11 @@ impl App {
             KeyAct::CreateRepo => self.create_by_repo_path(),
             KeyAct::SaveGroup => self.save_group(),
             KeyAct::DrainPending => self.drain_pending(),
-            KeyAct::FilterRepo => self.filter_by_repo(),
+            KeyAct::CommitFilters => self.commit_console_fields(),
+            KeyAct::FocusField(f) => self.focus_console_field(f),
+            KeyAct::OpenCaptureMenu => self.open_capture_menu(),
+            KeyAct::OpenLimitMenu => self.open_limit_menu(),
+            KeyAct::OpenMaintenanceMenu => self.open_maintenance_menu(),
             KeyAct::PushGroupList => {
                 self.push(Screen::GroupList(GroupListScreen {
                     list: SelectList::new(
@@ -3825,22 +3863,7 @@ impl App {
                     TaskDone::ScreenLoad,
                 );
             }
-            KeyAct::PushRetention(mode) => {
-                self.push(Screen::Retention(RetentionScreen::new(mode)));
-                // TS parity: the view dry-runs on open (`r` only
-                // re-runs); without this the screen sat at
-                // "… dry-run…" until a keypress.
-                let label = match mode {
-                    RetentionMode::Gc => "gc dry-run",
-                    RetentionMode::Prune => "prune dry-run",
-                };
-                self.start_task(
-                    TaskKind::RetentionRun,
-                    label,
-                    read_args(&[mode.command(), "--dry-run"]),
-                    TaskDone::ScreenLoad,
-                );
-            }
+            KeyAct::PushRetention(mode) => self.open_retention(mode),
             KeyAct::OpenCheckpoint(id) => {
                 self.push(Screen::Detail(Box::new(DetailScreen::new(&id))));
                 self.start_task(
@@ -3985,73 +4008,31 @@ impl App {
             } => {
                 self.diff_view(&side_a, &value, repo_root.as_deref());
             }
-        }
-    }
-}
-
-/// `context` panel chrome shared by every list surface
-/// (tui-surfaces/v1 §3): bordered block whose border style marks
-/// focus, wrapped body lines, and a scroll-position hint when the
-/// card overflows. Returns the inner content rect for hit-testing.
-fn render_context_panel(
-    frame: &mut ratatui::Frame,
-    area: Rect,
-    focused: bool,
-    title: String,
-    lines: Vec<String>,
-    scroll: &mut usize,
-) -> Rect {
-    let border_style = if focused {
-        Style::default().fg(Color::Cyan)
-    } else {
-        Style::default().add_modifier(Modifier::DIM)
-    };
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .border_style(border_style)
-        .title(format!(" context — {} ", title));
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-
-    let wrapped: Vec<Line> = lines
-        .iter()
-        .flat_map(|l| {
-            wrap_text(&sanitize_display(l), inner.width as usize)
-                .into_iter()
-                .map(Line::from)
-                .collect::<Vec<_>>()
-        })
-        .collect();
-    let visible = (inner.height as usize).saturating_sub(1).max(1);
-    let max_scroll = wrapped.len().saturating_sub(visible);
-    if *scroll > max_scroll {
-        *scroll = max_scroll;
-    }
-    let body_area = if max_scroll > 0 && inner.height > 1 {
-        Rect {
-            height: inner.height - 1,
-            ..inner
-        }
-    } else {
-        inner
-    };
-    frame.render_widget(
-        Paragraph::new(wrapped).scroll((*scroll as u16, 0)),
-        body_area,
-    );
-    if max_scroll > 0 {
-        let hint = format!(" {}/{} ", *scroll + 1, max_scroll + 1);
-        frame.render_widget(
-            Paragraph::new(hint).style(Style::default().add_modifier(Modifier::DIM)),
-            Rect {
-                x: inner.x,
-                y: inner.y + inner.height.saturating_sub(1),
-                width: inner.width,
-                height: 1,
+            SelectPurpose::CaptureTarget => match value.as_str() {
+                "pane" => self.create_for_pinned_pane(),
+                "repo" => self.create_by_repo_path(),
+                _ => {}
             },
-        );
+            SelectPurpose::Limit => {
+                if let Ok(n) = value.parse::<usize>() {
+                    if let Some(i) = LIMIT_OPTIONS.iter().position(|o| *o == n) {
+                        if let Screen::List(s) =
+                            self.stack.first_mut().expect("stack never empty")
+                        {
+                            s.limit = n;
+                            s.limit_index = i;
+                        }
+                        self.console_reload();
+                    }
+                }
+            }
+            SelectPurpose::Maintenance => match value.as_str() {
+                "gc" => self.open_retention(RetentionMode::Gc),
+                "prune" => self.open_retention(RetentionMode::Prune),
+                _ => {}
+            },
+        }
     }
-    inner
 }
 
 // --- key handling (free fns so `App` methods stay borrowable) --------------------
@@ -4071,9 +4052,15 @@ enum KeyAct {
     },
     CreatePinned,
     CreateRepo,
+    OpenCaptureMenu,
     SaveGroup,
     DrainPending,
-    FilterRepo,
+    /// Commit the inline repo/group fields and reload the list.
+    CommitFilters,
+    /// Focus an inline filter field.
+    FocusField(FieldFocus),
+    OpenLimitMenu,
+    OpenMaintenanceMenu,
     PushGroupList,
     PushRetention(RetentionMode),
     OpenCheckpoint(String),
@@ -4177,7 +4164,40 @@ fn screen_key_action(s: &mut Screen, ev: &KeyEvent) -> KeyAct {
     }
 }
 
+/// Console key handling (`tui-surfaces/v2`): inline filter fields
+/// take priority while focused; otherwise the row list keeps its
+/// SelectList navigation and the command keys map to chips/menus.
 fn list_key_action(s: &mut ListScreen, ev: &KeyEvent) -> KeyAct {
+    // Inline field editing (repo/group filters).
+    if s.field_focus != FieldFocus::None {
+        let field = match s.field_focus {
+            FieldFocus::Repo => &mut s.repo_field,
+            FieldFocus::Group => &mut s.group_field,
+            FieldFocus::None => unreachable!(),
+        };
+        match ev.code {
+            KeyCode::Esc => {
+                s.field_focus = FieldFocus::None;
+            }
+            KeyCode::Enter => return KeyAct::CommitFilters,
+            KeyCode::Backspace => field.backspace(),
+            KeyCode::Delete => field.delete(),
+            KeyCode::Left => field.move_left(),
+            KeyCode::Right => field.move_right(),
+            KeyCode::Home => field.cursor = 0,
+            KeyCode::End => field.cursor = field.text.chars().count(),
+            KeyCode::Char(c)
+                if !ev
+                    .modifiers
+                    .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) =>
+            {
+                field.insert(c);
+            }
+            _ => {}
+        }
+        return KeyAct::None;
+    }
+
     match s.list.handle_key(ev) {
         ListKeyResult::Consumed => return KeyAct::None,
         ListKeyResult::Ignored => {}
@@ -4200,25 +4220,19 @@ fn list_key_action(s: &mut ListScreen, ev: &KeyEvent) -> KeyAct {
     };
     match c {
         'c' => KeyAct::CreatePinned,
+        'C' => KeyAct::OpenCaptureMenu,
         'w' => KeyAct::CreateRepo,
         's' => KeyAct::SaveGroup,
         'g' => KeyAct::PushGroupList,
         'G' => KeyAct::PushRetention(RetentionMode::Gc),
         'p' => KeyAct::PushRetention(RetentionMode::Prune),
+        'm' => KeyAct::OpenMaintenanceMenu,
         'a' => KeyAct::DrainPending,
-        'f' => KeyAct::FilterRepo,
+        'f' => KeyAct::FocusField(FieldFocus::Repo),
+        'F' => KeyAct::FocusField(FieldFocus::Group),
+        'l' => KeyAct::OpenLimitMenu,
         'r' | 'R' => {
-            let repo = s.repo_filter.clone();
-            let mut args = vec![
-                "list".to_string(),
-                "--limit".to_string(),
-                LIST_LIMIT.to_string(),
-            ];
-            if let Some(r) = repo {
-                args.push("--repo".to_string());
-                args.push(r);
-            }
-            args.push("--no-drain".to_string());
+            let args = App::console_list_args(s);
             s.phase = Phase::Loading;
             KeyAct::Start {
                 kind: TaskKind::ListLoad,

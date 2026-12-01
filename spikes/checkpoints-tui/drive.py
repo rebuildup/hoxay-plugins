@@ -159,43 +159,50 @@ def main():
 
     if sc == "main":
         s = Session("main")
-        # Shorter terminal so the context card overflows and its
-        # scroll offset is observable.
-        s.set_size(120, 26)
-        s.pump(1.2)  # checkpoint list loads on a worker thread
-        s.snap("01-docked-list")
+        s.set_size(120, 30)
+        s.pump(1.5)  # checkpoint list loads on a worker thread
+        s.snap("01-console")
         s.send("j")
+        s.pump(0.3)
         s.snap("02-selection-moved")
-        s.send("k")  # back to the first (longest-card) checkpoint
-        s.pump(0.2)
-        # Tab → context focus; j/k now scroll the context card.
-        s.send("\t", settle=0.2)
-        s.snap("03-context-focus")
-        s.send("j", settle=0.2)
-        s.send("j", settle=0.2)
-        s.snap("04-context-scrolled")
-        s.send("\t", settle=0.2)
-        # Enter → expanded checkpoint detail.
+        # Enter → expanded checkpoint detail overlay over the console.
         s.send("\r", settle=1.2)
-        s.snap("05-expanded-detail")
-        s.send("\x1b", settle=0.4)  # Esc → back to list
-        s.snap("06-back-to-list")
+        s.snap("03-detail-overlay")
+        s.send("\x1b", settle=0.5)  # Esc → back to console
+        s.snap("04-back-to-console")
+        # 'f' focuses the repo field; type + Enter commits + reloads.
+        s.send("f", settle=0.3)
+        s.snap("05-repo-field-focus")
+        s.send("/tmp/ck-repo", settle=0.2)
+        s.send("\r", settle=1.2)
+        s.snap("06-repo-filter-applied")
+        # 'l' opens the limit menu.
+        s.send("l", settle=0.5)
+        s.snap("07-limit-menu")
+        s.send("\x1b", settle=0.3)
+        # 'g' → groups expanded overlay.
+        s.send("g", settle=1.2)
+        s.snap("08-groups-overlay")
+        s.send("\r", settle=1.2)  # open group detail
+        s.snap("09-group-detail-overlay")
+        s.send("\x1b", settle=0.5)
+        s.send("\x1b", settle=0.5)
         s.quit()
 
-    elif sc == "subviews":
-        # g → group list (panels) → enter → group detail (panels) →
-        # esc back; then G → retention dry-run (expanded) → esc back.
-        s = Session("subviews")
-        s.pump(1.2)
-        s.send("g", settle=1.2)  # push group list
-        s.snap("01-group-list-panels")
-        s.send("\r", settle=1.2)  # open group detail
-        s.snap("02-group-detail-panels")
-        s.send("\x1b", settle=0.6)  # back to group list
-        s.send("\x1b", settle=0.6)  # back to checkpoint list
-        s.send("G", settle=1.5)  # gc dry-run → expanded retention view
-        s.snap("03-retention-expanded")
-        s.send("\x1b", settle=0.6)
+    elif sc == "menus":
+        # 'C' capture-target menu, 'm' maintenance menu — both are
+        # Select overlays over the console.
+        s = Session("menus")
+        s.pump(1.5)
+        s.send("C", settle=0.5)
+        s.snap("01-capture-menu")
+        s.send("\x1b", settle=0.3)
+        s.send("m", settle=0.5)
+        s.snap("02-maintenance-menu")
+        s.send("\x1b", settle=0.3)
+        s.send("G", settle=1.5)  # gc dry-run → retention overlay
+        s.snap("03-retention-overlay")
+        s.send("\x1b", settle=0.5)
         s.quit()
 
     elif sc == "overlay":
@@ -211,39 +218,46 @@ def main():
         s.quit()
 
     elif sc == "narrow":
-        # tui-surfaces/v1 §6: below the breakpoint the context panel
-        # collapses to an on-demand sheet; widening restores docking.
+        # v2 narrow modes: secondary chips/fields hide by width while
+        # keys stay live; no clipped controls.
         s = Session("narrow")
-        s.set_size(70, 32)
-        s.pump(1.2)
-        s.snap("01-narrow-no-sheet")
-        s.send("\t")  # Tab → open context sheet
-        s.pump(0.3)
-        s.snap("02-narrow-sheet")
-        s.send("\x1b", settle=0.2)  # Esc → close sheet
-        s.snap("03-narrow-sheet-closed")
-        s.set_size(120, 32)  # widen → docked context returns
-        s.pump(0.5)
-        s.snap("04-wide-docked-again")
+        s.set_size(70, 30)
+        s.pump(1.5)
+        s.snap("01-w70-console")
+        s.set_size(48, 24)
+        s.pump(0.6)
+        s.snap("02-w48-console")
+        s.set_size(40, 20)
+        s.pump(0.6)
+        s.snap("03-w40-console")
+        s.set_size(120, 30)
+        s.pump(0.6)
+        s.snap("04-wide-again")
         s.quit()
 
     elif sc == "mouse":
-        # tui-surfaces/v1 §5: SGR mouse — click selects, wheel scrolls,
-        # click on context panel focuses it.
+        # v2 §5: click row selects, wheel scrolls, chip clicks open
+        # menus, field click focuses, confirm buttons are clickable.
         s = Session("mouse")
-        s.pump(1.2)
-        s.snap("01-before-click")
-        # Click the 3rd checkpoint row (SGR coords are 1-based;
-        # inner row index 2 → screen row 3 inside the primary panel).
-        s.send("\x1b[<0;10;4M\x1b[<0;10;4m", settle=0.3)
-        s.snap("02-after-click-row4")
-        # Wheel down → selection moves down.
+        s.pump(1.5)
+        s.snap("01-console")
+        # Click the 2nd checkpoint row (row index 1 → screen row 5:
+        # header=1, controls=2, list filter/rows start ~row 4-5).
+        s.send("\x1b[<0;10;6M\x1b[<0;10;6m", settle=0.4)
+        s.snap("02-after-row-click")
+        # Wheel down moves the selection.
         s.send("\x1b[<65;10;8M", settle=0.2)
         s.send("\x1b[<65;10;8M", settle=0.2)
         s.snap("03-after-wheel")
-        # Click inside the docked context panel (right side, x≈110).
-        s.send("\x1b[<0;110;8M\x1b[<0;110;8m", settle=0.3)
-        s.snap("04-context-focused")
+        # Click the repo field (controls row = screen row 1 → SGR 2).
+        s.send("\x1b[<0;8;2M\x1b[<0;8;2m", settle=0.3)
+        s.snap("04-field-focused")
+        s.send("x", settle=0.2)   # types into the focused field
+        s.send("\x1b", settle=0.2)  # Esc blurs the field (text kept)
+        # Click the limit chip on the controls row (~col 36).
+        s.send("\x1b[<0;36;2M\x1b[<0;36;2m", settle=0.4)
+        s.snap("05-limit-menu-click")
+        s.send("\x1b", settle=0.3)
         s.quit()
 
     else:

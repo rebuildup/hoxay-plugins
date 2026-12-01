@@ -1,0 +1,21 @@
+# scenario=narrow step=03-w40-console size=40x20 bg_rows=[]
+ checkpoint…     [ refresh ] [ capture ]
+
+❯ mx4f2lsd [manual] group:grp-mx4f — …
+  mx4f2iod [manual] repo2 checkpoint …
+  mx4f2ikm [manual] — 2026-12-01T08:1…
+  mx4f2ihc [manual] second checkpoint…
+  mx4f2exk [manual] first checkpoint …
+
+
+
+
+
+
+
+
+
+
+
+enter detail · p plan · d diff · o side
+
