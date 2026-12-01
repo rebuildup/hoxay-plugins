@@ -1645,18 +1645,26 @@
         }
       ],
       "tui_surface": {
-        "contract": "herdr-plugins.tui-surfaces/v1",
-        "status": "implemented:#402",
-        "panels": ["primary", "context", "expanded"],
-        "pointer": "click+wheel",
-        "narrow": "sheet",
-        "breakpoint_cols": 92,
+        "contract": "herdr-plugins.tui-surfaces/v2",
+        "status": "implemented:#438",
         "evidence": [
           "spikes/usage-tui/evidence/",
-          "docs/research/usage-tui-panel-402.md",
+          "docs/research/usage-tui-v2-438.md",
           "docs/research/native-performance-baseline/111-402-usage-tui-panel.json",
           "docs/research/native-performance-baseline/112-402-usage-tui-key.json"
-        ]
+        ],
+        "notes": "`usage tui` migrated to tui-surfaces/v2 (#438): sectioned report console mirroring UsageSurface.tsx — report-kind tabs (usage/quota/cost/divergence), provider field + window chip (GUI FilterBar), breakdown/window Select menus, item rows with cursor, detail expanded pager, [ reload ]/[ force ] chips; all pointer ops keyboard-equivalent. Narrow <56 hides the provider/window cluster; item detail meta drops below 56 cols.",
+        "placements": ["split", "tab"],
+        "elements": {
+          "action": "implemented",
+          "field": "implemented",
+          "menu": "implemented",
+          "state": "implemented",
+          "expanded": "implemented",
+          "overlay": "implemented"
+        },
+        "narrow_mode": "verified 40/48/70/120 cols; provider+window cluster hidden <56, item detail meta drops <56",
+        "coexistence_evidence": null
       }
     },
     "rebuildup.controls": {

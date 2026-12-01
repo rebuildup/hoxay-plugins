@@ -170,122 +170,97 @@ def main():
     sc = sys.argv[1] if len(sys.argv) > 1 else "main"
 
     if sc == "main":
+        # tui-surfaces/v2: sectioned console — tabs, fields, chips, menus.
         s = Session("main")
-        s.pump(1.5)  # boot: report picker renders immediately
-        s.snap("01-reports-panels")
-        # reports picker: context card follows the selection.
-        s.send("j")
-        s.snap("02-selection-moved")
-        s.send("\t")  # Tab → context focus
-        s.snap("03-context-focus")
-        s.send("\t")  # back to primary
-        # usage report: expanded text view.
-        s.send("k")  # back to `usage`
-        s.send("\r", settle=0.1)
-        s.pump(4.0)  # first usage load (conversations export)
-        s.snap("04-usage-expanded")
-        s.send("j")
-        s.snap("05-usage-scrolled")
-        s.send("\x1b", settle=0.4)  # back to reports panels
-        # breakdown picker + rows are panel surfaces too.
-        s.send("b")  # unreachable here (reports screen); noop guard
-        s.send("\r", settle=0.1)  # reopen usage? cursor rests on usage
-        s.pump(2.0)
-        s.send("b", settle=0.5)
-        s.snap("06-breakdowns-panels")
-        s.send("\r", settle=0.4)  # first dimension (by_provider)
-        s.snap("07-breakdown-rows-panels")
-        s.send("\t")
-        s.send("j", settle=0.2)  # context scroll inside the row card
+        s.pump(1.0)
+        s.pump(5.0)  # first usage load
+        s.snap("01-usage-console")
+        s.send("j", settle=0.3)
+        s.snap("02-usage-scrolled")
+        s.send("b", settle=0.5)  # breakdown dimension menu
+        s.snap("03-breakdown-menu")
+        s.send("\r", settle=0.5)  # first dim → rows menu
+        s.snap("04-breakdown-rows")
+        s.send("\r", settle=0.5)  # first row → detail pager
+        s.snap("05-detail")
+        s.send("\x1b", settle=0.3)  # detail → console (menus consumed on choose)
+        s.send("w", settle=0.5)  # window preset menu
+        s.snap("06-window-menu")
         s.send("j", settle=0.2)
-        s.snap("08-context-scrolled")
-        s.send("\x1b", settle=0.3)  # unfocus context
-        s.send("\r", settle=0.4)  # first row → JSON detail (expanded)
-        s.snap("09-detail-expanded")
-        # Stack is Reports → Report(usage) → Select(breakdowns) →
-        # Select(rows) → Detail (Choose keeps the select on the stack):
-        # four Esc land back on the reports picker.
+        s.send("\r", settle=0.5)  # pick last-7d → reload
+        s.pump(3.0)
+        s.snap("07-window-applied")
+        s.send("p", settle=0.3)  # focus provider field
+        s.send("codex", settle=0.3)
+        s.snap("08-provider-draft")
+        s.send("\r", settle=0.3)  # commit → reload
+        s.pump(4.0)
+        s.snap("09-provider-applied")
+        s.send("2", settle=0.5)  # quota tab
+        s.pump(8.0)  # quota fetch
+        s.snap("10-quota")
+        s.send("j", settle=0.3)
+        s.snap("11-quota-selected")
+        s.send("\r", settle=0.5)  # detail pager
+        s.snap("12-quota-detail")
         s.send("\x1b", settle=0.3)
-        s.send("\x1b", settle=0.3)
-        s.send("\x1b", settle=0.3)
-        s.send("\x1b", settle=0.4)
-        # quota report: list-mode panels (providers + hub accounts).
-        s.send("j")
-        s.send("\r", settle=0.1)
-        s.pump(6.0)  # quota fetch (direct providers + hubs)
-        s.snap("10-quota-panels")
-        s.send("j")
-        s.snap("11-quota-selection")
-        s.send("\t")
-        s.send("j", settle=0.2)
-        s.send("j", settle=0.2)
-        s.snap("12-quota-context")
-        s.send("\x1b", settle=0.3)
-        s.send("\x1b", settle=0.4)  # back to reports
-        # divergence report: cursor rests on quota; j → cost, j → divergence.
-        s.send("j")
-        s.send("\r", settle=0.1)
-        s.pump(6.0)  # cost: usage + pricing fetch
-        s.snap("13-cost-expanded")
-        s.send("\x1b", settle=0.4)
-        s.send("j")
-        s.send("\r", settle=0.1)
+        s.send("3", settle=0.5)  # cost tab
         s.pump(6.0)
-        s.snap("14-divergence-panels")
-        s.send("\x1b", settle=0.3)
-        s.send("\x1b", settle=0.4)
+        s.snap("13-cost")
+        s.send("4", settle=0.5)  # divergence tab
+        s.pump(6.0)
+        s.snap("14-divergence")
+        s.send("1", settle=0.4)  # back to usage
         s.quit()
 
     elif sc == "narrow":
-        # tui-surfaces/v1 §6: below the 92-col breakpoint the context
-        # panel collapses to an on-demand sheet toggled by Tab.
+        # v2 §6 width modes: abbreviated chrome, clipped rows, no
+        # partially-visible controls.
         s = Session("narrow", cols=70, rows=ROWS)
-        s.pump(1.5)
-        s.snap("01-narrow-primary-only")
-        s.send("\t", settle=0.3)  # Tab → context sheet opens
-        s.snap("02-narrow-sheet-open")
-        s.send("\t", settle=0.3)  # close sheet
-        # quota list panels carry a long JSON context card — ideal for
-        # sheet scrolling.
-        s.send("j", settle=0.2)   # reports cursor → quota
-        s.send("\r", settle=0.1)
-        s.pump(6.0)  # quota fetch
-        s.snap("03-narrow-quota-primary")
-        s.send("j", settle=0.2)   # select codex — its card overflows the sheet
-        s.send("\t", settle=0.3)  # sheet opens
-        s.snap("04-narrow-sheet-open")
-        s.send("j", settle=0.2)
-        s.send("j", settle=0.2)
-        s.send("j", settle=0.2)
-        s.snap("05-sheet-scrolled")
-        s.send("\x1b", settle=0.3)  # close sheet
-        s.send("\x1b", settle=0.3)  # → reports
-        s.set_size(COLS, ROWS)
         s.pump(1.0)
-        s.snap("06-wide-docked-again")
+        s.pump(5.0)
+        s.snap("01-w70-usage")
+        s.send("2", settle=0.5)
+        s.pump(8.0)
+        s.snap("02-w70-quota")
+        s.set_size(48, 24)
+        s.pump(0.8)
+        s.snap("03-w48")
+        s.set_size(40, 20)
+        s.pump(0.8)
+        s.snap("04-w40")
+        s.set_size(120, 36)
+        s.pump(0.8)
+        s.snap("05-wide-again")
         s.quit()
 
     elif sc == "mouse":
         s = Session("mouse")
-        s.pump(1.5)
-        # SGR mouse coords are 1-based. Reports items sit at 0-based
-        # rows 2-5 (header 0, border 1): send row 4 → `quota` (index 1).
-        s.mouse(0, 10, 4, settle=0.3)
-        s.snap("01-reports-click")
-        s.send("\r", settle=0.1)
-        s.pump(6.0)  # quota panels (list mode, long JSON context cards)
-        # Quota items sit at 0-based rows 3-5 (cache header line is
-        # chrome): send row 5 → `codex` (index 1).
-        s.mouse(0, 10, 5, settle=0.3)
-        s.snap("02-after-row-click")
-        s.mouse(65, 10, 5, settle=0.3)  # wheel on primary → sel +1
-        s.snap("03-after-primary-wheel")
-        s.mouse(0, 110, 11, settle=0.3)  # click context panel → focus ctx
-        s.snap("04-context-focused")
-        s.mouse(65, 110, 11, settle=0.3)  # wheel → context scroll
-        s.snap("05-context-scrolled")
-        s.send("\x1b", settle=0.3)  # unfocus context
-        s.send("\x1b", settle=0.4)  # back to reports
+        s.pump(1.0)
+        s.pump(5.0)
+        s.snap("01-console")
+        # Click the "quota" tab — tabs sit on strip row 2 (0-based),
+        # "quota" is the 2nd tab ≈ col 10.
+        s.mouse(0, 10, 2, settle=0.5)
+        s.pump(8.0)
+        s.snap("02-tab-click-quota")
+        # Click first item row (body starts 0-based y=3 → SGR row 4).
+        s.mouse(0, 10, 4, settle=0.6)
+        s.snap("03-row-click-detail")
+        s.send("\x1b", settle=0.3)
+        # Wheel down moves the list selection.
+        s.mouse(65, 10, 5, settle=0.3)
+        s.snap("04-wheel")
+        # Click the provider field (right side of strip row) then type.
+        s.mouse(0, 100, 2, settle=0.3)
+        s.send("claude", settle=0.3)
+        s.snap("05-provider-edit")
+        s.send("\r", settle=0.3)
+        s.pump(4.0)
+        s.snap("06-provider-applied")
+        # Click [ reload ] chip on the state strip (top-right).
+        s.mouse(0, 100, 1, settle=0.5)
+        s.snap("07-reload-click")
         s.quit()
 
     else:

@@ -1,0 +1,37 @@
+# scenario=mouse step=06-provider-applied size=120x36 bg_rows=[]
+ quota — quota 1 items                                                                             [ reload ] [ force ]
+ usage [ quota ] cost  divergence                                                        provider: claude  [ all time ]
+▸ claude  credential_expired · Claude OAuth token expired at 2026-11-…
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 1-4 sections · tab cycle · p provider · w window · b breakdowns · r reload · j/k move · enter detail

@@ -1,0 +1,21 @@
+# scenario=narrow step=04-w40 size=40x20 bg_rows=[]
+ quota — quota 3 items
+ usage [ quota ] cost  divergence
+▸ claude
+  codex
+  opencode
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 1-4 sections · tab cycle · p provider ·
