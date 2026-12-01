@@ -1,0 +1,31 @@
+# scenario=main step=05-filtered size=100x30 bg_rows=[]
+┌ machines v0.1.0 — 1 ─────────────────────────────────────────┐┌ context — Bravo ─────────────────┐
+│/bravo                                                        ││target: bravo.lan · session: work │
+│❯ Bravo (bb22cc33dd44ee55ff66001122334455) [probe:unreachab…  ││enabled: true · selected: false   │
+│                                                              ││probe: unreachable · surface      │
+│                                                              ││unknown · at                      │
+│                                                              ││2026-11-30T09:30:00.000Z          │
+│                                                              ││p probe this machine · a probe all│
+│                                                              ││· R refresh                       │
+│                                                              ││                                  │
+│                                                              ││enter — detail · p probe · /      │
+│                                                              ││filter                            │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+└──────────���───────────────────────────────────────────────────┘└─────────────────────────────────
+─┘machine(s) — p probe selected · a probe all · i capability

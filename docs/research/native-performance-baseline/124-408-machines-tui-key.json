@@ -1,0 +1,64 @@
+{
+  "label": "machines-tui-key",
+  "command": "env -u HERDR_PLUGIN_CONTEXT_JSON ./target/release/machines tui main",
+  "keys": ["j", "k"],
+  "samples_per_run": 60,
+  "runs": 1,
+  "quiet_ms": 100,
+  "burst_ms": 50,
+  "key_timeout_ms": 2000,
+  "budget": {
+    "p95_ms": 16,
+    "p99_ms": 33
+  },
+  "note": "first_byte = key write -> first response byte; settled = key write -> last byte of the post-key burst (gap > burst_ms ends it; periodic UI ticks excluded). misses = keypresses with no output within key_timeout (boundary/empty-list no-ops).",
+  "first_byte_ms": {
+    "n": 60,
+    "min": 0.21,
+    "p50": 0.3,
+    "p95": 3.4,
+    "p99": 8.61,
+    "max": 8.61,
+    "mean": 0.75,
+    "stdev": 1.58
+  },
+  "settled_ms": {
+    "n": 60,
+    "min": 0.21,
+    "p50": 0.3,
+    "p95": 3.4,
+    "p99": 8.61,
+    "max": 8.61,
+    "mean": 0.75,
+    "stdev": 1.58
+  },
+  "misses": 0,
+  "samples": 60,
+  "per_run": [
+    {
+      "samples": 60,
+      "misses": 0,
+      "first_byte_ms": {
+        "n": 60,
+        "min": 0.21,
+        "p50": 0.3,
+        "p95": 3.4,
+        "p99": 8.61,
+        "max": 8.61,
+        "mean": 0.75,
+        "stdev": 1.58
+      },
+      "settled_ms": {
+        "n": 60,
+        "min": 0.21,
+        "p50": 0.3,
+        "p95": 3.4,
+        "p99": 8.61,
+        "max": 8.61,
+        "mean": 0.75,
+        "stdev": 1.58
+      },
+      "output_bytes": 55279
+    }
+  ]
+}

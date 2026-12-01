@@ -1,0 +1,31 @@
+# scenario=mouse step=06-detail-scrolled size=100x30 bg_rows=[]
+┌ expanded — Alpha (aa11bb22cc33dd44ee55ff6600112233) ─────────────────────────────────────────────┐
+│machine Alpha (aa11bb22cc33dd44ee55ff6600112233)                                                  │
+│target: alpha.example.com                                                                         │
+│session: default                                                                                  │
+│enabled: true · selected: false                                                                   │
+│last probe (2026-11-30T10:00:00.000Z):                                                            │
+│  state: ok · reachable: true                                                                     │
+│  server: 0.9.5 · protocol: 22                                                                    │
+│  plugin surface: supported                                                                       │
+│  remote plugins (2):                                                                             │
+│    rebuildup.inbox (Inbox) v0.4.0                                                                │
+│    rebuildup.git (Git) v0.3.1                                                                    │
+│                                                                                                  │
+│p probe this machine · R refresh list                                                             │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                              1/13│
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+─┘machine(s) — p probe selected · a probe all · i capability
