@@ -1,0 +1,33 @@
+# scenario=main step=07-back-to-home size=110x32 bg_rows=[]
+⎇ main (no upstream)   unstaged 1 · untracked 1   repo: /private/tmp/git-tui-repo   HEAD: 2b47fa3
+┌ actions — 13 ────────────────────────────────────────────────────────┐┌ context — Changed files ───────────┐
+│❯ Changed files                                                       ││repo: /private/tmp/git-tui-repo     │
+│  Diff                                                                ││HEAD: 2b47fa3                       │
+│  Commit history                                                      ││branch: main (no upstream)          │
+│  Compare                                                             ││changes: unstaged 1 · untracked 1   │
+│  Branches                                                            ││                                    │
+│  Remotes                                                             ││action: Changed files               │
+│  Stage all changes                                                   ││per-file stage / unstage / diff     │
+│  Unstage all changes (nothing staged)                                ││                                    │
+│  Commit… (nothing staged)                                            ││enter — run action · r — refresh    │
+│  Fetch…                                                              ││                                    │
+│  Push…                                                               ││                                    │
+│  Set upstream…                                                       ││                                    │
+│  Refresh                                                             ││                                    │
+│  1/13                                                                ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+└───────────��──────────────────────────────────────────────────────────┘└────────────────────────────────────
+┘┘ain (no upstream) · unstaged 1 · untracked 1 · ? help · q quit
