@@ -10,7 +10,12 @@ interactive-terminal-surface contract for program #228 (ADRs
 0031–0033), and `tui-surfaces-v1.md` (`herdr-plugins.tui-surfaces/v1`)
 norms the in-screen information architecture — panel kinds, bands,
 focus, pointer operation, narrow-width degradation — for program #392
-(ADR-0038).
+(ADR-0038). `tui-surfaces-v2.md` (`herdr-plugins.tui-surfaces/v2`)
+supersedes it for new work and migrations: it separates herdr auxiliary
+placement (split beside agent panes, narrow-first) from the in-surface
+IA, which follows the hoxay GUI operation model (direct buttons, input
+fields, menus, state representations) with per-plugin composition —
+program #392 scope revision (ADR-0039).
 
 ## Shared conventions
 
