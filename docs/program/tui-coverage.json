@@ -950,7 +950,22 @@
           "upstream_gap": null,
           "notes": "discovery document"
         }
-      ]
+      ],
+      "tui_surface": {
+        "contract": "herdr-plugins.tui-surfaces/v1",
+        "status": "implemented:#398",
+        "panels": ["primary", "context", "expanded", "overlay"],
+        "pointer": "click+wheel",
+        "narrow": "sheet",
+        "breakpoint_cols": 92,
+        "evidence": [
+          "spikes/projects-tui/evidence/",
+          "docs/research/projects-tui-panel-398.md",
+          "docs/research/native-performance-baseline/103-398-projects-tui-panel.json",
+          "docs/research/native-performance-baseline/104-398-projects-tui-key.json"
+        ],
+        "notes": "registry main surface only; `projects tui-scripts` remains legacy pending a follow-up rollout ticket under #392"
+      }
     },
     "rebuildup.checkpoints": {
       "contract": "herdr-plugins.checkpoints/v1",

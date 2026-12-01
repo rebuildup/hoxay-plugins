@@ -960,15 +960,88 @@ impl<T: Clone> SelectList<T> {
         }
     }
 
+    /// Whether the `/` filter line is rendered (editing or committed).
+    pub fn filter_line_visible(&self) -> bool {
+        self.filter_active || !self.committed_filter.is_empty()
+    }
+
+    /// The query text shown on the filter line, when visible.
+    pub fn filter_query_display(&self) -> Option<String> {
+        self.filter_line_visible().then(|| self.filter_query())
+    }
+
+    /// Number of rows in the filtered view (tui-surfaces/v1 §5 mouse
+    /// hit-testing maps a clicked row back to a filtered position).
+    pub fn filtered_len(&self) -> usize {
+        self.filtered_indices().len()
+    }
+
+    /// `scroll_top` after the last `render*` call (filtered positions).
+    pub fn scroll_top(&self) -> usize {
+        self.scroll_top
+    }
+
+    /// Move the cursor to a filtered-view position (mouse click).
+    /// Disabled items may be highlighted but never selected.
+    pub fn set_cursor_filtered(&mut self, pos: usize) {
+        let f = self.filtered_indices();
+        if let Some(&idx) = f.get(pos) {
+            self.cursor = idx;
+            self.clamp_cursor();
+        }
+    }
+
+    /// Wheel-style cursor move: `delta` filtered positions, clamped at
+    /// both ends (no wrap) and skipping disabled items.
+    pub fn nudge_clamped(&mut self, delta: isize) {
+        let f = self.filtered_indices();
+        if f.is_empty() {
+            return;
+        }
+        let n = f.len();
+        let mut pos = self.filtered_position() as isize + delta;
+        pos = pos.clamp(0, n as isize - 1);
+        // Skip disabled rows in the direction of travel, bounded.
+        for _ in 0..n {
+            if !self.items[f[pos as usize]].disabled {
+                break;
+            }
+            let next = pos + delta.signum();
+            if next < 0 || next >= n as isize {
+                break;
+            }
+            pos = next;
+        }
+        self.cursor = f[pos as usize];
+        self.clamp_cursor();
+    }
+
     /// Render the list into styled lines for `width`×`height`.
     pub fn render(&mut self, width: usize, height: usize) -> Vec<Line<'static>> {
+        self.render_impl(width, height, true)
+    }
+
+    /// Render only the list column — no trailing detail pane. Used by
+    /// `tui-surfaces/v1` primary panels, where the `context` panel
+    /// carries the selection detail instead (tui.rs, #398).
+    pub fn render_list_only(&mut self, width: usize, height: usize) -> Vec<Line<'static>> {
+        self.render_impl(width, height, false)
+    }
+
+    fn render_impl(
+        &mut self,
+        width: usize,
+        height: usize,
+        allow_detail: bool,
+    ) -> Vec<Line<'static>> {
         let f = self.filtered_indices();
         let list_len = f.len();
         // `current` for the detail pane is the highlighted item even
         // when disabled (TS renders sel?.detail regardless of disabled).
         let sel_idx = f.iter().position(|&r| r == self.cursor);
         let sel_item = sel_idx.and_then(|p| f.get(p)).and_then(|&i| self.items.get(i));
-        let use_detail = width >= 60
+        let use_detail = allow_detail
+            && width >= 60
             && sel_item
                 .map(|i| !i.detail.is_empty())
                 .unwrap_or(false);

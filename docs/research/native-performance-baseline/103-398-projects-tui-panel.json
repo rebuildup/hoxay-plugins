@@ -1,0 +1,53 @@
+{
+  "label": "398-projects-tui-panel",
+  "command": "env HERDR_PLUGIN_STATE_DIR=/tmp/projects-tui-state HERDR_PLUGIN_CONFIG_DIR=/tmp/projects-tui-config ./target/release/projects tui main",
+  "runs": 10,
+  "warmup": 2,
+  "pty": "120x40",
+  "first_byte_ms": {
+    "n": 10,
+    "min": 4.3,
+    "p50": 4.9,
+    "p95": 7.1,
+    "p99": 7.1,
+    "max": 7.1,
+    "mean": 5.2,
+    "stdev": 0.8
+  },
+  "advance_ms": {
+    "n": 0
+  },
+  "data_usable_ms": {
+    "n": 10,
+    "min": 105.4,
+    "p50": 107.4,
+    "p95": 206.7,
+    "p99": 206.7,
+    "max": 206.7,
+    "mean": 117.1,
+    "stdev": 29.9
+  },
+  "marker_found": 10,
+  "exit_codes": [0],
+  "maxrss_kb": {
+    "n": 1,
+    "min": 7440,
+    "p50": 7440,
+    "p95": 7440,
+    "p99": 7440,
+    "max": 7440,
+    "mean": 7440.0,
+    "stdev": 0.0
+  },
+  "pgid_peak_rss_kb": {
+    "n": 10,
+    "min": 7280,
+    "p50": 7312,
+    "p95": 7392,
+    "p99": 7392,
+    "max": 7392,
+    "mean": 7320.0,
+    "stdev": 30.6
+  },
+  "note": "first_byte = first PTY output; data_usable = first output matching --marker regex (post-load content); maxrss = top-level child only; pgid_peak_rss = summed RSS of process group sampled ~30ms (includes TUI-spawned CLI children, double-counts shared pages)"
+}
