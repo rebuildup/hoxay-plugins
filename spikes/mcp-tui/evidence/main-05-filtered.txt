@@ -1,33 +1,33 @@
 # scenario=main step=05-filtered size=110x32 bg_rows=[]
- MCP diagnostics v0.7.0 — no pinned target · /herdr 1/30
-┌ items — 1 ─────────────────────────────────────────────────────────┐┌ context — herdr_capability ──────────┐
-│❯ tool herdr_capability                               implemented   ││tool: herdr_capability                │
-│                                                                    ││status: implemented                   │
-│                                                                    ││                                      │
-│                                                                    ││kind:      read                       │
-│                                                                    ││access:    read-only                  │
-│                                                                    ││status:    implemented                │
-│                                                                    ││backs onto contract + session.snapshot│
-│                                                                    ││negotiated read-only                  │
-│                                                                    ││                                      │
-│                                                                    ││enter — expanded detail               │
-│                                                                    ││                                      │
-│                                                                    ││                                      │
-│                                                                    ││                                      │
-│                                                                    ││                                      │
-│                                                                    ││                                      │
-│                                                                    ││                                      │
-│                                                                    ││                                      │
-│                                                                    ││                                      │
-│                                                                    ││                                      │
-│                                                                    ││                                      │
-│                                                                    ││                                      │
-│                                                                    ││                                      │
-│                                                                    ││                                      │
-│                                                                    ││                                      │
-│�                                                                   ││                                      │
-│                                                                    ││                                      │
-│                                                                    ││                                      │
-│                                                                    ││                                      │
-└────────────────────────────────────────────────────────────────────┘└──────────────────────────────────────┘
-─ · enter detail · o/i/v views · ? help · q quit
+ mcp — no pinned target 1/30 · /herdr              [ kind:all ] [ overview ] [ reference ] [ raw ] [ refresh ]
+ ▸ tool herdr_capability — read · implemented · access read-only · backs onto contract + session.snapshot live
+❯ tool herdr_capability                                                                         implemented
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                                                            ─┘
+ enter detail · o/i/v views · f kind · / filter · r reload · ? help · q quit
+

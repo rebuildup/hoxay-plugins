@@ -1,33 +1,33 @@
 # scenario=main step=10-help-overlay size=110x32 bg_rows=[]
- MCP diagnostics v0.7.0 — no pinned target 24/30 · tools
-┌ items — 24 ────────────────────────────────────────────────────────┐┌ context — herdr_capability ──────────┐
-│❯ tool herdr_capability                               implemented   ││tool: herdr_capability                │
-│  tool session_snapshot                               implemented   ││status: implemented                   │
-│  tool agent_list                                     implemented   ││                                      │
-│  tool agent_ge┌mcp — help──────────────────────────────────────────────────────────────────┐               │
-│  tool agent_re│MCP diagnostics keymap                                                      │               │
-│  tool workspac│                                                                            │               │
-│  tool pane_lis│  tab              focus list ↔ context (narrow: open/close context sheet)  │ession.snapshot│
-│  tool conversa│  ↑/k/↓/j          move selection (context panel: scroll)                   │               │
-│  tool conversa│  pgup/pgdn        page                                                     │               │
-│  tool git_stat│  home/end         first / last                                             │               │
-│  tool git_file│  /                filter (text search)                                     │               │
-│  tool git_log │  f                cycle kind: all → tools → plugins                        │               │
-│  tool projects│  r                reload capability (read-only)                            │               │
-│  tool usage_re│  enter            item detail (expanded)                                   │               │
-│  tool agent_pr│  o                overview (expanded)                                      │               │
-│  tool agent_wa│  i                contract reference (expanded)                            │               │
-│  tool agent_in│  v                raw capability JSON (expanded)                           │               │
-│  tool agent_st│  ?                help                                                     │               │
-│  tool workspac│  esc              back / close sheet / unfocus (top level: quit)           │               │
-│  tool handoff_│  q                quit                                                     │               │
-│  tool events_s│  mouse            click selects/focuses · wheel scrolls focused panel      │               │
-│  tool events_p│                                                                            │               │
-│  tool events_w│Diagnostics only — the MCP server itself is not screen-ified; this surface  │               │
-│  tool events_u│reads the plugin's own capability document.                                 │               │
-│               └────────────────────────────────────────────────────────────────────────────┘               │
-│                                                                    ││                                      │
-│                                                                    ││                                      │
-│                                                                    ││                                      │
-└────────────────────────────────────────────────────────────────────┘└──────────────────────────────────────┘
-─┘· enter detail · o/i/v views · ? help · q quit
+ mcp — no pinned target 30/30                      [ kind:all ] [ overview ] [ reference ] [ raw ] [ refresh ]
+ ▸ tool herdr_capability — read · implemented · access read-only · backs onto contract + session.snapshot live
+❯ tool herdr_capability                                                                         implemented
+  tool session_snapshot                                                                         implemented
+  tool agent_list                                                                               implemented
+  tool agent_get┌mcp — help──────────────────────────────────────────────────────────────────┐  implemented
+  tool agent_rea│MCP diagnostics keymap                                                      │  implemented
+  tool workspace│                                                                            │  implemented
+  tool pane_list│  ↑/k/↓/j          move selection                                           │  implemented
+  tool conversat│  pgup/pgdn        page                                                     │  implemented
+  tool conversat│  home/end         first / last                                             │  implemented
+  tool git_statu│  /                filter (text search)                                     │  implemented
+  tool git_files│  f                cycle kind: all → tools → plugins                        │  implemented
+  tool git_log  │  r                reload capability (read-only)                            │  implemented
+  tool projects_│  enter            item detail (expanded)                                   │  implemented
+  tool usage_rep│  o                overview (expanded)                                      │  implemented
+  tool agent_pro│  i                contract reference (expanded)                            │  implemented
+  tool agent_wai│  v                raw capability JSON (expanded)                           │  implemented
+  tool agent_int│  ?                help                                                     │  implemented
+  tool agent_sta│  esc              back (top level: quit)                                   │  implemented
+  tool workspace│  q                quit                                                     │  implemented
+  tool handoff_i│  mouse            click chips/rows · wheel scrolls                         │  implemented
+  tool events_su│                                                                            │  implemented
+  tool events_po│Diagnostics only — the MCP server itself is not screen-ified; this surface  │  implemented
+  tool events_wa│reads the plugin's own capability document.                                 │  implemented
+  tool events_un└────────────────────────────────────────────────────────────────────────────┘  implemented
+  plugin rebuildup.conversations                                                                  available
+  plugin rebuildup.git                                                                            available
+  plugin rebuildup.projects                                                                       available
+  1/30                                                                                                      ─┘
+ enter detail · o/i/v views · f kind · / filter · r reload · ? help · q quit
+

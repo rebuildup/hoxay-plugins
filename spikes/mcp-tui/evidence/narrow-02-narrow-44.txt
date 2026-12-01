@@ -1,0 +1,19 @@
+# scenario=narrow step=02-narrow-44 size=44x18 bg_rows=[]
+ mcp — no pinn…     [ kind:all ] [ refresh ]
+ ▸ tool herdr_capability — read · implemente
+❯ tool herdr_capability       implemented
+  tool session_snapshot       implemented
+  tool agent_list             implemented
+  tool agent_get              implemented
+  tool agent_read             implemented
+  tool workspace_list         implemented
+  tool pane_list              implemented
+  tool conversations_search   implemented
+  tool conversations_show     implemented
+  tool git_status             implemented
+  tool git_files              implemented
+  tool git_log                implemented
+  tool projects_list          implemented
+  1/30
+ enter detail · o/i/v views · f kind · / fil
+

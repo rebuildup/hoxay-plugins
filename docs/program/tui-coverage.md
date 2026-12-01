@@ -58,7 +58,7 @@ v2-migrated surfaces additionally record `placements`, `elements`,
 | rebuildup.artifacts | artifacts/v1 stable | #233 | 10 | 1 (`open`) | implemented #247 — registry browser + register/search + verify + delete(force-confirm)/deliver/gc(dry-run first); payload never rendered; **panel-centric surface #406** (`tui-surfaces/v1`: primary+context+expanded+overlay, click+wheel, sheet<92col) |
 | rebuildup.secrets | secrets/v1 stable | #233 | 5 | 1 (`open`) | implemented #247 — binding browser + metadata-only resolve + explicit run/inject + config init; values never displayed (ADR-0027); **panel-centric surface #407** (`tui-surfaces/v1`: primary+context+expanded+overlay, click+wheel, sheet<92col) |
 | rebuildup.machines | machines/v1 draft | #233 | 3 | 1 (`open`) | implemented #247 — inventory browser + on-demand probe (progress+cancel) + capability info; read-only, lifecycle stays `herdr machine`; **panel-centric surface #408** (`tui-surfaces/v1`: primary+context+expanded, click+wheel, sheet<92col) |
-| rebuildup.mcp | mcp/v1 stable | #233 | 3 CLI + 24 tools | 1 (`open`) | implemented #248 — diagnostics only (capability/access/tools/plugins); the stdio server is NOT screen-ified; **panel-centric surface #409** (`tui-surfaces/v1`: primary+context+expanded+overlay, click+wheel, sheet<92col) |
+| rebuildup.mcp | mcp/v1 stable | #233 | 3 CLI + 24 tools | 1 (`open`) | implemented #248 — diagnostics only (capability/access/tools/plugins); the stdio server is NOT screen-ified; **v2 console surface #446** (`tui-surfaces/v2`: action chips + summary row + hit-region rows, expanded overlays, click+wheel) |
 
 ## Foundation row (#236)
 
