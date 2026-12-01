@@ -177,6 +177,78 @@ impl MenuModel {
     }
 }
 
+/// Inline editable text field (contract §3.1 `field`): filter box,
+/// commit message line, ref name, upstream spec. Char-based cursor;
+/// callers own focus policy (which field is active) and key routing
+/// while focused — this type only models the buffer and editing ops.
+#[derive(Debug, Clone)]
+pub struct FieldState {
+    pub text: String,
+    /// Char index of the insertion cursor (0..=chars).
+    pub cursor: usize,
+}
+
+impl FieldState {
+    pub fn new(text: impl Into<String>) -> Self {
+        let text = text.into();
+        let cursor = text.chars().count();
+        Self { text, cursor }
+    }
+
+    pub fn empty() -> Self {
+        Self::new("")
+    }
+
+    fn chars(&self) -> Vec<char> {
+        self.text.chars().collect()
+    }
+
+    pub fn insert(&mut self, c: char) {
+        let mut v = self.chars();
+        let pos = self.cursor.min(v.len());
+        v.insert(pos, c);
+        self.text = v.into_iter().collect();
+        self.cursor = pos + 1;
+    }
+
+    pub fn push_str(&mut self, s: &str) {
+        for c in s.chars() {
+            self.insert(c);
+        }
+    }
+
+    pub fn backspace(&mut self) {
+        if self.cursor == 0 {
+            return;
+        }
+        let mut v = self.chars();
+        v.remove(self.cursor - 1);
+        self.cursor -= 1;
+        self.text = v.into_iter().collect();
+    }
+
+    pub fn delete(&mut self) {
+        let mut v = self.chars();
+        if self.cursor < v.len() {
+            v.remove(self.cursor);
+            self.text = v.into_iter().collect();
+        }
+    }
+
+    pub fn move_left(&mut self) {
+        self.cursor = self.cursor.saturating_sub(1);
+    }
+
+    pub fn move_right(&mut self) {
+        self.cursor = (self.cursor + 1).min(self.text.chars().count());
+    }
+
+    /// (before-cursor, at-cursor) char split for rendering.
+    pub fn cursor_char_pos(&self) -> usize {
+        self.cursor.min(self.text.chars().count())
+    }
+}
+
 /// Compact state badge: glyph + short label. `color` is applied to the
 /// glyph only as a redundant cue — the label always carries meaning
 /// (contract §3.1: state is never color-only).

@@ -1,0 +1,33 @@
+# scenario=main step=07-help size=110x32 bg_rows=[]
+git-tui-repo  ⎇ main                                                                                     [ ⟳ ]
+ +0 ~1 ?1
+ changes  commit  history  compare  sync                                                    1-5 · tab · r · ?
+ unstaged (1)   [ stage all ]
+▸   M  M modified  a.txt  modified · unstaged   [ stage ] [ unstage ] [ diff ]
+ untracked (1)   [ stage all ]
+ ?? ?? untracked  c.txt  untracked · not in index   [ stage ] [ unstage ] [ diff ]
+
+
+
+
+                           ┌ help ────────────────────────────────────────────────┐
+                           │keys                                                  │
+                           │                                                      │
+                           │1-5 / Tab        switch section                       │
+                           │j/k or ↑/↓       move cursor / scroll                 │
+                           │r                refresh status + section             │
+                           │?                this help                            │
+                           │q / Esc          close overlay / quit at root         │
+                           │                                                      │
+                           │per-section keys are shown in the status line         │
+                           └──────────────────────────────────────────────────────┘
+
+
+
+
+
+
+
+
+
+ git-tui-repo main (no upstream) j/k · s stage · u unstage · d/Enter diff · a all · U unstage-all · D diff

@@ -150,83 +150,98 @@ def main():
     sc = sys.argv[1] if len(sys.argv) > 1 else "main"
 
     if sc == "main":
+        # v2 operations console: state strip + section tabs + direct
+        # elements (chips, fields, menus, overlays).
         s = Session("main")
-        s.pump(1.2)  # status + home items load on worker threads
-        s.snap("01-docked-home")
-        s.send("j")
-        s.snap("02-selected-diff")
-        # Enter "Changed files" (first item) → files list.
-        s.send("k")  # back to top
-        s.send("\r", settle=0.8)
-        s.snap("03-files-list")
-        s.send("j")
-        s.snap("04-file-selected")
-        # Enter on the file → expanded file diff pager.
-        s.send("\r", settle=0.8)
-        s.snap("05-expanded-file-diff")
-        s.send("\x1b", settle=0.3)  # Esc → back to files list
-        s.snap("06-back-to-files")
-        # 'd' also opens the diff; use 'l'? no — go back home via Esc.
-        s.send("\x1b", settle=0.3)
-        s.snap("07-back-to-home")
-        # Help overlay.
+        s.pump(1.5)
+        s.snap("01-changes")
+        s.send("2", settle=0.5)
+        s.snap("02-commit-section")
+        s.send("3", settle=0.7)
+        s.snap("03-history")
+        s.send("\r", settle=0.9)  # open commit pager
+        s.snap("04-commit-pager")
+        s.send("\x1b", settle=0.4)
+        s.send("4", settle=0.5)
+        s.snap("05-compare")
+        s.send("5", settle=0.7)
+        s.snap("06-sync")
+        s.send("1", settle=0.4)
         s.send("?", settle=0.3)
-        s.snap("08-help-overlay")
+        s.snap("07-help")
         s.send("\x1b", settle=0.2)
-        # Context focus: Tab to inspector, scroll it.
-        s.send("\t", settle=0.2)
-        s.snap("09-context-focus")
-        s.send("j", settle=0.2)
-        s.snap("10-context-scrolled")
-        s.send("\t", settle=0.2)
         s.quit()
 
-    elif sc == "confirm":
-        # Confirm-gated mutation flow stays intact: stage a file →
-        # confirm overlay → Esc cancels (no mutation performed).
-        s = Session("confirm")
-        s.pump(1.2)
-        s.send("\r", settle=0.8)  # open Changed files
-        s.send("j", settle=0.2)
-        s.send("s", settle=0.4)  # stage selected file → confirm
-        s.snap("01-confirm-overlay")
-        s.send("\x1b", settle=0.3)  # cancel — nothing mutates
-        s.snap("02-after-cancel")
+    elif sc == "mutations":
+        # Confirm-gated mutations end to end: stage all -> commit.
+        s = Session("mutations")
+        s.pump(1.5)
+        s.send("a", settle=0.5)   # stage all -> confirm overlay
+        s.snap("01-stage-confirm")
+        s.send("y", settle=0.9)
+        s.snap("02-staged")
+        s.send("2", settle=0.4)
+        s.send("i", settle=0.2)
+        s.send("wip", settle=0.2)
+        s.send("\x1b", settle=0.2)
+        s.send("c", settle=0.5)   # commit -> confirm overlay
+        s.snap("03-commit-confirm")
+        s.send("y", settle=1.0)
+        s.snap("04-committed")
         s.quit()
 
-    elif sc == "narrow":
-        # tui-surfaces/v1 §6: below the breakpoint the context panel
-        # collapses to an on-demand sheet; resize restores docking.
-        s = Session("narrow")
-        s.set_size(70, 32)
-        s.pump(1.2)
-        s.snap("01-narrow-no-sheet")
-        s.send("\t")  # Tab → open context sheet
-        s.pump(0.3)
-        s.snap("02-narrow-sheet")
-        s.send("\x1b", settle=0.2)  # Esc → close sheet
-        s.snap("03-narrow-sheet-closed")
-        s.set_size(120, 32)  # widen → docked context returns
-        s.pump(0.5)
-        s.snap("04-wide-docked-again")
+    elif sc == "fields":
+        # Inline field editing: compare base + history filter.
+        s = Session("fields")
+        s.pump(1.5)
+        s.send("4", settle=0.5)
+        s.send("b", settle=0.2)   # focus base field
+        s.send("HEAD~0", settle=0.2)
+        s.send("\x1b", settle=0.2)
+        s.send("c", settle=1.2)   # run compare -> pager
+        s.snap("01-compare-pager")
+        s.send("b", settle=0.4)   # rebase prompt inside pager
+        s.snap("02-rebase-prompt")
+        s.send("\x1b", settle=0.3)
+        s.send("\x1b", settle=0.3)
+        s.send("3", settle=0.5)
+        s.send("/", settle=0.2)
+        s.send("initial", settle=0.3)
+        s.send("\x1b", settle=0.2)
+        s.snap("03-history-filtered")
         s.quit()
 
     elif sc == "mouse":
-        # tui-surfaces/v1 §5: SGR mouse — click selects, wheel scrolls,
-        # click on context panel focuses it.
+        # SGR mouse: tab click, row click, chip click, overlay buttons.
         s = Session("mouse")
+        s.pump(1.5)
+        s.send("\x1b[<0;19;3M\x1b[<0;19;3m", settle=0.5)  # history tab
+        s.snap("01-tab-click")
+        s.send("\x1b[<0;10;5M\x1b[<0;10;5m", settle=0.9)  # commit row -> pager
+        s.snap("02-row-click-pager")
+        s.send("\x1b", settle=0.4)
+        s.send("\x1b[<0;3;3M\x1b[<0;3;3m", settle=0.4)   # changes tab
+        s.send("a", settle=0.4)   # keyboard stage-all -> confirm
+        s.snap("03-confirm")
+        # click [y] confirm: buttons row is SGR row 19, [y] spans cols 25-35
+        s.send("\x1b[<0;26;19M\x1b[<0;26;19m", settle=0.9)
+        s.snap("04-after-confirm-click")
+        s.quit()
+
+    elif sc == "narrow":
+        # v2 §6 width modes: abbreviated tabs <56, clipped rows.
+        s = Session("narrow")
+        s.set_size(70, 24)
         s.pump(1.2)
-        s.snap("01-before-click")
-        # Click row 3 of the primary list (inner y≈4, x≈10; 1-based).
-        s.send("\x1b[<0;10;5M\x1b[<0;10;5m", settle=0.3)
-        s.snap("02-after-click-row3")
-        # Wheel down twice → selection moves down.
-        s.send("\x1b[<65;10;7M", settle=0.2)
-        s.send("\x1b[<65;10;7M", settle=0.2)
-        s.snap("03-after-wheel")
-        # Click inside the docked context panel (right side, x≈105).
-        s.send("\x1b[<0;105;7M\x1b[<0;105;7m", settle=0.3)
-        s.snap("04-context-focused")
+        s.snap("01-w70")
+        s.send("5", settle=0.6)
+        s.snap("02-w70-sync")
+        s.set_size(48, 20)
+        s.pump(0.5)
+        s.snap("03-w48")
+        s.set_size(110, 32)
+        s.pump(0.5)
+        s.snap("04-wide-again")
         s.quit()
 
     else:

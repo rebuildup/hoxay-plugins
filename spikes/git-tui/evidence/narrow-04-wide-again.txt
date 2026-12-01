@@ -1,0 +1,33 @@
+# scenario=narrow step=04-wide-again size=110x32 bg_rows=[]
+git-tui-repo  ⎇ main                                                                                     [ ⟳ ]
+ +0 ~1 ?1
+ changes  commit  history  compare  sync                                                    1-5 · tab · r · ?
+current  ⎇ main
+[ fetch ] [ push ] [ remotes ] [ new branch ]
+branches (1)
+▸ ● main  185e08f
+[ set upstream ]
+j/k · Enter=switch · n=new · u=upstream · f=fetch · p=push
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ git-tui-repo main (no upstream) j/k · Enter switch · n new · u upstream · f fetch · p push

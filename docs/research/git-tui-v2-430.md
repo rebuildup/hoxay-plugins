@@ -1,6 +1,6 @@
 # Git TUI v2 — IA mapping (#430, `tui-surfaces/v2` reference implementation)
 
-Status: design + implementation in progress. Contract:
+Status: implemented; evidence below. Contract:
 `docs/contracts/tui-surfaces-v2.md` (ADR-0039). GUI counterpart:
 `rebuildup/hoxay` `src/components/GitSurface.tsx` (+ `src/shell/git.ts`,
 `PaneContextCard` Version Control section).
@@ -101,3 +101,45 @@ itself is placement-agnostic — it renders honestly at any width.
   (`docs/research/native-performance-baseline/*-397-*`).
 - Coverage: `tui_surface` v2 fields (`placements`, `elements`,
   `narrow_mode`, `coexistence_evidence`).
+
+## 7. Implementation notes (as built)
+
+- `plugins/git/src/tui.rs` rewritten around `Screen::Surface` — a
+  single sectioned console replacing the v1 Home/files/log/branches
+  screen stack. Base of stack is always `Surface`; overlays
+  (`Pager`/`Prompt`/`Confirm`/`Select`/`Help`) float above it.
+- Information architecture mirrors `GitSurface.tsx`: state strip
+  (repo/branch/counts/refresh chip) → section tab strip
+  (`1-5`/`Tab`/`Shift-Tab`, click hits) → section body → status hint.
+- Direct-operation elements (`crates/tui::elements` +
+  `hoxay_tui::elements`): `action_chip` `[ label ]` buttons with real
+  hit rects, `FieldState` inline-editable fields (commit subject/body,
+  compare base/head, history filter, upstream), `SelectScreen` menu
+  overlay for remote pick, `Confirm` overlay with clickable
+  `[y] confirm`/`[n] cancel`, state badges for staged/unstaged/
+  untracked/ahead-behind.
+- Every pointer op has a keyboard equivalent (contract §5): chips ↔
+  section keys, field clicks ↔ `i`/`b`/`h`/`/`, menu rows ↔ `j/k`+Enter,
+  confirm buttons ↔ `y`/`n`, row clicks ↔ cursor+Enter.
+- Hit ids live in `GitHit` (`FileRow`/`FileAction`/`HistoryRow`/
+  `BranchRow`/`BranchSwitch`/`Tab`/`Field`/`Confirm*`/`SelectItem`);
+  surface+tab hits are only registered while `Surface` is the top
+  screen so overlays cannot be click-through-ed.
+- Mutations remain confirm-gated with stale-target pinning; `q`/`Esc`
+  at root cancels the top background task before quitting (v1 parity).
+- Width modes: tab labels abbreviate below 56 cols; rows ellipsize;
+  no horizontal scroll. Pager overlays keep v1 near-full-body geometry.
+
+## 8. Evidence
+
+- `spikes/git-tui/evidence/` — PTY+pyte drive harness, scenarios:
+  `main` (all five sections + pager + help), `fields` (inline field
+  edit, compare run, pager rebase prompt, history filter), `mouse`
+  (tab/row/chip/confirm-button clicks), `narrow` (70/48/110 cols),
+  `mutations` (stage-all → confirm → staged; commit → confirm →
+  committed). All exits clean.
+- Perf: `native-performance-baseline/138-430-git-tui-v2-key.json` —
+  key→render settled p95 0.44ms / p99 0.50ms (budget 16/33ms), 0
+  misses; vs v1 `102-397` p95 4.88ms — no regression.
+- Known cosmetic: overlay floats leave underlying surface text visible
+  in the side margins (by design — overlay, not full-screen swap).

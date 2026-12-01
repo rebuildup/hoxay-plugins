@@ -1,0 +1,33 @@
+# scenario=fields step=01-compare-pager size=110x32 bg_rows=[]
+git-tui-repo  ⎇ main                                                                                     [ ⟳ ]
+ +0 ~1 ?1
+ changes  commit  history  compare  sync                                                    1-5 · tab · r · ?
+c┌ compare — HEAD~0 ────────────────────────────────────────────────────────────────────────────────────────┐
+m│compare — HEAD~0                                                                                          │
+b│                                                                                                          │
+h│HEAD~0...HEAD  (merge-base 185e08f)                                                                       │
+[│ahead 0 · behind 0                                                                                        │
+b│                                                                                                          │
+ │                                                                                                          │
+ │                                                                                                          │
+ │                                                                                                          │
+ │j/k scroll · PgUp/PgDn · r reload · s scope · Esc close                                                   │
+ │                                                                                                          │
+ │                                                                                                          │
+ │                                                                                                          │
+ │                                                                                                          │
+ │                                                                                                          │
+ │                                                                                                          │
+ │                                                                                                          │
+ │                                                                                                          │
+ │                                                                                                          │
+ │                                                                                                          │
+ │                                                                                                          │
+ │                                                                                                          │
+ │                                                                                                          │
+ │                                                                                                          │
+ │                                                                                                          │
+ │                                                                                                          │
+ │                                                                                                          │
+ └──────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ git-tui-repo main (no upstream) b base · h head · c run
