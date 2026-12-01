@@ -1,0 +1,31 @@
+# scenario=main step=12-help-overlay size=100x30 bg_rows=[]
+ rebuildup.conversations — sessions
+┌ sessions — 5 ────────────────────────────────────────────────┐┌ context — claude:sess-aaa ───────┐
+│❯ claude:sess-aaa ok · 40 events · 10 turns · last 12-20 10:3…││provider:  claude                 │
+│  claude:sess-bbb ok · 0 events · 0 turns · last 12-19 09:15 …││session:   sess-aaa               │
+│  codex:sess-ccc ok · 8 events · 2 turns · last 12-18 18:45 ·…││key:        claude:sess-aaa       │
+│  opencode:sess-ddd o┌help──────────────────────────────────────────────────┐k                    │
+│  claude:sess-eee ok │conversations TUI keymap                              │0 · turns: 10        │
+│                     │                                                      │2-20 10:30           │
+│                     │  ↑↓/jk              move / scroll                    │                     │
+│                     │  pgup/pgdn/space    page                             │work/herdr-plugin    │
+│                     │  enter              open / detail                    │                     │
+│                     │  tab                focus list/context               │ry · s search · i    │
+│                     │  /                  filter sessions                  │ilter                │
+│                     │  s                  search all sessions              │                     │
+│                     │  i                  reindex (confirm)                │                     │
+│                     │  n/p                next/prev page (events)          │                     │
+│                     │  r                  reload                           │                     │
+│                     │  ?                  help                             │                     │
+│                     │  esc/q              back / quit                      │                     │
+│                     │                                                      │                     │
+│                     │Reads go through the conversations CLI contract; `inde│                     │
+│                     │                                                      │                     │
+│                     │                                                      │                     │
+│                     └──────────────────────────────────────────────────────┘                     │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+└──────────────────────────────────────────────────────────────┘└──────────────────────────────────┘
+─

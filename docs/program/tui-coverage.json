@@ -1512,7 +1512,21 @@
           "upstream_gap": null,
           "notes": "discovery document"
         }
-      ]
+      ],
+      "tui_surface": {
+        "contract": "herdr-plugins.tui-surfaces/v1",
+        "status": "implemented:#401",
+        "panels": ["primary", "context", "expanded", "overlay"],
+        "pointer": "click+wheel",
+        "narrow": "sheet",
+        "breakpoint_cols": 92,
+        "evidence": [
+          "spikes/conversations-tui/evidence/",
+          "docs/research/conversations-tui-panel-401.md",
+          "docs/research/native-performance-baseline/109-401-conversations-tui-panel.json",
+          "docs/research/native-performance-baseline/110-401-conversations-tui-key.json"
+        ]
+      }
     },
     "rebuildup.usage": {
       "contract": "herdr-plugins.usage/v1",

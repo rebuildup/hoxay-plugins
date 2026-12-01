@@ -48,27 +48,38 @@ def child_env():
     if not socket_path:
         sys.exit("CONV_TUI_SOCKET is required (isolated herdr session socket)")
     env["HERDR_SOCKET_PATH"] = socket_path
+    # Plugin state/config dirs may be pinned to a seeded fixture; they
+    # are HERDR_* vars but must survive the ambient scrub.
+    for var in ("HERDR_PLUGIN_STATE_DIR", "HERDR_PLUGIN_CONFIG_DIR"):
+        if os.environ.get(var):
+            env[var] = os.environ[var]
     env["TERM"] = "xterm-256color"
     return env
 
 
 class Session:
-    def __init__(self, name):
+    def __init__(self, name, cols=COLS, rows=ROWS):
         self.name = name
+        self.cols, self.rows = cols, rows
         self.master, slave = pty.openpty()
-        self.set_size(COLS, ROWS)
+        self.set_size(cols, rows)
         self.proc = subprocess.Popen(
             [BIN, "tui"], stdin=slave, stdout=slave, stderr=slave,
             env=child_env(), close_fds=True,
         )
         os.close(slave)
-        self.screen = pyte.Screen(COLS, ROWS)
+        self.screen = pyte.Screen(cols, rows)
         self.stream = pyte.Stream(self.screen)
         self.raw = bytearray()
         self.typefile = open(os.path.join(EV, f"{name}.typescript"), "wb")
 
     def set_size(self, cols, rows):
         fcntl.ioctl(self.master, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+        # Keep the pyte viewport in sync so snapshots reflect the real
+        # terminal size (ratatui repaints fully on resize).
+        self.cols, self.rows = cols, rows
+        self.screen = pyte.Screen(cols, rows)
+        self.stream = pyte.Stream(self.screen)
 
     def pump(self, duration=0.25):
         end = time.time() + duration
@@ -90,6 +101,13 @@ class Session:
     def send(self, s, settle=0.25):
         os.write(self.master, s.encode())
         self.pump(settle)
+
+    def mouse(self, button, col, row, settle=0.25):
+        """SGR mouse event: button 0=left press, 64/65=wheel up/down.
+        A left click is press+release; wheel events have no release."""
+        self.send(f"\x1b[<{button};{col};{row}M", settle)
+        if button == 0:
+            self.send(f"\x1b[<{button};{col};{row}m", settle)
 
     def display_lines(self):
         # pyte's Screen.display crashes on wide-char trailing cells; build
@@ -143,52 +161,100 @@ def main():
     sc = sys.argv[1] if len(sys.argv) > 1 else "main"
 
     if sc == "main":
+        # tui-surfaces/v1: docked primary+context panels, Tab focus,
+        # context scroll on the events surface, expanded detail, and
+        # modal overlays over the suspended sessions panels.
         s = Session("main")
         s.pump(1.2)  # boot: capability + sessions load
-        s.snap("01-sessions")
+        s.snap("01-sessions-panels")
         s.send("j")
-        s.snap("02-selected")
-        # Enter opens the session's normalized event log (history loader).
-        s.send("\r", settle=0.1)
+        s.snap("02-selection-moved")
+        s.send("\t", settle=0.3)  # Tab → context focus
+        s.snap("03-context-focus")
+        s.send("\x1b", settle=0.3)  # Esc → back to primary
+        s.send("k")  # cursor back to sess-aaa (has events)
+        s.send("\r", settle=0.1)  # Enter → session history panels
         s.pump(2.0)
-        s.snap("03-events")
-        s.send("j")
-        s.snap("04-events-scroll")
-        # Enter on an event row opens the detail overlay.
-        s.send("\r", settle=0.3)
-        s.snap("05-detail")
-        s.send("\x1b", settle=0.3)  # Esc: detail returns to sessions list
-        s.snap("06-back-to-sessions")
-        # 's' search prompt: substring over indexed event text.
+        s.snap("04-events-panels")
+        s.send("\t", settle=0.3)  # Tab → context focus (event card)
+        s.snap("05-context-focus")
+        s.send("\x1b", settle=0.3)  # unfocus → scroll the event list
+        s.send(" ", settle=0.2)  # PageDown → row 10
+        s.send("jj", settle=0.2)  # → row 12 (long-text event)
+        s.snap("06-events-scrolled")
+        s.send("\t", settle=0.3)  # Tab → context focus (overflowing card)
+        s.send("j", settle=0.2)
+        s.snap("07-context-scrolled")
+        s.send("\x1b", settle=0.3)  # unfocus context
+        s.send("\r", settle=0.3)  # Enter → expanded event detail
+        s.snap("08-detail-expanded")
+        s.send("\x1b", settle=0.3)  # Esc → back to sessions
+        s.snap("09-back-to-sessions")
+        # 's' search prompt: modal overlay over the sessions panels.
         s.send("s", settle=0.3)
         s.send("cache invalidation", settle=0.1)
-        s.snap("07-search-draft")
+        s.snap("10-search-overlay")
         s.send("\r", settle=0.1)
         s.pump(2.0)
-        s.snap("08-search-results")
+        s.snap("11-search-results")
         s.send("\x1b", settle=0.3)  # back to sessions
-        # '/' filter over session list fields.
-        s.send("/")
-        s.send("claude", settle=0.1)
-        s.snap("09-filter-draft")
-        s.send("\r", settle=0.3)
-        s.snap("10-filtered")
-        # Clear the filter: '/' reopens with an empty draft; Enter applies
-        # the empty query, restoring the full list.
-        s.send("/")
-        s.send("\r", settle=0.3)
-        s.snap("11-filter-cleared")
-        # Help overlay.
+        # '?' help overlay.
         s.send("?")
         s.pump(0.3)
-        s.snap("12-help")
-        s.send("?", settle=0.2)  # '?' toggles back
-        # Confirm-gated reindex: dialog → 'y' → result.
+        s.snap("12-help-overlay")
+        s.send("?", settle=0.2)  # '?' closes
+        # Confirm-gated reindex: overlay → Esc cancel (no mutation).
         s.send("i", settle=0.4)
-        s.snap("13-confirm-index")
-        s.send("y", settle=0.1)
-        s.pump(3.0)  # in-process index run
-        s.snap("14-after-index")
+        s.snap("13-confirm-overlay")
+        s.send("\x1b", settle=0.3)
+        s.snap("14-after-cancel")
+        s.quit()
+
+    elif sc == "narrow":
+        # tui-surfaces/v1 §6: below the 92-col breakpoint the context
+        # panel collapses to an on-demand sheet toggled by Tab.
+        s = Session("narrow", cols=70, rows=ROWS)
+        s.pump(1.2)
+        s.snap("01-narrow-primary-only")
+        s.send("\t", settle=0.3)  # Tab → context sheet opens
+        s.snap("02-narrow-sheet-open")
+        s.send("j", settle=0.2)  # scroll inside the sheet
+        s.snap("03-sheet-scrolled")
+        s.send("\x1b", settle=0.3)  # Esc → close sheet
+        s.snap("04-sheet-closed")
+        s.set_size(COLS, ROWS)  # widen → docked context again
+        s.pump(0.6)
+        s.snap("05-wide-docked-again")
+        s.quit()
+
+    elif sc == "mouse":
+        # tui-surfaces/v1 §5: click selects rows / focuses context,
+        # wheel scrolls the focused panel.
+        s = Session("mouse")
+        s.pump(1.2)
+        s.snap("01-before-click")
+        # primary_inner ≈ x1..63, y2..27 at 100x30; click row index 1.
+        s.mouse(0, 10, 3)
+        s.snap("02-after-click-row2")
+        # wheel down over primary → cursor nudge
+        s.mouse(65, 10, 10)
+        s.snap("03-after-wheel")
+        # click inside the docked context panel (x≥65) → context focus
+        s.mouse(0, 90, 5)
+        s.snap("04-context-focused")
+        # open the session history (sess-aaa has events), then
+        # wheel-scroll the context card
+        s.send("\x1b", settle=0.2)  # unfocus
+        s.send("kkkk", settle=0.1)  # cursor back to sess-aaa
+        s.send("\r", settle=0.1)
+        s.pump(2.0)
+        s.send(" ", settle=0.2)  # PageDown → row 10
+        s.send("jj", settle=0.2)  # → row 12 (long-text event)
+        s.mouse(0, 90, 5)  # focus context on the events card
+        s.mouse(65, 90, 10)  # wheel down → context scroll
+        s.snap("05-events-context-scrolled")
+        s.send("\x1b", settle=0.2)  # unfocus context
+        s.send("\x1b", settle=0.2)  # Events → Sessions
         s.quit()
 
     else:
