@@ -1,0 +1,33 @@
+# scenario=narrow step=02-narrow-sheet size=70x32 bg_rows=[]
+ MCP diagnostics v0.7.0 — no pinned target 30/30 · ctx
+┌ items — 30 ────────────────────────────────────────────────────────┐
+│❯ tool herdr_capability     ┌ context — herdr_capability ──────────┐│
+│  tool session_snapshot     │tool: herdr_capability                ││
+│  tool agent_list           │status: implemented                   ││
+│  tool agent_get            │                                      ││
+│  tool agent_read           │kind:      read                       ││
+│  tool workspace_list       │access:    read-only                  ││
+│  tool pane_list            │status:    implemented                ││
+│  tool conversations_search │backs onto contract + session.snapshot││
+│  tool conversations_show   │negotiated read-only                  ││
+│  tool git_status           │                                      ││
+│  tool git_files            │enter — expanded detail               ││
+│  tool git_log              │                                      ││
+│  tool projects_list        │                                      ││
+│  tool usage_report         │                                      ││
+│  tool agent_prompt         │                                      ││
+│  tool agent_wait           │                                      ││
+│  tool agent_interrupt      │                                      ││
+│  tool agent_start          │                                      ││
+│  tool workspace_create     │                                      ││
+│  tool handoff_invoke       │                                      ││
+│  tool events_subscribe     │                                      ││
+│  tool events_poll          │                                      ││
+│  tool events_wait          │                                      ││
+│  tool events_unsubscribe   │                                      ││
+│  plugin rebuildup.conversat│                                      ││
+│  plugin rebuildup.git      │                                      ││
+│  plugin rebuildup.projects │                                      ││
+│  1/30                      └──────────────────────────────────────┘│
+└────────────────────────────────────────────────────────────────────┘
+  · enter detail · o/i/v views · ? help · q quit

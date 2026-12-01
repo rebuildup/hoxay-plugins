@@ -53,7 +53,7 @@ crossterm mouse scope — every pointer op keeps a keyboard equivalent),
 | rebuildup.artifacts | artifacts/v1 stable | #233 | 10 | 1 (`open`) | implemented #247 — registry browser + register/search + verify + delete(force-confirm)/deliver/gc(dry-run first); payload never rendered |
 | rebuildup.secrets | secrets/v1 stable | #233 | 5 | 1 (`open`) | implemented #247 — binding browser + metadata-only resolve + explicit run/inject + config init; values never displayed (ADR-0027) |
 | rebuildup.machines | machines/v1 draft | #233 | 3 | 1 (`open`) | implemented #247 — inventory browser + on-demand probe (progress+cancel) + capability info; read-only, lifecycle stays `herdr machine` |
-| rebuildup.mcp | mcp/v1 stable | #233 | 3 CLI + 24 tools | 1 (`open`) | implemented #248 — diagnostics only (capability/access/tools/plugins); the stdio server is NOT screen-ified |
+| rebuildup.mcp | mcp/v1 stable | #233 | 3 CLI + 24 tools | 1 (`open`) | implemented #248 — diagnostics only (capability/access/tools/plugins); the stdio server is NOT screen-ified; **panel-centric surface #409** (`tui-surfaces/v1`: primary+context+expanded+overlay, click+wheel, sheet<92col) |
 
 ## Foundation row (#236)
 

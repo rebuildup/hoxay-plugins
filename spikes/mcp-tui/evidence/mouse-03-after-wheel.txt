@@ -1,0 +1,33 @@
+# scenario=mouse step=03-after-wheel size=110x32 bg_rows=[]
+ MCP diagnostics v0.7.0 — no pinned target 30/30
+┌ items — 30 ────────────────────────────────────────────────────────┐┌ context — agent_read ────────────────┐
+│  tool herdr_capability                               implemented   ││tool: agent_read                      │
+│  tool session_snapshot                               implemented   ││status: implemented                   │
+│  tool agent_list                                     implemented   ││                                      │
+│  tool agent_get                                      implemented   ││kind:      read                       │
+│❯ tool agent_read                                     implemented   ││access:    read-only                  │
+│  tool workspace_list                                 implemented   ││status:    implemented                │
+│  tool pane_list                                      implemented   ││backs onto agent.read scrollback (herd│
+│  tool conversations_search                           implemented   ││negotiated read-only                  │
+│  tool conversations_show                             implemented   ││                                      │
+│  tool git_status                                     implemented   ││enter — expanded detail               │
+│  tool git_files                                      implemented   ││                                      │
+│  tool git_log                                        implemented   ││                                      │
+│  tool projects_list                                  implemented   ││                                      │
+│  tool usage_report                                   implemented   ││                                      │
+│  tool agent_prompt                                   implemented   ││                                      │
+│  tool agent_wait                                     implemented   ││                                      │
+│  tool agent_interrupt                                implemented   ││                                      │
+│  tool agent_start                                    implemented   ││                                      │
+│  tool workspace_create                               implemented   ││                                      │
+│  tool handoff_invoke                                 implemented   ││                                      │
+│  tool events_subscribe                               implemented   ││                                      │
+│  tool events_poll                                    implemented   ││                                      │
+│  tool events_wait                                    implemented   ││                                      │
+│  tool events_unsubscribe                             implemented   ││                                      �
+│� plugin rebuildup.conversations                        available   ││                                      │
+│  plugin rebuildup.git                                  available   ││                                      │
+│  plugin rebuildup.projects                             available   ││                                      │
+│  5/30                                                              ││                                      │
+└────────────────────────────────────────────────────────────────────┘└──────────────────────────────────────┘
+  · enter detail · o/i/v views · ? help · q quit

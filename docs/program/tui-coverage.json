@@ -2224,6 +2224,18 @@
           "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "usage text"
+        },
+        {
+          "command": "tui",
+          "mutating": false,
+          "class": "diagnostic",
+          "cli": "implemented",
+          "tui_action": "declared:open",
+          "interactive_tui": "implemented:#409",
+          "gui": "consumer:hoxay (#7)",
+          "real_machine_evidence": ["docs/research/mcp-tui-panel-409.md"],
+          "upstream_gap": null,
+          "notes": "diagnostics-only capability browser; MCP server itself not screen-ified"
         }
       ],
       "mcp_tools": [
@@ -2515,7 +2527,16 @@
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
         }
-      ]
+      ],
+      "tui_surface": {
+        "contract": "herdr-plugins.tui-surfaces/v1",
+        "status": "implemented:#409",
+        "panels": ["primary", "context", "expanded", "overlay"],
+        "pointer": "click+wheel",
+        "narrow": "sheet",
+        "breakpoint_cols": 92,
+        "evidence": ["spikes/mcp-tui/evidence/", "docs/research/mcp-tui-panel-409.md"]
+      }
     }
   }
 }

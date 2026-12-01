@@ -1,6 +1,6 @@
-//! rebuildup.mcp diagnostics TUI — `herdr-plugins.tui/v1`
-//! (ADR-0031/0032/0033, contract docs/contracts/tui-v1.md; native Rust
-//! port of `tui.ts` + `tui-support.ts` + `tui-views.ts` for #332).
+//! rebuildup.mcp diagnostics TUI — `herdr-plugins.tui/v1` entry contract
+//! (ADR-0031/0033) + `herdr-plugins.tui-surfaces/v1` panel IA
+//! (ADR-0038, program #392; native Rust port for #332, panel rewrite #409).
 //!
 //! Two entry modes, both argv-only (no shell):
 //!
@@ -9,6 +9,14 @@
 //!                   exits promptly.
 //!   `mcp tui main`  pane entrypoint (`[[panes]] id="main"`): the
 //!                   read-only diagnostics browser.
+//!
+//! Surface IA (tui-surfaces/v1 §3): the main screen is a `primary`
+//! discovery list (tools + plugin availability, unified and filterable)
+//! beside a docked `context` inspector panel for the selection — a
+//! right-edge `sheet` below `CONTEXT_BREAKPOINT_COLS`. Item detail,
+//! overview, contract reference and the raw capability JSON are
+//! `expanded` full-body views; help is an `overlay` modal. Pointer
+//! support is click+wheel; every pointer op has a keyboard equivalent.
 //!
 //! Scope (issue #248): DIAGNOSTICS ONLY. The stdio MCP server is never
 //! screen-ified (ADR-0025/0033) — no `serve`, no tool invocation, no
@@ -21,23 +29,32 @@ use std::io::{self, IsTerminal, Write};
 use std::sync::mpsc;
 use std::time::Duration;
 
-use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+use crossterm::event::{
+    self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent,
+    MouseEventKind,
+};
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::Paragraph;
+use ratatui::widgets::{Block, Borders, Clear, Paragraph, Wrap};
 use ratatui::Terminal;
 use serde_json::{json, Map, Value};
 
 use hoxay_herdr_client::socket;
 use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions};
-use hoxay_tui::safety::sanitize_display;
-use hoxay_tui::text::{clip, wrap_text};
+use hoxay_tui::safety::{bound_text, sanitize_display};
+use hoxay_tui::shell;
+use hoxay_tui::text::wrap_text;
 
 use crate::cli;
 use crate::model::PLUGIN_ID;
 
 const PLUGIN_VERSION: &str = "0.7.0";
+
+/// Declared narrow-width breakpoint and context panel width
+/// (tui-surfaces/v1 §6, recorded in the coverage ledger).
+const CONTEXT_BREAKPOINT_COLS: u16 = 92;
+const CONTEXT_COLS: u16 = 40;
 
 // --- pinned target identity -------------------------------------------------
 
@@ -244,10 +261,42 @@ fn tool_available_at(tool_access: Option<&Value>, level: Option<&Value>) -> Opti
     Some(level_rank >= tool_rank)
 }
 
-// --- capability payload rows ---------------------------------------------------
+// --- list items (primary panel) -------------------------------------------------
+
+/// Kind tag for the unified discovery list.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ItemKind {
+    Tool,
+    Plugin,
+}
+
+impl ItemKind {
+    fn label(self) -> &'static str {
+        match self {
+            ItemKind::Tool => "tool",
+            ItemKind::Plugin => "plugin",
+        }
+    }
+}
+
+/// One selectable row of the `primary` list: a declared MCP tool or a
+/// plugin-availability entry. Carries everything the `context` inspector
+/// and the `expanded` detail need, pre-rendered as bounded lines.
+struct Item {
+    kind: ItemKind,
+    /// Searchable/displayed name (tool name or plugin id).
+    name: String,
+    /// Right-aligned status tag (implemented / available / unavailable…).
+    status: String,
+    /// Compact `context` panel lines for this item.
+    context_lines: Vec<String>,
+    /// `expanded` view title.
+    detail_title: String,
+    /// `expanded` view body lines.
+    detail_lines: Vec<String>,
+}
 
 /// One row of the capability `tools[]` table.
-#[derive(Clone)]
 struct ToolRow {
     name: String,
     access: String,
@@ -268,28 +317,6 @@ fn as_tools(value: Option<&Value>) -> Vec<ToolRow> {
         })
         .filter(|t| t.name != "?")
         .collect()
-}
-
-fn tool_select_item(tool: &ToolRow) -> SelectItem<ToolRow> {
-    let kind = if tool.read_only { "read" } else { "mutation" };
-    let denied = if tool.status != "implemented" {
-        Some(format!("status {}", tool.status))
-    } else {
-        None
-    };
-    let mut detail = format!(
-        "{} · {} · {}\n{}",
-        tool.access, kind, tool.status, tool.backs_onto
-    );
-    if let Some(d) = denied {
-        detail.push('\n');
-        detail.push_str(&d);
-    }
-    SelectItem {
-        value: tool.clone(),
-        label: tool.name.clone(),
-        detail,
-    }
 }
 
 /// Full detail lines for one tool: declared fields plus the per-level
@@ -324,7 +351,6 @@ fn format_tool_lines(tool: &ToolRow, negotiated_level: Option<&Value>) -> Vec<St
 }
 
 /// One row of the capability `plugins[]` availability report.
-#[derive(Clone)]
 struct PluginRow {
     plugin: String,
     contract: String,
@@ -345,36 +371,6 @@ fn as_plugins(value: Option<&Value>) -> Vec<PluginRow> {
         })
         .filter(|p| p.plugin != "?")
         .collect()
-}
-
-fn plugin_select_item(plugin: &PluginRow) -> SelectItem<PluginRow> {
-    let label = format!(
-        "{} — {}",
-        plugin.plugin,
-        if plugin.available {
-            "available"
-        } else {
-            "unavailable"
-        }
-    );
-    let detail = if plugin.available {
-        format!(
-            "contract: {}\nresolved via: {}",
-            plugin.contract,
-            plugin.resolved_via.as_deref().unwrap_or("unknown")
-        )
-    } else {
-        format!(
-            "contract: {}\nerror: {}",
-            plugin.contract,
-            plugin.error.as_deref().unwrap_or("unknown")
-        )
-    };
-    SelectItem {
-        value: plugin.clone(),
-        label,
-        detail,
-    }
 }
 
 /// Detail lines for one plugin availability entry (honest error text).
@@ -401,9 +397,74 @@ fn format_plugin_lines(plugin: &PluginRow) -> Vec<String> {
     lines
 }
 
+fn tool_item(tool: &ToolRow, negotiated: Option<&Value>) -> Item {
+    let kind_label = if tool.read_only { "read" } else { "mutation" };
+    let mut context = vec![
+        format!("kind:      {}", kind_label),
+        format!("access:    {}", tool.access),
+        format!("status:    {}", tool.status),
+        format!("backs onto {}", tool.backs_onto),
+        format!("negotiated {}", fmt(negotiated)),
+    ];
+    if tool.status != "implemented" {
+        context.push(format!("note:      status {}", tool.status));
+    }
+    Item {
+        kind: ItemKind::Tool,
+        name: tool.name.clone(),
+        status: tool.status.clone(),
+        context_lines: context,
+        detail_title: format!("tool {}", tool.name),
+        detail_lines: format_tool_lines(tool, negotiated),
+    }
+}
+
+fn plugin_item(plugin: &PluginRow) -> Item {
+    let status = if plugin.available {
+        "available".to_string()
+    } else {
+        "unavailable".to_string()
+    };
+    let mut context = vec![
+        format!("contract: {}", plugin.contract),
+        format!(
+            "resolved: {}",
+            if plugin.available {
+                plugin.resolved_via.as_deref().unwrap_or("unknown").to_string()
+            } else {
+                plugin.error.as_deref().unwrap_or("unknown").to_string()
+            }
+        ),
+    ];
+    if !plugin.available {
+        context.push("note: backing tools fail plugin_unavailable".to_string());
+    }
+    Item {
+        kind: ItemKind::Plugin,
+        name: plugin.plugin.clone(),
+        status,
+        context_lines: context,
+        detail_title: format!("plugin {}", plugin.plugin),
+        detail_lines: format_plugin_lines(plugin),
+    }
+}
+
+/// Build the unified `primary` list: declared tools first, then plugin
+/// availability entries.
+fn build_items(payload: &Value) -> Vec<Item> {
+    let negotiated = payload.get("negotiated_access_level");
+    let mut items: Vec<Item> = as_tools(payload.get("tools"))
+        .iter()
+        .map(|t| tool_item(t, negotiated))
+        .collect();
+    items.extend(as_plugins(payload.get("plugins")).iter().map(plugin_item));
+    items
+}
+
 // --- overview summary ------------------------------------------------------------
 
-/// Compact overview lines for the root view and the non-TTY fallback.
+/// Compact overview lines for the context fallback and the `expanded`
+/// overview view and the non-TTY fallback.
 fn format_overview_lines(payload: &Value) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
     let surfaces = as_record(payload.get("surfaces"));
@@ -579,355 +640,10 @@ fn format_reference_lines(payload: &Value) -> Vec<String> {
     lines
 }
 
-// --- select list + detail views -------------------------------------------------
+// --- screens / app -----------------------------------------------------------------
 
-#[derive(Clone)]
-struct SelectItem<T: Clone> {
-    value: T,
-    label: String,
-    detail: String,
-}
-
-struct SelectList<T: Clone> {
-    items: Vec<SelectItem<T>>,
-    cursor: usize,
-    scroll_top: usize,
-    filter_active: bool,
-    filter_draft: String,
-    committed_filter: String,
-    empty_text: String,
-}
-
-enum ListKey {
-    Ignored,
-    Select,
-    Cancel,
-}
-
-impl<T: Clone> SelectList<T> {
-    fn new(empty_text: &str) -> Self {
-        SelectList {
-            items: Vec::new(),
-            cursor: 0,
-            scroll_top: 0,
-            filter_active: false,
-            filter_draft: String::new(),
-            committed_filter: String::new(),
-            empty_text: empty_text.to_string(),
-        }
-    }
-
-    fn set_items(&mut self, items: Vec<SelectItem<T>>) {
-        self.items = items;
-        self.clamp_cursor();
-    }
-
-    fn filter_query(&self) -> String {
-        if self.filter_active {
-            self.filter_draft.clone()
-        } else {
-            self.committed_filter.clone()
-        }
-    }
-
-    fn filtered_indices(&self) -> Vec<usize> {
-        let q = self.filter_query().trim().to_lowercase();
-        if q.is_empty() {
-            return (0..self.items.len()).collect();
-        }
-        let terms: Vec<&str> = q.split_whitespace().collect();
-        self.items
-            .iter()
-            .enumerate()
-            .filter(|(_, c)| {
-                let hay = format!("{} {}", c.label.to_lowercase(), c.detail.to_lowercase());
-                terms.iter().all(|t| hay.contains(t))
-            })
-            .map(|(i, _)| i)
-            .collect()
-    }
-
-    fn filtered_position(&self) -> usize {
-        let f = self.filtered_indices();
-        f.iter().position(|&r| r == self.cursor).unwrap_or(0)
-    }
-
-    fn move_cursor(&mut self, delta: isize) {
-        let f = self.filtered_indices();
-        if f.is_empty() {
-            return;
-        }
-        let n = f.len() as isize;
-        let pos = ((self.filtered_position() as isize) + delta).rem_euclid(n);
-        self.cursor = f[pos as usize];
-    }
-
-    fn clamp_cursor(&mut self) {
-        let f = self.filtered_indices();
-        if f.is_empty() {
-            self.cursor = 0;
-            self.scroll_top = 0;
-            return;
-        }
-        if !f.contains(&self.cursor) {
-            self.cursor = f[0];
-        }
-        let pos = self.filtered_position();
-        if pos >= f.len() {
-            self.cursor = f[f.len() - 1];
-        }
-    }
-
-    fn selected(&self) -> Option<&SelectItem<T>> {
-        self.items.get(self.cursor)
-    }
-
-    fn handle_key(&mut self, ev: &KeyEvent) -> ListKey {
-        if ev.kind != KeyEventKind::Press {
-            return ListKey::Ignored;
-        }
-        if self.filter_active {
-            match ev.code {
-                KeyCode::Char(c) if !ev.modifiers.contains(KeyModifiers::CONTROL) => {
-                    self.filter_draft.push(c);
-                    self.cursor = 0;
-                    self.clamp_cursor();
-                    return ListKey::Ignored;
-                }
-                KeyCode::Backspace => {
-                    self.filter_draft.pop();
-                    self.clamp_cursor();
-                    return ListKey::Ignored;
-                }
-                KeyCode::Enter => {
-                    self.committed_filter = self.filter_draft.clone();
-                    self.filter_active = false;
-                    self.clamp_cursor();
-                    return ListKey::Ignored;
-                }
-                KeyCode::Esc => {
-                    self.filter_active = false;
-                    self.filter_draft.clear();
-                    self.clamp_cursor();
-                    return ListKey::Ignored;
-                }
-                _ => return ListKey::Ignored,
-            }
-        }
-        match ev.code {
-            KeyCode::Up | KeyCode::Char('k') => {
-                self.move_cursor(-1);
-                ListKey::Ignored
-            }
-            KeyCode::Down | KeyCode::Char('j') => {
-                self.move_cursor(1);
-                ListKey::Ignored
-            }
-            KeyCode::PageUp => {
-                self.move_cursor(-10);
-                ListKey::Ignored
-            }
-            KeyCode::PageDown => {
-                self.move_cursor(10);
-                ListKey::Ignored
-            }
-            KeyCode::Enter => ListKey::Select,
-            KeyCode::Char('q') | KeyCode::Esc => ListKey::Cancel,
-            KeyCode::Char('/') => {
-                self.filter_active = true;
-                self.filter_draft = self.committed_filter.clone();
-                ListKey::Ignored
-            }
-            _ => ListKey::Ignored,
-        }
-    }
-
-    fn render(&mut self, width: usize, height: usize) -> Vec<Line<'static>> {
-        let filtered = self.filtered_indices();
-        let mut lines: Vec<Line> = Vec::new();
-        // Header: filter state.
-        let filter_text = if self.filter_active {
-            format!("/{}", self.filter_draft)
-        } else if !self.committed_filter.is_empty() {
-            format!("filter: {}", self.committed_filter)
-        } else {
-            String::new()
-        };
-        if !filter_text.is_empty() {
-            lines.push(Line::from(Span::styled(
-                clip(&filter_text, width),
-                Style::default().add_modifier(Modifier::DIM),
-            )));
-        }
-        let body_h = height.saturating_sub(lines.len() + 1).max(1);
-        if filtered.is_empty() {
-            lines.push(Line::from(Span::styled(
-                clip(&self.empty_text, width),
-                Style::default().add_modifier(Modifier::DIM),
-            )));
-        } else {
-            // Keep cursor visible.
-            let pos = self.filtered_position();
-            if pos < self.scroll_top {
-                self.scroll_top = pos;
-            }
-            if pos >= self.scroll_top + body_h {
-                self.scroll_top = pos + 1 - body_h;
-            }
-            for &idx in filtered.iter().skip(self.scroll_top).take(body_h) {
-                let item = &self.items[idx];
-                let selected = idx == self.cursor;
-                let marker = if selected { "▸ " } else { "  " };
-                let style = if selected {
-                    Style::default()
-                        .fg(Color::Cyan)
-                        .add_modifier(Modifier::BOLD)
-                } else {
-                    Style::default()
-                };
-                lines.push(Line::from(Span::styled(
-                    clip(&format!("{}{}", marker, item.label), width),
-                    style,
-                )));
-                if !item.detail.is_empty() {
-                    for dline in item.detail.lines() {
-                        lines.push(Line::from(Span::styled(
-                            clip(&format!("    {}", dline), width),
-                            Style::default().add_modifier(Modifier::DIM),
-                        )));
-                    }
-                }
-            }
-        }
-        while lines.len() + 1 < height {
-            lines.push(Line::from(""));
-        }
-        lines.push(Line::from(Span::styled(
-            clip("↑/k ↓/j move · / filter · enter select · esc/q back", width),
-            Style::default().add_modifier(Modifier::DIM),
-        )));
-        lines.truncate(height);
-        lines
-    }
-}
-
-/// Scrollable detail view (DetailView port).
-struct DetailScreen {
-    title: String,
-    lines: Vec<String>,
-    scroll: usize,
-}
-
-impl DetailScreen {
-    fn new(title: &str, lines: Vec<String>) -> Self {
-        DetailScreen {
-            title: title.to_string(),
-            lines,
-            scroll: 0,
-        }
-    }
-
-    fn handle_key(&mut self, ev: &KeyEvent) -> bool {
-        if ev.kind != KeyEventKind::Press {
-            return false;
-        }
-        match ev.code {
-            KeyCode::Up | KeyCode::Char('k') => {
-                self.scroll = self.scroll.saturating_sub(1);
-                true
-            }
-            KeyCode::Down | KeyCode::Char('j') => {
-                self.scroll += 1;
-                true
-            }
-            KeyCode::PageUp => {
-                self.scroll = self.scroll.saturating_sub(10);
-                true
-            }
-            KeyCode::PageDown => {
-                self.scroll += 10;
-                true
-            }
-            KeyCode::Esc | KeyCode::Char('q') => true, // handled by app as pop
-            _ => false,
-        }
-    }
-
-    fn render(&mut self, width: usize, height: usize) -> Vec<Line<'static>> {
-        render_scroll_body(
-            &self.title,
-            &self.lines,
-            &mut self.scroll,
-            width,
-            height,
-            "↑/k ↓/j scroll · esc/q back",
-        )
-    }
-}
-
-/// Shared scrollable-body renderer (ScrollableTextView port): title,
-/// dim rule, wrapped source lines, position footer.
-fn render_scroll_body(
-    title: &str,
-    source_lines: &[String],
-    scroll: &mut usize,
-    width: usize,
-    height: usize,
-    footer_hint: &str,
-) -> Vec<Line<'static>> {
-    let body_h = height
-        .saturating_sub(if title.is_empty() { 1 } else { 3 })
-        .max(1);
-    let wrapped = wrap_all(source_lines, width.saturating_sub(2).max(1));
-    let max_scroll = wrapped.len().saturating_sub(body_h);
-    *scroll = (*scroll).min(max_scroll);
-    let view: Vec<String> = wrapped.iter().skip(*scroll).take(body_h).cloned().collect();
-    let mut lines: Vec<Line> = Vec::new();
-    if !title.is_empty() {
-        lines.push(Line::from(Span::styled(
-            clip(title, width),
-            Style::default().add_modifier(Modifier::BOLD),
-        )));
-        lines.push(Line::from(Span::styled(
-            "─".repeat(width),
-            Style::default().add_modifier(Modifier::DIM),
-        )));
-    }
-    for v in &view {
-        lines.push(Line::from(clip(v, width)));
-    }
-    while lines.len() + 1 < height {
-        lines.push(Line::from(""));
-    }
-    let pos = if wrapped.is_empty() {
-        "0/0".to_string()
-    } else {
-        format!(
-            "{}/{}",
-            (*scroll).min(wrapped.len().saturating_sub(1)) + 1,
-            wrapped.len()
-        )
-    };
-    lines.push(Line::from(Span::styled(
-        clip(&format!("{} · {}", pos, footer_hint), width),
-        Style::default().add_modifier(Modifier::DIM),
-    )));
-    lines.truncate(height);
-    lines
-}
-
-fn wrap_all(source_lines: &[String], width: usize) -> Vec<String> {
-    let mut out = Vec::new();
-    for l in source_lines {
-        for w in wrap_text(l, width) {
-            out.push(w);
-        }
-    }
-    out
-}
-
-// --- screens ---------------------------------------------------------------------
-
+/// Load phase of the capability document (read-only; polled on a
+/// worker thread like the legacy implementation).
 enum Phase {
     Loading,
     Ready,
@@ -935,51 +651,103 @@ enum Phase {
 }
 
 enum Screen {
-    Overview {
-        phase: Phase,
-        payload: Option<Value>,
-        error_text: String,
-    },
-    Tools(SelectList<ToolRow>, Value),
-    Plugins(SelectList<PluginRow>),
-    Detail(DetailScreen),
+    /// Panel layout: `primary` list + `context` inspector (docked or
+    /// sheet).
+    Main,
+    /// `expanded` full-body view: item detail, overview, contract
+    /// reference, or raw capability JSON.
+    Expanded { title: String, lines: Vec<String> },
+    /// `overlay` modal: generated keymap help.
+    Help,
+}
+
+/// Panel focus within the `Main` screen (tui-surfaces/v1 §4).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Focus {
+    /// The `primary` discovery list owns keys and selection.
+    List,
+    /// The `context` inspector owns scroll keys.
+    Context,
+}
+
+/// Geometry of the panels drawn in the last frame, for mouse
+/// hit-testing (tui-surfaces/v1 §5). Inner rects exclude the 1-cell
+/// border of each panel block.
+#[derive(Clone, Copy)]
+struct PanelRects {
+    /// Inner content rect of the `primary` list panel.
+    primary_inner: Rect,
+    /// Inner content rect of the `context` panel when visible
+    /// (docked, or open as a narrow-width sheet).
+    context_inner: Option<Rect>,
+    /// Whether the context panel is currently docked (wide layout).
+    context_docked: bool,
+}
+
+/// List kind filter cycled by `f` (tui-surfaces/v1 §4 scope cycling,
+/// same idea as the inbox scope key).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum KindFilter {
+    All,
+    Tools,
+    Plugins,
 }
 
 struct App {
-    screens: Vec<Screen>,
+    target: PinnedTarget,
+    screen: Screen,
+    phase: Phase,
+    /// Loaded capability document (kept for expanded overview/reference/raw).
+    payload: Option<Value>,
+    /// Unified primary list built from the payload.
+    items: Vec<Item>,
+    cursor: usize,
+    scroll_top: usize,
+    /// `/` filter draft mode.
+    filter_mode: bool,
+    filter_draft: String,
+    /// Committed `/` query.
+    query: String,
+    kind_filter: KindFilter,
+    /// Which panel owns keyboard focus on `Screen::Main`.
+    focus: Focus,
+    /// Scroll offset of the `context` panel content.
+    context_scroll: usize,
+    /// Narrow-width mode: whether the context `sheet` is open.
+    context_sheet: bool,
+    /// Panel geometry of the last rendered frame (mouse hit-testing).
+    panels: Option<PanelRects>,
+    /// Scroll offset for `expanded` views.
+    expanded_scroll: usize,
+    /// Async capability reload channel.
     capability_rx: Option<mpsc::Receiver<Result<Value, String>>>,
     quit: bool,
 }
 
 impl App {
-    fn new() -> Self {
-        App {
-            screens: vec![Screen::Overview {
-                phase: Phase::Loading,
-                payload: None,
-                error_text: String::new(),
-            }],
+    fn new(target: PinnedTarget) -> Self {
+        let mut app = App {
+            target,
+            screen: Screen::Main,
+            phase: Phase::Loading,
+            payload: None,
+            items: Vec::new(),
+            cursor: 0,
+            scroll_top: 0,
+            filter_mode: false,
+            filter_draft: String::new(),
+            query: String::new(),
+            kind_filter: KindFilter::All,
+            focus: Focus::List,
+            context_scroll: 0,
+            context_sheet: false,
+            panels: None,
+            expanded_scroll: 0,
             capability_rx: None,
             quit: false,
-        }
-    }
-
-    fn top(&self) -> &Screen {
-        self.screens.last().expect("at least one screen")
-    }
-
-    fn top_mut(&mut self) -> &mut Screen {
-        self.screens.last_mut().expect("at least one screen")
-    }
-
-    fn push(&mut self, screen: Screen) {
-        self.screens.push(screen);
-    }
-
-    fn pop(&mut self) {
-        if self.screens.len() > 1 {
-            self.screens.pop();
-        }
+        };
+        app.start_capability_load();
+        app
     }
 
     /// Kick a capability reload on a worker thread (read-only; the
@@ -992,9 +760,7 @@ impl App {
             let _ = tx.send(result);
         });
         self.capability_rx = Some(rx);
-        if let Screen::Overview { phase, .. } = self.top_mut() {
-            *phase = Phase::Loading;
-        }
+        self.phase = Phase::Loading;
     }
 
     fn poll_capability(&mut self) {
@@ -1004,22 +770,17 @@ impl App {
         match rx.try_recv() {
             Ok(result) => {
                 self.capability_rx = None;
-                if let Screen::Overview {
-                    phase,
-                    payload,
-                    error_text,
-                } = self.top_mut()
-                {
-                    match result {
-                        Ok(doc) => {
-                            *payload = Some(doc);
-                            *phase = Phase::Ready;
-                            *error_text = String::new();
-                        }
-                        Err(e) => {
-                            *phase = Phase::Error(e);
-                            *error_text = String::new();
-                        }
+                match result {
+                    Ok(doc) => {
+                        self.items = build_items(&doc);
+                        self.payload = Some(doc);
+                        self.phase = Phase::Ready;
+                        self.cursor = 0;
+                        self.scroll_top = 0;
+                        self.clamp_cursor();
+                    }
+                    Err(e) => {
+                        self.phase = Phase::Error(e);
                     }
                 }
             }
@@ -1030,165 +791,767 @@ impl App {
         }
     }
 
-    fn open_tools(&mut self) {
-        let payload = match self.top() {
-            Screen::Overview {
-                payload: Some(p), ..
-            } => p.clone(),
-            _ => return,
-        };
-        let tools = as_tools(payload.get("tools"));
-        let mut list = SelectList::new("no tools reported by capability");
-        list.set_items(tools.iter().map(tool_select_item).collect());
-        self.push(Screen::Tools(list, payload));
+    /// Indices of items matching the committed query + kind filter.
+    fn filtered(&self) -> Vec<usize> {
+        let q = self.query.trim().to_lowercase();
+        self.items
+            .iter()
+            .enumerate()
+            .filter(|(_, it)| match self.kind_filter {
+                KindFilter::All => true,
+                KindFilter::Tools => it.kind == ItemKind::Tool,
+                KindFilter::Plugins => it.kind == ItemKind::Plugin,
+            })
+            .filter(|(_, it)| {
+                if q.is_empty() {
+                    return true;
+                }
+                let hay = format!("{} {}", it.name.to_lowercase(), it.status.to_lowercase());
+                q.split_whitespace().all(|t| hay.contains(t))
+            })
+            .map(|(i, _)| i)
+            .collect()
     }
 
-    fn open_plugins(&mut self) {
-        let payload = match self.top() {
-            Screen::Overview {
-                payload: Some(p), ..
-            } => p.clone(),
-            _ => return,
-        };
-        let plugins = as_plugins(payload.get("plugins"));
-        let mut list = SelectList::new("no plugin availability reported");
-        list.set_items(plugins.iter().map(plugin_select_item).collect());
-        self.push(Screen::Plugins(list));
+    fn current(&self) -> Option<&Item> {
+        self.filtered()
+            .get(self.cursor.min(self.filtered().len().saturating_sub(1)))
+            .and_then(|&i| self.items.get(i))
     }
 
-    fn push_detail(&mut self, title: &str, lines: Vec<String>) {
-        self.push(Screen::Detail(DetailScreen::new(title, lines)));
-    }
-
-    fn handle_key(&mut self, ev: &KeyEvent) {
-        if ev.kind != KeyEventKind::Press {
+    fn clamp_cursor(&mut self) {
+        let n = self.filtered().len();
+        if n == 0 {
+            self.cursor = 0;
+            self.scroll_top = 0;
             return;
         }
-        match self.top_mut() {
-            Screen::Overview {
-                phase,
-                payload,
-                error_text,
-            } => {
-                if ev.modifiers.contains(KeyModifiers::CONTROL)
-                    || ev.modifiers.contains(KeyModifiers::ALT)
-                {
-                    return;
-                }
-                match ev.code {
-                    KeyCode::Char('t') if matches!(phase, Phase::Ready) => self.open_tools(),
-                    KeyCode::Char('p') if matches!(phase, Phase::Ready) => self.open_plugins(),
-                    KeyCode::Char('i') if matches!(phase, Phase::Ready) => {
-                        if let Some(p) = payload {
-                            let lines = format_reference_lines(p);
-                            self.push_detail("contract reference", lines);
-                        }
-                    }
-                    KeyCode::Char('j') if matches!(phase, Phase::Ready) => {
-                        if let Some(p) = payload {
-                            let text = serde_json::to_string_pretty(p).unwrap_or_default();
-                            self.push_detail("capability (raw JSON)", vec![text]);
-                        }
-                    }
-                    KeyCode::Char('r') | KeyCode::Char('R') => self.start_capability_load(),
-                    KeyCode::Char('q') | KeyCode::Esc => self.quit = true,
-                    _ => {
-                        let _ = error_text;
-                    }
-                }
-            }
-            Screen::Tools(list, payload) => match list.handle_key(ev) {
-                ListKey::Select => {
-                    if let Some(item) = list.selected() {
-                        let tool = item.value.clone();
-                        let lines =
-                            format_tool_lines(&tool, payload.get("negotiated_access_level"));
-                        self.push_detail(&format!("tool {}", tool.name), lines);
-                    }
-                }
-                ListKey::Cancel => self.pop(),
-                _ => {}
-            },
-            Screen::Plugins(list) => match list.handle_key(ev) {
-                ListKey::Select => {
-                    if let Some(item) = list.selected() {
-                        let plugin = item.value.clone();
-                        let lines = format_plugin_lines(&plugin);
-                        self.push_detail(&format!("plugin {}", plugin.plugin), lines);
-                    }
-                }
-                ListKey::Cancel => self.pop(),
-                _ => {}
-            },
-            Screen::Detail(detail) => {
-                let was_cancel = matches!(ev.code, KeyCode::Esc | KeyCode::Char('q'))
-                    && ev.kind == KeyEventKind::Press;
-                detail.handle_key(ev);
-                if was_cancel {
-                    self.pop();
-                }
-            }
+        if self.cursor >= n {
+            self.cursor = n - 1;
+        }
+        if self.cursor < self.scroll_top {
+            self.scroll_top = self.cursor;
         }
     }
 
-    fn render(&mut self, area: Rect) -> Vec<Line<'static>> {
-        let width = area.width as usize;
-        let height = area.height as usize;
-        match self.top_mut() {
-            Screen::Overview {
-                phase,
-                payload,
-                error_text,
-            } => {
-                let mut lines: Vec<Line> = Vec::new();
-                match phase {
-                    Phase::Loading => {
-                        lines.push(Line::from(Span::styled(
-                            "loading mcp capability…",
-                            Style::default().add_modifier(Modifier::DIM),
-                        )));
-                    }
-                    Phase::Error(e) => {
-                        lines.push(Line::from(Span::styled(
-                            "failed to load capability document",
-                            Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
-                        )));
-                        for l in e.lines() {
-                            lines.push(Line::from(Span::styled(
-                                clip(l, width),
-                                Style::default().fg(Color::Red),
-                            )));
-                        }
-                        lines.push(Line::from(Span::styled(
-                            "r — retry · q — close",
-                            Style::default().add_modifier(Modifier::DIM),
-                        )));
-                    }
-                    Phase::Ready => {
-                        if let Some(p) = payload {
-                            for l in format_overview_lines(p) {
-                                lines.push(Line::from(clip(&sanitize_display(&l), width)));
-                            }
-                            lines.push(Line::from(""));
-                            lines.push(Line::from(Span::styled(
-                                "t — tools · p — plugins · i — reference · j — raw · r — refresh · ? — help",
-                                Style::default().add_modifier(Modifier::DIM),
-                            )));
-                        }
-                    }
-                }
-                let _ = error_text;
-                while lines.len() < height {
-                    lines.push(Line::from(""));
-                }
-                lines.truncate(height);
+    fn move_cursor(&mut self, delta: isize) {
+        let n = self.filtered().len();
+        if n == 0 {
+            return;
+        }
+        let next = (self.cursor as isize + delta).rem_euclid(n as isize);
+        self.cursor = next as usize;
+        self.clamp_cursor();
+    }
+
+    /// `context` panel lines: the selected item's inspector card, or a
+    /// compact overview when the list is empty/unselected.
+    fn context_lines(&self) -> Vec<String> {
+        if let Some(item) = self.current() {
+            let mut lines = vec![
+                format!("{}: {}", item.kind.label(), item.name),
+                format!("status: {}", item.status),
+                String::new(),
+            ];
+            lines.extend(item.context_lines.iter().cloned());
+            lines.push(String::new());
+            lines.push("enter — expanded detail".to_string());
+            return lines;
+        }
+        match &self.payload {
+            Some(p) if matches!(self.phase, Phase::Ready) => {
+                let mut lines = vec!["overview".to_string(), String::new()];
+                lines.extend(format_overview_lines(p));
+                lines.push(String::new());
+                lines.push("o — expanded overview · i — reference · v — raw".to_string());
                 lines
             }
-            Screen::Tools(list, _) => list.render(width, height),
-            Screen::Plugins(list) => list.render(width, height),
-            Screen::Detail(detail) => detail.render(width, height),
+            _ => vec!["no selection".to_string()],
         }
     }
+
+    fn toggle_focus(&mut self) {
+        // Narrow layouts have no docked context: Tab opens/closes the
+        // sheet instead of moving focus (tui-surfaces/v1 §6).
+        if self.panels.map(|p| !p.context_docked).unwrap_or(true) {
+            self.context_sheet = !self.context_sheet;
+            self.focus = if self.context_sheet {
+                Focus::Context
+            } else {
+                Focus::List
+            };
+            return;
+        }
+        self.focus = match self.focus {
+            Focus::List => Focus::Context,
+            Focus::Context => Focus::List,
+        };
+    }
+
+    fn push_expanded(&mut self, title: &str, lines: Vec<String>) {
+        self.screen = Screen::Expanded {
+            title: title.to_string(),
+            lines,
+        };
+        self.expanded_scroll = 0;
+    }
+
+    fn open_item_detail(&mut self) {
+        let Some((title, lines)) = self
+            .current()
+            .map(|i| (i.detail_title.clone(), i.detail_lines.clone()))
+        else {
+            return;
+        };
+        self.push_expanded(&title, lines);
+    }
+
+    // --- key handling ----------------------------------------------------------------
+
+    fn handle_key(&mut self, key: KeyEvent) -> bool {
+        if key.kind != KeyEventKind::Press {
+            return true;
+        }
+        if matches!(self.screen, Screen::Main) {
+            return self.handle_main_key(key);
+        }
+        if matches!(self.screen, Screen::Expanded { .. }) {
+            return self.handle_expanded_key(key);
+        }
+        // Screen::Help is modal: esc/q/?/h closes it; other keys are
+        // swallowed so they cannot leak into the surface.
+        match key.code {
+            KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char('?') | KeyCode::Char('h') => {
+                self.screen = Screen::Main;
+            }
+            _ => {}
+        }
+        true
+    }
+
+    fn handle_expanded_key(&mut self, key: KeyEvent) -> bool {
+        match key.code {
+            KeyCode::Up | KeyCode::Char('k') => {
+                self.expanded_scroll = self.expanded_scroll.saturating_sub(1);
+            }
+            KeyCode::Down | KeyCode::Char('j') => {
+                self.expanded_scroll += 1;
+            }
+            KeyCode::PageUp => {
+                self.expanded_scroll = self.expanded_scroll.saturating_sub(10);
+            }
+            KeyCode::PageDown => {
+                self.expanded_scroll += 10;
+            }
+            KeyCode::Home => {
+                self.expanded_scroll = 0;
+            }
+            KeyCode::End => {
+                self.expanded_scroll = usize::MAX;
+            }
+            KeyCode::Esc | KeyCode::Char('q') | KeyCode::Enter => {
+                self.screen = Screen::Main;
+                self.expanded_scroll = 0;
+            }
+            _ => {}
+        }
+        true
+    }
+
+    fn handle_main_key(&mut self, key: KeyEvent) -> bool {
+        // Filter draft mode.
+        if self.filter_mode {
+            match key.code {
+                KeyCode::Esc => {
+                    self.filter_mode = false;
+                    self.filter_draft.clear();
+                }
+                KeyCode::Enter => {
+                    self.query = self.filter_draft.clone();
+                    self.filter_mode = false;
+                    self.cursor = 0;
+                    self.scroll_top = 0;
+                    self.clamp_cursor();
+                }
+                KeyCode::Backspace => {
+                    self.filter_draft.pop();
+                }
+                KeyCode::Char(c) if !key.modifiers.contains(KeyModifiers::CONTROL) => {
+                    self.filter_draft.push(c);
+                }
+                _ => {}
+            }
+            return true;
+        }
+
+        if key.modifiers.contains(KeyModifiers::CONTROL) {
+            return false;
+        }
+        // Panel focus cycling (tui-surfaces/v1 §4).
+        match key.code {
+            KeyCode::Tab | KeyCode::BackTab => {
+                self.toggle_focus();
+                return true;
+            }
+            _ => {}
+        }
+        // Context panel owns scroll keys while focused (§4).
+        if self.focus == Focus::Context {
+            match key.code {
+                KeyCode::Up | KeyCode::Char('k') => {
+                    self.context_scroll = self.context_scroll.saturating_sub(1);
+                    return true;
+                }
+                KeyCode::Down | KeyCode::Char('j') => {
+                    self.context_scroll += 1;
+                    return true;
+                }
+                KeyCode::PageUp => {
+                    self.context_scroll = self.context_scroll.saturating_sub(10);
+                    return true;
+                }
+                KeyCode::PageDown => {
+                    self.context_scroll += 10;
+                    return true;
+                }
+                KeyCode::Home => {
+                    self.context_scroll = 0;
+                    return true;
+                }
+                KeyCode::End => {
+                    self.context_scroll = usize::MAX;
+                    return true;
+                }
+                _ => {}
+            }
+        }
+        match key.code {
+            KeyCode::Up | KeyCode::Char('k') => self.move_cursor(-1),
+            KeyCode::Down | KeyCode::Char('j') => self.move_cursor(1),
+            KeyCode::PageUp => {
+                for _ in 0..10 {
+                    self.move_cursor(-1);
+                }
+            }
+            KeyCode::PageDown => {
+                for _ in 0..10 {
+                    self.move_cursor(1);
+                }
+            }
+            KeyCode::Home => self.cursor = 0,
+            KeyCode::End => {
+                self.cursor = self.filtered().len().saturating_sub(1);
+            }
+            KeyCode::Char('/') => {
+                self.filter_mode = true;
+                self.filter_draft = self.query.clone();
+            }
+            KeyCode::Char('f') => {
+                self.kind_filter = match self.kind_filter {
+                    KindFilter::All => KindFilter::Tools,
+                    KindFilter::Tools => KindFilter::Plugins,
+                    KindFilter::Plugins => KindFilter::All,
+                };
+                self.cursor = 0;
+                self.scroll_top = 0;
+                self.clamp_cursor();
+            }
+            KeyCode::Char('r') | KeyCode::Char('R') => self.start_capability_load(),
+            KeyCode::Enter => {
+                if matches!(self.phase, Phase::Ready) {
+                    self.open_item_detail();
+                }
+            }
+            KeyCode::Char('o') if matches!(self.phase, Phase::Ready) => {
+                if let Some(p) = &self.payload {
+                    let lines = format_overview_lines(p);
+                    self.push_expanded("overview", lines);
+                }
+            }
+            KeyCode::Char('i') if matches!(self.phase, Phase::Ready) => {
+                if let Some(p) = &self.payload {
+                    let lines = format_reference_lines(p);
+                    self.push_expanded("contract reference", lines);
+                }
+            }
+            KeyCode::Char('v') if matches!(self.phase, Phase::Ready) => {
+                if let Some(p) = &self.payload {
+                    let text = serde_json::to_string_pretty(p).unwrap_or_default();
+                    self.push_expanded("capability (raw JSON)", vec![text]);
+                }
+            }
+            KeyCode::Char('?') | KeyCode::Char('h') => self.screen = Screen::Help,
+            // Esc steps back one level (sheet → list focus → quit);
+            // q quits from the top level (tui-surfaces/v1 §4).
+            KeyCode::Esc => {
+                if self.context_sheet {
+                    self.context_sheet = false;
+                    self.focus = Focus::List;
+                } else if self.focus == Focus::Context {
+                    self.focus = Focus::List;
+                } else {
+                    return false;
+                }
+            }
+            KeyCode::Char('q') => return false,
+            _ => {}
+        }
+        true
+    }
+
+    /// Mouse handling: click selects/focuses, wheel scrolls the focused
+    /// panel. Every operation has a keyboard equivalent; hit targets come
+    /// from the last rendered frame so they always match the screen.
+    fn handle_mouse(&mut self, mouse: MouseEvent) {
+        // Pointer ops apply to the panel surface only — expanded views
+        // and the help overlay are modal and ignore the mouse.
+        if !matches!(self.screen, Screen::Main) {
+            return;
+        }
+        let Some(p) = self.panels else { return };
+        let (col, row) = (mouse.column, mouse.row);
+        let inside = |r: Rect| {
+            col >= r.x && col < r.x + r.width && row >= r.y && row < r.y + r.height
+        };
+        match mouse.kind {
+            MouseEventKind::ScrollDown => self.scroll_focused(1),
+            MouseEventKind::ScrollUp => self.scroll_focused(-1),
+            MouseEventKind::Down(MouseButton::Left) => {
+                if inside(p.primary_inner) {
+                    let offset = (row - p.primary_inner.y) as usize;
+                    let visible = (p.primary_inner.height as usize)
+                        .saturating_sub(1)
+                        .max(1);
+                    if offset < visible {
+                        let idx = self.scroll_top + offset;
+                        if idx < self.filtered().len() {
+                            self.cursor = idx;
+                            self.focus = Focus::List;
+                            self.clamp_cursor();
+                        }
+                    }
+                } else if p.context_inner.map(inside).unwrap_or(false) {
+                    self.focus = Focus::Context;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn scroll_focused(&mut self, delta: isize) {
+        if self.focus == Focus::Context {
+            if delta < 0 {
+                self.context_scroll = self
+                    .context_scroll
+                    .saturating_sub(delta.unsigned_abs());
+            } else {
+                self.context_scroll += delta as usize;
+            }
+            return;
+        }
+        let n = self.filtered().len();
+        if n == 0 {
+            return;
+        }
+        let next = (self.cursor as isize + delta).clamp(0, n as isize - 1);
+        self.cursor = next as usize;
+        self.clamp_cursor();
+    }
+}
+
+// --- rendering -------------------------------------------------------------------------
+
+fn render(app: &mut App, frame: &mut ratatui::Frame) {
+    let area = frame.area();
+    let [header, body, status] = shell::bands(area, 1, 1);
+
+    // Header — surface title + pinned target + counts + focus tag.
+    // Target fields are env/context-derived: sanitized.
+    let target_label = sanitize_display(&format_target_label(&app.target));
+    let counts = match app.phase {
+        Phase::Ready => format!("{}/{}", app.filtered().len(), app.items.len()),
+        _ => String::new(),
+    };
+    let query = sanitize_display(&app.query);
+    let query_part = if query.is_empty() {
+        String::new()
+    } else {
+        format!(" · /{}", query)
+    };
+    let kind_tag = match app.kind_filter {
+        KindFilter::All => "",
+        KindFilter::Tools => " · tools",
+        KindFilter::Plugins => " · plugins",
+    };
+    let focus_tag = match app.screen {
+        Screen::Main if app.focus == Focus::Context || app.context_sheet => " · ctx",
+        _ => "",
+    };
+    let header_text = format!(
+        " MCP diagnostics v{} — {}{} {}{}{}",
+        PLUGIN_VERSION, target_label, query_part, counts, kind_tag, focus_tag
+    );
+    frame.render_widget(
+        Paragraph::new(header_text).style(Style::default().add_modifier(Modifier::BOLD)),
+        header,
+    );
+
+    // Body: expanded views take the whole region; the main screen
+    // renders primary+context and floats the help overlay on top
+    // (tui-surfaces/v1 §2–§3 — overlays never replace the body).
+    if matches!(app.screen, Screen::Expanded { .. }) {
+        render_expanded(app, frame, body);
+    } else {
+        render_panels(app, frame, body);
+        if matches!(app.screen, Screen::Help) {
+            render_help_overlay(frame, body);
+        }
+    }
+
+    // Status band — filter draft, load state, key hints.
+    let hint = if app.filter_mode {
+        format!(
+            " filter: /{}█ — enter apply · esc cancel",
+            sanitize_display(&app.filter_draft)
+        )
+    } else {
+        let state = match &app.phase {
+            Phase::Loading => "loading capability…",
+            Phase::Ready => "",
+            Phase::Error(_) => "capability load failed — r retry",
+        };
+        format!(
+            " {} · enter detail · o/i/v views · ? help · q quit",
+            sanitize_display(state)
+        )
+    };
+    frame.render_widget(
+        Paragraph::new(hint).style(Style::default().add_modifier(Modifier::DIM)),
+        status,
+    );
+}
+
+/// `expanded` view (tui-surfaces/v1 §3): a full-body reference screen
+/// with an origin breadcrumb and an explicit way back.
+fn render_expanded(app: &mut App, frame: &mut ratatui::Frame, body: Rect) {
+    let Screen::Expanded { title, lines } = &app.screen else {
+        return;
+    };
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .title(format!(" expanded — {} ", sanitize_display(title)));
+    let inner = block.inner(body);
+    frame.render_widget(block, body);
+    let visible = inner.height as usize;
+
+    let mut text = vec![
+        Line::from(format!("◂ {}", sanitize_display(title)))
+            .style(Style::default().add_modifier(Modifier::DIM)),
+        Line::from(""),
+    ];
+    for l in lines {
+        // Payload-derived lines: bound + sanitize (bounded output).
+        for wrapped in wrap_text(&bound_text(&sanitize_display(l), 500), inner.width as usize) {
+            text.push(Line::from(wrapped));
+        }
+    }
+    text.push(Line::from(""));
+    text.push(Line::from(Span::styled(
+        "esc/q/enter — back · j/k scroll",
+        Style::default().add_modifier(Modifier::DIM),
+    )));
+    let max_scroll = text.len().saturating_sub(visible);
+    if app.expanded_scroll > max_scroll {
+        app.expanded_scroll = max_scroll;
+    }
+    frame.render_widget(
+        Paragraph::new(text)
+            .scroll((app.expanded_scroll as u16, 0))
+            .wrap(Wrap { trim: false }),
+        inner,
+    );
+}
+
+/// Body region: `primary` discovery list plus `context` inspector —
+/// docked when wide, an on-demand sheet when narrow (tui-surfaces/v1
+/// §3/§6). Records panel geometry for mouse hit-testing.
+fn render_panels(app: &mut App, frame: &mut ratatui::Frame, body: Rect) {
+    let layout = shell::context_layout(body, CONTEXT_BREAKPOINT_COLS, CONTEXT_COLS);
+    let mut panels = PanelRects {
+        primary_inner: body,
+        context_inner: None,
+        context_docked: false,
+    };
+    match layout {
+        shell::PanelLayout::Docked { primary, context } => {
+            panels.context_docked = true;
+            panels.primary_inner = render_primary(app, frame, primary);
+            panels.context_inner = Some(render_context(app, frame, context));
+        }
+        shell::PanelLayout::Narrow { primary } => {
+            panels.primary_inner = render_primary(app, frame, primary);
+            if app.context_sheet {
+                match shell::sheet_rect(body, CONTEXT_COLS) {
+                    Some(sheet) => {
+                        frame.render_widget(Clear, sheet);
+                        panels.context_inner = Some(render_context(app, frame, sheet));
+                    }
+                    None => {
+                        // Too small for a sheet — close it honestly.
+                        app.context_sheet = false;
+                        app.focus = Focus::List;
+                    }
+                }
+            }
+        }
+    }
+    // Reset scroll state that outlived its panel.
+    if app.focus == Focus::Context && panels.context_inner.is_none() {
+        app.focus = Focus::List;
+        app.context_sheet = false;
+    }
+    app.panels = Some(panels);
+}
+
+/// `primary` panel: bordered block whose border style marks focus.
+/// Returns the inner content rect (for mouse hit-testing).
+fn render_primary(app: &mut App, frame: &mut ratatui::Frame, area: Rect) -> Rect {
+    let focused = app.focus == Focus::List && !app.context_sheet;
+    let border_style = if focused {
+        Style::default().fg(Color::Cyan)
+    } else {
+        Style::default().add_modifier(Modifier::DIM)
+    };
+    let n = app.filtered().len();
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_style(border_style)
+        .title(format!(" items — {} ", n));
+    let inner = block.inner(area);
+    frame.render_widget(block, area);
+    render_list_body(app, frame, inner);
+    inner
+}
+
+/// `context` panel: bordered block showing the selected item's inspector
+/// card (or the overview summary when the list is empty). Scrollable via
+/// `app.context_scroll`. Returns the inner content rect.
+fn render_context(app: &mut App, frame: &mut ratatui::Frame, area: Rect) -> Rect {
+    let focused = app.focus == Focus::Context;
+    let border_style = if focused {
+        Style::default().fg(Color::Cyan)
+    } else {
+        Style::default().add_modifier(Modifier::DIM)
+    };
+    let title_label = app
+        .current()
+        .map(|i| sanitize_display(&i.name))
+        .unwrap_or_else(|| "overview".to_string());
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_style(border_style)
+        .title(format!(" context — {} ", title_label));
+    let inner = block.inner(area);
+    frame.render_widget(block, area);
+
+    let lines = app.context_lines();
+    // Reserve the last inner row for the scroll-position hint whenever
+    // the panel could scroll.
+    let visible = (inner.height as usize).saturating_sub(1).max(1);
+    let max_scroll = lines.len().saturating_sub(visible);
+    if app.context_scroll > max_scroll {
+        app.context_scroll = max_scroll;
+    }
+    let body: Vec<Line> = lines
+        .iter()
+        .map(|l| Line::from(sanitize_display(l)))
+        .collect();
+    let para_area = if max_scroll > 0 && inner.height > 1 {
+        Rect {
+            height: inner.height - 1,
+            ..inner
+        }
+    } else {
+        inner
+    };
+    frame.render_widget(
+        Paragraph::new(body).scroll((app.context_scroll as u16, 0)),
+        para_area,
+    );
+    if max_scroll > 0 {
+        let hint = format!(" {}/{} ", app.context_scroll + 1, max_scroll + 1);
+        frame.render_widget(
+            Paragraph::new(hint).style(Style::default().add_modifier(Modifier::DIM)),
+            Rect {
+                x: inner.x,
+                y: inner.y + inner.height.saturating_sub(1),
+                width: inner.width,
+                height: 1,
+            },
+        );
+    }
+    inner
+}
+
+/// List body inside the `primary` panel's inner rect.
+fn render_list_body(app: &mut App, frame: &mut ratatui::Frame, area: Rect) {
+    match &app.phase {
+        Phase::Loading => {
+            frame.render_widget(Paragraph::new("  loading capability…"), area);
+        }
+        Phase::Error(e) => {
+            let text = vec![
+                Line::from(Span::styled(
+                    "  error: ",
+                    Style::default()
+                        .add_modifier(Modifier::BOLD)
+                        .fg(Color::Red),
+                )),
+                Line::from(format!("  {}", sanitize_display(e))),
+                Line::from("  r — retry · q — quit"),
+            ];
+            frame.render_widget(Paragraph::new(text), area);
+        }
+        Phase::Ready => {
+            let list = app.filtered();
+            if list.is_empty() {
+                let msg = if app.items.is_empty() {
+                    "  no tools or plugins reported by capability"
+                } else {
+                    "  no items match the current filter"
+                };
+                frame.render_widget(
+                    Paragraph::new(vec![
+                        Line::from(Span::styled(
+                            "  (empty)",
+                            Style::default().add_modifier(Modifier::DIM),
+                        )),
+                        Line::from(msg),
+                    ]),
+                    area,
+                );
+                return;
+            }
+            // Scroll window: reserve 1 line for the position indicator.
+            let visible = (area.height as usize).saturating_sub(1).max(1);
+            let n = list.len();
+            if app.cursor >= n {
+                app.cursor = n - 1;
+            }
+            if app.cursor < app.scroll_top {
+                app.scroll_top = app.cursor;
+            }
+            if app.cursor >= app.scroll_top + visible {
+                app.scroll_top = app.cursor + 1 - visible;
+            }
+            app.scroll_top = app.scroll_top.min(n.saturating_sub(visible));
+            let mut lines: Vec<Line> = Vec::new();
+            for i in 0..visible.min(n.saturating_sub(app.scroll_top)) {
+                let idx = list[app.scroll_top + i];
+                let item = &app.items[idx];
+                let is_sel = app.scroll_top + i == app.cursor;
+                let prefix = if is_sel { "❯ " } else { "  " };
+                let sel_style = if is_sel {
+                    Style::default().add_modifier(Modifier::BOLD)
+                } else {
+                    Style::default()
+                };
+                let kind = item.kind.label();
+                let name = sanitize_display(&item.name);
+                let status = sanitize_display(&item.status);
+                let status_w = status.chars().count();
+                let used = prefix.chars().count() + kind.len() + 2 + name.chars().count() + 2;
+                let mut spans = vec![
+                    Span::styled(prefix, sel_style),
+                    Span::styled(
+                        format!("{} ", kind),
+                        Style::default().add_modifier(Modifier::DIM),
+                    ),
+                    Span::styled(name, sel_style),
+                ];
+                let w = area.width as usize;
+                if used + status_w < w {
+                    let pad = w.saturating_sub(used + status_w);
+                    spans.push(Span::raw(" ".repeat(pad)));
+                    spans.push(Span::styled(
+                        status,
+                        Style::default().add_modifier(Modifier::DIM),
+                    ));
+                }
+                lines.push(Line::from(spans));
+            }
+            if n > visible {
+                lines.push(Line::from(Span::styled(
+                    format!("  {}/{}", app.cursor + 1, n),
+                    Style::default().add_modifier(Modifier::DIM),
+                )));
+            }
+            frame.render_widget(Paragraph::new(lines), area);
+        }
+    }
+}
+
+// --- modal overlays (tui-surfaces/v1 §3 `overlay` kind) ------------------------------
+
+/// Centered modal shell: clears the target rect and draws a bordered
+/// block. Returns the inner content rect for the caller's lines.
+fn overlay_shell(
+    frame: &mut ratatui::Frame,
+    body: Rect,
+    width: u16,
+    height: u16,
+    title: &str,
+) -> Rect {
+    let rect = shell::overlay_rect(body, width, height);
+    frame.render_widget(Clear, rect);
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .title(sanitize_display(title));
+    let inner = block.inner(rect);
+    frame.render_widget(block, rect);
+    inner
+}
+
+/// Help overlay: generated keymap table (tui-surfaces/v1 §7 — required
+/// info is wrapped, never clipped).
+fn render_help_overlay(frame: &mut ratatui::Frame, body: Rect) {
+    const KEYMAP: &[(&str, &str)] = &[
+        ("tab", "focus list ↔ context (narrow: open/close context sheet)"),
+        ("↑/k/↓/j", "move selection (context panel: scroll)"),
+        ("pgup/pgdn", "page"),
+        ("home/end", "first / last"),
+        ("/", "filter (text search)"),
+        ("f", "cycle kind: all → tools → plugins"),
+        ("r", "reload capability (read-only)"),
+        ("enter", "item detail (expanded)"),
+        ("o", "overview (expanded)"),
+        ("i", "contract reference (expanded)"),
+        ("v", "raw capability JSON (expanded)"),
+        ("?", "help"),
+        ("esc", "back / close sheet / unfocus (top level: quit)"),
+        ("q", "quit"),
+        ("mouse", "click selects/focuses · wheel scrolls focused panel"),
+    ];
+    let mut text = vec![
+        Line::from(Span::styled(
+            "MCP diagnostics keymap",
+            Style::default().add_modifier(Modifier::BOLD),
+        )),
+        Line::from(""),
+    ];
+    for (keys, desc) in KEYMAP {
+        text.push(Line::from(format!("  {:<16} {}", keys, desc)));
+    }
+    text.push(Line::from(""));
+    for wrapped in wrap_text(
+        "Diagnostics only — the MCP server itself is not screen-ified; this surface reads the plugin's own capability document.",
+        74,
+    ) {
+        text.push(Line::from(wrapped));
+    }
+    let height = (text.len() as u16 + 2).clamp(8, body.height);
+    let inner = overlay_shell(frame, body, 78, height, "mcp — help");
+    frame.render_widget(Paragraph::new(text), inner);
 }
 
 // --- entry points -------------------------------------------------------------------
@@ -1240,53 +1603,47 @@ fn tui_main(_args: &[String]) -> i32 {
         return render_plain_summary();
     }
 
-    let mut app = App::new();
-    app.start_capability_load();
+    let mut app = App::new(target);
 
-    let title = format!(
-        "MCP diagnostics v{} — {}",
-        PLUGIN_VERSION,
-        format_target_label(&target)
-    );
     if crossterm::terminal::enable_raw_mode().is_err() {
         eprintln!("mcp tui failed: could not enable raw mode");
         return 1;
     }
-    let _ = crossterm::execute!(io::stdout(), crossterm::terminal::EnterAlternateScreen);
+    let _ = crossterm::execute!(
+        io::stdout(),
+        crossterm::terminal::EnterAlternateScreen,
+        crossterm::event::EnableMouseCapture
+    );
 
     let mut terminal = match Terminal::new(ratatui::backend::CrosstermBackend::new(io::stdout())) {
         Ok(t) => t,
         Err(e) => {
-            let _ = crossterm::execute!(io::stdout(), crossterm::terminal::LeaveAlternateScreen);
+            let _ = crossterm::execute!(
+                io::stdout(),
+                crossterm::terminal::LeaveAlternateScreen,
+                crossterm::event::DisableMouseCapture
+            );
             crossterm::terminal::disable_raw_mode().ok();
             eprintln!("mcp tui: {}", e);
             return 1;
         }
     };
+    // NOTE: no terminal.clear() — ratatui-core's clear() queries the
+    // cursor position (ESC[6n) and blocks ~2s on terminals that never
+    // answer DSR. EnterAlternateScreen already gives a blank screen.
+
     let result = (|| -> io::Result<()> {
         loop {
-            terminal.draw(|f| {
-                let lines = app.render(f.area());
-                let text = lines
-                    .iter()
-                    .map(|l| {
-                        l.spans
-                            .iter()
-                            .map(|s| s.content.as_ref())
-                            .collect::<String>()
-                    })
-                    .collect::<Vec<_>>()
-                    .join("\n");
-                f.render_widget(Paragraph::new(text), f.area());
-            })?;
+            terminal.draw(|frame| render(&mut app, frame))?;
             app.poll_capability();
             if app.quit {
                 break;
             }
             if event::poll(Duration::from_millis(100))? {
                 match event::read()? {
-                    Event::Key(key) => app.handle_key(&key),
-                    Event::Resize(_, _) => {}
+                    Event::Key(key) if app.handle_key(key) => {}
+                    Event::Key(_) => break,
+                    Event::Mouse(mouse) => app.handle_mouse(mouse),
                     _ => {}
                 }
             }
@@ -1294,9 +1651,13 @@ fn tui_main(_args: &[String]) -> i32 {
         Ok(())
     })();
 
-    let _ = crossterm::execute!(io::stdout(), crossterm::terminal::LeaveAlternateScreen);
+    let _ = crossterm::execute!(
+        io::stdout(),
+        crossterm::terminal::LeaveAlternateScreen,
+        crossterm::event::DisableMouseCapture
+    )
+    .ok();
     crossterm::terminal::disable_raw_mode().ok();
-    let _ = writeln!(io::stdout(), "{}", title);
     let _ = writeln!(io::stdout(), "mcp diagnostics tui exited");
     match result {
         Ok(()) => 0,
