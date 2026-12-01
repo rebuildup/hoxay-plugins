@@ -1420,18 +1420,28 @@
         }
       ],
       "tui_surface": {
-        "contract": "herdr-plugins.tui-surfaces/v1",
-        "status": "implemented:#400",
-        "panels": ["primary", "context", "expanded", "overlay"],
-        "pointer": "click+wheel",
-        "narrow": "sheet",
-        "breakpoint_cols": 92,
+        "contract": "herdr-plugins.tui-surfaces/v2",
+        "status": "implemented:#442",
         "evidence": [
           "spikes/automations-tui/evidence/",
+          "docs/research/automations-tui-v2-442.md",
+          "docs/research/native-performance-baseline/140-442-automations-tui-v2-key.json",
           "docs/research/automations-tui-panel-400.md",
           "docs/research/native-performance-baseline/107-400-automations-tui-panel.json",
           "docs/research/native-performance-baseline/108-400-automations-tui-key.json"
-        ]
+        ],
+        "notes": "`automations tui` migrated to tui-surfaces/v2 (#442): operations console mirroring AutomationsSurface.tsx — header action chips ([ actions ]/[ drivers ]/[ new ]/[ reconcile ]/[ refresh ]; refresh/reconcile placed last so they survive narrow widths longest), task rows with cursor + inline schedule/next-run/last-status, task detail / runs / drivers / task-actions views render as bordered expanded overlays, select/prompt/confirm modals with clickable rows and buttons; all pointer ops keyboard-equivalent. Narrow drops [ actions ] <72 and [ drivers ] <56, ellipsizes title before chip zone.",
+        "placements": ["split", "tab"],
+        "elements": {
+          "action": "implemented",
+          "field": "implemented",
+          "menu": "implemented",
+          "state": "implemented",
+          "expanded": "implemented",
+          "overlay": "implemented"
+        },
+        "narrow_mode": "verified 40/48/70/120 cols; actions chip hidden <72, drivers <56, title ellipsizes before chip zone",
+        "coexistence_evidence": "docs/research/tui-v2-coexistence/"
       }
     },
     "rebuildup.conversations": {

@@ -91,8 +91,47 @@ acceptable. The console renders honestly at any width.
 
 ## 7. Implementation notes (as built)
 
-(filled in at implementation time)
+`plugins/automations/src/tui.rs` was rewritten in place (staged splice):
+
+- **Console**: `render()` always renders the task console; every
+  non-`TaskList` top screen (detail, runs, drivers, history, edit
+  wizard stages) renders as a bordered `expanded` overlay via
+  `shell::overlay_rect` + `Clear`, matching checkpoints/usage.
+- **Header chips**: `[ actions ] [ drivers ] [ new ] [ reconcile ]
+  [ refresh ]`. Vec order is left-to-right display; placement runs
+  right-to-left so refresh/reconcile (the GUI header buttons) are the
+  last dropped at narrow widths. `[ actions ]` requires a selection and
+  needs ≥72 cols; `[ drivers ]` needs ≥56.
+- **Task rows**: cursor + name, inline schedule summary, next run,
+  run count and last-status badge; rows carry hit regions for
+  click-to-select.
+- **Actions menu**: `SelectModal` gained a `route: SelectRoute` field
+  (9 construction sites updated) so menu picks can target the
+  *selected* task rather than `current()`; `open_actions_menu` /
+  `task_action` helpers centralize the target. `KeyAct` gained the
+  `ReconcileAll` variant used by the reconcile chip.
+- **Modals**: select/prompt/confirm renderers upgraded to bordered
+  `Clear` overlays with per-row and `[ yes ]`/`[ no ]` click hits
+  (hit ids `HIT_MODAL_ITEM_BASE`, `HIT_MODAL_YES/NO`).
+- **Removed**: the whole v1 panel machinery (`PanelRects`,
+  `render_panels`, `render_context_panel`, `context_card`,
+  `panel_key`, `toggle_focus`, `scroll_context`, `filtered_len_top`,
+  `nudge_top_list`, `set_cursor_filtered`, `is_panel_screen`,
+  `Focus`, `context_sheet`, `context_scroll`,
+  `CONTEXT_BREAKPOINT_COLS`, `CONTEXT_COLS`).
 
 ## 8. Evidence
 
-(filled in at implementation time)
+`spikes/automations-tui/drive.py` rewritten for v2; 24 artifacts under
+`spikes/automations-tui/evidence/` (stale v1 snaps deleted):
+
+- `main` (7 snaps): console chips, selection move, task-detail
+  overlay, back-to-console, actions select menu, runs overlay,
+  drivers overlay — all exit 0.
+- `menus` (4): actions menu → name prompt → draft → cancel.
+- `narrow` (4): 70/48/40/120-col console degradation; at 40 cols only
+  `[ reconcile ] [ refresh ]` survive, title ellipsizes first.
+- `mouse` (5): row click select, wheel scroll, `[ actions ]` chip
+  click → menu, menu-item click → edit wizard field picker.
+- Perf: `140-442-automations-tui-v2-key.json` — key→render p95 0.69ms
+  / p99 0.76ms, 0 misses / 60 samples (budget 16/33ms).
