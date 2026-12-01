@@ -61,15 +61,50 @@ macOS Vision 相当の OCR（tesseract）で各画面の描画文字列を検証
 
 キャプチャ取得後、コンテキストを持たない独立 subagent による画像レビューを
 実施したが、**エージェント環境のモデルが画像入力非対応**のためピクセル判定は
-不可能だった（全 14 ファイル読み取り不可を確認）。代替として以下を実施:
+不可能だった（全 14 ファイル読み取り不可を確認）。その後の再レビューでも
+同じ制約が確認されたため、ピクセル判定は引き続き人間の受入 step とする。
+
+代替として以下を実施済み:
 
 - README 記載の OCR 文字列と `../rc-0-13-0-tui/*/01-render.txt` の
   テキストフレーム証跡を突合 — 13/14 が一致。
-- **`git.jpg` のみ不一致の指摘あり**: README の OCR 記録は
-  `release-0-13-0 -> origin/release-0-13-0` だが、テキストフレーム側は
-  `main (no upstream)`。スクリーンショットセッションの repo 状態差の
-  可能性が高いが、**人間のピクセル確認で最優先に見るべき 1 枚**。
+- **`git.jpg` の差異は説明済み**: スクリーンショットセッションの repo が
+  `release-0-13-0` ブランチ上にあり未コミット変更を持っていたため、
+  TUI は `release-0-13-0 -> origin/release-0-13-0 up to date /
+  unstaged 14 / untracked 1` を正しく描画した。テキストフレーム側は
+  別時点の `main (no upstream)` 状態であり、**どちらも実 repo 状態の
+  正しい描画**である（plugin の描画バグではない）。
 - ファイル実在性・寸法（全て 1200×696 JPEG）は確認済み。
+
+### 追補: 全 14 枚の系統的 OCR 突合（2026-12-01 再実施）
+
+全 JPEG を 2400×1392 に拡大して tesseract OCR し、plugin 固有の
+ヘッダ/空状態/キーガイド文字列を 1 枚ずつ確認した。結果:
+
+| ファイル | 確認できた描画内容 | 判定 |
+| --- | --- | --- |
+| artifacts.jpg | `registry empty — n register an artifact` | OK |
+| automations.jpg | `no automation tasks — n create · d drivers` + pane コンテキスト行 | OK |
+| checkpoints.jpg | `no checkpoints — c capture · w capture by repo · s save group` | OK |
+| controls.jpg | `Controls v0.6.0` + `no agents reported — s start an agent on a shell pane` | OK |
+| conversations.jpg | `rebuildup.conversations — sessions` + provider:sess 一覧 20 件超 | OK |
+| git.jpg | `release-0-13-0 -> origin/release-0-13-0 up to date` + `Changed files`/`Commit history`/ブランチメニュー | OK（実 repo 状態と一致） |
+| handoff.jpg | `no handoff records — c create one from a pane` | OK |
+| inbox.jpg | pane 一覧 (`w1:p19`…`w1:p1P`) + footer `16 inbox : @ attention : ? help - q quit` | OK |
+| machines.jpg | `Machines v0.1.0 — session rc298t` + `no saved machines` | OK |
+| mcp.jpg | `contract: herdr-plugins.mcp/v1 (stable)` + surfaces/session/socket/tools 24 | OK |
+| projects.jpg | `active projects - session rc298t` + `registry empty — n register - d discover` | OK |
+| secrets.jpg | `Secrets v0.2.0 — session rc298t` + config path + `no bindings declared` | OK |
+| textgen.jpg | task fields (`thread_title`/`branch_name`/`commit_message`/`paths`/`fields`) | OK |
+| usage.jpg | `rebuildup.usage` + totals/quota/cost/divergence メニュー | OK |
+
+全 14 枚で Terminal.app タイトルバー（`herdr session attach rc298t`）、
+workspace/pane コンテキスト行、対象 plugin の TUI コンテンツ、
+herdr サイドバー（spaces/agents grouped/new menu）が描画されており、
+空白・クラッシュ・文字化けは認められない。ピクセル統計でも全枚
+non-white 率 ≈99.8%・mean 輝度 47–52 で、黒画面や描画欠落はない。
+
+残るのは人間による最終ピクセル目視のみ（受入ステップ）。
 
 ## 通常利用経路の対話受入パス（実施済み記録）
 
@@ -91,6 +126,35 @@ macOS Vision 相当の OCR（tesseract）で各画面の描画文字列を検証
 ## 残る受入アクション
 
 - 人間によるピクセルレベルの最終目視（本証跡はその入力資料。
-  特に `git.jpg` のブランチ表示）。
+  `git.jpg` の差異は実 repo 状態差として説明済み — 上記追補参照）。
 - 上記「観測された注意点」の blank-pane 挙動が上流 herdr の既知仕様か
   の確認（AGENTS.md §8 に基づき upstream Issue 候補として記録）。
+
+### upstream Issue 候補ドラフト（herdrdev/herdr、未投稿）
+
+公開 Issue の投稿は maintainer 判断とし、投稿用テキストをここに記録する。
+類似の既存 Issue として herdrdev/herdr#5530（reattach 時の別 client
+size で tab が描画されない）があるが、再現条件は異なる。
+
+> **Title**: Panes opened via CLI before TUI client attach render blank until reopened
+>
+> **Environment**: herdr 0.9.5, macOS, isolated named session
+>
+> **Steps**:
+> 1. Start `herdr --session <name> server` with no TUI client attached.
+> 2. `herdr plugin pane open --plugin <p> --entrypoint main` for several
+>    panes (observed: automations, checkpoints, handoff).
+> 3. Attach a TUI client (`herdr session attach <name>`).
+> 4. The pre-opened panes render blank; processes are alive and accept
+>    input, but nothing is drawn.
+> 5. Closing and re-opening the same pane (after attach) renders
+>    correctly with the same binary.
+>
+> **Expected**: panes opened before client attach draw correctly once a
+> client attaches, or attach triggers a repaint.
+>
+> **Notes**: `pane read --source visible` on the blank panes returns the
+> expected frame content, so the pane process rendered — the client
+> surface appears not to have been painted. Possibly related to
+> #5530 (attach-time size/layout invalidation) but the repro does not
+> involve a client size change.
