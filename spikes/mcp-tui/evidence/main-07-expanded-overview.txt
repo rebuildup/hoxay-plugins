@@ -1,33 +1,33 @@
 # scenario=main step=07-expanded-overview size=110x32 bg_rows=[]
- MCP diagnostics v0.7.0 — no pinned target 24/30 · tools
-┌ expanded — overview ───────────────────────────────────────────────────────────────────────────────────────┐
-│◂ overview                                                                                                  │
-│                                                                                                            │
-│contract: herdr-plugins.mcp/v1 (stable)                                                                     │
-│plugin: rebuildup.mcp v0.7.0                                                                                │
-│surfaces: read stable · mutation stable · events stable                                                     │
-│session: reachable                                                                                          │
-│socket: /Users/rebui/.config/herdr/herdr.sock                                                               │
-│resolved via: default                                                                                       │
-│access levels: read-only < supervised < full (default read-only)                                            │
-│negotiated: read-only                                                                                       │
-│tools: 24 declared (24 implemented)                                                                         │
-│plugins: 6 available / 0 unavailable                                                                        │
-│remote: excluded_v1 (herdrdev/herdr#6199)                                                                   │
-│state: no durable state in v1 (per-client stdio process; ADR-0025 §5)                                       │
-│config dir: /Users/rebui/.config/herdr/plugins/config/rebuildup.mcp                                         │
-│                                                                                                            │
-│esc/q/enter — back · j/k scroll                                                                             │
-│                                                                                                            │
-│                                                                                                            │
-│                                                                                                            │
-│                                                                                                            │
-│                                                                                                            │
-│                                                                                                            │
-│                                                                                                            │
-│�                                                                                                           │
-│                                                                                                            │
-│                                                                                                            │
-│                                                                                                            │
-└──────────────────────────────────────────────────────────────────────────────��─────────────────────────────
-┘ · enter detail · o/i/v views · ? help · q quit
+ mcp — no pinned target 30/30                      [ kind:all ] [ overview ] [ reference ] [ raw ] [ refresh ]
+ ▸┌ overview ──────────────────────────────────────────────────────────────────────────────────────────────┐ve
+❯ │◂ overview                                                                                              │
+  │                                                                                                        │
+  │contract: herdr-plugins.mcp/v1 (stable)                                                                 │
+  │plugin: rebuildup.mcp v0.7.0                                                                            │
+  │surfaces: read stable · mutation stable · events stable                                                 │
+  │session: reachable                                                                                      │
+  │socket: /Users/rebui/.config/herdr/herdr.sock                                                           │
+  │resolved via: default                                                                                   │
+  │access levels: read-only < supervised < full (default read-only)                                        │
+  │negotiated: read-only                                                                                   │
+  │tools: 24 declared (24 implemented)                                                                     │
+  │plugins: 6 available / 0 unavailable                                                                    │
+  │remote: excluded_v1 (herdrdev/herdr#6199)                                                               │
+  │state: no durable state in v1 (per-client stdio process; ADR-0025 §5)                                   │
+  │config dir: /Users/rebui/.config/herdr/plugins/config/rebuildup.mcp                                     │
+  │                                                                                                        │
+  │esc/q/enter — back · j/k scroll                                                                         │
+  │                                                                                                        │
+  │                                                                                                        │
+  │                                                                                                        │
+  │                                                                                                        │
+  │                                                                                                        │
+  │                                                                                                        │
+  │                                                                                                        │
+  │                                                                                                        │
+  │                                                                                                        │
+  │                                                                                                        │
+  └────────────────────────────────────────────────────────────────────────────────────────────────────────┘─┘
+ enter detail · o/i/v views · f kind · / filter · r reload · ? help · q quit
+

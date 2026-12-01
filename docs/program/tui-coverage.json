@@ -2473,11 +2473,11 @@
           "class": "diagnostic",
           "cli": "implemented",
           "tui_action": "declared:open",
-          "interactive_tui": "implemented:#409",
+          "interactive_tui": "implemented:#446",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/mcp-tui-panel-409.md"],
+          "real_machine_evidence": ["docs/research/mcp-tui-v2-446.md"],
           "upstream_gap": null,
-          "notes": "diagnostics-only capability browser; MCP server itself not screen-ified"
+          "notes": "diagnostics-only capability browser; MCP server itself not screen-ified; v2 console"
         }
       ],
       "mcp_tools": [
@@ -2771,13 +2771,28 @@
         }
       ],
       "tui_surface": {
-        "contract": "herdr-plugins.tui-surfaces/v1",
-        "status": "implemented:#409",
-        "panels": ["primary", "context", "expanded", "overlay"],
-        "pointer": "click+wheel",
-        "narrow": "sheet",
-        "breakpoint_cols": 92,
-        "evidence": ["spikes/mcp-tui/evidence/", "docs/research/mcp-tui-panel-409.md"]
+        "contract": "herdr-plugins.tui-surfaces/v2",
+        "status": "implemented:#446",
+        "evidence": [
+          "spikes/mcp-tui/evidence/",
+          "docs/research/mcp-tui-v2-446.md",
+          "docs/research/native-performance-baseline/142-446-mcp-tui-v2-key.json",
+          "docs/research/mcp-tui-panel-409.md",
+          "docs/research/native-performance-baseline/99-409-mcp-tui-panel.json",
+          "docs/research/native-performance-baseline/100-409-mcp-tui-key.json"
+        ],
+        "notes": "`mcp tui` migrated to tui-surfaces/v2 (#446): read-only diagnostics console mirroring McpSurface.tsx — header action chips ([ kind:all|tools|plugins ]/[ overview ]/[ reference ]/[ raw ]/[ refresh ]; refresh placed last so it survives narrow widths longest), selected-item summary row, scrollable tool/plugin rows with click hit regions and right-aligned status tags; item detail / overview / contract reference / raw JSON render as bordered expanded overlays over the console; help is a modal overlay. Doc-view chips hide <64 cols. All pointer ops keyboard-equivalent.",
+        "placements": ["split", "tab"],
+        "elements": {
+          "action": "implemented",
+          "field": "n/a",
+          "menu": "n/a",
+          "state": "implemented",
+          "expanded": "implemented",
+          "overlay": "implemented"
+        },
+        "narrow_mode": "verified 44/70/110 cols; doc-view chips hidden <64, kind+refresh always present, title ellipsizes before chip zone",
+        "coexistence_evidence": "docs/research/tui-v2-coexistence/"
       }
     }
   }

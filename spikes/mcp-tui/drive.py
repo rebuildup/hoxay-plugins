@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PTY driver for the rebuildup.mcp diagnostics TUI (Issue #409 visual evidence).
+"""PTY driver for the rebuildup.mcp diagnostics TUI (v2 console, issue #446).
 
 Spawns `plugins/mcp/bin/mcp tui` under a real PTY, sends keystrokes, and
 snapshots the screen via pyte at each step. Produces evidence/*.txt
@@ -141,13 +141,13 @@ def main():
     if sc == "main":
         s = Session("main")
         s.pump(1.0)
-        s.snap("01-docked")
+        s.snap("01-console")
         s.send("j")
         s.snap("02-selected")
         s.send("\r")
         s.pump(0.3)
         s.snap("03-expanded-detail")
-        s.send("\x1b", settle=0.2)  # Esc: expanded back to panels
+        s.send("\x1b", settle=0.2)  # Esc: overlay back to console
         # '/' filter: narrow to tools only.
         s.send("/")
         s.send("herdr", settle=0.1)
@@ -164,8 +164,7 @@ def main():
         s.snap("06b-kind-tools")
         s.send("f", settle=0.3)
         s.snap("06c-kind-plugins")
-        s.send("f", settle=0.3)
-        s.send("f", settle=0.3)  # back to all
+        s.send("f", settle=0.3)  # plugins → all
         # Expanded document views.
         s.send("o", settle=0.3)
         s.snap("07-expanded-overview")
@@ -180,47 +179,48 @@ def main():
         s.send("?", settle=0.3)
         s.snap("10-help-overlay")
         s.send("\x1b", settle=0.2)
-        # Context focus: Tab to inspector, scroll it.
-        s.send("\t", settle=0.2)
-        s.snap("11-context-focus")
-        s.send("j", settle=0.2)
-        s.snap("12-context-scrolled")
-        s.send("\t", settle=0.2)
+        # Capability reload via key.
+        s.send("r", settle=0.5)
+        s.snap("11-reloaded")
         s.quit()
 
     elif sc == "narrow":
-        # tui-surfaces/v1 §6: below the breakpoint the context panel
-        # collapses to an on-demand sheet; resize restores docking.
+        # tui-surfaces/v2 §6: chips degrade by width tier; the console
+        # stays fully keyboard-navigable at every width.
         s = Session("narrow")
         s.set_size(70, 32)
         s.pump(1.0)
-        s.snap("01-narrow-no-sheet")
-        s.send("\t")  # Tab → open context sheet
-        s.pump(0.3)
-        s.snap("02-narrow-sheet")
-        s.send("\x1b", settle=0.2)  # Esc → close sheet
-        s.snap("03-narrow-sheet-closed")
-        s.set_size(120, 32)  # widen → docked context returns
+        s.snap("01-narrow-70")
+        s.set_size(44, 18)
         s.pump(0.5)
-        s.snap("04-wide-docked-again")
+        s.snap("02-narrow-44")
+        s.send("j", settle=0.2)
+        s.send("\r", settle=0.3)
+        s.snap("03-narrow-detail")
+        s.send("\x1b", settle=0.2)
+        s.set_size(110, 32)
+        s.pump(0.4)
+        s.snap("04-wide-again")
         s.quit()
 
     elif sc == "mouse":
-        # tui-surfaces/v1 §5: SGR mouse — click selects, wheel scrolls,
-        # click on context panel focuses it.
+        # tui-surfaces/v2 §5: SGR mouse — click selects a row, wheel
+        # moves the selection, chip clicks open overlays.
         s = Session("mouse")
         s.pump(1.0)
         s.snap("01-before-click")
-        # Click row 3 of the primary list (inner y≈4, x≈10; 1-based).
+        # Click the third item row (header y=1, summary y=2, rows from y=3).
         s.send("\x1b[<0;10;5M\x1b[<0;10;5m", settle=0.3)
         s.snap("02-after-click-row3")
         # Wheel down twice → selection moves down.
         s.send("\x1b[<65;10;7M", settle=0.2)
         s.send("\x1b[<65;10;7M", settle=0.2)
         s.snap("03-after-wheel")
-        # Click inside the docked context panel (right side, x≈105).
-        s.send("\x1b[<0;105;7M\x1b[<0;105;7m", settle=0.3)
-        s.snap("04-context-focused")
+        # Click the [ overview ] chip on the header row (right-aligned
+        # chip zone; overview sits left of reference/raw/refresh).
+        s.send("\x1b[<0;68;1M\x1b[<0;68;1m", settle=0.3)
+        s.snap("04-chip-overview")
+        s.send("\x1b", settle=0.2)
         s.quit()
 
     else:
