@@ -1,0 +1,15 @@
+# scenario=narrow step=04-sheet-closed size=70x14 bg_rows=[]
+┌ bindings v0.2.0 — 8 ───────────────────────────────────────────────┐
+│❯ api-token → API_TOKEN                                             │
+│  bad-ref → ?                                                       │
+│  db-password → DB_PASSWORD                                         │
+│  github-pat → GITHUB_PAT                                           │
+│  herdr-env → ?                                                     │
+│  openai-key → OPENAI_API_KEY                                       │
+│  slack-webhook → SLACK_WEBHOOK_URL                                 │
+│  stripe-key → STRIPE_SECRET_KEY                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+└────────────────────────────────────────────────────────────────────┘
+8 binding(s) — enter detail · r resolve · n run · i inject · c capabil

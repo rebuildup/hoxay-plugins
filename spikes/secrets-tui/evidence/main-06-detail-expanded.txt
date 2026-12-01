@@ -1,0 +1,31 @@
+# scenario=main step=06-detail-expanded size=100x30 bg_rows=[]
+┌ expanded — binding api-token ────────────────────────────────────────────────────────────────────┐
+│binding api-token                                                                                 │
+│env name: API_TOKEN                                                                               │
+│ref: infisical:prod:/app/api:token                                                                │
+│                                                                                                  │
+│secret values are NEVER displayed, logged, or placed in argv                                      │
+│(ADR-0027). Only the name/env/ref metadata above is rendered.                                     │
+│                                                                                                  │
+│r resolve preview · n run w/ env · i inject into surface                                          │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                              ? — help · r resolve · n run · i inject · esc — back│
+└─────────────────────────────────────────────────��────────────────────────────────────────────────
+┘┘binding(s) — enter detail · r resolve · n run · i inject · c capability · w init config

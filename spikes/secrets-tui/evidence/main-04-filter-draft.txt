@@ -1,0 +1,31 @@
+# scenario=main step=04-filter-draft size=100x30 bg_rows=[]
+┌ bindings v0.2.0 — 2 ─────────────────────────────────────────┐┌ context — api-token ─────────────┐
+│/api▌                                                         ││binding api-token                 │
+│❯ api-token → API_TOKEN                                       ││env: API_TOKEN                    │
+│  openai-key → OPENAI_API_KEY                                 ││ref: infisical:prod:/app/api:token│
+│                                                              ││                                  │
+│                                                              ││secret values are never displayed │
+│                                                              ││(ADR-0027)                        │
+│                                                              ││                                  │
+│                                                              ││enter — detail · r resolve · n run│
+│                                                              ││· i inject                        │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+└──────────────���───────────────────────────────────────────────┘└─────────────────────────────────
+─┘binding(s) — enter detail · r resolve · n run · i inject · c capability · w init config
