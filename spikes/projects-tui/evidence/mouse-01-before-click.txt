@@ -1,0 +1,33 @@
+# scenario=mouse step=01-before-click size=120x32 bg_rows=[]
+┌ projects · active — 2 ───────────────────────────────────────────────────────────┐┌ context — Alpha Web App ─────────┐
+│❯ Alpha Web App (alpha) [pinned]                                                  ││id: alpha                         │
+│  Beta CLI Tools (beta)                                                           ││title: Alpha Web App              │
+│                                                                                  ││repos: 2                          │
+│                                                                                  ││/tmp/repos/alpha-web ←            │
+│                                                                                  ││github.com/acme/alpha-web         │
+│                                                                                  ││/tmp/repos/alpha-api ←            │
+│                                                                                  ││github.com/acme/alpha-api         │
+│                                                                                  ││pinned: true · archived: false    │
+│                                                                                  ││created: 2026-11-20T09:00:00Z     │
+│                                                                                  ││updated: 2026-11-28T15:00:00Z     │
+│                                                                                  ││                                  │
+│                                                                                  ││enter — open · n register · d     │
+│                                                                                  ││discover · a archived             │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+└─────────────────────────────────────────────────────────────���────────────────────┘└─────────────────────────────────
+

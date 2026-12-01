@@ -1,0 +1,33 @@
+# scenario=subviews step=04-scripts-panels size=120x32 bg_rows=[]
+┌ scripts — alpha — 0 ─────────────────────────────────────────────────────────────┐┌ context — scripts — alpha ───────┐
+│  no scripts resolved for this project                                            ││id: alpha                         │
+│                                                                                  ││title: Alpha Web App              │
+│                                                                                  ││repos: 2                          │
+│                                                                                  ││/tmp/repos/alpha-web ←            │
+│                                                                                  ││github.com/acme/alpha-web         │
+│                                                                                  ││/tmp/repos/alpha-api ←            │
+│                                                                                  ││github.com/acme/alpha-api         │
+│                                                                                  ││pinned: true · archived: false    │
+│                                                                                  ││updated: 2026-11-28T15:00:00Z     │
+│                                                                                  ││repo: /tmp/repos/alpha-web        │
+│                                                                                  ││                                  │
+│                                                                                  ││no scripts resolved for this      │
+│                                                                                  ││project                           │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+└──────────────────────────────────────────────────────────────────────────────────┘└──────────────────────────────────┘
+
