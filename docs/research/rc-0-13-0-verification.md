@@ -285,3 +285,50 @@ defect (same binaries render correctly standalone and on reopen).
 - Remaining for maintainer acceptance: human pixel review of
   `rc-0-13-0-screen/`, normal-usage-path interactive pass, and the
   explicit `release-0-13-0 → main` approval (PR #304).
+
+## Final convergence update — `8686178` (2026-12-01)
+
+Post-`8686178` the branch carries docs/evidence-only changes (PR #390);
+payload binaries remain built from `aae6c16` with zero source drift
+(`check-binary-freshness.sh` 14/14 OK re-run at this HEAD).
+
+### Real-screen evidence — systematic review
+
+`docs/research/rc-0-13-0-screen/` holds 14 JPEG captures + a 10 s video
+of the real herdr TUI (Terminal.app, isolated `rc298t`). The earlier
+OCR spot-check was upgraded to a per-file systematic cross-check: all
+14 JPEGs were upscaled and OCR'd, and each was matched against the
+plugin's expected header/empty-state/key-hint content and the
+`rc-0-13-0-tui/` text frames — **14/14 consistent**. The single
+`git.jpg` difference vs the text frames is explained: the screenshot
+session's repo was on `release-0-13-0` with uncommitted changes, and
+the TUI correctly rendered that real state (`unstaged 14 / untracked 1`).
+Pixel statistics confirm no blank/broken frames (non-white ≈99.8 %,
+mean luminance 47–52 on every file). Agent-side vision review remains
+impossible in this environment (no vision-capable model); human pixel
+sign-off stays an acceptance step. An upstream Issue draft for the
+pre-attach blank-pane observation is recorded in the screen README
+(posting is a maintainer decision; related upstream #5530 noted).
+
+### Acceptance prep
+
+`docs/research/rc-0-13-0-acceptance.md` — maintainer-facing normal-path
+install (`herdr plugin install ... --ref release-0-13-0`), per-plugin
+TUI checklist keyed to the screen captures, known observations, and
+rollback steps.
+
+### Idle soak — Windows leg (new)
+
+`scripts/perf/windows-idle-soak-probe.py` (ConPTY via pywinpty +
+psutil RSS/CPU sampling) ran the same 4 TUIs — inbox, conversations,
+usage, git — on **device-windows** for **1800 s**, 30 samples @ 60 s,
+against the `aae6c16` `.exe` payloads. Result
+(`native-performance-baseline/idle-soak-30m-windows.json`):
+
+- RSS stable ~5–12 MB per TUI, no monotonic growth (inbox decreased
+  7024→5448 KB; max deltas within startup noise)
+- steady-state CPU ~0.2–0.5 %; mean incl. the t=0 startup sample
+  0.5–1.2 %; single 15.8 % spike was the usage startup sample only
+
+This closes the "Windows soak leg" gap; the multi-hour leg is covered
+by the macOS run below.
