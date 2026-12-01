@@ -7,7 +7,10 @@ and commands extend v1 in place.
 Cross-plugin surface contracts that are not tied to a single plugin's
 data live here too: `tui-v1.md` (`herdr-plugins.tui/v1`) is the shared
 interactive-terminal-surface contract for program #228 (ADRs
-0031–0033).
+0031–0033), and `tui-surfaces-v1.md` (`herdr-plugins.tui-surfaces/v1`)
+norms the in-screen information architecture — panel kinds, bands,
+focus, pointer operation, narrow-width degradation — for program #392
+(ADR-0038).
 
 ## Shared conventions
 

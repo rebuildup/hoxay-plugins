@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "purpose": "Per-command TUI/GUI/CLI coverage ledger for program #228 (TUI-first-class plugin surface). Foundation designed in #229; implementation tickets #230-#233; acceptance #234.",
   "verified_against": {
     "herdr_version": "0.9.5",
@@ -41,6 +41,21 @@
     "gui": "GUI is owned by hoxay — formerly herdr-t3 — (#7); this repo records consumption intent only — GUI-done NEVER implies TUI-done",
     "real_machine_evidence": "paths under docs/research/ with live/real verification; absence does not imply untested, only no recorded real-machine run",
     "upstream_gap": "non-null = blocked on herdr/T3Code upstream; never worked around by PTY guessing"
+  },
+  "surface_coverage": {
+    "contract": "docs/contracts/tui-surfaces-v1.md",
+    "adr": "docs/adr/0038-panel-centric-tui-information-architecture.md",
+    "program": "#392",
+    "applies_to": "optional per-plugin `tui_surface` object; absent = legacy herdr-plugins.tui/v1-only surface",
+    "fields": {
+      "contract": "herdr-plugins.tui-surfaces/v1 when implemented",
+      "status": "implemented:#NNN | planned:#NNN | legacy",
+      "panels": "subset of primary|context|expanded|overlay|command actually used",
+      "pointer": "none | click | click+wheel | click+wheel+hover | click+wheel+drag — implemented crossterm mouse scope; every pointer op keeps a keyboard equivalent",
+      "narrow": "sheet | stacked | expanded-only — context-panel degradation strategy below breakpoint_cols",
+      "breakpoint_cols": "terminal column width at which the context panel collapses (plugin-declared)",
+      "evidence": "docs/research/ paths recording real-screen/transition/narrow/input/visual/perf verification"
+    }
   },
   "plugins": {
     "rebuildup.inbox": {
