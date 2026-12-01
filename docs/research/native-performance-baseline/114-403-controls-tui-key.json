@@ -1,0 +1,114 @@
+{
+  "label": "403-controls-tui-key",
+  "command": "target/debug/controls tui",
+  "keys": ["j", "k"],
+  "samples_per_run": 60,
+  "runs": 3,
+  "quiet_ms": 100,
+  "burst_ms": 50,
+  "key_timeout_ms": 2000,
+  "budget": {
+    "p95_ms": 16,
+    "p99_ms": 33
+  },
+  "note": "first_byte = key write -> first response byte; settled = key write -> last byte of the post-key burst (gap > burst_ms ends it; periodic UI ticks excluded). misses = keypresses with no output within key_timeout (boundary/empty-list no-ops).",
+  "first_byte_ms": {
+    "n": 180,
+    "min": 0.06,
+    "p50": 1.7,
+    "p95": 4.28,
+    "p99": 5.05,
+    "max": 5.06,
+    "mean": 1.97,
+    "stdev": 1.16
+  },
+  "settled_ms": {
+    "n": 180,
+    "min": 0.81,
+    "p50": 1.72,
+    "p95": 4.28,
+    "p99": 5.05,
+    "max": 5.06,
+    "mean": 2.0,
+    "stdev": 1.15
+  },
+  "misses": 0,
+  "samples": 180,
+  "per_run": [
+    {
+      "samples": 60,
+      "misses": 0,
+      "first_byte_ms": {
+        "n": 60,
+        "min": 0.84,
+        "p50": 2.25,
+        "p95": 4.52,
+        "p99": 5.06,
+        "max": 5.06,
+        "mean": 2.44,
+        "stdev": 1.21
+      },
+      "settled_ms": {
+        "n": 60,
+        "min": 0.84,
+        "p50": 2.25,
+        "p95": 4.52,
+        "p99": 5.06,
+        "max": 5.06,
+        "mean": 2.45,
+        "stdev": 1.19
+      },
+      "output_bytes": 13292
+    },
+    {
+      "samples": 60,
+      "misses": 0,
+      "first_byte_ms": {
+        "n": 60,
+        "min": 0.06,
+        "p50": 0.88,
+        "p95": 3.39,
+        "p99": 4.79,
+        "max": 4.79,
+        "mean": 1.28,
+        "stdev": 0.98
+      },
+      "settled_ms": {
+        "n": 60,
+        "min": 0.81,
+        "p50": 0.88,
+        "p95": 3.39,
+        "p99": 4.79,
+        "max": 4.79,
+        "mean": 1.32,
+        "stdev": 0.98
+      },
+      "output_bytes": 13317
+    },
+    {
+      "samples": 60,
+      "misses": 0,
+      "first_byte_ms": {
+        "n": 60,
+        "min": 0.88,
+        "p50": 1.99,
+        "p95": 4.19,
+        "p99": 4.96,
+        "max": 4.96,
+        "mean": 2.2,
+        "stdev": 0.96
+      },
+      "settled_ms": {
+        "n": 60,
+        "min": 0.88,
+        "p50": 2.01,
+        "p95": 4.19,
+        "p99": 4.96,
+        "max": 4.96,
+        "mean": 2.23,
+        "stdev": 0.95
+      },
+      "output_bytes": 13292
+    }
+  ]
+}
