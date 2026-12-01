@@ -1,0 +1,64 @@
+{
+  "label": "399-checkpoints-tui-key",
+  "command": "env HERDR_PLUGIN_STATE_DIR=/tmp/ckpt-tui-state HERDR_PLUGIN_CONFIG_DIR=/tmp/ckpt-tui-config ./target/release/checkpoints tui main",
+  "keys": ["j", "k"],
+  "samples_per_run": 60,
+  "runs": 1,
+  "quiet_ms": 100,
+  "burst_ms": 50,
+  "key_timeout_ms": 2000,
+  "budget": {
+    "p95_ms": 16,
+    "p99_ms": 33
+  },
+  "note": "first_byte = key write -> first response byte; settled = key write -> last byte of the post-key burst (gap > burst_ms ends it; periodic UI ticks excluded). misses = keypresses with no output within key_timeout (boundary/empty-list no-ops).",
+  "first_byte_ms": {
+    "n": 60,
+    "min": 0.19,
+    "p50": 0.22,
+    "p95": 0.29,
+    "p99": 0.46,
+    "max": 0.46,
+    "mean": 0.23,
+    "stdev": 0.05
+  },
+  "settled_ms": {
+    "n": 60,
+    "min": 0.2,
+    "p50": 0.23,
+    "p95": 0.35,
+    "p99": 0.49,
+    "max": 0.49,
+    "mean": 0.25,
+    "stdev": 0.05
+  },
+  "misses": 0,
+  "samples": 60,
+  "per_run": [
+    {
+      "samples": 60,
+      "misses": 0,
+      "first_byte_ms": {
+        "n": 60,
+        "min": 0.19,
+        "p50": 0.22,
+        "p95": 0.29,
+        "p99": 0.46,
+        "max": 0.46,
+        "mean": 0.23,
+        "stdev": 0.05
+      },
+      "settled_ms": {
+        "n": 60,
+        "min": 0.2,
+        "p50": 0.23,
+        "p95": 0.35,
+        "p99": 0.49,
+        "max": 0.49,
+        "mean": 0.25,
+        "stdev": 0.05
+      },
+      "output_bytes": 78408
+    }
+  ]
+}

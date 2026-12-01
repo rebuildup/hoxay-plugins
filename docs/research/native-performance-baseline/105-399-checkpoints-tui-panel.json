@@ -1,0 +1,46 @@
+{
+  "label": "399-checkpoints-tui-panel",
+  "command": "env HERDR_PLUGIN_STATE_DIR=/tmp/ckpt-tui-state HERDR_PLUGIN_CONFIG_DIR=/tmp/ckpt-tui-config ./target/release/checkpoints tui main",
+  "runs": 10,
+  "warmup": 2,
+  "pty": "120x40",
+  "first_byte_ms": {
+    "n": 10,
+    "min": 4.5,
+    "p50": 4.8,
+    "p95": 6.5,
+    "p99": 6.5,
+    "max": 6.5,
+    "mean": 5.1,
+    "stdev": 0.6
+  },
+  "advance_ms": {
+    "n": 0
+  },
+  "data_usable_ms": {
+    "n": 10,
+    "min": 107.1,
+    "p50": 108.0,
+    "p95": 210.2,
+    "p99": 210.2,
+    "max": 210.2,
+    "mean": 148.4,
+    "stdev": 49.9
+  },
+  "marker_found": 10,
+  "exit_codes": [0],
+  "maxrss_kb": {
+    "n": 0
+  },
+  "pgid_peak_rss_kb": {
+    "n": 10,
+    "min": 7296,
+    "p50": 7344,
+    "p95": 7424,
+    "p99": 7424,
+    "max": 7424,
+    "mean": 7366.4,
+    "stdev": 42.5
+  },
+  "note": "first_byte = first PTY output; data_usable = first output matching --marker regex (post-load content); maxrss = top-level child only; pgid_peak_rss = summed RSS of process group sampled ~30ms (includes TUI-spawned CLI children, double-counts shared pages)"
+}
