@@ -1911,7 +1911,21 @@
           "upstream_gap": null,
           "notes": "discovery document"
         }
-      ]
+      ],
+      "tui_surface": {
+        "contract": "herdr-plugins.tui-surfaces/v1",
+        "status": "implemented:#404",
+        "panels": ["primary", "context", "expanded", "overlay"],
+        "pointer": "click+wheel",
+        "narrow": "sheet",
+        "breakpoint_cols": 92,
+        "evidence": [
+          "spikes/handoff-tui/evidence/",
+          "docs/research/handoff-tui-panel-404.md",
+          "docs/research/native-performance-baseline/115-404-handoff-tui-panel.json",
+          "docs/research/native-performance-baseline/116-404-handoff-tui-key.json"
+        ]
+      }
     },
     "rebuildup.textgen": {
       "contract": "herdr-plugins.textgen/v1",

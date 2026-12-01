@@ -1,0 +1,31 @@
+# scenario=main step=06-scroll-expanded size=100x30 bg_rows=[]
+┌ expanded — resume-info — codex ──────────────────────────────────────────────────────────────────┐
+│resume-info — codex                                                                               │
+│──────────────────────────────────────────────────────────────────────────────────────────────────│
+│codex: native_resume=supported · session id from agent_session.value · args: resume {session_id}  │
+│codex CLI `resume <SESSION_ID>` subcommand (recent versions). Resume support depends on the       │
+│installed codex version; failure surfaces as agent.start/prompt failure, never as fabricated      │
+│resume.                                                                                           │
+│note: native_resume=supported means the provider CLI documents session resume via agent.start     │
+│args; the session id comes from transfer.agent_session.value.                                     │
+│note: unknown/unsupported providers fall back to portable_context at execute time — resume is     │
+│never guessed.                                                                                    │
+│note: agent_session_path-dependent providers are a known upstream gap (#5 survey, #89); they      │
+│report unsupported until the path is public.                                                      │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│1/10 · esc back                                                                                   │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+
