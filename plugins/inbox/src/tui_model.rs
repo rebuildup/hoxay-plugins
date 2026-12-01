@@ -589,12 +589,20 @@ pub struct KeyBinding {
 /// Single source for dispatch docs + `?` help. Mirrors INBOX_TUI_KEYMAP.
 pub const INBOX_TUI_KEYMAP: &[KeyBinding] = &[
     KeyBinding {
-        keys: &["tab"],
-        description: "focus list ↔ context (narrow: open/close context sheet)",
+        keys: &["1-5", "tab"],
+        description: "section: inbox / all / hidden / attention / log",
+    },
+    KeyBinding {
+        keys: &["f"],
+        description: "cycle section forward",
+    },
+    KeyBinding {
+        keys: &["shift+tab"],
+        description: "cycle section backward",
     },
     KeyBinding {
         keys: &["↑", "k", "↓", "j"],
-        description: "move selection (context panel: scroll)",
+        description: "move selection (log: scroll)",
     },
     KeyBinding {
         keys: &["pgup", "pgdn"],
@@ -606,15 +614,7 @@ pub const INBOX_TUI_KEYMAP: &[KeyBinding] = &[
     },
     KeyBinding {
         keys: &["/"],
-        description: "filter (text search)",
-    },
-    KeyBinding {
-        keys: &["f"],
-        description: "cycle scope: inbox → all → hidden → attention",
-    },
-    KeyBinding {
-        keys: &["R"],
-        description: "refresh list (read-only)",
+        description: "filter field (text search)",
     },
     KeyBinding {
         keys: &["enter"],
@@ -626,7 +626,7 @@ pub const INBOX_TUI_KEYMAP: &[KeyBinding] = &[
     },
     KeyBinding {
         keys: &["n"],
-        description: "snooze pane (confirm)",
+        description: "snooze pane — preset menu (confirm)",
     },
     KeyBinding {
         keys: &["r"],
@@ -653,7 +653,11 @@ pub const INBOX_TUI_KEYMAP: &[KeyBinding] = &[
         description: "unlink PR/Issue (confirm)",
     },
     KeyBinding {
-        keys: &["t"],
+        keys: &["m"],
+        description: "item actions menu",
+    },
+    KeyBinding {
+        keys: &["5", "t"],
         description: "organize-transition log (read-only)",
     },
     KeyBinding {
@@ -661,12 +665,16 @@ pub const INBOX_TUI_KEYMAP: &[KeyBinding] = &[
         description: "run reconcile now (explicit, confirm)",
     },
     KeyBinding {
+        keys: &["R"],
+        description: "refresh list (read-only)",
+    },
+    KeyBinding {
         keys: &["?", "h"],
         description: "help",
     },
     KeyBinding {
         keys: &["esc"],
-        description: "back / close sheet / unfocus (top level: quit)",
+        description: "back / close overlay / unfocus (top level: quit)",
     },
     KeyBinding {
         keys: &["q"],
@@ -674,6 +682,6 @@ pub const INBOX_TUI_KEYMAP: &[KeyBinding] = &[
     },
     KeyBinding {
         keys: &["mouse"],
-        description: "click selects/focuses · wheel scrolls focused panel",
+        description: "click tabs/chips/buttons · wheel scrolls",
     },
 ];

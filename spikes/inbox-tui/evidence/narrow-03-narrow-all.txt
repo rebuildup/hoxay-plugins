@@ -1,0 +1,31 @@
+# scenario=narrow step=03-narrow-all size=70x30 bg_rows=[]
+ inbox — /tmp/herdr-iso-tui394/xdg-config/herdr/sessions/tui394/herdr.
+ as of 2026-12-01T18:28:24.938Z  organized:4 attention:1
+ inbox  all  hidden  attention  log                           filter:
+▸ pin settled w1:p4                            [ settle ][ actions ]
+! settled w1:p1                              [ settle ][ actions ]
+settled w1:p2                                [ settle ][ actions ]
+snoozed→2026-12-01T19:23:48.614Z w1:p3       [ settle ][ actions ]
+links:1 w1:p5                                [ settle ][ actions ]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 2 inbox · 1 attention j/k move · enter detail · s settle · n snooze ·
