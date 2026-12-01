@@ -1,0 +1,31 @@
+# scenario=main step=13-help-overlay size=100x30 bg_rows=[]
+ Controls v0.6.0 — no pinned target
+┌ agents — 4 ──────────────────────────────────────────────────┐┌ context — w1:p1 ─────────────────┐
+│❯ w1:p1  claude  blocked                                      ││pane: w1:p1                       │
+│  w1:p2  claude  working                                      ││agent: claude · status: blocked   │
+│  w1:p3  codex  i┌help──────────────────────────────────────────────────────────┐ 1               │
+│  w1:p4  claude  │Controls TUI keymap                                           │ab: w1:t1        │
+│                 │                                                              │                 │
+│                 │  ↑/k ↓/j                move                                 │                 │
+│                 │  tab                    focus context panel                  │                 │
+│                 │  /                      filter                               │/ filter         │
+│                 │  enter                  open agent                           │                 │
+│                 │  s                      start agent on shell pane            │                 │
+│                 │  r/R                    refresh                              │                 │
+│                 │  esc/q                  close/back                           │                 │
+│                 │  detail: s              send message (agent.prompt)          │                 │
+│                 │  detail: c              provider slash command (fragile)     │                 │
+│                 │  detail: w              wait for status                      │                 │
+│                 │  detail: i              PTY-level interrupt keys             │                 │
+│                 │  detail: v              scrollback read                      │                 │
+│                 │  detail: n              rename agent                         │                 │
+│                 │  detail: f              focus pane                           │                 │
+│                 │                                              ��              │                 │
+│                 │Mutations go through the controls CLI contract (agent.* socket│                 │
+│                 │                                                              │                 │
+│                 └──────────────────────────────────────────────────────────────┘                 │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+└──────────────────────────────────────────────────────────────┘└──────────────────────────────────┘
+┘cancelled · ? help · q quit

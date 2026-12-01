@@ -1747,7 +1747,21 @@
           "upstream_gap": null,
           "notes": "discovery document; also exposes providers/dialogs tables"
         }
-      ]
+      ],
+      "tui_surface": {
+        "contract": "herdr-plugins.tui-surfaces/v1",
+        "status": "implemented:#403",
+        "panels": ["primary", "context", "expanded", "overlay"],
+        "pointer": "click+wheel",
+        "narrow": "sheet",
+        "breakpoint_cols": 92,
+        "evidence": [
+          "spikes/controls-tui/evidence/",
+          "docs/research/controls-tui-panel-403.md",
+          "docs/research/native-performance-baseline/113-403-controls-tui-panel.json",
+          "docs/research/native-performance-baseline/114-403-controls-tui-key.json"
+        ]
+      }
     },
     "rebuildup.handoff": {
       "contract": "herdr-plugins.handoff/v1",

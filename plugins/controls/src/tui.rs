@@ -37,15 +37,19 @@
 use std::io::{self, IsTerminal, Write};
 use std::time::Duration;
 
-use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyModifiers};
+use crossterm::event::{
+    self, Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
 use ratatui::layout::{Constraint, Direction, Layout, Rect};
-use ratatui::style::{Modifier, Style};
+use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph, Wrap};
 use ratatui::Terminal;
 use serde_json::{json, Value};
 
 use hoxay_tui::safety::{bound_text, sanitize_display};
+use hoxay_tui::shell;
+use hoxay_tui::text::{ellipsize, wrap_text};
 
 use crate::capability::KNOWN_AGENT_KINDS;
 use crate::cli::{self, CliFailure, PLUGIN_VERSION};
@@ -54,6 +58,12 @@ use crate::launch::{
     build_launch_args, canonical_kind, launch_capability, LaunchRequest, PERMISSION_MODES,
 };
 use crate::tui_model::{self, PinnedAgent, PinnedTarget, SessionAgents};
+
+/// `tui-surfaces/v1` §6: below this width the docked `context` panel
+/// collapses to an on-demand right-edge sheet.
+const CONTEXT_BREAKPOINT_COLS: u16 = 92;
+/// Desired docked/sheet width of the `context` panel.
+const CONTEXT_COLS: u16 = 36;
 
 // --- in-process CLI bridge -------------------------------------------------------
 
@@ -119,6 +129,46 @@ enum Screen {
         mutation: PendingMutation,
     },
     Help,
+}
+
+/// `tui-surfaces/v1` §4: which panel holds keyboard focus on panel
+/// surfaces (the agent list is the only panel surface; Detail and
+/// Scrollback are `expanded` views, Prompt/Select/Confirm/Help are
+/// `overlay` modals).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Focus {
+    Primary,
+    Context,
+}
+
+/// Hit-test geometry of the panels drawn in the last frame.
+#[derive(Clone, Copy)]
+struct PanelRects {
+    primary_inner: Rect,
+    context_inner: Option<Rect>,
+    context_docked: bool,
+    /// First visible list row inside `primary_inner`.
+    list_top: usize,
+    /// Non-item rows above the first item row.
+    list_chrome: usize,
+    /// Item rows visible inside `primary_inner`.
+    list_rows: usize,
+}
+
+/// Modal overlays (tui-surfaces/v1 §3): they suspend the base view
+/// (`under`) instead of replacing it, so the panels stay visible
+/// beneath the centered modal.
+fn is_overlay_screen(s: &Screen) -> bool {
+    matches!(
+        s,
+        Screen::Prompt { .. } | Screen::Select { .. } | Screen::Confirm { .. } | Screen::Help
+    )
+}
+
+/// Panel surfaces (tui-surfaces/v1 §3): only the agent list. Detail
+/// and Scrollback are `expanded` views.
+fn is_panel_screen(s: &Screen) -> bool {
+    matches!(s, Screen::Main)
 }
 
 #[derive(Clone)]
@@ -202,7 +252,18 @@ struct App {
     target: PinnedTarget,
     capability: Option<Value>,
     screen: Screen,
+    /// Suspended base view while an overlay screen is up
+    /// (tui-surfaces/v1 §3); `None` on base screens.
+    under: Option<Screen>,
     status: String,
+    /// Panel focus for `tui-surfaces/v1` surfaces (ADR-0038).
+    focus: Focus,
+    /// Scroll offset of the docked/sheet `context` card.
+    context_scroll: usize,
+    /// Narrow-width (< breakpoint) context sheet visibility.
+    context_sheet: bool,
+    /// Hit-test geometry of the panels drawn in the last frame.
+    panels: Option<PanelRects>,
     // list state
     session: Option<SessionAgents>,
     list_phase: Phase,
@@ -223,7 +284,12 @@ impl App {
             target,
             capability,
             screen: Screen::Main,
+            under: None,
             status: String::new(),
+            focus: Focus::Primary,
+            context_scroll: 0,
+            context_sheet: false,
+            panels: None,
             session: None,
             list_phase: Phase::Loading,
             list_error: String::new(),
@@ -234,6 +300,35 @@ impl App {
             detail: None,
             start: None,
         }
+    }
+
+    /// Single funnel for every screen transition. Overlay screens
+    /// (Prompt/Select/Confirm/Help) suspend the current base view in
+    /// `under` so it keeps rendering beneath the modal; overlay →
+    /// overlay keeps the same base; any transition to a base screen
+    /// drops `under` and resets panel focus state.
+    fn set_screen(&mut self, s: Screen) {
+        if is_overlay_screen(&s) {
+            if is_overlay_screen(&self.screen) {
+                self.screen = s;
+            } else {
+                let base = std::mem::replace(&mut self.screen, Screen::Main);
+                self.under = Some(base);
+                self.screen = s;
+            }
+        } else {
+            self.screen = s;
+            self.under = None;
+            self.reset_panel_state();
+        }
+    }
+
+    /// Panel focus/scroll/sheet state is per-view: reset whenever the
+    /// base screen changes so a stale sheet cannot leak across views.
+    fn reset_panel_state(&mut self) {
+        self.focus = Focus::Primary;
+        self.context_scroll = 0;
+        self.context_sheet = false;
     }
 
     // --- list -------------------------------------------------------------------
@@ -301,9 +396,9 @@ impl App {
             error: String::new(),
             scroll: 0,
         });
-        self.screen = Screen::Detail {
+        self.set_screen(Screen::Detail {
             pane_id: pane_id.to_string(),
-        };
+        });
         self.load_detail();
     }
 
@@ -397,12 +492,12 @@ impl App {
     /// aborts back to the detail view with the honest status.
     fn confirm_or_stale(&mut self, mutation: PendingMutation, pane_id: &str) {
         if self.revalidate().is_none() {
-            self.screen = Screen::Detail {
+            self.set_screen(Screen::Detail {
                 pane_id: pane_id.to_string(),
-            };
+            });
             return;
         }
-        self.screen = Screen::Confirm { mutation };
+        self.set_screen(Screen::Confirm { mutation });
     }
 
     fn detail_target_lines(&self) -> Vec<String> {
@@ -501,12 +596,12 @@ impl App {
             return;
         }
         let Some(pin) = self.detail_pin() else { return };
-        self.screen = Screen::Prompt {
+        self.set_screen(Screen::Prompt {
             kind: PromptKind::SendText { pin },
             draft: String::new(),
             placeholder: String::new(),
             label: "Message text to send (agent.prompt)".to_string(),
-        };
+        });
     }
 
     fn command_flow(&mut self) {
@@ -531,12 +626,12 @@ impl App {
         } else {
             "e.g. /model".to_string()
         };
-        self.screen = Screen::Prompt {
+        self.set_screen(Screen::Prompt {
             kind: PromptKind::CommandText { pin },
             draft: String::new(),
             placeholder: "/command args".to_string(),
             label: format!("Slash command {}", hint),
-        };
+        });
     }
 
     fn wait_flow(&mut self) {
@@ -556,7 +651,7 @@ impl App {
         .iter()
         .map(|(v, l)| tui_model::Choice::new(v, l))
         .collect();
-        self.screen = Screen::Select {
+        self.set_screen(Screen::Select {
             purpose: SelectPurpose::WaitUntil { pane_id },
             items,
             cursor: 0,
@@ -564,7 +659,7 @@ impl App {
             filter_draft: String::new(),
             filter_edit: String::new(),
             title: "wait — until status".to_string(),
-        };
+        });
     }
 
     fn interrupt_flow(&mut self) {
@@ -583,7 +678,7 @@ impl App {
                 tui_model::Choice::new(k, label)
             })
             .collect();
-        self.screen = Screen::Select {
+        self.set_screen(Screen::Select {
             purpose: SelectPurpose::InterruptKey { pin },
             items,
             cursor: 0,
@@ -591,7 +686,7 @@ impl App {
             filter_draft: String::new(),
             filter_edit: String::new(),
             title: "interrupt — PTY-level keys".to_string(),
-        };
+        });
     }
 
     fn read_flow(&mut self) {
@@ -628,11 +723,11 @@ impl App {
             },
             if truncated { " (truncated)" } else { "" }
         );
-        self.screen = Screen::Scrollback {
+        self.set_screen(Screen::Scrollback {
             title,
             lines,
             scroll: 0,
-        };
+        });
     }
 
     fn rename_flow(&mut self) {
@@ -648,7 +743,7 @@ impl App {
             .and_then(|v| v.as_str())
             .unwrap_or("")
             .to_string();
-        self.screen = Screen::Prompt {
+        self.set_screen(Screen::Prompt {
             kind: PromptKind::RenameName {
                 pin,
                 current: current.clone(),
@@ -656,7 +751,7 @@ impl App {
             draft: current,
             placeholder: String::new(),
             label: "New agent name (empty = clear)".to_string(),
-        };
+        });
     }
 
     fn focus_flow(&mut self) {
@@ -665,7 +760,7 @@ impl App {
             _ => return,
         };
         let target_lines = self.detail_target_lines();
-        self.screen = Screen::Confirm {
+        self.set_screen(Screen::Confirm {
             mutation: PendingMutation {
                 title: "Focus this agent's pane?".to_string(),
                 target_lines,
@@ -677,7 +772,7 @@ impl App {
                 ok_message: "focused".to_string(),
                 timeout_ms: 10_000,
             },
-        };
+        });
     }
 
     // --- start flow -----------------------------------------------------------------
@@ -716,7 +811,7 @@ impl App {
             return;
         }
         self.start = Some(StartFlow::default());
-        self.screen = Screen::Select {
+        self.set_screen(Screen::Select {
             purpose: SelectPurpose::StartPane,
             items,
             cursor: 0,
@@ -724,7 +819,7 @@ impl App {
             filter_draft: String::new(),
             filter_edit: String::new(),
             title: "start — pick a shell pane".to_string(),
-        };
+        });
     }
 
     fn start_kind_select(&mut self) {
@@ -762,7 +857,7 @@ impl App {
                 tui_model::Choice::new(kind, kind).detail(&detail)
             })
             .collect();
-        self.screen = Screen::Select {
+        self.set_screen(Screen::Select {
             purpose: SelectPurpose::StartKind,
             items,
             cursor: 0,
@@ -770,7 +865,7 @@ impl App {
             filter_draft: String::new(),
             filter_edit: String::new(),
             title: "start — pick agent kind".to_string(),
-        };
+        });
     }
 
     fn start_perm_mode_select(&mut self) {
@@ -784,7 +879,7 @@ impl App {
                     .detail("provider permission mode mapped by the launch table"),
             );
         }
-        self.screen = Screen::Select {
+        self.set_screen(Screen::Select {
             purpose: SelectPurpose::StartPermMode,
             items,
             cursor: 0,
@@ -792,7 +887,7 @@ impl App {
             filter_draft: String::new(),
             filter_edit: String::new(),
             title: "start — permission mode".to_string(),
-        };
+        });
     }
 
     fn start_resume_mode_select(&mut self) {
@@ -804,7 +899,7 @@ impl App {
         .iter()
         .map(|(v, l)| tui_model::Choice::new(v, l))
         .collect();
-        self.screen = Screen::Select {
+        self.set_screen(Screen::Select {
             purpose: SelectPurpose::StartResumeMode,
             items,
             cursor: 0,
@@ -812,7 +907,7 @@ impl App {
             filter_draft: String::new(),
             filter_edit: String::new(),
             title: "start — resume".to_string(),
-        };
+        });
     }
 
     fn start_resume_from_select(&mut self) {
@@ -836,10 +931,10 @@ impl App {
             .collect();
         if items.is_empty() {
             self.status = "no agents to resume from".to_string();
-            self.screen = Screen::Main;
+            self.set_screen(Screen::Main);
             return;
         }
-        self.screen = Screen::Select {
+        self.set_screen(Screen::Select {
             purpose: SelectPurpose::StartResumeFrom,
             items,
             cursor: 0,
@@ -847,7 +942,7 @@ impl App {
             filter_draft: String::new(),
             filter_edit: String::new(),
             title: "start — resume from agent".to_string(),
-        };
+        });
     }
 
     /// Preview argv through the same builder the CLI uses — the confirm
@@ -899,7 +994,7 @@ impl App {
             Ok(args) => args,
             Err(e) => {
                 self.status = format!("launch args rejected: {}", tui_model::cli_error_message(&e));
-                self.screen = Screen::Main;
+                self.set_screen(Screen::Main);
                 self.start = None;
                 return;
             }
@@ -970,7 +1065,7 @@ impl App {
         }
         args.extend(resume_arg);
 
-        self.screen = Screen::Confirm {
+        self.set_screen(Screen::Confirm {
             mutation: PendingMutation {
                 title: "Start agent on pane?".to_string(),
                 target_lines,
@@ -982,7 +1077,7 @@ impl App {
                 ok_message: "start".to_string(),
                 timeout_ms: 300_000,
             },
-        };
+        });
         self.start = None;
     }
 
@@ -1100,7 +1195,7 @@ impl App {
             }
             (purpose.clone(), choice.value.clone())
         };
-        self.screen = Screen::Main;
+        self.set_screen(Screen::Main);
         self.resolve_select(purpose, &value);
     }
 
@@ -1146,9 +1241,9 @@ impl App {
                 // `wait` is a read-class op (not in mutation_commands) —
                 // no confirm gate; run it directly like the TS view and
                 // stay on the detail screen.
-                self.screen = Screen::Detail {
+                self.set_screen(Screen::Detail {
                     pane_id: pane_id.clone(),
-                };
+                });
                 let mut args = vec!["wait".to_string(), pane_id.clone()];
                 if !value.is_empty() {
                     args.push("--until".to_string());
@@ -1215,12 +1310,12 @@ impl App {
                     return;
                 };
                 flow.kind_raw = value.to_string();
-                self.screen = Screen::Prompt {
+                self.set_screen(Screen::Prompt {
                     kind: PromptKind::StartName,
                     draft: String::new(),
                     placeholder: format!("{}-xxxx", canonical_kind(value)),
                     label: "Agent name (optional — Enter for generated)".to_string(),
-                };
+                });
             }
             SelectPurpose::StartPermMode => {
                 let Some(flow) = self.start.as_mut() else {
@@ -1240,12 +1335,12 @@ impl App {
                 flow.resume_mode = value.to_string();
                 match value {
                     "value" => {
-                        self.screen = Screen::Prompt {
+                        self.set_screen(Screen::Prompt {
                             kind: PromptKind::StartResumeValue,
                             draft: String::new(),
                             placeholder: String::new(),
                             label: "Resume session value (agent_session.value / id)".to_string(),
-                        };
+                        });
                     }
                     "from" => self.start_resume_from_select(),
                     _ => self.start_confirm(),
@@ -1270,6 +1365,7 @@ impl App {
 
     fn prompt_submit(&mut self) {
         let screen = std::mem::replace(&mut self.screen, Screen::Main);
+        self.under = None;
         let Screen::Prompt { kind, draft, .. } = screen else {
             return;
         };
@@ -1291,7 +1387,7 @@ impl App {
                 .iter()
                 .map(|(v, l)| tui_model::Choice::new(v, l))
                 .collect();
-                self.screen = Screen::Select {
+                self.set_screen(Screen::Select {
                     purpose: SelectPurpose::SendWaitUntil { pin, text: draft },
                     items,
                     cursor: 0,
@@ -1299,7 +1395,7 @@ impl App {
                     filter_draft: String::new(),
                     filter_edit: String::new(),
                     title: "send — post-submit wait".to_string(),
-                };
+                });
             }
             PromptKind::CommandText { pin } => {
                 if draft.is_empty() {
@@ -1383,24 +1479,24 @@ impl App {
                     return;
                 };
                 flow.name = draft;
-                self.screen = Screen::Prompt {
+                self.set_screen(Screen::Prompt {
                     kind: PromptKind::StartModel,
                     draft: String::new(),
                     placeholder: String::new(),
                     label: "Model (optional — provider flag)".to_string(),
-                };
+                });
             }
             PromptKind::StartModel => {
                 let Some(flow) = self.start.as_mut() else {
                     return;
                 };
                 flow.model = draft;
-                self.screen = Screen::Prompt {
+                self.set_screen(Screen::Prompt {
                     kind: PromptKind::StartReasoning,
                     draft: String::new(),
                     placeholder: String::new(),
                     label: "Reasoning level (optional)".to_string(),
-                };
+                });
             }
             PromptKind::StartReasoning => {
                 let Some(flow) = self.start.as_mut() else {
@@ -1420,9 +1516,428 @@ impl App {
         }
     }
 
+    // --- panel surfaces (tui-surfaces/v1, ADR-0038) -----------------------------
+
+    /// True while the Main list's `/` filter draft is being edited —
+    /// filter mode swallows every key including Tab.
+    fn filtering(&self) -> bool {
+        matches!(self.screen, Screen::Main) && self.filter_mode
+    }
+
+    /// Tab/BackTab: cycle primary ↔ context focus; on narrow layouts
+    /// Tab toggles the context sheet instead (§4/§6). Returns true
+    /// when the key was consumed by panel navigation.
+    fn panel_key(&mut self, ev: &KeyEvent) -> bool {
+        if !is_panel_screen(&self.screen) || self.filtering() {
+            return false;
+        }
+        match ev.code {
+            KeyCode::Tab | KeyCode::BackTab => {
+                self.toggle_focus();
+                return true;
+            }
+            KeyCode::Esc => {
+                // Esc step-back: close the narrow sheet first, then
+                // unfocus the context panel; only then does the key
+                // reach the screen's own back/quit handling (§4).
+                if self.context_sheet {
+                    self.context_sheet = false;
+                    self.focus = Focus::Primary;
+                    return true;
+                }
+                if self.focus == Focus::Context {
+                    self.focus = Focus::Primary;
+                    return true;
+                }
+                return false;
+            }
+            _ => {}
+        }
+        if self.focus == Focus::Context {
+            let delta = match ev.code {
+                KeyCode::Up | KeyCode::Char('k') => Some(-1isize),
+                KeyCode::Down | KeyCode::Char('j') => Some(1),
+                KeyCode::PageUp => Some(-10),
+                KeyCode::PageDown => Some(10),
+                KeyCode::Home => {
+                    self.context_scroll = 0;
+                    return true;
+                }
+                KeyCode::End => {
+                    self.context_scroll = usize::MAX;
+                    return true;
+                }
+                _ => None,
+            };
+            if let Some(d) = delta {
+                let plain = !ev
+                    .modifiers
+                    .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
+                let is_char = matches!(ev.code, KeyCode::Char('j') | KeyCode::Char('k'));
+                if !is_char || plain {
+                    self.scroll_context(d);
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    fn toggle_focus(&mut self) {
+        if self.panels.map(|p| !p.context_docked).unwrap_or(true) {
+            self.context_sheet = !self.context_sheet;
+            self.focus = if self.context_sheet {
+                Focus::Context
+            } else {
+                Focus::Primary
+            };
+            return;
+        }
+        self.focus = match self.focus {
+            Focus::Primary => Focus::Context,
+            Focus::Context => Focus::Primary,
+        };
+    }
+
+    fn scroll_context(&mut self, delta: isize) {
+        if delta < 0 {
+            self.context_scroll = self.context_scroll.saturating_sub(delta.unsigned_abs());
+        } else {
+            self.context_scroll += delta as usize;
+        }
+    }
+
+    /// Mouse handling (tui-surfaces/v1 §5): click selects a list row
+    /// or focuses the context panel; wheel scrolls the focused panel
+    /// (or the expanded view). Overlays ignore the pointer — every
+    /// operation has a keyboard equivalent.
+    fn handle_mouse(&mut self, mouse: MouseEvent) {
+        if is_overlay_screen(&self.screen) {
+            return;
+        }
+        let (col, row) = (mouse.column, mouse.row);
+        match mouse.kind {
+            MouseEventKind::ScrollDown | MouseEventKind::ScrollUp => {
+                let delta: isize = if mouse.kind == MouseEventKind::ScrollDown {
+                    3
+                } else {
+                    -3
+                };
+                match &mut self.screen {
+                    Screen::Detail { .. } | Screen::Scrollback { .. } => {
+                        self.scroll_detail(delta);
+                        return;
+                    }
+                    _ => {}
+                }
+                if is_panel_screen(&self.screen) {
+                    if self.focus == Focus::Context {
+                        self.scroll_context(delta);
+                    } else {
+                        self.nudge_main_list(delta);
+                    }
+                }
+            }
+            MouseEventKind::Down(MouseButton::Left) => {
+                if !is_panel_screen(&self.screen) {
+                    return;
+                }
+                let Some(p) = self.panels else { return };
+                let inside = |r: Rect| {
+                    col >= r.x && col < r.x + r.width && row >= r.y && row < r.y + r.height
+                };
+                if inside(p.primary_inner) {
+                    let pos = (row - p.primary_inner.y) as usize;
+                    if pos >= p.list_chrome && pos - p.list_chrome < p.list_rows {
+                        self.set_main_cursor(p.list_top + (pos - p.list_chrome));
+                        self.focus = Focus::Primary;
+                    }
+                } else if p.context_inner.map(inside).unwrap_or(false) {
+                    self.focus = Focus::Context;
+                    if !p.context_docked {
+                        self.context_sheet = true;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Wheel-style cursor move on the Main agent list (clamped, no
+    /// wrap — unlike the j/k keys which wrap).
+    fn nudge_main_list(&mut self, delta: isize) {
+        let n = self.list_items().len();
+        if n == 0 {
+            return;
+        }
+        self.cursor = (self.cursor as isize + delta).clamp(0, n as isize - 1) as usize;
+    }
+
+    /// Move the Main list cursor to a filtered position.
+    fn set_main_cursor(&mut self, pos: usize) {
+        let n = self.list_items().len();
+        self.cursor = pos.min(n.saturating_sub(1));
+    }
+
+    /// Rendered lines of the Main `primary` list plus the hit-test
+    /// geometry of its item rows: `(lines, top, chrome, rows)`.
+    fn main_panel_lines(&mut self, height: usize) -> (Vec<Line<'_>>, usize, usize, usize) {
+        match &self.list_phase {
+            Phase::Loading => (vec![Line::from("  loading agents…")], 0, 0, 0),
+            Phase::Error(e) => (
+                vec![
+                    Line::from(Span::styled(
+                        "  failed to load agents",
+                        Style::default()
+                            .add_modifier(Modifier::BOLD)
+                            .fg(Color::Red),
+                    )),
+                    Line::from(format!("  {}", sanitize_display(e))),
+                    Line::from("  R — retry · Esc — close"),
+                ],
+                0,
+                0,
+                0,
+            ),
+            Phase::Missing | Phase::Ready => {
+                let list = self.list_items();
+                if list.is_empty() {
+                    return (
+                        vec![
+                            Line::from(Span::styled(
+                                "  (empty)",
+                                Style::default().add_modifier(Modifier::DIM),
+                            )),
+                            Line::from("  no agents reported — s start an agent on a shell pane"),
+                        ],
+                        0,
+                        0,
+                        0,
+                    );
+                }
+                let n = list.len();
+                let capacity = height.max(1);
+                // Reserve the last row for the position indicator when
+                // the list overflows.
+                let truncated = n > capacity;
+                let item_rows = if truncated {
+                    capacity.saturating_sub(1).max(1)
+                } else {
+                    capacity
+                };
+                if self.cursor < self.scroll_top {
+                    self.scroll_top = self.cursor;
+                }
+                if self.cursor >= self.scroll_top + item_rows {
+                    self.scroll_top = self.cursor + 1 - item_rows;
+                }
+                self.scroll_top = self.scroll_top.min(n.saturating_sub(item_rows));
+                let mut lines: Vec<Line> = Vec::new();
+                let shown = item_rows.min(n.saturating_sub(self.scroll_top));
+                for i in 0..shown {
+                    let item = &list[self.scroll_top + i];
+                    let is_sel = self.scroll_top + i == self.cursor;
+                    let prefix = if is_sel { "❯ " } else { "  " };
+                    let sel_style = if is_sel {
+                        Style::default().add_modifier(Modifier::BOLD)
+                    } else {
+                        Style::default()
+                    };
+                    lines.push(Line::from(vec![
+                        Span::styled(prefix, sel_style),
+                        Span::styled(sanitize_display(&item.label), sel_style),
+                    ]));
+                }
+                if truncated {
+                    lines.push(Line::from(Span::styled(
+                        format!("  {}/{}", self.cursor + 1, n),
+                        Style::default().add_modifier(Modifier::DIM),
+                    )));
+                }
+                (lines, self.scroll_top, 0, shown)
+            }
+        }
+    }
+
+    /// `primary` + `context` panels for the Main surface
+    /// (tui-surfaces/v1 §3/§6): docked when wide, an on-demand sheet
+    /// when narrow. `suspended` renders the panels read-only beneath a
+    /// modal overlay. Records panel geometry for mouse hit-testing.
+    fn render_panels(&mut self, frame: &mut ratatui::Frame, area: Rect, suspended: bool) {
+        let card = self.context_card();
+        let title = self.panel_title();
+        let count = self.panel_count();
+        let layout = shell::context_layout(area, CONTEXT_BREAKPOINT_COLS, CONTEXT_COLS);
+        let eff_focus = if suspended {
+            Focus::Primary
+        } else {
+            self.focus
+        };
+        let mut panels = PanelRects {
+            primary_inner: area,
+            context_inner: None,
+            context_docked: false,
+            list_top: 0,
+            list_chrome: 0,
+            list_rows: 0,
+        };
+        match layout {
+            shell::PanelLayout::Docked { primary, context } => {
+                panels.context_docked = true;
+                panels.primary_inner = self.render_primary(
+                    frame,
+                    primary,
+                    eff_focus == Focus::Primary,
+                    &title,
+                    count,
+                    &mut panels,
+                );
+                // Computed after the primary render so the list
+                // scroll clamp has been applied.
+                let (t, lines) = card.unwrap_or_else(|| ("agents".to_string(), Vec::new()));
+                panels.context_inner = Some(render_context_panel(
+                    frame,
+                    context,
+                    eff_focus == Focus::Context,
+                    t,
+                    lines,
+                    &mut self.context_scroll,
+                ));
+            }
+            shell::PanelLayout::Narrow { primary } => {
+                panels.primary_inner = self.render_primary(
+                    frame,
+                    primary,
+                    eff_focus == Focus::Primary && !self.context_sheet,
+                    &title,
+                    count,
+                    &mut panels,
+                );
+                if self.context_sheet && !suspended {
+                    match shell::sheet_rect(area, CONTEXT_COLS) {
+                        Some(sheet) => {
+                            frame.render_widget(Clear, sheet);
+                            let (t, lines) =
+                                card.unwrap_or_else(|| ("agents".to_string(), Vec::new()));
+                            panels.context_inner = Some(render_context_panel(
+                                frame,
+                                sheet,
+                                true,
+                                t,
+                                lines,
+                                &mut self.context_scroll,
+                            ));
+                        }
+                        None => {
+                            // Too small for a sheet — close it honestly.
+                            self.context_sheet = false;
+                            self.focus = Focus::Primary;
+                        }
+                    }
+                }
+            }
+        }
+        // Reset focus state that outlived its panel.
+        if self.focus == Focus::Context && panels.context_inner.is_none() {
+            self.focus = Focus::Primary;
+            self.context_sheet = false;
+        }
+        self.panels = Some(panels);
+    }
+
+    /// `primary` panel: bordered block whose border style marks focus.
+    /// Renders the agent list without a detail column (the `context`
+    /// panel carries it). Records hit-test geometry into `panels`;
+    /// returns the inner rect.
+    fn render_primary(
+        &mut self,
+        frame: &mut ratatui::Frame,
+        area: Rect,
+        focused: bool,
+        title: &str,
+        count: usize,
+        panels: &mut PanelRects,
+    ) -> Rect {
+        let border_style = if focused {
+            Style::default().fg(Color::Cyan)
+        } else {
+            Style::default().add_modifier(Modifier::DIM)
+        };
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(border_style)
+            .title(format!(" {} — {} ", sanitize_display(title), count));
+        let inner = block.inner(area);
+        frame.render_widget(block, area);
+
+        let (lines, top, chrome, rows) = self.main_panel_lines(inner.height as usize);
+        frame.render_widget(Paragraph::new(lines), inner);
+        panels.list_top = top;
+        panels.list_chrome = chrome;
+        panels.list_rows = rows;
+        panels.primary_inner = inner;
+        inner
+    }
+
+    /// Border title of the `primary` panel for the Main surface.
+    fn panel_title(&self) -> String {
+        if self.filter_draft.is_empty() {
+            "agents".to_string()
+        } else {
+            format!("agents · /{}", sanitize_display(&self.filter_draft))
+        }
+    }
+
+    /// Item count shown in the `primary` panel border title.
+    fn panel_count(&self) -> usize {
+        if self.list_phase == Phase::Ready {
+            self.list_items().len()
+        } else {
+            0
+        }
+    }
+
+    /// `context` panel card for the Main selection: `(panel title,
+    /// body lines)`.
+    fn context_card(&self) -> Option<(String, Vec<String>)> {
+        if self.list_phase != Phase::Ready {
+            return None;
+        }
+        let list = self.list_items();
+        match list.get(self.cursor.min(list.len().saturating_sub(1))) {
+            Some(item) => {
+                let mut lines: Vec<String> = item
+                    .detail
+                    .lines()
+                    .map(sanitize_display)
+                    .collect();
+                lines.push(String::new());
+                lines.push("enter — detail · / filter".to_string());
+                Some((
+                    ellipsize(&sanitize_display(&item.value_pane_id), 30),
+                    lines,
+                ))
+            }
+            None => Some((
+                "agents".to_string(),
+                vec![
+                    "no agents reported — s start an agent on a shell pane".to_string(),
+                    String::new(),
+                    "/ filter · r refresh".to_string(),
+                ],
+            )),
+        }
+    }
+
     // --- key handling -----------------------------------------------------------------
 
     fn handle_key(&mut self, key: KeyEvent) -> bool {
+        if key.kind != event::KeyEventKind::Press {
+            return true;
+        }
+        if self.panel_key(&key) {
+            return true;
+        }
         match &mut self.screen {
             Screen::Main => self.handle_main_key(key),
             Screen::Detail { .. } => self.handle_detail_key(key),
@@ -1437,7 +1952,7 @@ impl App {
     fn handle_overlay_key(&mut self, key: KeyEvent) -> bool {
         match key.code {
             KeyCode::Esc | KeyCode::Char('q') | KeyCode::Enter => {
-                self.screen = Screen::Main;
+                self.set_screen(Screen::Main);
                 true
             }
             _ => false,
@@ -1450,15 +1965,15 @@ impl App {
             if mutation.args.first().map(|s| s.as_str()) == Some("__focus__") {
                 match key.code {
                     KeyCode::Esc | KeyCode::Char('n') | KeyCode::Char('q') => {
-                        self.screen = Screen::Main;
+                        self.set_screen(Screen::Main);
                         self.status = "cancelled".to_string();
                         return true;
                     }
                     KeyCode::Char('y') => {
                         let pane_id = mutation.args.get(1).cloned().unwrap_or_default();
-                        self.screen = Screen::Detail {
+                        self.set_screen(Screen::Detail {
                             pane_id: pane_id.clone(),
-                        };
+                        });
                         match tui_model::focus_pane(&pane_id) {
                             Ok(_) => self.status = format!("focused {}", pane_id),
                             Err(e) => {
@@ -1471,9 +1986,9 @@ impl App {
                     KeyCode::Enter | KeyCode::Char(' ') => {
                         // Focus defaults to confirm; Enter activates it.
                         let pane_id = mutation.args.get(1).cloned().unwrap_or_default();
-                        self.screen = Screen::Detail {
+                        self.set_screen(Screen::Detail {
                             pane_id: pane_id.clone(),
-                        };
+                        });
                         match tui_model::focus_pane(&pane_id) {
                             Ok(_) => self.status = format!("focused {}", pane_id),
                             Err(e) => {
@@ -1491,7 +2006,7 @@ impl App {
         // toggle focus · enter/space activates the focused button.
         match key.code {
             KeyCode::Esc | KeyCode::Char('n') | KeyCode::Char('q') => {
-                self.screen = Screen::Main;
+                self.set_screen(Screen::Main);
                 self.status = "cancelled".to_string();
                 true
             }
@@ -1517,7 +2032,7 @@ impl App {
                 if focus_confirm {
                     self.confirm_accepted();
                 } else {
-                    self.screen = Screen::Main;
+                    self.set_screen(Screen::Main);
                     self.status = "cancelled".to_string();
                 }
                 true
@@ -1530,6 +2045,7 @@ impl App {
     /// return to the view it came from (TS `mutate` tail).
     fn confirm_accepted(&mut self) {
         let screen = std::mem::replace(&mut self.screen, Screen::Main);
+        self.under = None;
         if let Screen::Confirm { mutation } = screen {
             // Restore the detail screen when the mutation came
             // from it; start-flow mutations return to Main.
@@ -1538,7 +2054,7 @@ impl App {
             self.run_confirmed(mutation);
             if was_detail {
                 if let Some(pane_id) = self.detail_pane_id() {
-                    self.screen = Screen::Detail { pane_id };
+                    self.set_screen(Screen::Detail { pane_id });
                     self.load_detail();
                 }
             } else {
@@ -1562,7 +2078,7 @@ impl App {
         };
         match key.code {
             KeyCode::Esc => {
-                self.screen = Screen::Main;
+                self.set_screen(Screen::Main);
                 self.start = None;
                 true
             }
@@ -1650,7 +2166,7 @@ impl App {
 
         match key.code {
             KeyCode::Esc | KeyCode::Char('q') => {
-                self.screen = Screen::Main;
+                self.set_screen(Screen::Main);
                 self.start = None;
             }
             KeyCode::Up | KeyCode::Char('k') => self.select_move(-1),
@@ -1702,9 +2218,9 @@ impl App {
             KeyCode::Esc | KeyCode::Char('q') | KeyCode::Enter => {
                 // Return to the detail view if we came from one.
                 if let Some(pane_id) = self.detail_pane_id() {
-                    self.screen = Screen::Detail { pane_id };
+                    self.set_screen(Screen::Detail { pane_id });
                 } else {
-                    self.screen = Screen::Main;
+                    self.set_screen(Screen::Main);
                 }
                 true
             }
@@ -1771,7 +2287,7 @@ impl App {
                 true
             }
             KeyCode::Esc | KeyCode::Char('q') => {
-                self.screen = Screen::Main;
+                self.set_screen(Screen::Main);
                 self.detail = None;
                 true
             }
@@ -1866,7 +2382,7 @@ impl App {
             }
             KeyCode::Char('R') => self.load_list(),
             KeyCode::Char('r') => self.load_list(),
-            KeyCode::Char('?') => self.screen = Screen::Help,
+            KeyCode::Char('?') => self.set_screen(Screen::Help),
             KeyCode::Enter => {
                 if let Some(item) = self.current_agent_item() {
                     self.open_detail(&item.value_pane_id);
@@ -1907,74 +2423,110 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
         chunks[0],
     );
 
-    // Main/Detail renderers need `&mut App` (scroll clamping), so they
-    // are dispatched before the immutable `&app.screen` match below.
-    enum Dispatch {
+    // Base view (tui-surfaces/v1 §3): Main renders primary+context
+    // panels; Detail/Scrollback render as `expanded` frames. Overlay
+    // screens suspend `under` and are drawn on top afterwards.
+    enum Base {
         Main,
         Detail(String),
-        Other,
+        Scrollback,
     }
-    let dispatch = match &app.screen {
-        Screen::Main => Dispatch::Main,
-        Screen::Detail { pane_id } => Dispatch::Detail(pane_id.clone()),
-        _ => Dispatch::Other,
+    let suspended = is_overlay_screen(&app.screen);
+    let base = if suspended {
+        match app.under.as_ref() {
+            Some(Screen::Detail { pane_id }) => Base::Detail(pane_id.clone()),
+            Some(Screen::Scrollback { .. }) => Base::Scrollback,
+            _ => Base::Main,
+        }
+    } else {
+        match &app.screen {
+            Screen::Main => Base::Main,
+            Screen::Detail { pane_id } => Base::Detail(pane_id.clone()),
+            Screen::Scrollback { .. } => Base::Scrollback,
+            _ => unreachable!("overlay screens suspend `under`; they are not a base"),
+        }
     };
-    match dispatch {
-        Dispatch::Main => {
-            render_main(app, frame, chunks[1]);
-            render_footer(app, frame, chunks[2]);
-            return;
-        }
-        Dispatch::Detail(pane_id) => {
-            render_detail(app, frame, chunks[1], &pane_id);
-            render_footer(app, frame, chunks[2]);
-            return;
-        }
-        Dispatch::Other => {}
-    }
-
-    // Clamp scrollback scroll before the immutable borrow.
-    let body_h = chunks[1].height as usize;
-    if let Screen::Scrollback { lines, scroll, .. } = &mut app.screen {
-        let max_scroll = lines.len().saturating_sub(body_h.max(1));
-        if *scroll > max_scroll {
-            *scroll = max_scroll;
-        }
-    }
-
-    match &app.screen {
-        Screen::Main | Screen::Detail { .. } => unreachable!(),
-        Screen::Scrollback {
-            title,
-            lines,
-            scroll,
-        } => {
-            // Windowed line view with scroll (bounded output per
-            // tui-v1 §5 item 10).
-            let inner_h = chunks[1].height as usize;
-            let view: Vec<String> = lines[*scroll..(*scroll + inner_h).min(lines.len())]
-                .iter()
-                .map(|l| bound_text(&sanitize_display(l), chunks[1].width as usize))
-                .collect();
-            let mut text = view.join("\n");
-            if !lines.is_empty() {
-                text.push_str(&format!(
-                    "\n{}/{}",
-                    (*scroll + 1).min(lines.len()),
-                    lines.len()
-                ));
+    match base {
+        Base::Main => app.render_panels(frame, chunks[1], suspended),
+        Base::Detail(pane_id) => render_detail_expanded(app, frame, chunks[1], &pane_id),
+        Base::Scrollback => {
+            let target = if suspended {
+                app.under.as_mut()
+            } else {
+                Some(&mut app.screen)
+            };
+            if let Some(Screen::Scrollback {
+                title,
+                lines,
+                scroll,
+            }) = target
+            {
+                render_scrollback_body(frame, chunks[1], title, lines, scroll);
             }
-            frame.render_widget(
-                Paragraph::new(text)
-                    .block(
-                        Block::default()
-                            .borders(Borders::ALL)
-                            .title(sanitize_display(title)),
-                    )
-                    .wrap(Wrap { trim: false }),
-                chunks[1],
-            );
         }
+    }
+
+    render_footer(app, frame, chunks[2]);
+
+    // Modal overlays float above the suspended base (tui-surfaces/v1 §3).
+    if suspended {
+        render_overlay(app, frame, chunks[1]);
+    }
+}
+
+/// `expanded` frame for the agent detail view (tui-surfaces/v1 §3).
+fn render_detail_expanded(app: &mut App, frame: &mut ratatui::Frame, area: Rect, pane_id: &str) {
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .title(format!(" expanded — agent {} ", sanitize_display(pane_id)));
+    let inner = block.inner(area);
+    frame.render_widget(block, area);
+    render_detail(app, frame, inner, pane_id);
+}
+
+/// `expanded` frame for the bounded scrollback read
+/// (tui-surfaces/v1 §3): windowed line view with scroll.
+fn render_scrollback_body(
+    frame: &mut ratatui::Frame,
+    area: Rect,
+    title: &str,
+    lines: &mut [String],
+    scroll: &mut usize,
+) {
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .title(format!(" expanded — {} ", sanitize_display(title)));
+    let inner = block.inner(area);
+    frame.render_widget(block, area);
+
+    let inner_h = inner.height as usize;
+    let max_scroll = lines.len().saturating_sub(inner_h.max(1));
+    if *scroll > max_scroll {
+        *scroll = max_scroll;
+    }
+    let view: Vec<String> = lines[*scroll..(*scroll + inner_h).min(lines.len())]
+        .iter()
+        .map(|l| bound_text(&sanitize_display(l), inner.width as usize))
+        .collect();
+    let mut text = view.join("\n");
+    if !lines.is_empty() {
+        text.push_str(&format!(
+            "\n{}/{}",
+            (*scroll + 1).min(lines.len()),
+            lines.len()
+        ));
+    }
+    frame.render_widget(
+        Paragraph::new(text).wrap(Wrap { trim: false }),
+        inner,
+    );
+}
+
+/// Modal overlays (tui-surfaces/v1 §3): centered boxes over the
+/// suspended base view. The pointer ignores them — every operation
+/// has a keyboard equivalent.
+fn render_overlay(app: &App, frame: &mut ratatui::Frame, area: Rect) {
+    match &app.screen {
         Screen::Prompt {
             kind: _,
             draft,
@@ -2000,10 +2552,12 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
                     Style::default().add_modifier(Modifier::DIM),
                 )));
             }
+            let rect = shell::overlay_rect(area, 84, 8);
+            frame.render_widget(Clear, rect);
             frame.render_widget(
                 Paragraph::new(lines)
                     .block(Block::default().borders(Borders::ALL).title("controls")),
-                chunks[1],
+                rect,
             );
         }
         Screen::Select {
@@ -2021,7 +2575,9 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
                 filter_draft
             };
             let visible = App::filtered_choices(items, query);
-            let body_h = (chunks[1].height as usize).saturating_sub(4).max(1);
+            // Window against the largest possible overlay; the final
+            // rect is shrunk to the built content below.
+            let body_h = (area.height as usize).saturating_sub(6).max(1);
             // Scroll window keeping `cursor` (a visible-list index)
             // on screen.
             let n = visible.len();
@@ -2075,7 +2631,7 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
                 } else if is_sel {
                     Style::default()
                         .add_modifier(Modifier::BOLD)
-                        .fg(ratatui::style::Color::Cyan)
+                        .fg(Color::Cyan)
                 } else {
                     Style::default()
                 };
@@ -2114,10 +2670,14 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
                 "↑/k ↓/j move · enter select · esc/q cancel",
                 Style::default().add_modifier(Modifier::DIM),
             )));
+            // Content-sized overlay: hug the built lines (borders
+            // included), never exceeding the body.
+            let rect = shell::overlay_rect(area, 110, (lines.len() as u16).saturating_add(2));
+            frame.render_widget(Clear, rect);
             frame.render_widget(
                 Paragraph::new(lines)
                     .block(Block::default().borders(Borders::ALL).title("controls")),
-                chunks[1],
+                rect,
             );
         }
         Screen::Confirm { mutation } => {
@@ -2136,7 +2696,7 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
             let cons_style = if mutation.danger {
                 Style::default()
                     .add_modifier(Modifier::BOLD)
-                    .fg(ratatui::style::Color::Red)
+                    .fg(Color::Red)
             } else {
                 Style::default().add_modifier(Modifier::BOLD)
             };
@@ -2150,11 +2710,11 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
             let c_style = if mutation.focus_confirm {
                 let mut s = Style::default().add_modifier(Modifier::BOLD | Modifier::REVERSED);
                 if mutation.danger {
-                    s = s.fg(ratatui::style::Color::Red);
+                    s = s.fg(Color::Red);
                 }
                 s
             } else if mutation.danger {
-                Style::default().fg(ratatui::style::Color::Red)
+                Style::default().fg(Color::Red)
             } else {
                 Style::default()
             };
@@ -2173,15 +2733,10 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
                 "tab/arrows switch · enter activate · y/n · esc/q cancel",
                 Style::default().add_modifier(Modifier::DIM),
             )));
-            let rect = Rect {
-                x: chunks[1].x + chunks[1].width / 4,
-                y: chunks[1].y + chunks[1].height / 4,
-                width: chunks[1].width / 2,
-                height: chunks[1].height / 2,
-            };
+            let rect = shell::overlay_rect(area, 84, 22);
             frame.render_widget(Clear, rect);
             let border_style = if mutation.danger {
-                Style::default().fg(ratatui::style::Color::Red)
+                Style::default().fg(Color::Red)
             } else {
                 Style::default()
             };
@@ -2204,6 +2759,7 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
             text.push(Line::from(""));
             for (keys, desc) in [
                 ("↑/k ↓/j", "move"),
+                ("tab", "focus context panel"),
                 ("/", "filter"),
                 ("enter", "open agent"),
                 ("s", "start agent on shell pane"),
@@ -2223,19 +2779,84 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
             text.push(Line::from(
                 "Mutations go through the controls CLI contract (agent.* socket API) — the TUI never writes agent state directly.",
             ));
+            let rect = shell::overlay_rect(area, 64, 21);
+            frame.render_widget(Clear, rect);
             frame.render_widget(
                 Paragraph::new(text).block(Block::default().borders(Borders::ALL).title("help")),
-                chunks[1],
+                rect,
             );
         }
+        _ => {}
     }
+}
 
-    render_footer(app, frame, chunks[2]);
+/// `context` panel card renderer (tui-surfaces/v1 §3): bordered block
+/// whose border style marks focus, body scrolls via `scroll` with a
+/// `n/max` position hint on the last row.
+fn render_context_panel(
+    frame: &mut ratatui::Frame,
+    area: Rect,
+    focused: bool,
+    title: String,
+    lines: Vec<String>,
+    scroll: &mut usize,
+) -> Rect {
+    let border_style = if focused {
+        Style::default().fg(Color::Cyan)
+    } else {
+        Style::default().add_modifier(Modifier::DIM)
+    };
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_style(border_style)
+        .title(format!(" context — {} ", title));
+    let inner = block.inner(area);
+    frame.render_widget(block, area);
+
+    let wrapped: Vec<Line> = lines
+        .iter()
+        .flat_map(|l| {
+            wrap_text(&sanitize_display(l), inner.width as usize)
+                .into_iter()
+                .map(Line::from)
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    let visible = (inner.height as usize).saturating_sub(1).max(1);
+    let max_scroll = wrapped.len().saturating_sub(visible);
+    if *scroll > max_scroll {
+        *scroll = max_scroll;
+    }
+    let body_area = if max_scroll > 0 && inner.height > 1 {
+        Rect {
+            height: inner.height - 1,
+            ..inner
+        }
+    } else {
+        inner
+    };
+    frame.render_widget(
+        Paragraph::new(wrapped).scroll((*scroll as u16, 0)),
+        body_area,
+    );
+    if max_scroll > 0 {
+        let hint = format!(" {}/{} ", *scroll + 1, max_scroll + 1);
+        frame.render_widget(
+            Paragraph::new(hint).style(Style::default().add_modifier(Modifier::DIM)),
+            Rect {
+                x: inner.x,
+                y: inner.y + inner.height.saturating_sub(1),
+                width: inner.width,
+                height: 1,
+            },
+        );
+    }
+    inner
 }
 
 fn render_footer(app: &App, frame: &mut ratatui::Frame, area: Rect) {
     // Footer — status embeds pane ids/kinds; sanitize before display.
-    let hint = if app.filter_mode {
+    let mut hint = if app.filter_mode {
         format!(
             " filter: /{}█ — enter apply · esc cancel",
             sanitize_display(&app.filter_draft)
@@ -2243,92 +2864,13 @@ fn render_footer(app: &App, frame: &mut ratatui::Frame, area: Rect) {
     } else {
         format!(" {} · ? help · q quit", sanitize_display(&app.status))
     };
+    if is_panel_screen(&app.screen) && (app.focus == Focus::Context || app.context_sheet) {
+        hint.push_str(" · ctx");
+    }
     frame.render_widget(
         Paragraph::new(hint).style(Style::default().add_modifier(Modifier::DIM)),
         area,
     );
-}
-
-fn render_main(app: &mut App, frame: &mut ratatui::Frame, area: Rect) {
-    match &app.list_phase {
-        Phase::Loading => {
-            frame.render_widget(Paragraph::new("  loading agents…"), area);
-        }
-        Phase::Error(e) => {
-            let text = vec![
-                Line::from(Span::styled(
-                    "  failed to load agents",
-                    Style::default()
-                        .add_modifier(Modifier::BOLD)
-                        .fg(ratatui::style::Color::Red),
-                )),
-                Line::from(format!("  {}", sanitize_display(e))),
-                Line::from("  R — retry · Esc — close"),
-            ];
-            frame.render_widget(Paragraph::new(text), area);
-        }
-        Phase::Missing | Phase::Ready => {
-            let list = app.list_items();
-            if list.is_empty() {
-                frame.render_widget(
-                    Paragraph::new(vec![
-                        Line::from(Span::styled(
-                            "  (empty)",
-                            Style::default().add_modifier(Modifier::DIM),
-                        )),
-                        Line::from("  no agents reported — s start an agent on a shell pane"),
-                    ]),
-                    area,
-                );
-                return;
-            }
-            let visible = (area.height as usize).saturating_sub(1).max(1);
-            let n = list.len();
-            if app.cursor < app.scroll_top {
-                app.scroll_top = app.cursor;
-            }
-            if app.cursor >= app.scroll_top + visible {
-                app.scroll_top = app.cursor + 1 - visible;
-            }
-            app.scroll_top = app.scroll_top.min(n.saturating_sub(visible));
-            let mut lines: Vec<Line> = Vec::new();
-            for i in 0..visible.min(n.saturating_sub(app.scroll_top)) {
-                let item = &list[app.scroll_top + i];
-                let is_sel = app.scroll_top + i == app.cursor;
-                let prefix = if is_sel { "❯ " } else { "  " };
-                let sel_style = if is_sel {
-                    Style::default().add_modifier(Modifier::BOLD)
-                } else {
-                    Style::default()
-                };
-                lines.push(Line::from(vec![
-                    Span::styled(prefix, sel_style),
-                    Span::styled(sanitize_display(&item.label), sel_style),
-                ]));
-            }
-            // Selected item's detail block below the list.
-            if let Some(item) = list.get(app.cursor) {
-                lines.push(Line::from(""));
-                lines.push(Line::from(Span::styled(
-                    "─".repeat(area.width as usize),
-                    Style::default().add_modifier(Modifier::DIM),
-                )));
-                for dl in item.detail.lines().take(8) {
-                    lines.push(Line::from(Span::styled(
-                        sanitize_display(dl),
-                        Style::default().add_modifier(Modifier::DIM),
-                    )));
-                }
-            }
-            if n > visible {
-                lines.push(Line::from(Span::styled(
-                    format!("  {}/{}", app.cursor + 1, n),
-                    Style::default().add_modifier(Modifier::DIM),
-                )));
-            }
-            frame.render_widget(Paragraph::new(lines), area);
-        }
-    }
 }
 
 fn render_detail(app: &mut App, frame: &mut ratatui::Frame, area: Rect, pane_id: &str) {
@@ -2566,20 +3108,34 @@ fn run_main() -> i32 {
     };
     // NOTE: no terminal.clear() — see the inbox TUI for the DSR rationale.
 
+    let _ = crossterm::execute!(
+        io::stdout(),
+        crossterm::event::EnableMouseCapture
+    );
+
     let result = (|| -> io::Result<()> {
         loop {
             terminal.draw(|frame| render(&mut app, frame))?;
             if event::poll(Duration::from_millis(100))? {
-                if let Event::Key(key) = event::read()? {
-                    if key.kind == event::KeyEventKind::Press && !app.handle_key(key) {
+                match event::read()? {
+                    Event::Key(key)
+                        if key.kind == event::KeyEventKind::Press
+                            && !app.handle_key(key) =>
+                    {
                         break;
                     }
+                    Event::Mouse(mouse) => app.handle_mouse(mouse),
+                    _ => {}
                 }
             }
         }
         Ok(())
     })();
 
+    let _ = crossterm::execute!(
+        io::stdout(),
+        crossterm::event::DisableMouseCapture
+    );
     let _ = terminal.show_cursor();
     crossterm::execute!(io::stdout(), crossterm::terminal::LeaveAlternateScreen).ok();
     crossterm::terminal::disable_raw_mode().ok();

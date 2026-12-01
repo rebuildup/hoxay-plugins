@@ -1,0 +1,31 @@
+# scenario=main step=06-prompt-overlay size=100x30 bg_rows=[]
+ Controls v0.6.0 — no pinned target
+┌ expanded — agent w1:p2 ──────────────────────────────────────────────────────────────────────────┐
+│agent w1:p2                                                                                       │
+│pane: w1:p2                                                                                       │
+│agent: claude                                                                                     │
+│status: working                                                                                   │
+│state_change_seq: 2                                                                               │
+│workspace: w1 · tab: w1:t2                                                                        │
+│cwd: /private/tmp                                                                                 │
+│agent_session: unknown (unknown/unknown)                                                          │
+│interactive_ready: unknown · launch_pending: unknown                                              │
+│       ┌controls──────────────────────────────────────────────────────────────────────────┐       │
+│ops: s │New agent name (empty = clear)                                                    │esh    │
+│       │> █                                                                               │       │
+│       │(enter submit · esc cancel)                                                       │       │
+│       │                                                                                  │       │
+│       │                                                                                  │       │
+│       │                                                                                  │       │
+│       └──────────────────────────────────────────────────────────────────────────────────┘       │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│1/10                                                                                              │
+└─────────────────────────────────��────────────────────────────────────────────────────────────────
+┘ · ? help · q quit

@@ -1,0 +1,31 @@
+# scenario=main step=08-confirm-overlay size=100x30 bg_rows=[]
+ Controls v0.6.0 — no pinned target
+┌ expanded — agent w1:p2 ──────────────────────────────────────────────────────────────────────────┐
+│agent w1:p2                                                                                       │
+│pane: w1:p2                                                                                       │
+│agent: ┌confirm───────────────────────────────────────────────────────────────────────────┐       │
+│status:│Focus this agent's pane?                                                          │       │
+│state_c│                                                                                  │       │
+│workspa│pane: w1:p2                                                                       │       │
+│cwd: /p│agent: claude · status: working                                                   │       │
+│agent_s│session: no pinned target                                                         │       │
+│interac│                                                                                  │       │
+│       │moves herdr UI focus to the pane (pane.focus); reversible, no agent state change  │       │
+│ops: s │                                                                                  │esh    │
+│       │    [ Focus ]  [ Cancel ]                                                         │       │
+│       │tab/arrows switch · enter activate · y/n · esc/q cancel                           │       │
+│       │                                                                                  │       │
+│       │                                                                                  │       │
+│       │                                                                                  │       │
+│       │                                                                                  │       │
+│       │                                                                                  │       │
+│       │                                                                                  │       │
+│       │                                                                                  │       │
+│       │                                                                                  │       │
+│       │                                                                                  │       │
+│       │                                                                                  │       │
+│       └──────────────────────────────────────────────────────────────────────────────────┘       │
+│                                                                                                  │
+│1/10                                                                                              │
+└─────────────────────────────────��────────────────────────────────────────────────────────────────
+┘ · ? help · q quit
