@@ -721,7 +721,22 @@
           "upstream_gap": null,
           "notes": "discovery document"
         }
-      ]
+      ],
+      "tui_surface": {
+        "contract": "herdr-plugins.tui-surfaces/v1",
+        "status": "implemented:#397",
+        "panels": ["primary", "context", "expanded", "overlay"],
+        "pointer": "click+wheel",
+        "narrow": "sheet",
+        "breakpoint_cols": 92,
+        "evidence": [
+          "spikes/git-tui/evidence/",
+          "docs/research/git-tui-panel-397.md",
+          "docs/research/native-performance-baseline/101-397-git-tui-panel.json",
+          "docs/research/native-performance-baseline/102-397-git-tui-key.json"
+        ],
+        "notes": "main surface only; `git tui forge` remains legacy pending a follow-up rollout ticket under #392"
+      }
     },
     "rebuildup.projects": {
       "contract": "herdr-plugins.projects/v1",

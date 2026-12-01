@@ -1,0 +1,33 @@
+# scenario=confirm step=01-confirm-overlay size=110x32 bg_rows=[]
+repo: /private/tmp/git-tui-repo
+┌ files — 2 ───────────────────────────────────────────────────────────┐┌ context — ?? untracked  c.txt ─────┐
+│   M modified  a.txt                                                  ││repo: /private/tmp/git-tui-repo     │
+│❯ ?? untracked  c.txt                                                 ││HEAD: 2b47fa3                       │
+│  2/2                                                                 ││branch: main (no upstream)          │
+│                                                                      ││changes: unstaged 1 · untracked 1   │
+│                                                                      ││                                    │
+│                                                                      ││path: c.txt                         │
+│                                                                      ││untracked · not in index            │
+│                                                                      ││porcelain: ?/?                      │
+│                                                                      ││diff scope: none — untracked/ignored│
+│               ┌confirm─────────────────────────────────────────────────────────────────────┐               │
+│               │Stage c.txt                                                                 │               │
+│               │                                                                            │stage · u —    │
+│               │repo: /private/tmp/git-tui-repo                                             │               │
+│               │branch: main                                                                │               │
+│               │path: c.txt                                                                 │               │
+│               │                                                                            │               │
+│               │git stage the listed path(s).                                               │               │
+│               │enter/y apply · esc cancel                                                  │               │
+│               └────────────────────────────────────────────────────────────────────────────┘               │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+│                                                                      ││                                    │
+└���─────────────────────────────────────────────────────────────────────┘└───────────────────────────────────
+ main (no upstream) · unstaged 1 · untracked 1 · esc back · q quit
