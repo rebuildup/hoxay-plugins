@@ -1,0 +1,31 @@
+# scenario=main step=08-search-results size=100x30 bg_rows=[]
+ conversations — 5 sessions                                         [ search ] [ index ] [ refresh ]
+ ▸┌ search — "cache" — page 1/1 ─────────────────────────────────────────────────────────────────┐
+❯ │  [message]          t2    12-20 10:00 Assistant reply number 5: cache invalidation and pan…  │
+  │  [message]          t5    12-20 10:03 Assistant reply number 19: cache invalidation and pa…  │
+  │  [message]          t7    12-20 10:04 Assistant reply number 26: cache invalidation and pa…  │
+  │                                                                                              │
+  │                                                                                              │
+  │                                                                                              │
+  │                                                                                              │
+  │                                                                                              │
+  │                                                                                              │
+  │                                                                                              │
+  │                                                                                              │
+  │                                                                                              │
+  │                                                                                              │
+  │                                                                                              │
+  │                                                                                              │
+  │                                                                                              │
+  │                                                                                              │
+  │                                                                                              │
+  │                                                                                              │
+  │                                                                                              │
+  │                                                                                              │
+  │                                                                                              │
+  │                                                                                              │
+  │                                                                                              │
+  │                                                                                              │
+  └──────────────────────────────────────────────────────────────────────────────────────────────┘
+
+ ↑↓/jk scroll · enter detail · n/p page · r reload · esc back
