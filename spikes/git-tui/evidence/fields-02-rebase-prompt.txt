@@ -1,0 +1,33 @@
+# scenario=fields step=02-rebase-prompt size=110x32 bg_rows=[]
+git-tui-repo  ⎇ main                                                                                     [ ⟳ ]
+ +0 ~1 ?1
+ changes  commit  history  compare  sync                                                    1-5 · tab · r · ?
+compare
+merge-base diff between two revisions
+base: HEAD~0  (edit)
+head:   (edit)
+[ run compare ]
+b base · h head · c run · empty base = upstream auto
+
+
+
+
+
+                         ┌ input ───────────────────────────────────────────────────┐
+                         │base revision (e.g. origin/main, HEAD~5)::                │
+                         │▏                                                         │
+                         │                                                          │
+                         │Enter submit · Esc cancel                                 │
+                         └──────────────────────────────────────────────────────────┘
+
+
+
+
+
+
+
+
+
+
+
+ git-tui-repo main (no upstream) b base · h head · c run

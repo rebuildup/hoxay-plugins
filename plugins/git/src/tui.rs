@@ -38,7 +38,7 @@ use std::time::Duration;
 use crossterm::event::{
     self, Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
-use ratatui::layout::{Constraint, Direction, Layout, Rect};
+use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph};
@@ -46,28 +46,23 @@ use ratatui::Terminal;
 
 use hoxay_herdr_client::commands::{self, CallOptions};
 use hoxay_herdr_client::snapshot::SessionSnapshot;
+use hoxay_tui::elements::{action_chip, FieldState, HitMap};
 use hoxay_tui::safety::{bound_text, sanitize_display};
 use hoxay_tui::shell;
-use hoxay_tui::text::{ellipsize, wrap_text};
+use hoxay_tui::text::ellipsize;
 
 use crate::git::{
     self, BranchEntry, DiffRequest, FileChange, FileChangeKind, LogCommit, RemoteInfo, RunOptions,
     StatusReport,
 };
 use crate::tui_model::{
-    self, branch_label, commit_detail, commit_label, describe_error, diff_scope_for, file_detail,
-    file_label, format_branch_line, format_change_counts, short_sha7, FileDiffScope, HonestError,
+    self, describe_error, file_detail, file_label, format_branch_line, short_sha7,
     PinnedTarget, TuiError, TuiTargetSpec,
 };
 
 const GIT_TIMEOUT_MS: u64 = 10_000;
 const MUTATION_TIMEOUT_MS: u64 = 60_000;
 const DIFF_MAX_BYTES: usize = 256 * 1024;
-
-/// tui-surfaces/v1 §6: below this width the context panel collapses
-/// to an on-demand sheet; `CONTEXT_COLS` is the docked/sheet width.
-const CONTEXT_BREAKPOINT_COLS: u16 = 92;
-const CONTEXT_COLS: u16 = 38;
 
 fn git_opts(timeout_ms: u64) -> RunOptions {
     RunOptions {
@@ -189,180 +184,263 @@ pub fn assert_target_fresh(target: &PinnedTarget, call: &CallOptions) -> Result<
 // View model types
 // ---------------------------------------------------------------------------
 
+/// Console sections, in tab-strip order. Mirrors the GUI segmented
+/// control: changes | commit | history | compare | sync. PR/forge stays
+/// a separate surface (`tui_forge.rs`), matching the plugin boundary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum HomeAction {
-    Files,
-    Diff,
-    Log,
+enum Section {
+    Changes,
+    Commit,
+    History,
     Compare,
-    Branches,
-    Remotes,
+    Sync,
+}
+
+impl Section {
+    const ALL: [Section; 5] = [
+        Section::Changes,
+        Section::Commit,
+        Section::History,
+        Section::Compare,
+        Section::Sync,
+    ];
+
+    fn label(self) -> &'static str {
+        match self {
+            Section::Changes => "changes",
+            Section::Commit => "commit",
+            Section::History => "history",
+            Section::Compare => "compare",
+            Section::Sync => "sync",
+        }
+    }
+
+    fn key(self) -> char {
+        match self {
+            Section::Changes => '1',
+            Section::Commit => '2',
+            Section::History => '3',
+            Section::Compare => '4',
+            Section::Sync => '5',
+        }
+    }
+}
+
+/// Which inline field currently owns keyboard focus. `None` = surface
+/// keys (cursor movement, section switching, actions).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FieldFocus {
+    None,
+    CommitSubject,
+    CompareBase,
+    CompareHead,
+    Upstream,
+    HistoryFilter,
+}
+
+/// Per-section data caches + UI state for the base `Surface` screen.
+/// Sections load lazily on first visit and reload via `r`/post-mutation.
+#[derive(Debug)]
+struct SurfaceView {
+    section: Section,
+    /// Generic body scroll for non-list sections (commit/compare/sync).
+    scroll: usize,
+
+    // changes
+    files: Vec<FileChange>,
+    files_cursor: usize,
+    files_scroll: usize,
+    files_loaded: bool,
+    files_loading: bool,
+
+    // history
+    log: Vec<LogCommit>,
+    log_cursor: usize,
+    log_scroll: usize,
+    log_loaded: bool,
+    log_loading: bool,
+    log_has_more: bool,
+    filter: FieldState,
+    filter_committed: String,
+
+    // sync (branches + remotes live here, like the GUI SyncSection)
+    branches: Vec<BranchEntry>,
+    branch_cursor: usize,
+    branch_scroll: usize,
+    branches_loaded: bool,
+    branches_loading: bool,
+    remotes_loaded: bool,
+
+    // fields
+    commit_subject: FieldState,
+    commit_body: FieldState,
+    amend: bool,
+    compare_base: FieldState,
+    compare_head: FieldState,
+    upstream: FieldState,
+    field_focus: FieldFocus,
+}
+
+impl SurfaceView {
+    fn new() -> Self {
+        SurfaceView {
+            section: Section::Changes,
+            scroll: 0,
+            files: Vec::new(),
+            files_cursor: 0,
+            files_scroll: 0,
+            files_loaded: false,
+            files_loading: false,
+            log: Vec::new(),
+            log_cursor: 0,
+            log_scroll: 0,
+            log_loaded: false,
+            log_loading: false,
+            log_has_more: false,
+            filter: FieldState::empty(),
+            filter_committed: String::new(),
+            branches: Vec::new(),
+            branch_cursor: 0,
+            branch_scroll: 0,
+            branches_loaded: false,
+            branches_loading: false,
+            remotes_loaded: false,
+            commit_subject: FieldState::empty(),
+            commit_body: FieldState::empty(),
+            amend: false,
+            compare_base: FieldState::empty(),
+            compare_head: FieldState::empty(),
+            upstream: FieldState::empty(),
+            field_focus: FieldFocus::None,
+        }
+    }
+
+    fn field(&mut self, f: FieldFocus) -> &mut FieldState {
+        match f {
+            FieldFocus::CommitSubject => &mut self.commit_subject,
+            FieldFocus::CompareBase => &mut self.compare_base,
+            FieldFocus::CompareHead => &mut self.compare_head,
+            FieldFocus::Upstream => &mut self.upstream,
+            FieldFocus::HistoryFilter => &mut self.filter,
+            FieldFocus::None => unreachable!("no field for None focus"),
+        }
+    }
+}
+
+#[derive(Debug)]
+enum Screen {
+    /// The sectioned operations console (base view).
+    Surface(SurfaceView),
+    /// `expanded` element: diff/commit-show/compare/remotes pager.
+    Pager(PagerScreen),
+    /// `field`/overlay: text prompt (commit body, branch name, upstream).
+    Prompt(PromptState),
+    /// `overlay`: confirm-gated mutation.
+    Confirm(PendingMutation),
+    /// `menu` overlay: remote picker for fetch/push.
+    Select(SelectScreen),
+    /// `overlay`: keymap help.
+    Help,
+}
+
+/// Mouse hit ids (tui-surfaces/v2 §5). Plugins own the id namespace;
+/// these are stable per rendered element kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum GitHit {
+    Refresh,
+    Tab(usize),
+    /// File row index in `SurfaceView.files`.
+    FileRow(usize),
+    /// (file index, action): 0=stage 1=unstage 2=diff 3=discard? (n/a)
+    FileAction(usize, u8),
     StageAll,
     UnstageAll,
-    Commit,
-    Fetch,
-    Push,
-    Upstream,
-    Refresh,
+    CommitRun,
+    AmendToggle,
+    CompareRun,
+    Field(usize), // 0=commit-subject 1=compare-base 2=compare-head 3=upstream 4=history-filter
+    HistoryRow(usize),
+    LogMore,
+    BranchRow(usize),
+    BranchNew,
+    BranchSwitch(usize),
+    UpstreamSet,
+    FetchRemote,
+    PushRemote,
+    PullRemote,
+    RemotesView,
+    DiffAll,
+    /// Confirm overlay buttons.
+    ConfirmYes,
+    ConfirmNo,
+    /// Select overlay item index.
+    SelectItem(usize),
 }
 
-const HOME_ITEMS: &[(HomeAction, &str, &str)] = &[
-    (
-        HomeAction::Files,
-        "Changed files",
-        "per-file stage / unstage / diff",
-    ),
-    (
-        HomeAction::Diff,
-        "Diff",
-        "worktree / staged / HEAD patch viewer",
-    ),
-    (HomeAction::Log, "Commit history", "log + per-commit show"),
-    (
-        HomeAction::Compare,
-        "Compare",
-        "branch vs upstream (merge-base diff)",
-    ),
-    (
-        HomeAction::Branches,
-        "Branches",
-        "list / switch / create / set upstream",
-    ),
-    (
-        HomeAction::Remotes,
-        "Remotes",
-        "fetch/push URLs (credentials stripped)",
-    ),
-    (
-        HomeAction::StageAll,
-        "Stage all changes",
-        "git add -A (confirmed)",
-    ),
-    (
-        HomeAction::UnstageAll,
-        "Unstage all changes",
-        "git reset (confirmed)",
-    ),
-    (HomeAction::Commit, "Commit…", "message form + confirm"),
-    (HomeAction::Fetch, "Fetch…", "pick remote, run git fetch"),
-    (HomeAction::Push, "Push…", "push current branch (confirmed)"),
-    (
-        HomeAction::Upstream,
-        "Set upstream…",
-        "branch --set-upstream-to",
-    ),
-    (HomeAction::Refresh, "Refresh", "re-read status (r)"),
-];
-
-#[derive(Debug, Clone)]
-enum ListValue {
-    Home(HomeAction),
-    File(FileChange),
-    Commit(LogCommit),
-    Branch(BranchEntry),
-}
-
-#[derive(Debug, Clone)]
-struct ListItem {
-    label: String,
-    detail: String,
-    disabled: bool,
-    disabled_reason: Option<String>,
-    value: ListValue,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum ListKind {
-    Home,
-    Files,
-    Log,
-    Branches,
-}
-
-#[derive(Debug, Clone)]
-struct ListScreen {
-    kind: ListKind,
-    items: Vec<ListItem>,
-    cursor: usize,
-    scroll_top: usize,
-    filter_active: bool,
-    filter_draft: String,
-    committed_filter: String,
-}
-
-impl ListScreen {
-    fn new(kind: ListKind, items: Vec<ListItem>) -> Self {
-        ListScreen {
-            kind,
-            items,
-            cursor: 0,
-            scroll_top: 0,
-            filter_active: false,
-            filter_draft: String::new(),
-            committed_filter: String::new(),
+impl GitHit {
+    fn id(self) -> u32 {
+        match self {
+            GitHit::Refresh => 1,
+            GitHit::Tab(i) => 100 + i as u32,
+            GitHit::FileRow(i) => 1_000 + i as u32,
+            GitHit::FileAction(i, a) => 500_000 + i as u32 * 8 + a as u32,
+            GitHit::StageAll => 2,
+            GitHit::UnstageAll => 3,
+            GitHit::CommitRun => 4,
+            GitHit::AmendToggle => 5,
+            GitHit::CompareRun => 6,
+            GitHit::Field(i) => 100 + 10 + i as u32,
+            GitHit::HistoryRow(i) => 100_000 + i as u32,
+            GitHit::LogMore => 7,
+            GitHit::ConfirmYes => 990_000,
+            GitHit::ConfirmNo => 990_001,
+            GitHit::SelectItem(i) => 900_000 + i as u32,
+            GitHit::BranchRow(i) => 200_000 + i as u32,
+            GitHit::BranchNew => 8,
+            GitHit::BranchSwitch(i) => 300_000 + i as u32,
+            GitHit::UpstreamSet => 9,
+            GitHit::FetchRemote => 10,
+            GitHit::PushRemote => 11,
+            GitHit::PullRemote => 12,
+            GitHit::RemotesView => 13,
+            GitHit::DiffAll => 14,
         }
     }
 
-    /// Case-insensitive AND-of-terms substring filter over
-    /// "label detail" (port of filterItems).
-    fn filtered(&self) -> Vec<usize> {
-        let q = if self.filter_active {
-            self.filter_draft.clone()
-        } else {
-            self.committed_filter.clone()
-        };
-        let q = q.trim().to_lowercase();
-        if q.is_empty() {
-            return (0..self.items.len()).collect();
-        }
-        let terms: Vec<&str> = q.split_whitespace().collect();
-        (0..self.items.len())
-            .filter(|&i| {
-                let item = &self.items[i];
-                let hay = format!("{} {}", item.label, item.detail).to_lowercase();
-                terms.iter().all(|t| hay.contains(t))
-            })
-            .collect()
-    }
-
-    fn clamp_cursor(&mut self) {
-        let n = self.filtered().len();
-        if self.cursor >= n {
-            self.cursor = n.saturating_sub(1);
-        }
-        if self.scroll_top > n.saturating_sub(1) {
-            self.scroll_top = n.saturating_sub(1);
-        }
-    }
-
-    /// Cursor move skipping disabled items (port of SelectList.move).
-    fn move_cursor(&mut self, delta: isize) {
-        let list = self.filtered();
-        if list.is_empty() {
-            return;
-        }
-        let n = list.len();
-        let mut i = self.cursor;
-        for _ in 0..n {
-            i = ((i as isize + delta).rem_euclid(n as isize)) as usize;
-            if !self.items[list[i]].disabled {
-                break;
+    fn from_id(id: u32) -> Option<GitHit> {
+        Some(match id {
+            1 => GitHit::Refresh,
+            2 => GitHit::StageAll,
+            3 => GitHit::UnstageAll,
+            4 => GitHit::CommitRun,
+            5 => GitHit::AmendToggle,
+            6 => GitHit::CompareRun,
+            7 => GitHit::LogMore,
+            8 => GitHit::BranchNew,
+            9 => GitHit::UpstreamSet,
+            10 => GitHit::FetchRemote,
+            11 => GitHit::PushRemote,
+            12 => GitHit::PullRemote,
+            13 => GitHit::RemotesView,
+            14 => GitHit::DiffAll,
+            i if (100..105).contains(&i) => GitHit::Tab((i - 100) as usize),
+            i if (110..115).contains(&i) => GitHit::Field((i - 110) as usize),
+            i if (1_000..100_000).contains(&i) => GitHit::FileRow((i - 1_000) as usize),
+            i if (100_000..200_000).contains(&i) => GitHit::HistoryRow((i - 100_000) as usize),
+            i if (200_000..300_000).contains(&i) => GitHit::BranchRow((i - 200_000) as usize),
+            i if (300_000..500_000).contains(&i) => GitHit::BranchSwitch((i - 300_000) as usize),
+            i if (500_000..900_000).contains(&i) => {
+                let v = i - 500_000;
+                GitHit::FileAction((v / 8) as usize, (v % 8) as u8)
             }
-        }
-        self.cursor = i;
-    }
-
-    fn current(&self) -> Option<&ListItem> {
-        self.filtered().get(self.cursor).map(|&i| &self.items[i])
-    }
-
-    fn set_items(&mut self, items: Vec<ListItem>) {
-        self.items = items;
-        self.cursor = 0;
-        self.scroll_top = 0;
-        self.clamp_cursor();
+            990_000 => GitHit::ConfirmYes,
+            990_001 => GitHit::ConfirmNo,
+            i if (900_000..990_000).contains(&i) => GitHit::SelectItem((i - 900_000) as usize),
+            _ => return None,
+        })
     }
 }
+
 
 // --- pager ---------------------------------------------------------------------
 
@@ -493,7 +571,6 @@ impl PagerScreen {
 
 #[derive(Debug, Clone)]
 enum PromptKind {
-    CommitSubject,
     CommitBody,
     BaseRevision,
     BranchName,
@@ -574,7 +651,6 @@ struct SelectScreen {
     title: String,
     items: Vec<SelectItem>,
     cursor: usize,
-    scroll_top: usize,
     purpose: SelectPurpose,
     /// Branch name for PushRemote (refspec HEAD:<branch>).
     branch: Option<String>,
@@ -613,8 +689,12 @@ enum BgResult {
     Status(Result<StatusReport, TuiError>),
     /// Files list reload finished.
     Files(Result<Vec<FileChange>, TuiError>),
-    /// Log list reload finished.
-    Log(Result<Vec<LogCommit>, TuiError>),
+    /// Log page reload finished (`skip` = offset requested; tuple is
+    /// commits + has_more).
+    LogPage {
+        skip: i64,
+        result: Result<(Vec<LogCommit>, bool), TuiError>,
+    },
     /// Branches list reload finished.
     Branches(Result<Vec<BranchEntry>, TuiError>),
     /// Remote list finished (for the fetch/push select screen).
@@ -627,7 +707,6 @@ enum BgKind {
     List,
     Status,
     Mutation,
-    RemotesSelect,
 }
 
 struct BgTask {
@@ -637,54 +716,10 @@ struct BgTask {
     rx: mpsc::Receiver<BgResult>,
 }
 
-// --- screens ------------------------------------------------------------------------
-
-/// Which panel owns keyboard focus on a `List` base view
-/// (tui-surfaces/v1 §4). `Pager` expanded views and the modal
-/// overlays own all keys while on top.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Focus {
-    List,
-    Context,
-}
-
-/// Geometry of the panels drawn in the last frame, for mouse
-/// hit-testing (tui-surfaces/v1 §5). Inner rects exclude the 1-cell
-/// border of each panel block; `list_top`/`list_chrome` map a clicked
-/// row back to a filtered-list position.
-#[derive(Clone, Copy)]
-struct PanelRects {
-    /// Inner content rect of the `primary` list panel.
-    primary_inner: Rect,
-    /// Inner content rect of the `context` panel when visible
-    /// (docked, or open as a narrow-width sheet).
-    context_inner: Option<Rect>,
-    /// Whether the context panel is currently docked (wide layout).
-    context_docked: bool,
-    /// `scroll_top` of the list at render time (filtered positions).
-    list_top: usize,
-    /// Rows reserved above the items (1 when the filter line shows).
-    list_chrome: usize,
-}
-
-#[derive(Debug)]
-enum Screen {
-    List(ListScreen),
-    Pager(PagerScreen),
-    Prompt(PromptState),
-    Confirm(PendingMutation),
-    Select(SelectScreen),
-    Help,
-}
-
-// ---------------------------------------------------------------------------
-// GitTui controller
-// ---------------------------------------------------------------------------
-
 pub struct GitTui {
     target: Option<PinnedTarget>,
     status: Option<StatusReport>,
-    /// Transient one-line notice shown on the home screen/status line.
+    /// Transient one-line notice shown on the state strip/status line.
     notice: Option<String>,
     resolve_error: Option<TuiError>,
     last_spec: TuiTargetSpec,
@@ -692,21 +727,13 @@ pub struct GitTui {
     stack: Vec<Screen>,
     tasks: Vec<BgTask>,
     next_pager_id: u64,
-    /// Commit subject captured by the first prompt, consumed by the body
-    /// prompt (the TS flow is a two-step prompt chain).
-    pending_commit_subject: Option<String>,
+    /// Commit body captured by prompt, consumed by the commit mutation.
     /// Remote select purpose awaiting `BgResult::Remotes`.
     pending_select: Option<(SelectPurpose, Option<String>)>,
     status_left: String,
     status_right: String,
-    /// Panel focus on `List` base views (tui-surfaces/v1 §4).
-    focus: Focus,
-    /// Scroll offset of the `context` panel content.
-    context_scroll: usize,
-    /// Narrow-width mode: whether the context `sheet` is open.
-    context_sheet: bool,
-    /// Panel geometry of the last rendered frame (mouse hit-testing).
-    panels: Option<PanelRects>,
+    /// Pointer hit regions collected during the last frame.
+    hits: HitMap,
 }
 
 impl GitTui {
@@ -718,17 +745,13 @@ impl GitTui {
             resolve_error: None,
             last_spec: spec,
             call,
-            stack: vec![Screen::List(ListScreen::new(ListKind::Home, Vec::new()))],
+            stack: vec![Screen::Surface(SurfaceView::new())],
             tasks: Vec::new(),
             next_pager_id: 1,
-            pending_commit_subject: None,
             pending_select: None,
             status_left: "Git".to_string(),
             status_right: String::new(),
-            focus: Focus::List,
-            context_scroll: 0,
-            context_sheet: false,
-            panels: None,
+            hits: HitMap::new(),
         }
     }
 
@@ -742,40 +765,27 @@ impl GitTui {
 
     fn push(&mut self, screen: Screen) {
         self.stack.push(screen);
-        self.reset_panel_state();
     }
 
     fn pop(&mut self) {
         if self.stack.len() > 1 {
             self.stack.pop();
-            self.reset_panel_state();
         }
     }
 
-    /// Panel focus/scroll/sheet state is per-view: reset whenever the
-    /// screen stack changes so a stale sheet cannot leak across views.
-    fn reset_panel_state(&mut self) {
-        self.focus = Focus::List;
-        self.context_scroll = 0;
-        self.context_sheet = false;
+    /// The base console view (always the bottom of the stack).
+    fn surface(&self) -> &SurfaceView {
+        match self.stack.first() {
+            Some(Screen::Surface(s)) => s,
+            _ => unreachable!("stack bottom is always Surface"),
+        }
     }
 
-    /// Modal overlays float above the base view; everything else is a
-    /// base view (`List` → panels, `Pager` → expanded).
-    fn is_overlay(screen: &Screen) -> bool {
-        matches!(
-            screen,
-            Screen::Prompt(_) | Screen::Confirm(_) | Screen::Select(_) | Screen::Help
-        )
-    }
-
-    /// The view rendered under any modal overlay.
-    fn base_screen(&self) -> &Screen {
-        self.stack
-            .iter()
-            .rev()
-            .find(|s| !Self::is_overlay(s))
-            .unwrap_or(&self.stack[0])
+    fn surface_mut(&mut self) -> &mut SurfaceView {
+        match self.stack.first_mut() {
+            Some(Screen::Surface(s)) => s,
+            _ => unreachable!("stack bottom is always Surface"),
+        }
     }
 
     fn at_root(&self) -> bool {
@@ -791,157 +801,84 @@ impl GitTui {
                 self.target = Some(target);
                 self.resolve_error = None;
                 self.refresh_status_task();
-                self.show_home();
+                self.ensure_section_loaded();
             }
             Err(err) => {
                 self.target = None;
                 self.status = None;
                 self.resolve_error = Some(err);
-                self.show_resolve_error();
             }
         }
-    }
-
-    fn home_items(&self) -> Vec<ListItem> {
-        let changes = self.status.as_ref().map(|s| s.changes);
-        HOME_ITEMS
-            .iter()
-            .map(|(id, label, detail)| {
-                let mut item = ListItem {
-                    label: label.to_string(),
-                    detail: detail.to_string(),
-                    disabled: false,
-                    disabled_reason: None,
-                    value: ListValue::Home(*id),
-                };
-                // Mutation gating (contract item 4): disable with reason,
-                // not hidden.
-                if *id == HomeAction::StageAll
-                    && changes
-                        .map(|c| c.staged + c.unstaged + c.untracked == 0)
-                        .unwrap_or(false)
-                {
-                    item.disabled = true;
-                    item.disabled_reason = Some("nothing to stage".to_string());
-                }
-                if *id == HomeAction::UnstageAll && changes.map(|c| c.staged == 0).unwrap_or(false)
-                {
-                    item.disabled = true;
-                    item.disabled_reason = Some("nothing staged".to_string());
-                }
-                if *id == HomeAction::Commit && changes.map(|c| c.staged == 0).unwrap_or(false) {
-                    item.disabled = true;
-                    item.disabled_reason = Some("nothing staged".to_string());
-                }
-                item
-            })
-            .collect()
-    }
-
-    fn show_home(&mut self) {
-        let items = self.home_items();
-        self.stack = vec![Screen::List(ListScreen::new(ListKind::Home, items))];
-        self.reset_panel_state();
-        self.sync_status_line();
-    }
-
-    fn show_resolve_error(&mut self) {
-        let honest = self
-            .resolve_error
-            .as_ref()
-            .map(|e| describe_error(e, None))
-            .unwrap_or_else(|| HonestError {
-                title: "Error".to_string(),
-                lines: vec!["unknown error".to_string()],
-                cli_fallback: None,
-            });
-        let mut lines = vec![String::new()];
-        lines.extend(honest.lines.clone());
-        if let Some(fb) = &honest.cli_fallback {
-            lines.push(String::new());
-            lines.push(format!("CLI fallback: {fb}"));
-        }
-        self.push_static_pager(format!("Git — {}", honest.title), lines);
     }
 
     fn sync_status_line(&mut self) {
-        if let (Some(status), Some(target)) = (&self.status, &self.target) {
-            self.status_left = format!(
-                "{} · {}",
-                format_branch_line(&status.branch),
-                format_change_counts(&status.changes)
-            );
-            self.status_right = repo_dir_name(&target.repo_root);
-        } else if let Some(target) = &self.target {
-            self.status_left = repo_dir_name(&target.repo_root);
-            self.status_right = String::new();
-        } else {
-            self.status_left = "Git".to_string();
-            self.status_right = String::new();
-        }
+        let left = match (&self.status, &self.resolve_error) {
+            (Some(s), _) => format!("{} {}", repo_dir_name(&s.repo.root), format_branch_line(&s.branch)),
+            (None, Some(_)) => "Git".to_string(),
+            (None, None) => "Git".to_string(),
+        };
+        self.status_left = left;
+        self.status_right = self.notice.clone().unwrap_or_default();
     }
 
     fn refresh(&mut self) {
-        self.notice = None;
+        self.surface_mut().files_loaded = false;
+        self.surface_mut().log_loaded = false;
+        self.surface_mut().branches_loaded = false;
+        self.surface_mut().files.clear();
+        self.surface_mut().log.clear();
+        self.surface_mut().branches.clear();
+        self.surface_mut().files_cursor = 0;
+        self.surface_mut().log_cursor = 0;
+        self.surface_mut().branch_cursor = 0;
         self.refresh_status_task();
-        // Rebuild the home list in place when it is on top.
-        if matches!(self.current(), Screen::List(l) if l.kind == ListKind::Home) {
-            let items = self.home_items();
-            if let Screen::List(list) = self.current_mut() {
-                list.set_items(items);
-            }
-        }
-        self.sync_status_line();
+        self.ensure_section_loaded();
     }
 
-    // --- background task plumbing -------------------------------------------------
-
-    fn spawn_task<F, R>(&mut self, kind: BgKind, label: &str, f: F)
+    fn spawn_task<F>(&mut self, kind: BgKind, label: &str, f: F)
     where
-        F: FnOnce(RunOptions) -> R + Send + 'static,
-        R: Into<BgResult> + Send + 'static,
+        F: FnOnce(RunOptions) -> BgResult + Send + 'static,
     {
+        let (tx, rx) = mpsc::channel();
         let cancel = Arc::new(AtomicBool::new(false));
-        let (tx, rx) = mpsc::channel::<BgResult>();
         let cancel2 = cancel.clone();
+        let label = label.to_string();
         std::thread::spawn(move || {
-            let mut opts = git_opts(MUTATION_TIMEOUT_MS);
-            opts.cancel = Some(cancel2);
-            let result = f(opts);
-            let _ = tx.send(result.into());
+            let opts = RunOptions {
+                cancel: Some(cancel2),
+                ..Default::default()
+            };
+            let _ = tx.send(f(opts));
         });
         self.tasks.push(BgTask {
             kind,
-            label: label.to_string(),
+            label,
             cancel,
             rx,
         });
     }
 
-    /// Poll finished tasks; apply results. Returns true while any task
-    /// is still running.
     fn poll_tasks(&mut self) -> bool {
+        let mut changed = false;
         let mut i = 0;
-        let mut any_running = false;
         while i < self.tasks.len() {
-            match self.tasks[i].rx.try_recv() {
+            let done = self.tasks[i].rx.try_recv();
+            match done {
                 Ok(result) => {
-                    let _task = self.tasks.remove(i);
+                    let task = self.tasks.remove(i);
                     self.apply_task_result(result);
+                    changed = true;
+                    let _ = task;
                 }
-                Err(mpsc::TryRecvError::Empty) => {
-                    any_running = true;
-                    i += 1;
-                }
+                Err(mpsc::TryRecvError::Empty) => i += 1,
                 Err(mpsc::TryRecvError::Disconnected) => {
                     self.tasks.remove(i);
                 }
             }
         }
-        any_running
+        changed
     }
 
-    /// Cancel the most recently spawned cancellable task.
     fn cancel_top_task(&mut self) {
         if let Some(task) = self.tasks.iter().rev().find(|t| t.kind != BgKind::Status) {
             task.cancel.store(true, Ordering::SeqCst);
@@ -960,9 +897,6 @@ impl GitTui {
             BgResult::Mutation { result, action } => self.apply_mutation_result(result, &action),
             BgResult::Status(result) => match result {
                 Ok(mut report) => {
-                    // Unborn branch: collectBranch mislabels HEAD as
-                    // detached — present the symbolic branch name
-                    // honestly instead.
                     if self
                         .target
                         .as_ref()
@@ -971,7 +905,10 @@ impl GitTui {
                     {
                         if let Some(t) = &self.target {
                             report.branch = git::BranchInfo {
-                                name: t.branch_name.clone().unwrap_or_else(|| "HEAD".to_string()),
+                                name: t
+                                    .branch_name
+                                    .clone()
+                                    .unwrap_or_else(|| "HEAD".to_string()),
                                 detached: false,
                                 upstream: None,
                                 ahead: None,
@@ -982,7 +919,6 @@ impl GitTui {
                     self.status = Some(report);
                     self.resolve_error = None;
                     self.sync_status_line();
-                    self.refresh_home_items();
                 }
                 Err(err) => {
                     self.status = None;
@@ -990,40 +926,49 @@ impl GitTui {
                 }
             },
             BgResult::Files(result) => {
-                if let Screen::List(list) = self.current_mut() {
-                    if list.kind == ListKind::Files {
-                        match result {
-                            Ok(files) => list.set_items(files.iter().map(file_list_item).collect()),
-                            Err(err) => self.show_data_error(err),
-                        }
+                self.surface_mut().files_loading = false;
+                match result {
+                    Ok(files) => {
+                        let s = self.surface_mut();
+                        s.files = files;
+                        s.files_loaded = true;
+                        s.files_cursor = s.files_cursor.min(s.files.len().saturating_sub(1));
                     }
+                    Err(err) => self.show_data_error(err),
                 }
             }
-            BgResult::Log(result) => {
-                if let Screen::List(list) = self.current_mut() {
-                    if list.kind == ListKind::Log {
-                        match result {
-                            Ok(commits) => {
-                                list.set_items(commits.iter().map(commit_list_item).collect())
-                            }
-                            Err(err) => self.show_data_error(err),
+            BgResult::LogPage { skip, result } => {
+                self.surface_mut().log_loading = false;
+                match result {
+                    Ok((commits, has_more)) => {
+                        let s = self.surface_mut();
+                        if skip == 0 {
+                            s.log.clear();
+                            s.log_cursor = 0;
+                            s.log_scroll = 0;
                         }
+                        s.log.extend(commits);
+                        s.log_has_more = has_more;
+                        s.log_loaded = true;
                     }
+                    Err(err) => self.show_data_error(err),
                 }
             }
             BgResult::Branches(result) => {
-                if let Screen::List(list) = self.current_mut() {
-                    if list.kind == ListKind::Branches {
-                        match result {
-                            Ok(entries) => {
-                                list.set_items(entries.iter().map(branch_list_item).collect())
-                            }
-                            Err(err) => self.show_data_error(err),
-                        }
+                self.surface_mut().branches_loading = false;
+                match result {
+                    Ok(entries) => {
+                        let s = self.surface_mut();
+                        s.branches = entries;
+                        s.branches_loaded = true;
+                        s.branch_cursor =
+                            s.branch_cursor.min(s.branches.len().saturating_sub(1));
                     }
+                    Err(err) => self.show_data_error(err),
                 }
             }
             BgResult::Remotes(result) => {
+                self.surface_mut().remotes_loaded = true;
                 let pending = self.pending_select.take();
                 match result {
                     Ok(remotes) => {
@@ -1077,7 +1022,6 @@ impl GitTui {
         match result {
             Ok(message) => {
                 self.notice = Some(message);
-                // Post-success pin refresh for branch ops / commit.
                 if matches!(
                     action,
                     MutationAction::BranchSwitch { .. }
@@ -1100,6 +1044,11 @@ impl GitTui {
                     }
                 }
                 self.refresh_status_task();
+                // Post-mutation: reload the visible section's data.
+                self.surface_mut().files_loaded = false;
+                self.surface_mut().log_loaded = false;
+                self.surface_mut().branches_loaded = false;
+                self.ensure_section_loaded();
             }
             Err(TuiError::Stale(msg)) => {
                 self.show_stale(&msg);
@@ -1117,16 +1066,6 @@ impl GitTui {
             }
         }
         self.sync_status_line();
-        self.refresh_home_items();
-    }
-
-    fn refresh_home_items(&mut self) {
-        if matches!(self.current(), Screen::List(l) if l.kind == ListKind::Home) {
-            let items = self.home_items();
-            if let Screen::List(list) = self.current_mut() {
-                list.set_items(items);
-            }
-        }
     }
 
     fn refresh_status_task(&mut self) {
@@ -1142,29 +1081,19 @@ impl GitTui {
         });
     }
 
-    // --- pager plumbing --------------------------------------------------------------
-
     fn push_pager(&mut self, load: PagerLoad) {
-        let pager_id = self.next_pager_id;
+        let id = self.next_pager_id;
         self.next_pager_id += 1;
-        let mut pager = PagerScreen {
-            id: pager_id,
+        self.push(Screen::Pager(PagerScreen {
+            id,
             load: load.clone(),
             static_title: None,
             lines: Vec::new(),
             error: None,
             loading: true,
             scroll: 0,
-        };
-        if pager.is_static() {
-            if let PagerLoad::Static { lines } = &pager.load {
-                pager.lines = lines.clone();
-            }
-            pager.loading = false;
-        } else {
-            self.load_pager(pager_id, &pager.load);
-        }
-        self.push(Screen::Pager(pager));
+        }));
+        self.load_pager(id, &load);
     }
 
     fn push_static_pager(&mut self, title: String, lines: Vec<String>) {
@@ -1172,7 +1101,7 @@ impl GitTui {
         self.next_pager_id += 1;
         self.push(Screen::Pager(PagerScreen {
             id,
-            load: PagerLoad::Static { lines: Vec::new() },
+            load: PagerLoad::Static { lines: lines.clone() },
             static_title: Some(title),
             lines,
             error: None,
@@ -1185,103 +1114,149 @@ impl GitTui {
         let Some(target) = self.target.clone() else {
             return;
         };
-        let repo = target.repo_root.clone();
         let load = load.clone();
-        self.spawn_task(BgKind::Pager, "load", move |opts| {
+        self.spawn_task(BgKind::Pager, "load pager", move |opts| {
             let mut o = opts;
             o.timeout_ms = Some(GIT_TIMEOUT_MS);
-            let result = load_pager_lines(&repo, &load, &o);
-            BgResult::Pager { pager_id, result }
+            let res = load_pager_lines(&target.repo_root, &load, &o);
+            BgResult::Pager {
+                pager_id,
+                result: res,
+            }
         });
     }
 
     fn reload_top_pager(&mut self) {
-        let Screen::Pager(pager) = self.current_mut() else {
-            return;
-        };
-        if pager.is_static() {
-            return;
+        if let Some(Screen::Pager(p)) = self.stack.last() {
+            if p.is_static() {
+                return;
+            }
+            let id = p.id;
+            let load = p.load.clone();
+            if let Screen::Pager(p) = self.current_mut() {
+                p.loading = true;
+                p.lines.clear();
+                p.error = None;
+            }
+            self.load_pager(id, &load);
         }
-        let pager_id = pager.id;
-        pager.loading = true;
-        pager.error = None;
-        pager.scroll = 0;
-        let load = pager.load.clone();
-        self.load_pager(pager_id, &load);
     }
 
     fn cycle_top_pager_scope(&mut self) {
-        let Screen::Pager(pager) = self.current_mut() else {
-            return;
-        };
-        match &mut pager.load {
-            PagerLoad::FileDiff { scope, .. } | PagerLoad::Diff { scope } => {
-                *scope = scope.next();
+        if let Screen::Pager(p) = self.current_mut() {
+            match &mut p.load {
+                PagerLoad::FileDiff { scope, .. } | PagerLoad::Diff { scope } => {
+                    *scope = scope.next();
+                }
+                _ => return,
             }
-            _ => {}
+            let id = p.id;
+            let load = p.load.clone();
+            if let Screen::Pager(p) = self.current_mut() {
+                p.loading = true;
+                p.lines.clear();
+                p.error = None;
+            }
+            self.load_pager(id, &load);
         }
-        self.reload_top_pager();
     }
-
-    // --- data error / stale ---------------------------------------------------------
 
     fn show_data_error(&mut self, err: TuiError) {
         let honest = describe_error(&err, self.target_repo_root());
-        let mut lines = vec![String::new()];
-        lines.extend(honest.lines.clone());
+        let mut lines = honest.lines.clone();
         if let Some(fb) = &honest.cli_fallback {
             lines.push(String::new());
             lines.push(format!("CLI fallback: {fb}"));
         }
-        self.push_static_pager(format!("Git — {}", honest.title), lines);
+        self.push_static_pager(honest.title, lines);
     }
 
     fn show_stale(&mut self, message: &str) {
-        let lines = vec![
-            String::new(),
-            message.to_string(),
-            String::new(),
-            "The repository moved since this surface opened. The mutation was".to_string(),
-            "aborted; nothing was retargeted silently (tui-v1 §3.3).".to_string(),
-            String::new(),
-            "Press r to refresh status, or close and reopen for a fresh pin.".to_string(),
-        ];
-        self.push_static_pager("Git — stale target".to_string(), lines);
+        self.push_static_pager(
+            "stale target".to_string(),
+            vec![
+                message.to_string(),
+                String::new(),
+                "The pane/cwd/repo/HEAD changed since this surface opened.".to_string(),
+                "Nothing was retargeted. Close this surface and reopen it.".to_string(),
+            ],
+        );
     }
 
     fn require_target(&mut self) -> Option<PinnedTarget> {
+        if let Some(t) = self.target.clone() {
+            Some(t)
+        } else {
+            self.notice = Some("no target".to_string());
+            None
+        }
+    }
+
+    // --- section loading ---------------------------------------------------------
+
+    /// Ensure the current section's data is loaded (lazy, once).
+    fn ensure_section_loaded(&mut self) {
         if self.target.is_none() {
-            self.notice = Some("no git target resolved".to_string());
-            self.sync_status_line();
-            return None;
+            return;
         }
-        self.target.clone()
-    }
-
-    // --- dispatch (home actions) -----------------------------------------------------
-
-    fn dispatch_home(&mut self, action: HomeAction) {
-        match action {
-            HomeAction::Files => self.show_files(),
-            HomeAction::Diff => self.show_diff(),
-            HomeAction::Log => self.show_log(),
-            HomeAction::Compare => self.show_compare(),
-            HomeAction::Branches => self.show_branches(),
-            HomeAction::Remotes => self.show_remotes(),
-            HomeAction::StageAll => self.stage_all(),
-            HomeAction::UnstageAll => self.unstage_all(),
-            HomeAction::Commit => self.commit_flow_start(),
-            HomeAction::Fetch => self.fetch_flow(),
-            HomeAction::Push => self.push_flow(),
-            HomeAction::Upstream => {
-                let branch = self.target.as_ref().and_then(|t| t.branch_name.clone());
-                self.set_upstream_for(branch);
+        let section = self.surface().section;
+        match section {
+            Section::Changes => {
+                let s = self.surface_mut();
+                if !s.files_loaded && !s.files_loading {
+                    s.files_loading = true;
+                    self.spawn_files_load();
+                }
             }
-            HomeAction::Refresh => self.refresh(),
+            Section::History => {
+                let s = self.surface_mut();
+                if !s.log_loaded && !s.log_loading {
+                    s.log_loading = true;
+                    self.spawn_log_load(0);
+                }
+            }
+            Section::Sync => {
+                let (need_branches, need_remotes) = {
+                    let s = self.surface_mut();
+                    let nb = !s.branches_loaded && !s.branches_loading;
+                    if nb {
+                        s.branches_loading = true;
+                    }
+                    (nb, !s.remotes_loaded)
+                };
+                if need_branches {
+                    self.spawn_branches_load();
+                }
+                if need_remotes {
+                    self.spawn_remotes_load();
+                }
+            }
+            Section::Commit | Section::Compare => {}
         }
     }
 
-    // --- read views -------------------------------------------------------------------
+    fn set_section(&mut self, section: Section) {
+        self.surface_mut().section = section;
+        self.surface_mut().scroll = 0;
+        self.surface_mut().field_focus = FieldFocus::None;
+        self.ensure_section_loaded();
+    }
+
+    fn section_next(&mut self) {
+        let cur = self.surface().section;
+        let idx = Section::ALL.iter().position(|s| *s == cur).unwrap_or(0);
+        let next = Section::ALL[(idx + 1) % Section::ALL.len()];
+        self.set_section(next);
+    }
+
+    fn section_prev(&mut self) {
+        let cur = self.surface().section;
+        let idx = Section::ALL.iter().position(|s| *s == cur).unwrap_or(0);
+        let prev = Section::ALL[(idx + Section::ALL.len() - 1) % Section::ALL.len()];
+        self.set_section(prev);
+    }
+
+    // --- data loaders ------------------------------------------------------------
 
     fn spawn_files_load(&mut self) {
         let Some(target) = self.target.clone() else {
@@ -1297,7 +1272,7 @@ impl GitTui {
         });
     }
 
-    fn spawn_log_load(&mut self) {
+    fn spawn_log_load(&mut self, skip: i64) {
         let Some(target) = self.target.clone() else {
             return;
         };
@@ -1306,12 +1281,13 @@ impl GitTui {
             o.timeout_ms = Some(GIT_TIMEOUT_MS);
             let req = git::LogRequest {
                 limit: Some(100),
+                skip: Some(skip),
                 ..Default::default()
             };
             let res = git::collect_log(Path::new(&target.repo_root), &req, &o)
-                .map(|r| r.commits)
+                .map(|r| (r.commits, r.has_more))
                 .map_err(TuiError::from);
-            BgResult::Log(res)
+            BgResult::LogPage { skip, result: res }
         });
     }
 
@@ -1328,199 +1304,11 @@ impl GitTui {
         });
     }
 
-    fn show_files(&mut self) {
-        if self.require_target().is_none() {
-            return;
-        }
-        self.spawn_files_load();
-        self.push(Screen::List(ListScreen::new(ListKind::Files, Vec::new())));
-    }
-
-    fn show_diff(&mut self) {
-        if self.require_target().is_none() {
-            return;
-        }
-        self.push_pager(PagerLoad::Diff {
-            scope: DiffCycle::Worktree,
-        });
-    }
-
-    fn show_log(&mut self) {
-        if self.require_target().is_none() {
-            return;
-        }
-        self.spawn_log_load();
-        self.push(Screen::List(ListScreen::new(ListKind::Log, Vec::new())));
-    }
-
-    fn show_compare(&mut self) {
-        if self.require_target().is_none() {
-            return;
-        }
-        self.push_pager(PagerLoad::Compare { base: None });
-    }
-
-    fn show_branches(&mut self) {
-        if self.require_target().is_none() {
-            return;
-        }
-        self.spawn_branches_load();
-        self.push(Screen::List(ListScreen::new(
-            ListKind::Branches,
-            Vec::new(),
-        )));
-    }
-
-    fn show_remotes(&mut self) {
-        if self.require_target().is_none() {
-            return;
-        }
-        self.push_pager(PagerLoad::Remotes);
-    }
-
-    // --- mutations ---------------------------------------------------------------------
-
-    /// Confirm → task(fresh-check + action) → refresh. Stale targets abort
-    /// via a dedicated stale screen; nothing retargets silently.
-    fn run_mutation(&mut self, mutation: PendingMutation) {
-        let Some(pinned) = self.target.clone() else {
-            return;
-        };
-        let repo = pinned.repo_root.clone();
-        let call = self.call.clone();
-        let action = mutation.action.clone();
-        let label = mutation.cli_label.clone();
-        self.spawn_task(
-            BgKind::Mutation,
-            &format!("running: {label}"),
-            move |mut opts| {
-                opts.timeout_ms = Some(MUTATION_TIMEOUT_MS);
-                // Fresh-check inside the worker so the UI stays live.
-                let result = assert_target_fresh(&pinned, &call)
-                    .and_then(|_| run_mutation_body(&repo, &action, &mut opts));
-                BgResult::Mutation { result, action }
-            },
-        );
-    }
-
-    // --- flows -------------------------------------------------------------------------
-
-    fn stage_all(&mut self) {
-        let Some(t) = self.require_target() else {
-            return;
-        };
-        let n = self
-            .status
-            .as_ref()
-            .map(|s| s.changes.unstaged + s.changes.untracked + s.changes.conflicted)
-            .unwrap_or(0);
-        self.confirm_mutation(PendingMutation {
-            title: "Stage all changes".to_string(),
-            target_lines: vec![
-                format!("repo: {}", t.repo_root),
-                format!(
-                    "branch: {}",
-                    t.branch_name.as_deref().unwrap_or("HEAD (detached)")
-                ),
-                format!("~{n} unstaged/untracked file(s)"),
-            ],
-            consequence: "git add -A stages every change including untracked files.".to_string(),
-            cli_label: "stage --all".to_string(),
-            action: MutationAction::Stage {
-                all: true,
-                paths: Vec::new(),
-            },
-        });
-    }
-
-    fn unstage_all(&mut self) {
-        let Some(t) = self.require_target() else {
-            return;
-        };
-        self.confirm_mutation(PendingMutation {
-            title: "Unstage all changes".to_string(),
-            target_lines: vec![
-                format!("repo: {}", t.repo_root),
-                format!(
-                    "branch: {}",
-                    t.branch_name.as_deref().unwrap_or("HEAD (detached)")
-                ),
-            ],
-            consequence: "git reset unstages everything; worktree files are untouched.".to_string(),
-            cli_label: "unstage --all".to_string(),
-            action: MutationAction::Unstage {
-                all: true,
-                paths: Vec::new(),
-            },
-        });
-    }
-
-    fn commit_flow_start(&mut self) {
-        if self.require_target().is_none() {
-            return;
-        }
-        self.push(Screen::Prompt(PromptState {
-            kind: PromptKind::CommitSubject,
-            draft: String::new(),
-            placeholder: String::new(),
-            label: "commit subject:".to_string(),
-        }));
-    }
-
-    fn fetch_flow(&mut self) {
-        if self.require_target().is_none() {
-            return;
-        }
-        self.pending_select = Some((SelectPurpose::FetchRemote, None));
-        self.spawn_remotes_load();
-    }
-
-    fn push_flow(&mut self) {
-        let Some(t) = self.require_target() else {
-            return;
-        };
-        if t.detached || t.branch_name.is_none() {
-            self.push_static_pager(
-                "push — detached HEAD".to_string(),
-                vec![
-                    "Cannot push: HEAD is detached.".to_string(),
-                    "Check out a branch first (Branches → switch).".to_string(),
-                ],
-            );
-            return;
-        }
-        let branch = t.branch_name.clone().unwrap_or_default();
-        let upstream = self.status.as_ref().and_then(|s| s.branch.upstream.clone());
-        if let Some(upstream) = upstream {
-            let remote = upstream.split('/').next().unwrap_or(&upstream).to_string();
-            let repo = t.repo_root.clone();
-            self.confirm_mutation(PendingMutation {
-                title: "Push".to_string(),
-                target_lines: vec![
-                    format!("repo: {repo}"),
-                    format!("branch: {branch}"),
-                    format!("upstream: {upstream} (remote {remote})"),
-                ],
-                consequence: "publishes local commits to the upstream branch.".to_string(),
-                cli_label: format!("push {remote}"),
-                action: MutationAction::Push {
-                    remote: Some(remote.clone()),
-                    refspec: None,
-                    set_upstream: false,
-                },
-            });
-            return;
-        }
-        // No upstream: pick a remote, push -u HEAD:<branch>.
-        self.pending_select = Some((SelectPurpose::PushRemote, Some(branch)));
-        self.spawn_remotes_load();
-    }
-
     fn spawn_remotes_load(&mut self) {
         let Some(target) = self.target.clone() else {
             return;
         };
-        self.spawn_task(BgKind::RemotesSelect, "load remotes", move |opts| {
+        self.spawn_task(BgKind::List, "load remotes", move |opts| {
             let mut o = opts;
             o.timeout_ms = Some(GIT_TIMEOUT_MS);
             let res =
@@ -1529,1033 +1317,971 @@ impl GitTui {
         });
     }
 
+    // --- mutations -----------------------------------------------------------------
+
+    /// Show the confirm overlay for a mutation (contract: mutations are
+    /// confirm-gated with exact target + consequence).
+    fn request_mutation(&mut self, mutation: PendingMutation) {
+        self.push(Screen::Confirm(mutation));
+    }
+
+    fn stage_file(&mut self, file: FileChange, staging: bool) {
+        let s = self.surface();
+        let path = file.path.clone();
+        let mutation = PendingMutation {
+            title: format!("{} {}", if staging { "stage" } else { "unstage" }, path),
+            target_lines: vec![path.clone()],
+            consequence: format!(
+                "runs `git {}` on the pinned repo",
+                if staging { "add --" } else { "reset --" }
+            ),
+            cli_label: format!("git {}", if staging { "add" } else { "reset" }),
+            action: if staging {
+                MutationAction::Stage {
+                    all: false,
+                    paths: vec![path],
+                }
+            } else {
+                MutationAction::Unstage {
+                    all: false,
+                    paths: vec![file.path.clone()],
+                }
+            },
+        };
+        let _ = s;
+        self.request_mutation(mutation);
+    }
+
+    fn stage_all(&mut self) {
+        let counts = self.status.as_ref().map(|s| s.changes);
+        let total = counts
+            .map(|c| c.staged + c.unstaged + c.untracked)
+            .unwrap_or(0);
+        if total == 0 {
+            self.notice = Some("nothing to stage".to_string());
+            return;
+        }
+        self.request_mutation(PendingMutation {
+            title: "stage all changes".to_string(),
+            target_lines: vec![format!("{} file(s) in {}", total, self.target_repo_root().unwrap_or("repo"))],
+            consequence: "runs `git add -A` on the pinned repo".to_string(),
+            cli_label: "git add -A".to_string(),
+            action: MutationAction::Stage {
+                all: true,
+                paths: Vec::new(),
+            },
+        });
+    }
+
+    fn unstage_all(&mut self) {
+        let staged = self.status.as_ref().map(|s| s.changes.staged).unwrap_or(0);
+        if staged == 0 {
+            self.notice = Some("nothing staged".to_string());
+            return;
+        }
+        self.request_mutation(PendingMutation {
+            title: "unstage all changes".to_string(),
+            target_lines: vec![format!("{} staged file(s)", staged)],
+            consequence: "runs `git reset` on the pinned repo".to_string(),
+            cli_label: "git reset".to_string(),
+            action: MutationAction::Unstage {
+                all: true,
+                paths: Vec::new(),
+            },
+        });
+    }
+
+    fn commit_start(&mut self) {
+        let staged = self.status.as_ref().map(|s| s.changes.staged).unwrap_or(0);
+        if staged == 0 {
+            self.notice = Some("nothing staged — stage changes first".to_string());
+            self.set_section(Section::Changes);
+            return;
+        }
+        let subject = self.surface().commit_subject.text.trim().to_string();
+        if subject.is_empty() {
+            self.surface_mut().field_focus = FieldFocus::CommitSubject;
+            self.notice = Some("enter a commit subject first".to_string());
+            return;
+        }
+        let mut messages = vec![subject];
+        let body = self.surface().commit_body.text.trim().to_string();
+        if !body.is_empty() {
+            messages.push(body);
+        }
+        self.request_mutation(PendingMutation {
+            title: format!("commit: {}", messages[0]),
+            target_lines: messages.clone(),
+            consequence: format!("runs `git commit` on {} staged file(s)", staged),
+            cli_label: "git commit".to_string(),
+            action: MutationAction::Commit { messages },
+        });
+    }
+
+    fn fetch_flow(&mut self) {
+        self.pending_select = Some((SelectPurpose::FetchRemote, None));
+        self.spawn_remotes_load();
+    }
+
+    fn push_flow(&mut self) {
+        let branch = self
+            .target
+            .as_ref()
+            .and_then(|t| t.branch_name.clone())
+            .or_else(|| {
+                self.status
+                    .as_ref()
+                    .map(|s| s.branch.name.clone())
+            });
+        let Some(branch) = branch else {
+            self.notice = Some("detached HEAD — cannot push".to_string());
+            return;
+        };
+        self.pending_select = Some((SelectPurpose::PushRemote, Some(branch)));
+        self.spawn_remotes_load();
+    }
+
     fn open_remote_select(
         &mut self,
         purpose: SelectPurpose,
         branch: Option<String>,
         remotes: Vec<RemoteInfo>,
     ) {
-        if remotes.is_empty() {
-            let (title, lines) = match purpose {
-                SelectPurpose::FetchRemote => (
-                    "fetch — no remotes".to_string(),
-                    vec![
-                        "This repository has no remotes configured.".to_string(),
-                        "Add one with: git remote add <name> <url>".to_string(),
-                    ],
-                ),
-                SelectPurpose::PushRemote => (
-                    "push — no remotes".to_string(),
-                    vec!["This repository has no remotes configured; nowhere to push.".to_string()],
-                ),
-            };
-            self.push_static_pager(title, lines);
-            return;
-        }
-        let items = remotes
-            .iter()
-            .map(|r| SelectItem {
-                label: r.name.clone(),
-                detail: r.url.clone(),
-                remote: r.clone(),
-            })
-            .collect();
-        let title = match purpose {
-            SelectPurpose::FetchRemote => "fetch — choose remote".to_string(),
-            SelectPurpose::PushRemote => "push — choose remote".to_string(),
+        let (title, items) = match purpose {
+            SelectPurpose::FetchRemote => (
+                "fetch — pick remote".to_string(),
+                remotes
+                    .iter()
+                    .map(|r| SelectItem {
+                        label: r.name.clone(),
+                        detail: r.url.clone(),
+                        remote: r.clone(),
+                    })
+                    .collect(),
+            ),
+            SelectPurpose::PushRemote => (
+                "push — pick remote".to_string(),
+                remotes
+                    .iter()
+                    .map(|r| SelectItem {
+                        label: r.name.clone(),
+                        detail: r.push_url.clone(),
+                        remote: r.clone(),
+                    })
+                    .collect(),
+            ),
         };
         self.push(Screen::Select(SelectScreen {
             title,
             items,
             cursor: 0,
-            scroll_top: 0,
             purpose,
             branch,
         }));
     }
 
-    fn set_upstream_for(&mut self, branch: Option<String>) {
-        let Some(t) = self.require_target() else {
-            return;
+    fn on_remote_chosen(&mut self, item: SelectItem) {
+        let purpose = match self.current() {
+            Screen::Select(s) => s.purpose,
+            _ => return,
         };
-        let Some(branch) = branch else {
-            self.notice = Some("detached HEAD — no branch to set upstream on".to_string());
-            self.sync_status_line();
-            return;
+        let branch = match self.current() {
+            Screen::Select(s) => s.branch.clone(),
+            _ => None,
         };
-        if t.detached {
-            self.notice = Some("detached HEAD — no branch to set upstream on".to_string());
-            self.sync_status_line();
-            return;
+        self.pop();
+        match purpose {
+            SelectPurpose::FetchRemote => {
+                self.request_mutation(PendingMutation {
+                    title: format!("fetch {}", item.remote.name),
+                    target_lines: vec![item.remote.name.clone()],
+                    consequence: "runs `git fetch` on the pinned repo".to_string(),
+                    cli_label: format!("git fetch {}", item.remote.name),
+                    action: MutationAction::Fetch {
+                        remote: item.remote.name,
+                    },
+                });
+            }
+            SelectPurpose::PushRemote => {
+                let branch = branch.unwrap_or_else(|| "HEAD".to_string());
+                self.request_mutation(PendingMutation {
+                    title: format!("push {} to {}", branch, item.remote.name),
+                    target_lines: vec![format!("{} -> {}", branch, item.remote.name)],
+                    consequence: "runs `git push` on the pinned repo".to_string(),
+                    cli_label: format!("git push {} {}", item.remote.name, branch),
+                    action: MutationAction::Push {
+                        remote: Some(item.remote.name),
+                        refspec: Some(format!("HEAD:{branch}")),
+                        set_upstream: false,
+                    },
+                });
+            }
         }
+    }
+
+    fn set_upstream_for(&mut self, branch: Option<String>) {
+        let Some(branch) = branch else {
+            self.notice = Some("detached HEAD — no branch".to_string());
+            return;
+        };
         self.push(Screen::Prompt(PromptState {
-            kind: PromptKind::Upstream {
-                branch: branch.clone(),
-            },
+            kind: PromptKind::Upstream { branch },
             draft: String::new(),
-            placeholder: String::new(),
-            label: format!("upstream for {branch} (e.g. origin/main):"),
+            placeholder: "upstream ref, e.g. origin/main".to_string(),
+            label: "set upstream".to_string(),
         }));
     }
 
-    fn confirm_mutation(&mut self, mutation: PendingMutation) {
-        self.push(Screen::Confirm(mutation));
-    }
-
-    // --- panel focus / context card / mouse (tui-surfaces/v1) -------------------
-
-    /// Tab/BackTab: cycle list ↔ context focus; on narrow layouts Tab
-    /// toggles the context sheet instead (§4/§6).
-    fn toggle_focus(&mut self) {
-        if self.panels.map(|p| !p.context_docked).unwrap_or(true) {
-            self.context_sheet = !self.context_sheet;
-            self.focus = if self.context_sheet {
-                Focus::Context
-            } else {
-                Focus::List
-            };
-            return;
-        }
-        self.focus = match self.focus {
-            Focus::List => Focus::Context,
-            Focus::Context => Focus::List,
-        };
-    }
-
-    fn scroll_context(&mut self, delta: isize) {
-        if delta < 0 {
-            self.context_scroll = self.context_scroll.saturating_sub(delta.unsigned_abs());
-        } else {
-            self.context_scroll += delta as usize;
-        }
-    }
-
-    /// `context` panel card for the base list's selected item:
-    /// `(panel title, body lines)`. `None` when the base view is not a
-    /// list — the `expanded` pager has no context panel.
-    fn context_card(&self) -> Option<(String, Vec<String>)> {
-        let Screen::List(list) = self.base_screen() else {
-            return None;
-        };
-        let kind_title = match list.kind {
-            ListKind::Home => "actions",
-            ListKind::Files => "changed files",
-            ListKind::Log => "history",
-            ListKind::Branches => "branches",
-        };
-        let mut lines: Vec<String> = Vec::new();
-        // Repo strip shared by every list kind.
-        if let Some(t) = &self.target {
-            lines.push(format!("repo: {}", t.repo_root));
-            if let Some(sha) = &t.head_sha {
-                lines.push(format!("HEAD: {}", short_sha7(sha)));
-            }
-        }
-        if let Some(s) = &self.status {
-            lines.push(format!("branch: {}", format_branch_line(&s.branch)));
-            lines.push(format!("changes: {}", format_change_counts(&s.changes)));
-        }
-        lines.push(String::new());
-
-        let Some(item) = list.current() else {
-            lines.push(format!("no selection — {}", kind_title));
-            lines.push(String::new());
-            lines.push("j/k move · enter open · ? help".to_string());
-            return Some((kind_title.to_string(), lines));
-        };
-        let title = ellipsize(&sanitize_display(&item.label), 34);
-        match (&list.kind, &item.value) {
-            (ListKind::Home, ListValue::Home(action)) => {
-                if let Some((_, label, detail)) = HOME_ITEMS.iter().find(|(id, _, _)| id == action)
-                {
-                    lines.push(format!("action: {label}"));
-                    if !detail.is_empty() {
-                        lines.push((*detail).to_string());
-                    }
-                }
-                lines.push(String::new());
-                lines.push("enter — run action · r — refresh".to_string());
-            }
-            (ListKind::Files, ListValue::File(f)) => {
-                lines.push(format!("path: {}", f.path));
-                if let Some(old) = &f.old_path {
-                    lines.push(format!("from: {old}"));
-                }
-                lines.push(file_detail(f));
-                lines.push(format!("porcelain: {}/{}", f.index, f.worktree));
-                match diff_scope_for(f) {
-                    FileDiffScope::Staged => lines.push("diff scope: staged".to_string()),
-                    FileDiffScope::Worktree => lines.push("diff scope: worktree".to_string()),
-                    FileDiffScope::Head => lines.push("diff scope: HEAD".to_string()),
-                    FileDiffScope::None => lines.push(
-                        "diff scope: none — untracked/ignored files have no diff".to_string(),
-                    ),
-                }
-                lines.push(String::new());
-                lines.push("enter/d — diff · s — stage · u — unstage".to_string());
-            }
-            (ListKind::Log, ListValue::Commit(c)) => {
-                for l in commit_detail(c).lines() {
-                    lines.push(l.to_string());
-                }
-                lines.push(String::new());
-                lines.push("enter — show commit".to_string());
-            }
-            (ListKind::Branches, ListValue::Branch(b)) => {
-                lines.push(format!("name: {}", b.name));
-                lines.push(format!("sha: {}", short_sha7(&b.sha)));
-                lines.push(if b.current {
-                    "state: current".to_string()
-                } else {
-                    "state: local".to_string()
-                });
-                if let Some(u) = &b.upstream {
-                    lines.push(format!("upstream: {u}"));
-                }
-                if let Some(t) = &b.track {
-                    lines.push(format!("track: {t}"));
-                }
-                lines.push(String::new());
-                lines.push("enter — switch · n — new · u — upstream".to_string());
-            }
-            _ => {
-                lines.push(sanitize_display(&item.detail));
-            }
-        }
-        Some((title, lines))
-    }
-
-    /// Mouse handling (tui-surfaces/v1 §5): click selects a list row
-    /// or focuses the context panel; wheel scrolls the focused panel
-    /// (or the expanded pager). Modal overlays ignore the pointer —
-    /// every operation has a keyboard equivalent.
-    fn handle_mouse(&mut self, mouse: MouseEvent) {
-        if Self::is_overlay(self.current()) {
-            return;
-        }
-        let (col, row) = (mouse.column, mouse.row);
-        match mouse.kind {
-            MouseEventKind::ScrollDown | MouseEventKind::ScrollUp => {
-                let delta: isize = if mouse.kind == MouseEventKind::ScrollDown {
-                    3
-                } else {
-                    -3
-                };
-                if matches!(self.current(), Screen::Pager(_)) {
-                    if let Screen::Pager(p) = self.current_mut() {
-                        if delta < 0 {
-                            p.scroll = p.scroll.saturating_sub(3);
-                        } else {
-                            p.scroll += 3;
-                        }
-                    }
-                    return;
-                }
-                if !matches!(self.current(), Screen::List(_)) {
-                    return;
-                }
-                if self.focus == Focus::Context {
-                    self.scroll_context(delta);
-                } else {
-                    self.nudge_cursor(delta);
-                }
-            }
-            MouseEventKind::Down(MouseButton::Left) => {
-                let Screen::List(_) = self.current() else {
-                    return;
-                };
-                let Some(p) = self.panels else { return };
-                let inside = |r: Rect| {
-                    col >= r.x && col < r.x + r.width && row >= r.y && row < r.y + r.height
-                };
-                if inside(p.primary_inner) {
-                    let pos = (row - p.primary_inner.y) as usize;
-                    if pos >= p.list_chrome {
-                        let idx = p.list_top + (pos - p.list_chrome);
-                        if let Screen::List(list) = self.current_mut() {
-                            let n = list.filtered().len();
-                            if idx < n {
-                                list.cursor = idx;
-                                list.clamp_cursor();
-                                self.focus = Focus::List;
-                            }
-                        }
-                    }
-                } else if p.context_inner.map(inside).unwrap_or(false) {
-                    self.focus = Focus::Context;
-                }
-            }
-            _ => {}
-        }
-    }
-
-    /// Wheel-driven selection move, clamped at both ends (no wrap).
-    fn nudge_cursor(&mut self, delta: isize) {
-        let Screen::List(list) = self.current_mut() else {
-            return;
-        };
-        let n = list.filtered().len();
-        if n == 0 {
-            return;
-        }
-        list.cursor = (list.cursor as isize + delta).clamp(0, n as isize - 1) as usize;
-        list.clamp_cursor();
-    }
-
-    // --- key handling -------------------------------------------------------------------
-
-    fn handle_key(&mut self, key: KeyEvent) -> bool {
-        match self.current_mut() {
-            Screen::Prompt(_) => self.handle_prompt_key(key),
-            Screen::Confirm(_) => self.handle_confirm_key(key),
-            Screen::Select(_) => self.handle_select_key(key),
-            Screen::Pager(_) => self.handle_pager_key(key),
-            Screen::List(_) => self.handle_list_key(key),
-            Screen::Help => match key.code {
-                KeyCode::Esc | KeyCode::Char('q') | KeyCode::Enter => {
-                    self.pop();
-                    true
-                }
-                // Modal overlay: swallow everything else (tui-surfaces/v1 §3).
-                _ => true,
-            },
-        }
-    }
-
-    fn handle_confirm_key(&mut self, key: KeyEvent) -> bool {
-        match key.code {
-            KeyCode::Esc | KeyCode::Char('n') => {
-                self.pop();
-                self.notice = Some("cancelled".to_string());
-                self.sync_status_line();
-                true
-            }
-            KeyCode::Char('y') | KeyCode::Enter => {
-                let screen = self.stack.pop();
-                if let Some(Screen::Confirm(mutation)) = screen {
-                    self.run_mutation(mutation);
-                }
-                true
-            }
-            _ => true, // swallow other keys while confirming
-        }
-    }
-
-    fn handle_prompt_key(&mut self, key: KeyEvent) -> bool {
-        let Screen::Prompt(prompt) = self.current_mut() else {
-            return true;
-        };
-        match key.code {
-            KeyCode::Esc => {
-                self.pop();
-                true
-            }
-            KeyCode::Enter => {
-                let draft = prompt.draft.clone();
-                let kind = prompt.kind.clone();
-                self.prompt_submit(kind, draft);
-                true
-            }
-            KeyCode::Backspace => {
-                prompt.draft.pop();
-                true
-            }
-            KeyCode::Char(c) if !key.modifiers.contains(KeyModifiers::CONTROL) => {
-                prompt.draft.push(c);
-                true
-            }
-            _ => true,
-        }
-    }
-
-    fn prompt_submit(&mut self, kind: PromptKind, draft: String) {
-        match kind {
-            PromptKind::CommitSubject => {
-                let subj = draft.trim().to_string();
-                if subj.is_empty() {
-                    self.notice = Some("empty commit message".to_string());
-                    self.sync_status_line();
-                    return;
-                }
-                self.pending_commit_subject = Some(subj);
-                self.push(Screen::Prompt(PromptState {
-                    kind: PromptKind::CommitBody,
-                    draft: String::new(),
-                    placeholder: "(empty)".to_string(),
-                    label: "commit body (optional, Enter to skip):".to_string(),
-                }));
-            }
-            PromptKind::CommitBody => {
-                let subj = self.pending_commit_subject.take().unwrap_or_default();
-                if subj.is_empty() {
-                    return;
-                }
-                let body = draft.trim().to_string();
-                let messages = if body.is_empty() {
-                    vec![subj]
-                } else {
-                    vec![subj, body]
-                };
-                let Some(t) = self.require_target() else {
-                    return;
-                };
-                let staged = self.status.as_ref().map(|s| s.changes.staged).unwrap_or(0);
-                let subj_show = messages[0].clone();
-                self.confirm_mutation(PendingMutation {
-                    title: "Commit".to_string(),
-                    target_lines: vec![
-                        format!("repo: {}", t.repo_root),
-                        format!(
-                            "branch: {}",
-                            t.branch_name.as_deref().unwrap_or("HEAD (detached)")
-                        ),
-                        format!("staged files: {staged}"),
-                        format!("message: {subj_show}"),
-                    ],
-                    consequence: "creates a new commit on the current branch.".to_string(),
-                    cli_label: "commit".to_string(),
-                    action: MutationAction::Commit { messages },
-                });
-            }
-            PromptKind::BaseRevision => {
-                let trimmed = draft.trim().to_string();
-                if trimmed.starts_with('-') {
-                    self.notice = Some("invalid base revision".to_string());
-                    self.sync_status_line();
-                    return;
-                }
-                if let Screen::Pager(p) = self.current_mut() {
-                    if let PagerLoad::Compare { base } = &mut p.load {
-                        *base = if trimmed.is_empty() {
-                            None
-                        } else {
-                            Some(trimmed)
-                        };
-                    }
-                }
-                self.reload_top_pager();
-            }
-            PromptKind::BranchName => {
-                let trimmed = draft.trim().to_string();
-                if trimmed.is_empty() || trimmed.starts_with('-') {
-                    self.notice = Some("invalid branch name".to_string());
-                    self.sync_status_line();
-                    return;
-                }
-                let Some(t) = self.require_target() else {
-                    return;
-                };
-                let name = trimmed.clone();
-                self.confirm_mutation(PendingMutation {
-                    title: "Create and switch branch".to_string(),
-                    target_lines: vec![
-                        format!("repo: {}", t.repo_root),
-                        format!("branch: {trimmed}"),
-                    ],
-                    consequence: "git switch -c creates the branch and moves HEAD to it."
-                        .to_string(),
-                    cli_label: format!("branch create {name}"),
-                    action: MutationAction::BranchCreate {
-                        name: trimmed.clone(),
-                    },
-                });
-            }
-            PromptKind::Upstream { branch } => {
-                let trimmed = draft.trim().to_string();
-                if trimmed.is_empty() || trimmed.starts_with('-') {
-                    self.notice = Some("invalid upstream ref".to_string());
-                    self.sync_status_line();
-                    return;
-                }
-                let Some(t) = self.require_target() else {
-                    return;
-                };
-                self.confirm_mutation(PendingMutation {
-                    title: "Set upstream".to_string(),
-                    target_lines: vec![
-                        format!("repo: {}", t.repo_root),
-                        format!("branch: {branch}"),
-                        format!("upstream: {trimmed}"),
-                    ],
-                    consequence: "git branch --set-upstream-to records the tracking ref."
-                        .to_string(),
-                    cli_label: format!("upstream {trimmed}"),
-                    action: MutationAction::SetUpstream {
-                        upstream: trimmed.clone(),
-                    },
-                });
-            }
-        }
-    }
-
-    fn handle_select_key(&mut self, key: KeyEvent) -> bool {
-        match key.code {
-            KeyCode::Esc | KeyCode::Char('q') => {
-                self.pop();
-                self.pending_select = None;
-                true
-            }
-            KeyCode::Up | KeyCode::Char('k') => {
-                if let Screen::Select(sel) = self.current_mut() {
-                    sel.move_cursor(-1);
-                }
-                true
-            }
-            KeyCode::Down | KeyCode::Char('j') => {
-                if let Screen::Select(sel) = self.current_mut() {
-                    sel.move_cursor(1);
-                }
-                true
-            }
-            KeyCode::Enter => {
-                let chosen = if let Screen::Select(sel) = self.current() {
-                    sel.current().cloned()
-                } else {
-                    None
-                };
-                let (purpose, branch) = if let Screen::Select(sel) = self.current() {
-                    (sel.purpose, sel.branch.clone())
-                } else {
-                    return true;
-                };
-                self.pop();
-                if let Some(item) = chosen {
-                    self.on_remote_chosen(purpose, branch, item);
-                }
-                true
-            }
-            _ => true,
-        }
-    }
-
-    fn handle_pager_key(&mut self, key: KeyEvent) -> bool {
-        if key.modifiers.contains(KeyModifiers::CONTROL) {
-            return false;
-        }
-        // `r` reloads, `tab` cycles diff scope, `b` sets compare base —
-        // checked before generic scroll keys.
-        if let KeyCode::Char(c) = key.code {
-            if !key.modifiers.contains(KeyModifiers::ALT) {
-                match c {
-                    'r' | 'R' => {
-                        self.reload_top_pager();
-                        return true;
-                    }
-                    '\t' => {
-                        let is_diff =
-                            matches!(self.current(), Screen::Pager(p) if p.is_diff_scope_pager());
-                        if is_diff {
-                            self.cycle_top_pager_scope();
-                            return true;
-                        }
-                    }
-                    'b' => {
-                        let is_cmp =
-                            matches!(self.current(), Screen::Pager(p) if p.is_compare_pager());
-                        if is_cmp {
-                            self.push(Screen::Prompt(PromptState {
-                                kind: PromptKind::BaseRevision,
-                                draft: String::new(),
-                                placeholder: String::new(),
-                                label: "base revision (e.g. origin/main, HEAD~5):".to_string(),
-                            }));
-                            return true;
-                        }
-                    }
-                    _ => {}
-                }
-            }
-        }
-        let Screen::Pager(pager) = self.current_mut() else {
-            return false;
-        };
-        let page = 10usize;
-        match key.code {
-            KeyCode::Up | KeyCode::Char('k') => {
-                pager.scroll = pager.scroll.saturating_sub(1);
-                true
-            }
-            KeyCode::Down | KeyCode::Char('j') => {
-                pager.scroll += 1;
-                true
-            }
-            KeyCode::PageUp => {
-                pager.scroll = pager.scroll.saturating_sub(page);
-                true
-            }
-            KeyCode::PageDown | KeyCode::Char(' ') => {
-                pager.scroll += page;
-                true
-            }
-            KeyCode::Home => {
-                pager.scroll = 0;
-                true
-            }
-            KeyCode::End => {
-                pager.scroll = usize::MAX;
-                true
-            }
-            KeyCode::Esc | KeyCode::Char('q') => {
-                self.pop();
-                true
-            }
-            _ => false,
-        }
-    }
-
-    fn handle_list_key(&mut self, key: KeyEvent) -> bool {
-        // Filter draft mode swallows everything.
-        let filtering = matches!(self.current(), Screen::List(l) if l.filter_active);
-        if filtering {
-            if let Screen::List(list) = self.current_mut() {
-                match key.code {
-                    KeyCode::Esc => {
-                        list.filter_active = false;
-                        list.filter_draft.clear();
-                    }
-                    KeyCode::Enter => {
-                        list.committed_filter = list.filter_draft.clone();
-                        list.filter_active = false;
-                        list.clamp_cursor();
-                    }
-                    KeyCode::Backspace => {
-                        list.filter_draft.pop();
-                        list.clamp_cursor();
-                    }
-                    KeyCode::Char(c) if !key.modifiers.contains(KeyModifiers::CONTROL) => {
-                        list.filter_draft.push(c);
-                        list.cursor = 0;
-                        list.scroll_top = 0;
-                        list.clamp_cursor();
-                    }
-                    _ => {}
-                }
-            }
-            return true;
-        }
-        if key.modifiers.contains(KeyModifiers::CONTROL) {
-            return false;
-        }
-        // Panel focus cycling (tui-surfaces/v1 §4).
-        match key.code {
-            KeyCode::Tab | KeyCode::BackTab => {
-                self.toggle_focus();
-                return true;
-            }
-            _ => {}
-        }
-        // Context panel owns scroll keys while focused (§4); verbs
-        // still act on the primary selection regardless of focus.
-        if self.focus == Focus::Context {
-            match key.code {
-                KeyCode::Up | KeyCode::Char('k') => {
-                    self.scroll_context(-1);
-                    return true;
-                }
-                KeyCode::Down | KeyCode::Char('j') => {
-                    self.scroll_context(1);
-                    return true;
-                }
-                KeyCode::PageUp => {
-                    self.scroll_context(-10);
-                    return true;
-                }
-                KeyCode::PageDown => {
-                    self.scroll_context(10);
-                    return true;
-                }
-                KeyCode::Home => {
-                    self.context_scroll = 0;
-                    return true;
-                }
-                KeyCode::End => {
-                    self.context_scroll = usize::MAX;
-                    return true;
-                }
-                _ => {}
-            }
-        }
-        match key.code {
-            KeyCode::Up | KeyCode::Char('k') => {
-                if let Screen::List(l) = self.current_mut() {
-                    l.move_cursor(-1);
-                }
-            }
-            KeyCode::Down | KeyCode::Char('j') => {
-                if let Screen::List(l) = self.current_mut() {
-                    l.move_cursor(1);
-                }
-            }
-            KeyCode::PageUp => {
-                if let Screen::List(l) = self.current_mut() {
-                    for _ in 0..10 {
-                        l.move_cursor(-1);
-                    }
-                }
-            }
-            KeyCode::PageDown => {
-                if let Screen::List(l) = self.current_mut() {
-                    for _ in 0..10 {
-                        l.move_cursor(1);
-                    }
-                }
-            }
-            KeyCode::Home => {
-                if let Screen::List(l) = self.current_mut() {
-                    l.cursor = 0;
-                }
-            }
-            KeyCode::End => {
-                if let Screen::List(l) = self.current_mut() {
-                    let n = l.filtered().len();
-                    l.cursor = n.saturating_sub(1);
-                }
-            }
-            KeyCode::Char('/') => {
-                if let Screen::List(l) = self.current_mut() {
-                    l.filter_active = true;
-                    l.filter_draft = l.committed_filter.clone();
-                }
-            }
-            KeyCode::Enter => {
-                let item = if let Screen::List(l) = self.current() {
-                    l.current().cloned()
-                } else {
-                    None
-                };
-                if let Some(item) = item {
-                    if !item.disabled {
-                        self.on_list_select(item);
-                    }
-                }
-            }
-            KeyCode::Esc => {
-                // Step back one level: sheet → unfocus → pop → cancel
-                // task (tui-surfaces/v1 §4).
-                if self.context_sheet {
-                    self.context_sheet = false;
-                    self.focus = Focus::List;
-                } else if self.focus == Focus::Context {
-                    self.focus = Focus::List;
-                } else if !self.at_root() {
-                    self.pop();
-                } else if !self.tasks.is_empty() {
-                    self.cancel_top_task();
-                }
-            }
-            KeyCode::Char('q') => {
-                if self.context_sheet {
-                    self.context_sheet = false;
-                    self.focus = Focus::List;
-                } else if self.focus == Focus::Context {
-                    self.focus = Focus::List;
-                } else if !self.at_root() {
-                    self.pop();
-                } else if !self.tasks.is_empty() {
-                    self.cancel_top_task();
-                } else {
-                    return false; // quit the app
-                }
-            }
-            KeyCode::Char('?') => {
-                self.push(Screen::Help);
-            }
-            KeyCode::Char('R') => {
-                self.refresh();
-            }
-            KeyCode::Char(c) => {
-                let kind = match self.current() {
-                    Screen::List(l) => l.kind,
-                    _ => ListKind::Home,
-                };
-                self.on_list_command(c, kind);
-            }
-            _ => {}
-        }
-        true
-    }
-
-    fn on_list_select(&mut self, item: ListItem) {
-        let kind = match self.current() {
-            Screen::List(l) => l.kind,
-            _ => return,
-        };
-        match (kind, &item.value) {
-            (ListKind::Home, ListValue::Home(action)) => {
-                let action = *action;
-                self.dispatch_home(action);
-            }
-            (ListKind::Files, ListValue::File(file)) => {
-                self.open_file_diff(file.clone());
-            }
-            (ListKind::Log, ListValue::Commit(commit)) => {
-                self.show_commit(commit.clone());
-            }
-            (ListKind::Branches, ListValue::Branch(entry)) if !entry.current => {
-                self.switch_branch(entry.clone());
-            }
-            _ => {}
-        }
-    }
-
-    fn current_list_item(&self) -> Option<ListItem> {
-        if let Screen::List(list) = self.current() {
-            list.current().cloned()
-        } else {
-            None
-        }
-    }
-
-    fn on_list_command(&mut self, c: char, kind: ListKind) {
-        match kind {
-            ListKind::Home => {
-                if c == 'r' {
-                    self.refresh();
-                }
-            }
-            ListKind::Files => match c {
-                'd' => {
-                    if let Some(item) = self.current_list_item() {
-                        if !item.disabled {
-                            if let ListValue::File(f) = &item.value {
-                                self.open_file_diff(f.clone());
-                            }
-                        }
-                    }
-                }
-                's' => {
-                    if let Some(item) = self.current_list_item() {
-                        if !item.disabled {
-                            if let ListValue::File(f) = &item.value {
-                                self.file_stage(f.clone(), true);
-                            }
-                        }
-                    }
-                }
-                'u' => {
-                    if let Some(item) = self.current_list_item() {
-                        if !item.disabled {
-                            if let ListValue::File(f) = &item.value {
-                                self.file_stage(f.clone(), false);
-                            }
-                        }
-                    }
-                }
-                'r' => self.reload_top_list(),
-                _ => {}
-            },
-            ListKind::Log => {
-                if c == 'r' {
-                    self.reload_top_list();
-                }
-            }
-            ListKind::Branches => match c {
-                'n' => {
-                    self.push(Screen::Prompt(PromptState {
-                        kind: PromptKind::BranchName,
-                        draft: String::new(),
-                        placeholder: String::new(),
-                        label: "new branch name:".to_string(),
-                    }));
-                }
-                'u' => {
-                    let branch = self.target.as_ref().and_then(|t| t.branch_name.clone());
-                    self.set_upstream_for(branch);
-                }
-                'r' => self.reload_top_list(),
-                _ => {}
-            },
-        }
-    }
-
-    fn reload_top_list(&mut self) {
-        let kind = match self.current() {
-            Screen::List(l) => l.kind,
-            _ => return,
-        };
-        match kind {
-            ListKind::Files => self.spawn_files_load(),
-            ListKind::Log => self.spawn_log_load(),
-            ListKind::Branches => self.spawn_branches_load(),
-            ListKind::Home => self.refresh(),
-        }
-    }
-
-    // --- file diff -----------------------------------------------------------------------
+    // --- file/commit/branch actions -------------------------------------------------
 
     fn open_file_diff(&mut self, file: FileChange) {
-        let scope = diff_scope_for(&file);
-        if scope == FileDiffScope::None {
-            let lines = vec![
-                file_label(&file),
-                String::new(),
-                "No diff exists for this entry:".to_string(),
-                if file.kind == FileChangeKind::Untracked {
-                    "untracked files are not in the index — stage it first (s) to diff.".to_string()
-                } else {
-                    "ignored files are excluded from diffs.".to_string()
-                },
-            ];
-            self.push_static_pager(format!("diff — {}", file.path), lines);
-            return;
-        }
-        let cycle = match scope {
-            FileDiffScope::Staged => DiffCycle::Staged,
-            FileDiffScope::Worktree => DiffCycle::Worktree,
-            FileDiffScope::Head => DiffCycle::Head,
-            FileDiffScope::None => unreachable!(),
-        };
-        self.push_pager(PagerLoad::FileDiff { file, scope: cycle });
-    }
-
-    fn show_commit(&mut self, commit: LogCommit) {
         if self.require_target().is_none() {
             return;
         }
+        self.push_pager(PagerLoad::FileDiff {
+            file,
+            scope: DiffCycle::Worktree,
+        });
+    }
+
+    fn open_whole_diff(&mut self) {
+        if self.require_target().is_none() {
+            return;
+        }
+        self.push_pager(PagerLoad::Diff {
+            scope: DiffCycle::Worktree,
+        });
+    }
+
+    fn show_commit(&mut self, commit: LogCommit) {
         self.push_pager(PagerLoad::CommitShow {
             sha: commit.sha.clone(),
             subject: commit.subject.clone(),
         });
     }
 
-    // --- branch flows ---------------------------------------------------------------------
-
     fn switch_branch(&mut self, entry: BranchEntry) {
-        let Some(t) = self.require_target() else {
+        if entry.current {
             return;
-        };
-        let repo = t.repo_root.clone();
-        let from = t
-            .branch_name
-            .clone()
-            .unwrap_or_else(|| "HEAD (detached)".to_string());
-        let name = entry.name.clone();
-        let sha = entry.sha.clone();
-        self.confirm_mutation(PendingMutation {
-            title: "Switch branch".to_string(),
-            target_lines: vec![
-                format!("repo: {repo}"),
-                format!("from: {from}"),
-                format!("to: {name} ({})", short_sha7(&sha)),
-            ],
-            consequence: "git switch changes HEAD; uncommitted changes may conflict.".to_string(),
-            cli_label: format!("branch switch {name}"),
-            action: MutationAction::BranchSwitch { name: name.clone() },
+        }
+        self.request_mutation(PendingMutation {
+            title: format!("switch to {}", entry.name),
+            target_lines: vec![entry.name.clone()],
+            consequence: "runs `git switch` on the pinned repo".to_string(),
+            cli_label: format!("git switch {}", entry.name),
+            action: MutationAction::BranchSwitch { name: entry.name },
         });
     }
 
-    // --- file stage -------------------------------------------------------------------------
-
-    fn file_stage(&mut self, file: FileChange, staging: bool) {
-        let Some(t) = self.require_target() else {
-            return;
-        };
-        if !staging && file.kind == FileChangeKind::Untracked {
-            self.notice = Some(format!(
-                "{} is untracked — nothing staged to unstage",
-                file.path
-            ));
-            self.sync_status_line();
-            return;
-        }
-        if staging && file.kind == FileChangeKind::Ignored {
-            self.notice = Some(format!(
-                "{} is ignored — git add refuses it without -f",
-                file.path
-            ));
-            self.sync_status_line();
-            return;
-        }
-        let mut paths = vec![file.path.clone()];
-        if let Some(old) = &file.old_path {
-            paths.push(old.clone());
-        }
-        let verb = if staging { "stage" } else { "unstage" };
-        self.confirm_mutation(PendingMutation {
-            title: format!(
-                "{} {}",
-                if staging { "Stage" } else { "Unstage" },
-                file.path
-            ),
-            target_lines: vec![
-                format!("repo: {}", t.repo_root),
-                format!(
-                    "branch: {}",
-                    t.branch_name.as_deref().unwrap_or("HEAD (detached)")
-                ),
-                format!("path: {}", paths.join(", ")),
-            ],
-            consequence: format!("git {} the listed path(s).", verb),
-            cli_label: format!("{verb} {}", paths.join(" ")),
-            action: if staging {
-                MutationAction::Stage { all: false, paths }
-            } else {
-                MutationAction::Unstage { all: false, paths }
-            },
-        });
+    fn create_branch(&mut self) {
+        self.push(Screen::Prompt(PromptState {
+            kind: PromptKind::BranchName,
+            draft: String::new(),
+            placeholder: "new branch name".to_string(),
+            label: "create branch".to_string(),
+        }));
     }
 
-    // --- remote selection ---------------------------------------------------------------------
+    fn load_more_log(&mut self) {
+        let s = self.surface();
+        if s.log_loading || !s.log_has_more {
+            return;
+        }
+        let skip = s.log.len() as i64;
+        self.surface_mut().log_loading = true;
+        self.spawn_log_load(skip);
+    }
 
-    fn on_remote_chosen(
-        &mut self,
-        purpose: SelectPurpose,
-        branch: Option<String>,
-        item: SelectItem,
-    ) {
-        match purpose {
-            SelectPurpose::FetchRemote => {
-                let Some(t) = self.require_target() else {
-                    return;
+    // --- overlay key handlers (Prompt/Confirm/Select/Pager/Help) --------------------
+
+    fn handle_confirm_key(&mut self, key: KeyEvent) -> bool {
+        match key.code {
+            KeyCode::Char('y') | KeyCode::Enter => {
+                let m = match self.current() {
+                    Screen::Confirm(m) => m.clone(),
+                    _ => return true,
                 };
-                let remote = item.remote.name.clone();
-                let url = item.remote.url.clone();
-                self.confirm_mutation(PendingMutation {
-                    title: "Fetch".to_string(),
-                    target_lines: vec![
-                        format!("repo: {}", t.repo_root),
-                        format!("remote: {remote} ({url})"),
-                    ],
-                    consequence:
-                        "git fetch downloads objects/refs; it does not touch your worktree."
-                            .to_string(),
-                    cli_label: format!("fetch {remote}"),
-                    action: MutationAction::Fetch {
-                        remote: remote.clone(),
-                    },
+                self.run_confirmed_mutation(m);
+            }
+            KeyCode::Char('n') | KeyCode::Esc => {
+                self.pop();
+            }
+            _ => {}
+        }
+        true
+    }
+
+    /// User confirmed: pop the overlay and run fresh-check + action.
+    fn run_confirmed_mutation(&mut self, mutation: PendingMutation) {
+        let Some(target) = self.target.clone() else {
+            self.pop();
+            return;
+        };
+        let action = mutation.action.clone();
+        self.pop(); // remove Confirm
+        self.notice = Some(format!("running {}…", mutation.cli_label));
+        self.sync_status_line();
+        self.spawn_task(BgKind::Mutation, &mutation.cli_label, move |opts| {
+            let mut o = opts;
+            o.timeout_ms = Some(MUTATION_TIMEOUT_MS);
+            let res = run_mutation_body(&target.repo_root, &action, &mut o);
+            BgResult::Mutation { result: res, action }
+        });
+    }
+
+    fn handle_prompt_key(&mut self, key: KeyEvent) -> bool {
+        let Screen::Prompt(p) = self.current_mut() else {
+            return true;
+        };
+        match key.code {
+            KeyCode::Esc => {
+                self.pop();
+            }
+            KeyCode::Enter => {
+                let kind = p.kind.clone();
+                let draft = p.draft.clone();
+                self.pop();
+                self.prompt_submit(kind, draft);
+            }
+            KeyCode::Backspace => {
+                p.draft.pop();
+            }
+            KeyCode::Char(c) if !key.modifiers.contains(KeyModifiers::CONTROL) => {
+                p.draft.push(c);
+            }
+            _ => {}
+        }
+        true
+    }
+
+    fn prompt_submit(&mut self, kind: PromptKind, draft: String) {
+        match kind {
+            PromptKind::CommitBody => {
+                self.surface_mut().commit_body = FieldState::new(draft);
+            }
+            PromptKind::BaseRevision => {
+                let trimmed = draft.trim().to_string();
+                self.surface_mut().compare_base = FieldState::new(trimmed.clone());
+                self.push_pager(PagerLoad::Compare {
+                    base: if trimmed.is_empty() { None } else { Some(trimmed) },
                 });
             }
-            SelectPurpose::PushRemote => {
-                let Some(t) = self.require_target() else {
+            PromptKind::BranchName => {
+                let name = draft.trim().to_string();
+                if name.is_empty() {
+                    self.notice = Some("empty branch name".to_string());
                     return;
-                };
-                let Some(branch) = branch else { return };
-                let remote = item.remote.name.clone();
-                let url = item.remote.url.clone();
-                let refspec = format!("HEAD:{branch}");
-                self.confirm_mutation(PendingMutation {
-                    title: "Push (set upstream)".to_string(),
-                    target_lines: vec![
-                        format!("repo: {}", t.repo_root),
-                        format!("branch: {branch}"),
-                        format!("remote: {remote} ({url})"),
-                        format!("refspec: {refspec} (--set-upstream)"),
-                    ],
-                    consequence: "creates the remote branch and records upstream tracking."
+                }
+                self.request_mutation(PendingMutation {
+                    title: format!("create branch {}", name),
+                    target_lines: vec![name.clone()],
+                    consequence: "runs `git branch` on the pinned repo".to_string(),
+                    cli_label: format!("git branch {}", name),
+                    action: MutationAction::BranchCreate { name },
+                });
+            }
+            PromptKind::Upstream { branch } => {
+                let upstream = draft.trim().to_string();
+                if upstream.is_empty() {
+                    self.notice = Some("empty upstream ref".to_string());
+                    return;
+                }
+                self.request_mutation(PendingMutation {
+                    title: format!("set upstream of {} to {}", branch, upstream),
+                    target_lines: vec![format!("{} <- {}", branch, upstream)],
+                    consequence: "runs `git branch --set-upstream-to` on the pinned repo"
                         .to_string(),
-                    cli_label: format!("push -u {remote} {branch}"),
-                    action: MutationAction::Push {
-                        remote: Some(remote.clone()),
-                        refspec: Some(refspec),
-                        set_upstream: true,
-                    },
+                    cli_label: format!("git branch --set-upstream-to {} {}", upstream, branch),
+                    action: MutationAction::SetUpstream { upstream },
                 });
             }
+        }
+    }
+
+    fn handle_select_key(&mut self, key: KeyEvent) -> bool {
+        let Screen::Select(_) = self.current_mut() else {
+            return true;
+        };
+        match key.code {
+            KeyCode::Esc => {
+                self.pop();
+            }
+            KeyCode::Enter => {
+                let chosen = match self.current() {
+                    Screen::Select(sel) => sel.current().map(|i| SelectItem {
+                        label: i.label.clone(),
+                        detail: i.detail.clone(),
+                        remote: i.remote.clone(),
+                    }),
+                    _ => None,
+                };
+                if let Some(item) = chosen {
+                    self.on_remote_chosen(item);
+                }
+            }
+            KeyCode::Up | KeyCode::Char('k') => {
+                if let Screen::Select(s) = self.current_mut() {
+                    s.move_cursor(-1);
+                }
+            }
+            KeyCode::Down | KeyCode::Char('j') => {
+                if let Screen::Select(s) = self.current_mut() {
+                    s.move_cursor(1);
+                }
+            }
+            _ => {}
+        }
+        true
+    }
+
+    fn handle_pager_key(&mut self, key: KeyEvent) -> bool {
+        let Screen::Pager(p) = self.current_mut() else {
+            return true;
+        };
+        let is_cmp = p.is_compare_pager();
+        let max_scroll = p.lines.len().saturating_sub(1);
+        match key.code {
+            KeyCode::Esc | KeyCode::Char('q') => {
+                self.pop();
+            }
+            KeyCode::Up | KeyCode::Char('k') => {
+                p.scroll = p.scroll.saturating_sub(1);
+            }
+            KeyCode::Down | KeyCode::Char('j') => {
+                p.scroll = (p.scroll + 1).min(max_scroll);
+            }
+            KeyCode::PageUp => {
+                p.scroll = p.scroll.saturating_sub(20);
+            }
+            KeyCode::PageDown => {
+                p.scroll = (p.scroll + 20).min(max_scroll);
+            }
+            KeyCode::Home => p.scroll = 0,
+            KeyCode::End => p.scroll = max_scroll,
+            KeyCode::Char('r') => {
+                self.reload_top_pager();
+            }
+            KeyCode::Char('b') if is_cmp => {
+                self.push(Screen::Prompt(PromptState {
+                    kind: PromptKind::BaseRevision,
+                    draft: String::new(),
+                    placeholder: String::new(),
+                    label: "base revision (e.g. origin/main, HEAD~5):".to_string(),
+                }));
+            }
+            KeyCode::Tab | KeyCode::Char('s') if p.is_diff_scope_pager() => {
+                self.cycle_top_pager_scope();
+            }
+            _ => {}
+        }
+        true
+    }
+
+    // --- surface keys -----------------------------------------------------------------
+
+    fn handle_field_edit(&mut self, key: KeyEvent) -> bool {
+        let focus = self.surface().field_focus;
+        if focus == FieldFocus::None {
+            return false;
+        }
+        match key.code {
+            KeyCode::Esc => {
+                self.surface_mut().field_focus = FieldFocus::None;
+            }
+            KeyCode::Enter => {
+                // Commit the field: history filter applies; others just
+                // unfocus (actions are explicit buttons/keys).
+                if focus == FieldFocus::HistoryFilter {
+                    let draft = self.surface().filter.text.trim().to_string();
+                    self.surface_mut().filter_committed = draft;
+                    self.surface_mut().log_cursor = 0;
+                    self.surface_mut().log_scroll = 0;
+                }
+                self.surface_mut().field_focus = FieldFocus::None;
+            }
+            KeyCode::Backspace => {
+                self.surface_mut().field(focus).backspace();
+            }
+            KeyCode::Delete => {
+                self.surface_mut().field(focus).delete();
+            }
+            KeyCode::Left => {
+                self.surface_mut().field(focus).move_left();
+            }
+            KeyCode::Right => {
+                self.surface_mut().field(focus).move_right();
+            }
+            KeyCode::Home => {
+                self.surface_mut().field(focus).cursor = 0;
+            }
+            KeyCode::End => {
+                let s = self.surface_mut();
+                let f = s.field(focus);
+                f.cursor = f.text.chars().count();
+            }
+            KeyCode::Char(c)
+                if !key.modifiers.contains(KeyModifiers::CONTROL)
+                    && !key.modifiers.contains(KeyModifiers::ALT) =>
+            {
+                self.surface_mut().field(focus).insert(c);
+            }
+            _ => {}
+        }
+        true
+    }
+
+    fn handle_surface_key(&mut self, key: KeyEvent) -> bool {
+        // Field focus owns all keys while active.
+        if self.handle_field_edit(key) {
+            return true;
+        }
+        let section = self.surface().section;
+        match key.code {
+            KeyCode::Esc => {
+                if !self.tasks.is_empty() {
+                    self.cancel_top_task();
+                }
+                return true;
+            }
+            KeyCode::Char('q') => {
+                if !self.tasks.is_empty() {
+                    self.cancel_top_task();
+                    return true;
+                }
+                return false;
+            }
+            KeyCode::Char('?') => {
+                self.push(Screen::Help);
+                return true;
+            }
+            KeyCode::Char('r') => {
+                self.refresh();
+                return true;
+            }
+            KeyCode::Tab => {
+                self.section_next();
+                return true;
+            }
+            KeyCode::BackTab => {
+                self.section_prev();
+                return true;
+            }
+            _ => {}
+        }
+        // Section number keys.
+        for s in Section::ALL {
+            if key.code == KeyCode::Char(s.key()) {
+                self.set_section(s);
+                return true;
+            }
+        }
+        match section {
+            Section::Changes => self.handle_changes_key(key),
+            Section::Commit => self.handle_commit_key(key),
+            Section::History => self.handle_history_key(key),
+            Section::Compare => self.handle_compare_key(key),
+            Section::Sync => self.handle_sync_key(key),
+        };
+        true
+    }
+
+    fn move_files_cursor(&mut self, delta: isize) {
+        let n = self.surface().files.len();
+        if n == 0 {
+            return;
+        }
+        let s = self.surface_mut();
+        s.files_cursor = ((s.files_cursor as isize + delta).rem_euclid(n as isize)) as usize;
+    }
+
+    fn move_log_cursor(&mut self, delta: isize) {
+        let s = self.surface();
+        let visible: Vec<usize> = filtered_log_indices(s);
+        if visible.is_empty() {
+            return;
+        }
+        let pos = visible.iter().position(|&i| i == s.log_cursor).unwrap_or(0);
+        let next = ((pos as isize + delta).rem_euclid(visible.len() as isize)) as usize;
+        self.surface_mut().log_cursor = visible[next];
+    }
+
+    fn move_branch_cursor(&mut self, delta: isize) {
+        let n = self.surface().branches.len();
+        if n == 0 {
+            return;
+        }
+        let s = self.surface_mut();
+        s.branch_cursor = ((s.branch_cursor as isize + delta).rem_euclid(n as isize)) as usize;
+    }
+
+    fn handle_changes_key(&mut self, key: KeyEvent) -> bool {
+        match key.code {
+            KeyCode::Down | KeyCode::Char('j') => self.move_files_cursor(1),
+            KeyCode::Up | KeyCode::Char('k') => self.move_files_cursor(-1),
+            KeyCode::Char('s') => {
+                if let Some(f) = self.current_file() {
+                    if f.staged {
+                        self.notice = Some("already staged".to_string());
+                    } else {
+                        self.stage_file(f, true);
+                    }
+                }
+            }
+            KeyCode::Char('u') => {
+                if let Some(f) = self.current_file() {
+                    if f.kind == FileChangeKind::Untracked {
+                        self.notice = Some("untracked — nothing to unstage".to_string());
+                    } else {
+                        self.stage_file(f, false);
+                    }
+                }
+            }
+            KeyCode::Char('d') | KeyCode::Enter => {
+                if let Some(f) = self.current_file() {
+                    self.open_file_diff(f);
+                }
+            }
+            KeyCode::Char('a') => self.stage_all(),
+            KeyCode::Char('U') => self.unstage_all(),
+            KeyCode::Char('D') => self.open_whole_diff(),
+            _ => {}
+        }
+        true
+    }
+
+    fn current_file(&self) -> Option<FileChange> {
+        self.surface().files.get(self.surface().files_cursor).cloned()
+    }
+
+    fn handle_commit_key(&mut self, key: KeyEvent) -> bool {
+        match key.code {
+            KeyCode::Char('i') => {
+                self.surface_mut().field_focus = FieldFocus::CommitSubject;
+            }
+            KeyCode::Enter if self.surface().commit_subject.text.trim().is_empty() => {
+                self.surface_mut().field_focus = FieldFocus::CommitSubject;
+            }
+            KeyCode::Char('B') => {
+                self.push(Screen::Prompt(PromptState {
+                    kind: PromptKind::CommitBody,
+                    draft: self.surface().commit_body.text.clone(),
+                    placeholder: "commit body (optional, Enter to keep)".to_string(),
+                    label: "commit body".to_string(),
+                }));
+            }
+            KeyCode::Char('a') => {
+                self.surface_mut().amend = !self.surface().amend;
+            }
+            KeyCode::Char('c') | KeyCode::Enter => {
+                self.commit_start();
+            }
+            _ => {}
+        }
+        true
+    }
+
+    fn handle_history_key(&mut self, key: KeyEvent) -> bool {
+        match key.code {
+            KeyCode::Char('/') => {
+                self.surface_mut().field_focus = FieldFocus::HistoryFilter;
+            }
+            KeyCode::Down | KeyCode::Char('j') => self.move_log_cursor(1),
+            KeyCode::Up | KeyCode::Char('k') => self.move_log_cursor(-1),
+            KeyCode::Char('d') | KeyCode::Enter => {
+                if let Some(c) = self.current_commit() {
+                    self.show_commit(c);
+                }
+            }
+            KeyCode::Char('m') | KeyCode::PageDown => self.load_more_log(),
+            _ => {}
+        }
+        true
+    }
+
+    fn current_commit(&self) -> Option<LogCommit> {
+        self.surface().log.get(self.surface().log_cursor).cloned()
+    }
+
+    fn handle_compare_key(&mut self, key: KeyEvent) -> bool {
+        match key.code {
+            KeyCode::Char('b') => {
+                self.surface_mut().field_focus = FieldFocus::CompareBase;
+            }
+            KeyCode::Char('h') => {
+                self.surface_mut().field_focus = FieldFocus::CompareHead;
+            }
+            KeyCode::Char('c') | KeyCode::Enter => {
+                let base = self.surface().compare_base.text.trim().to_string();
+                self.push_pager(PagerLoad::Compare {
+                    base: if base.is_empty() { None } else { Some(base) },
+                });
+            }
+            _ => {}
+        }
+        true
+    }
+
+    fn handle_sync_key(&mut self, key: KeyEvent) -> bool {
+        match key.code {
+            KeyCode::Down | KeyCode::Char('j') => self.move_branch_cursor(1),
+            KeyCode::Up | KeyCode::Char('k') => self.move_branch_cursor(-1),
+            KeyCode::Char('s') | KeyCode::Enter => {
+                if let Some(b) = self.current_branch() {
+                    if !b.current {
+                        self.switch_branch(b);
+                    }
+                }
+            }
+            KeyCode::Char('n') => self.create_branch(),
+            KeyCode::Char('u') => {
+                let branch = self
+                    .target
+                    .as_ref()
+                    .and_then(|t| t.branch_name.clone())
+                    .or_else(|| self.status.as_ref().map(|s| s.branch.name.clone()));
+                self.set_upstream_for(branch);
+            }
+            KeyCode::Char('f') => self.fetch_flow(),
+            KeyCode::Char('p') => self.push_flow(),
+            KeyCode::Char('r') => self.spawn_remotes_load(),
+            _ => {}
+        }
+        true
+    }
+
+    fn current_branch(&self) -> Option<BranchEntry> {
+        self.surface()
+            .branches
+            .get(self.surface().branch_cursor)
+            .cloned()
+    }
+
+    // --- mouse ------------------------------------------------------------------------
+
+    fn handle_mouse(&mut self, mouse: MouseEvent) {
+        match mouse.kind {
+            MouseEventKind::Down(MouseButton::Left) => {
+                if let Some(id) = self.hits.hit(mouse.column, mouse.row) {
+                    self.dispatch_hit(id);
+                }
+            }
+            MouseEventKind::ScrollUp => self.scroll_surface(-3),
+            MouseEventKind::ScrollDown => self.scroll_surface(3),
+            _ => {}
+        }
+    }
+
+    fn scroll_surface(&mut self, delta: isize) {
+        if !self.at_root() {
+            // Overlay scroll: pager only.
+            if let Screen::Pager(p) = self.current_mut() {
+                let max = p.lines.len().saturating_sub(1);
+                p.scroll = (p.scroll as isize + delta).clamp(0, max as isize) as usize;
+            }
+            return;
+        }
+        let s = self.surface();
+        match s.section {
+            Section::Changes => {
+                let s = self.surface_mut();
+                let n = s.files.len();
+                s.files_scroll = scroll_offset(s.files_scroll, n, delta, 10);
+            }
+            Section::History => {
+                let s = self.surface_mut();
+                let n = filtered_log_indices(s).len();
+                s.log_scroll = scroll_offset(s.log_scroll, n, delta, 10);
+            }
+            Section::Sync => {
+                let s = self.surface_mut();
+                let n = s.branches.len();
+                s.branch_scroll = scroll_offset(s.branch_scroll, n, delta, 10);
+            }
+            _ => {
+                let s = self.surface_mut();
+                s.scroll = (s.scroll as isize + delta).max(0) as usize;
+            }
+        }
+    }
+
+    fn dispatch_hit(&mut self, id: u32) {
+        let Some(hit) = GitHit::from_id(id) else {
+            return;
+        };
+        match hit {
+            GitHit::Refresh => self.refresh(),
+            GitHit::Tab(i) => {
+                if let Some(s) = Section::ALL.get(i) {
+                    self.set_section(*s);
+                }
+            }
+            GitHit::FileRow(i) => {
+                self.surface_mut().files_cursor = i.min(self.surface().files.len().saturating_sub(1));
+            }
+            GitHit::FileAction(i, 0) => {
+                if let Some(f) = self.surface().files.get(i).cloned() {
+                    if !f.staged {
+                        self.stage_file(f, true);
+                    }
+                }
+            }
+            GitHit::FileAction(i, 1) => {
+                if let Some(f) = self.surface().files.get(i).cloned() {
+                    if f.kind != FileChangeKind::Untracked {
+                        self.stage_file(f, false);
+                    }
+                }
+            }
+            GitHit::FileAction(i, 2) => {
+                if let Some(f) = self.surface().files.get(i).cloned() {
+                    self.open_file_diff(f);
+                }
+            }
+            GitHit::StageAll => self.stage_all(),
+            GitHit::UnstageAll => self.unstage_all(),
+            GitHit::CommitRun => self.commit_start(),
+            GitHit::AmendToggle => {
+                self.surface_mut().amend = !self.surface().amend;
+            }
+            GitHit::CompareRun => {
+                let base = self.surface().compare_base.text.trim().to_string();
+                self.push_pager(PagerLoad::Compare {
+                    base: if base.is_empty() { None } else { Some(base) },
+                });
+            }
+            GitHit::Field(i) => {
+                let focus = match i {
+                    0 => FieldFocus::CommitSubject,
+                    1 => FieldFocus::CompareBase,
+                    2 => FieldFocus::CompareHead,
+                    3 => FieldFocus::Upstream,
+                    4 => FieldFocus::HistoryFilter,
+                    _ => FieldFocus::None,
+                };
+                if focus != FieldFocus::None {
+                    // Only focus fields on sections where they live.
+                    let ok = matches!(
+                        (self.surface().section, focus),
+                        (Section::Commit, FieldFocus::CommitSubject)
+                            | (Section::Compare, FieldFocus::CompareBase | FieldFocus::CompareHead)
+                            | (Section::Sync, FieldFocus::Upstream)
+                            | (Section::History, FieldFocus::HistoryFilter)
+                    );
+                    if ok {
+                        self.surface_mut().field_focus = focus;
+                    }
+                }
+            }
+            GitHit::HistoryRow(i) => {
+                let visible = filtered_log_indices(self.surface());
+                if let Some(&real) = visible.get(i) {
+                    self.surface_mut().log_cursor = real;
+                    if let Some(c) = self.current_commit() {
+                        self.show_commit(c);
+                    }
+                }
+            }
+            GitHit::LogMore => self.load_more_log(),
+            GitHit::BranchRow(i) => {
+                self.surface_mut().branch_cursor =
+                    i.min(self.surface().branches.len().saturating_sub(1));
+            }
+            GitHit::BranchSwitch(i) => {
+                if let Some(b) = self.surface().branches.get(i).cloned() {
+                    if !b.current {
+                        self.switch_branch(b);
+                    }
+                }
+            }
+            GitHit::BranchNew => self.create_branch(),
+            GitHit::UpstreamSet => {
+                let branch = self
+                    .target
+                    .as_ref()
+                    .and_then(|t| t.branch_name.clone())
+                    .or_else(|| self.status.as_ref().map(|s| s.branch.name.clone()));
+                self.set_upstream_for(branch);
+            }
+            GitHit::FetchRemote => self.fetch_flow(),
+            GitHit::PushRemote => self.push_flow(),
+            GitHit::PullRemote => {
+                self.notice = Some("pull is not supported by the git plugin contract".to_string());
+            }
+            GitHit::RemotesView => self.push_pager(PagerLoad::Remotes),
+            GitHit::DiffAll => self.open_whole_diff(),
+            GitHit::FileAction(_, _) => {}
+            GitHit::ConfirmYes => {
+                if let Screen::Confirm(m) = self.current() {
+                    let m = m.clone();
+                    self.run_confirmed_mutation(m);
+                }
+            }
+            GitHit::ConfirmNo => {
+                if matches!(self.current(), Screen::Confirm(_)) {
+                    self.pop();
+                }
+            }
+            GitHit::SelectItem(i) => {
+                let item = match self.current() {
+                    Screen::Select(s) => s.items.get(i).map(|it| SelectItem {
+                        label: it.label.clone(),
+                        detail: it.detail.clone(),
+                        remote: it.remote.clone(),
+                    }),
+                    _ => None,
+                };
+                if let Some(item) = item {
+                    self.on_remote_chosen(item);
+                }
+            }
+        }
+    }
+
+    // --- key dispatch ------------------------------------------------------------------
+
+    fn handle_key(&mut self, key: KeyEvent) -> bool {
+        if key.kind != event::KeyEventKind::Press {
+            return true;
+        }
+        match self.current() {
+            Screen::Confirm(_) => self.handle_confirm_key(key),
+            Screen::Prompt(_) => self.handle_prompt_key(key),
+            Screen::Select(_) => self.handle_select_key(key),
+            Screen::Pager(_) => self.handle_pager_key(key),
+            Screen::Help => {
+                match key.code {
+                    KeyCode::Esc | KeyCode::Char('?') | KeyCode::Char('q') => self.pop(),
+                    _ => {}
+                }
+                true
+            }
+            Screen::Surface(_) => self.handle_surface_key(key),
         }
     }
 }
 
-// helpers -------------------------------------------------------------------------
+// --- helpers ------------------------------------------------------------------------
+
+fn scroll_offset(current: usize, _len: usize, delta: isize, _page: usize) -> usize {
+    (current as isize + delta).max(0) as usize
+}
+
+/// Visible log indices after the committed filter (AND-of-terms over
+/// "sha subject author").
+fn filtered_log_indices(s: &SurfaceView) -> Vec<usize> {
+    let q = s.filter_committed.trim().to_lowercase();
+    if q.is_empty() {
+        return (0..s.log.len()).collect();
+    }
+    let terms: Vec<&str> = q.split_whitespace().collect();
+    (0..s.log.len())
+        .filter(|&i| {
+            let c = &s.log[i];
+            let hay = format!("{} {} {}", c.sha, c.subject, c.author_name).to_lowercase();
+            terms.iter().all(|t| hay.contains(t))
+        })
+        .collect()
+}
 
 fn repo_dir_name(repo_root: &str) -> String {
     Path::new(repo_root)
@@ -2564,47 +2290,6 @@ fn repo_dir_name(repo_root: &str) -> String {
         .unwrap_or_else(|| repo_root.to_string())
 }
 
-fn file_list_item(f: &FileChange) -> ListItem {
-    ListItem {
-        label: file_label(f),
-        detail: file_detail(f),
-        disabled: false,
-        disabled_reason: None,
-        value: ListValue::File(f.clone()),
-    }
-}
-
-fn commit_list_item(c: &LogCommit) -> ListItem {
-    ListItem {
-        label: commit_label(c),
-        detail: c.sha.clone(),
-        disabled: false,
-        disabled_reason: None,
-        value: ListValue::Commit(c.clone()),
-    }
-}
-
-fn branch_list_item(b: &BranchEntry) -> ListItem {
-    let detail = [
-        b.upstream.as_ref().map(|u| format!("upstream {u}")),
-        b.track.clone(),
-    ]
-    .into_iter()
-    .flatten()
-    .collect::<Vec<_>>()
-    .join(" · ");
-    ListItem {
-        label: branch_label(b),
-        detail,
-        disabled: b.current,
-        disabled_reason: if b.current {
-            Some("current".to_string())
-        } else {
-            None
-        },
-        value: ListValue::Branch(b.clone()),
-    }
-}
 
 // ---------------------------------------------------------------------------
 // Pager load execution (worker thread)
@@ -2853,585 +2538,988 @@ fn paint_diff_line(line: &str) -> Line<'static> {
     Line::from(safe())
 }
 
+// ---------------------------------------------------------------------------
+// Render — tui-surfaces/v2 element composition
+// ---------------------------------------------------------------------------
+
+/// One rendered body row plus pointer hit regions in *line-local* x
+/// coordinates (translated to screen coords at draw time).
+struct BodyRow {
+    line: Line<'static>,
+    /// File index for cursor marking (changes section).
+    file_idx: Option<usize>,
+    /// Position in the filtered log list (history section).
+    log_pos: Option<usize>,
+    /// Branch index (sync section).
+    branch_idx: Option<usize>,
+    /// (hit, x_offset, width) clickable regions within this row.
+    hits: Vec<(GitHit, u16, u16)>,
+}
+
+impl BodyRow {
+    fn plain(line: Line<'static>) -> Self {
+        BodyRow {
+            line,
+            file_idx: None,
+            log_pos: None,
+            branch_idx: None,
+            hits: Vec::new(),
+        }
+    }
+    fn with_hits(line: Line<'static>, hits: Vec<(GitHit, u16, u16)>) -> Self {
+        BodyRow {
+            line,
+            file_idx: None,
+            log_pos: None,
+            branch_idx: None,
+            hits,
+        }
+    }
+    fn file(line: Line<'static>, idx: usize, hits: Vec<(GitHit, u16, u16)>) -> Self {
+        BodyRow {
+            line,
+            file_idx: Some(idx),
+            log_pos: None,
+            branch_idx: None,
+            hits,
+        }
+    }
+    fn log(line: Line<'static>, pos: usize) -> Self {
+        BodyRow {
+            line,
+            file_idx: None,
+            log_pos: Some(pos),
+            branch_idx: None,
+            hits: Vec::new(),
+        }
+    }
+    fn branch(line: Line<'static>, idx: usize, hits: Vec<(GitHit, u16, u16)>) -> Self {
+        BodyRow {
+            line,
+            file_idx: None,
+            log_pos: None,
+            branch_idx: Some(idx),
+            hits,
+        }
+    }
+}
+
 fn render(app: &mut GitTui, frame: &mut ratatui::Frame) {
+    app.hits.clear();
     let area = frame.area();
-    let chunks = Layout::default()
-        .direction(Direction::Vertical)
-        .constraints([
-            Constraint::Length(1), // repo/branch header
-            Constraint::Min(1),
-            Constraint::Length(1), // status line
-        ])
-        .split(area);
+    if area.width < 4 || area.height < 5 {
+        return;
+    }
 
-    // Header: branch + change counts on the home base view, repo root
-    // otherwise; `· ctx` marks context-panel focus (tui-surfaces/v1 §4).
-    let base = app.base_screen();
-    let is_home = matches!(base, Screen::List(l) if l.kind == ListKind::Home);
-    let focus_tag =
-        if matches!(base, Screen::List(_)) && (app.focus == Focus::Context || app.context_sheet) {
-            " · ctx"
-        } else {
-            ""
-        };
-    let header_text = if is_home {
-        let mut parts = Vec::new();
-        if let Some(s) = &app.status {
-            parts.push(format!("⎇ {}", format_branch_line(&s.branch)));
-            parts.push(format_change_counts(&s.changes));
-        }
-        if let Some(t) = &app.target {
-            parts.push(format!("repo: {}", t.repo_root));
-            if let Some(sha) = &t.head_sha {
-                parts.push(format!("HEAD: {}", short_sha7(sha)));
-            }
-        }
-        parts.join("   ") + focus_tag
-    } else {
-        (app.target
-            .as_ref()
-            .map(|t| format!("repo: {}", t.repo_root))
-            .unwrap_or_else(|| "repo: (unresolved)".to_string()))
-            + focus_tag
+    let state_lines = state_strip_lines(app, area);
+    let state_h = state_lines.len() as u16;
+    let tab_h = 1u16;
+    let status_h = 1u16;
+    let body_h = area.height.saturating_sub(state_h + tab_h + status_h);
+    if body_h == 0 {
+        return;
+    }
+    let body = Rect {
+        x: area.x,
+        y: area.y + state_h + tab_h,
+        width: area.width,
+        height: body_h,
     };
-    frame.render_widget(
-        Paragraph::new(sanitize_display(&header_text))
-            .style(Style::default().add_modifier(Modifier::BOLD)),
-        chunks[0],
-    );
+    let status_y = area.y + area.height - 1;
 
-    // Body: base view (panels for lists, expanded for pagers) with
-    // modal overlays floated on top (tui-surfaces/v1 §2–§3).
-    render_body(app, frame, chunks[1]);
-
-    // Footer status line.
-    let busy = app
-        .busy_label()
-        .map(|l| format!(" … {l}"))
-        .unwrap_or_default();
-    let footer = if let Screen::List(list) = app.current() {
-        if list.filter_active {
-            format!(
-                " filter: /{}█ — enter apply · esc cancel",
-                sanitize_display(&list.filter_draft)
-            )
-        } else {
-            format!(
-                " {}{} · ? help · q quit",
-                sanitize_display(&app.status_left),
-                busy
-            )
-        }
-    } else {
-        format!(
-            " {}{} · esc back · q quit",
-            sanitize_display(&app.status_left),
-            busy
-        )
-    };
-    frame.render_widget(
-        Paragraph::new(footer).style(Style::default().add_modifier(Modifier::DIM)),
-        chunks[2],
-    );
-}
-
-// --- panel / overlay / expanded rendering (tui-surfaces/v1) --------------------
-
-/// Body region dispatcher: a `List` base renders `primary` +
-/// `context` panels, a `Pager` base renders the `expanded` view; a
-/// modal overlay (prompt/confirm/select/help) floats on top of
-/// whichever base is showing.
-fn render_body(app: &mut GitTui, frame: &mut ratatui::Frame, body: Rect) {
-    if matches!(app.base_screen(), Screen::Pager(_)) {
-        let idx = app
-            .stack
-            .iter()
-            .rposition(|s| matches!(s, Screen::Pager(_)))
-            .unwrap_or(0);
-        if let Screen::Pager(pager) = &mut app.stack[idx] {
-            render_pager(pager, frame, body);
-        }
-        app.panels = None;
-    } else {
-        render_list_panels(app, frame, body);
-    }
-    if GitTui::is_overlay(app.current()) {
-        render_overlay(app, frame, body);
-    }
-}
-
-/// `primary` list + `context` inspector: docked when wide, an
-/// on-demand sheet when narrow (tui-surfaces/v1 §3/§6). Records panel
-/// geometry for mouse hit-testing.
-fn render_list_panels(app: &mut GitTui, frame: &mut ratatui::Frame, body: Rect) {
-    let card = app.context_card();
-    let has_head = app
-        .target
-        .as_ref()
-        .and_then(|t| t.head_sha.as_ref())
-        .is_some();
-    let list_idx = app
-        .stack
-        .iter()
-        .rposition(|s| matches!(s, Screen::List(_)))
-        .unwrap_or(0);
-    let layout = shell::context_layout(body, CONTEXT_BREAKPOINT_COLS, CONTEXT_COLS);
-    let mut panels = PanelRects {
-        primary_inner: body,
-        context_inner: None,
-        context_docked: false,
-        list_top: 0,
-        list_chrome: 0,
-    };
-    match layout {
-        shell::PanelLayout::Docked { primary, context } => {
-            panels.context_docked = true;
-            if let Screen::List(list) = &mut app.stack[list_idx] {
-                panels.primary_inner = render_primary_panel(
-                    list,
-                    frame,
-                    primary,
-                    app.focus == Focus::List,
-                    has_head,
-                    &mut panels,
-                );
-            }
-            let (title, lines) = card.unwrap_or_else(|| ("context".to_string(), Vec::new()));
-            panels.context_inner = Some(render_context_panel(
-                frame,
-                context,
-                app.focus == Focus::Context,
-                title,
-                lines,
-                &mut app.context_scroll,
-            ));
-        }
-        shell::PanelLayout::Narrow { primary } => {
-            let primary_focused = app.focus == Focus::List && !app.context_sheet;
-            if let Screen::List(list) = &mut app.stack[list_idx] {
-                panels.primary_inner = render_primary_panel(
-                    list,
-                    frame,
-                    primary,
-                    primary_focused,
-                    has_head,
-                    &mut panels,
-                );
-            }
-            if app.context_sheet {
-                match shell::sheet_rect(body, CONTEXT_COLS) {
-                    Some(sheet) => {
-                        frame.render_widget(Clear, sheet);
-                        let (title, lines) =
-                            card.unwrap_or_else(|| ("context".to_string(), Vec::new()));
-                        panels.context_inner = Some(render_context_panel(
-                            frame,
-                            sheet,
-                            true,
-                            title,
-                            lines,
-                            &mut app.context_scroll,
-                        ));
-                    }
-                    None => {
-                        // Too small for a sheet — close it honestly.
-                        app.context_sheet = false;
-                        app.focus = Focus::List;
-                    }
-                }
-            }
-        }
-    }
-    // Reset focus state that outlived its panel.
-    if app.focus == Focus::Context && panels.context_inner.is_none() {
-        app.focus = Focus::List;
-        app.context_sheet = false;
-    }
-    app.panels = Some(panels);
-}
-
-/// `primary` panel: bordered block whose border style marks focus.
-/// Records hit-test geometry (`list_top`/`list_chrome`) into `panels`;
-/// returns the inner content rect.
-fn render_primary_panel(
-    list: &mut ListScreen,
-    frame: &mut ratatui::Frame,
-    area: Rect,
-    focused: bool,
-    has_head: bool,
-    panels: &mut PanelRects,
-) -> Rect {
-    let kind_title = match list.kind {
-        ListKind::Home => "actions",
-        ListKind::Files => "files",
-        ListKind::Log => "log",
-        ListKind::Branches => "branches",
-    };
-    let border_style = if focused {
-        Style::default().fg(Color::Cyan)
-    } else {
-        Style::default().add_modifier(Modifier::DIM)
-    };
-    let filtered = list.filtered();
-    let n = filtered.len();
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .border_style(border_style)
-        .title(format!(" {} — {} ", kind_title, n));
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-
-    let chrome = usize::from(list.filter_active || !list.committed_filter.is_empty());
-    // Reserve the last inner row for the position indicator.
-    let visible = (inner.height as usize).saturating_sub(chrome + 1).max(1);
-    if list.cursor < list.scroll_top {
-        list.scroll_top = list.cursor;
-    }
-    if list.cursor >= list.scroll_top + visible {
-        list.scroll_top = list.cursor + 1 - visible;
-    }
-    list.scroll_top = list.scroll_top.min(n.saturating_sub(visible));
-    panels.list_top = list.scroll_top;
-    panels.list_chrome = chrome;
-    panels.primary_inner = inner;
-
-    let mut lines: Vec<Line> = Vec::new();
-    if chrome == 1 {
-        let q = if list.filter_active {
-            list.filter_draft.clone()
-        } else {
-            list.committed_filter.clone()
-        };
-        lines.push(Line::from(Span::styled(
-            format!(" /{}", sanitize_display(&q)),
-            Style::default().add_modifier(Modifier::DIM),
-        )));
-    }
-    if filtered.is_empty() {
-        lines.push(Line::from(Span::styled(
-            "  (empty)",
-            Style::default().add_modifier(Modifier::DIM),
-        )));
-        let msg = if list.items.is_empty() {
-            match list.kind {
-                ListKind::Files => "  (no changes)",
-                ListKind::Log => {
-                    if has_head {
-                        "  (no commits)"
-                    } else {
-                        "  (unborn branch — no commits yet)"
-                    }
-                }
-                ListKind::Branches => "  (no local branches)",
-                ListKind::Home => "  (no actions)",
-            }
-        } else {
-            "  no items match the current filter"
-        };
-        lines.push(Line::from(msg));
-    } else {
-        for i in 0..visible.min(n.saturating_sub(list.scroll_top)) {
-            let idx = filtered[list.scroll_top + i];
-            let item = &list.items[idx];
-            let is_sel = list.scroll_top + i == list.cursor;
-            let mut label = item.label.clone();
-            if item.disabled {
-                if let Some(reason) = &item.disabled_reason {
-                    label = format!("{} ({})", label, reason);
-                }
-            }
-            let prefix = if is_sel { "❯ " } else { "  " };
-            let style = if is_sel {
-                Style::default().add_modifier(Modifier::BOLD)
-            } else if item.disabled {
-                Style::default().add_modifier(Modifier::DIM)
-            } else {
-                Style::default()
-            };
-            lines.push(Line::from(vec![
-                Span::styled(prefix, style),
-                Span::styled(sanitize_display(&label), style),
-            ]));
-        }
-        lines.push(Line::from(Span::styled(
-            format!("  {}/{}", list.cursor + 1, n),
-            Style::default().add_modifier(Modifier::DIM),
-        )));
-    }
-    frame.render_widget(Paragraph::new(lines), inner);
-    inner
-}
-
-/// `context` panel: bordered inspector card for the base list's
-/// selection, scrollable via `scroll` (tui-surfaces/v1 §3). Long lines
-/// are wrapped so required info is never clipped (§7). Returns the
-/// inner content rect.
-fn render_context_panel(
-    frame: &mut ratatui::Frame,
-    area: Rect,
-    focused: bool,
-    title: String,
-    lines: Vec<String>,
-    scroll: &mut usize,
-) -> Rect {
-    let border_style = if focused {
-        Style::default().fg(Color::Cyan)
-    } else {
-        Style::default().add_modifier(Modifier::DIM)
-    };
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .border_style(border_style)
-        .title(format!(" context — {} ", title));
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-
-    let wrapped: Vec<Line> = lines
-        .iter()
-        .flat_map(|l| {
-            wrap_text(&sanitize_display(l), inner.width as usize)
-                .into_iter()
-                .map(Line::from)
-                .collect::<Vec<_>>()
-        })
-        .collect();
-    let visible = (inner.height as usize).saturating_sub(1).max(1);
-    let max_scroll = wrapped.len().saturating_sub(visible);
-    if *scroll > max_scroll {
-        *scroll = max_scroll;
-    }
-    let body_area = if max_scroll > 0 && inner.height > 1 {
-        Rect {
-            height: inner.height - 1,
-            ..inner
-        }
-    } else {
-        inner
-    };
-    frame.render_widget(
-        Paragraph::new(wrapped).scroll((*scroll as u16, 0)),
-        body_area,
-    );
-    if max_scroll > 0 {
-        let hint = format!(" {}/{} ", *scroll + 1, max_scroll + 1);
+    for (i, line) in state_lines.iter().enumerate() {
         frame.render_widget(
-            Paragraph::new(hint).style(Style::default().add_modifier(Modifier::DIM)),
+            Paragraph::new(line.clone()),
             Rect {
-                x: inner.x,
-                y: inner.y + inner.height.saturating_sub(1),
-                width: inner.width,
+                x: area.x,
+                y: area.y + i as u16,
+                width: area.width,
                 height: 1,
             },
         );
     }
-    inner
-}
+    render_tab_strip(app, frame, area.x, area.y + state_h, area.width);
 
-/// Centered modal chrome shared by all overlays: Clear + bordered
-/// block + content-sized paragraph (tui-surfaces/v1 §3).
-fn overlay_box(frame: &mut ratatui::Frame, body: Rect, width: u16, title: &str, text: Vec<Line>) {
-    let height = (text.len() as u16 + 2).clamp(4, body.height);
-    let rect = shell::overlay_rect(body, width, height);
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .title(sanitize_display(title));
-    let inner = block.inner(rect);
-    frame.render_widget(Clear, rect);
-    frame.render_widget(block, rect);
-    frame.render_widget(Paragraph::new(text), inner);
-}
-
-/// Modal overlays (tui-surfaces/v1 §3): prompt / confirm / remote
-/// select / help, floated over the base view. Consequence and required
-/// text is wrapped, never clipped.
-fn render_overlay(app: &mut GitTui, frame: &mut ratatui::Frame, body: Rect) {
-    match app.current_mut() {
-        Screen::Prompt(prompt) => {
-            let mut text = vec![
-                Line::from(sanitize_display(&prompt.label))
-                    .style(Style::default().add_modifier(Modifier::BOLD)),
-                Line::from(format!("> {}█", sanitize_display(&prompt.draft))),
-            ];
-            let hint = if prompt.placeholder.is_empty() {
-                "enter submit · esc cancel".to_string()
-            } else {
-                format!(
-                    "enter submit · esc cancel · placeholder: {}",
-                    sanitize_display(&prompt.placeholder)
-                )
-            };
-            for l in wrap_text(&hint, 68) {
-                text.push(Line::from(Span::styled(
-                    l,
-                    Style::default().add_modifier(Modifier::DIM),
-                )));
-            }
-            overlay_box(frame, body, 72, "git", text);
+    let interactive = matches!(app.stack.last(), Some(Screen::Surface(_)));
+    let rows = section_rows(app, body.width);
+    let scroll = current_scroll(app);
+    let visible = body.height as usize;
+    // keep cursor row inside the window
+    let cursor_line = cursor_content_row(app, &rows);
+    let scroll = if let Some(cl) = cursor_line {
+        if cl < scroll {
+            cl
+        } else if cl >= scroll + visible {
+            cl + 1 - visible
+        } else {
+            scroll
         }
-        Screen::Confirm(mutation) => {
-            let mut text = vec![
-                Line::from(sanitize_display(&mutation.title))
-                    .style(Style::default().add_modifier(Modifier::BOLD)),
-                Line::from(""),
-            ];
-            for l in &mutation.target_lines {
-                text.push(Line::from(sanitize_display(l)));
-            }
-            text.push(Line::from(""));
-            for l in wrap_text(&sanitize_display(&mutation.consequence), 74) {
-                text.push(Line::from(l));
-            }
-            text.push(Line::from(Span::styled(
-                "enter/y apply · esc cancel",
-                Style::default().add_modifier(Modifier::DIM),
-            )));
-            overlay_box(frame, body, 78, "confirm", text);
-        }
-        Screen::Select(sel) => {
-            let n = sel.items.len();
-            let height = (n as u16 + 5).clamp(6, body.height);
-            let rect = shell::overlay_rect(body, 64, height);
-            let block = Block::default()
-                .borders(Borders::ALL)
-                .title(sanitize_display(&sel.title));
-            let inner = block.inner(rect);
-            frame.render_widget(Clear, rect);
-            frame.render_widget(block, rect);
+    } else {
+        scroll
+    };
+    persist_scroll(app, scroll);
 
-            let mut lines: Vec<Line> = Vec::new();
-            lines.push(
-                Line::from(sanitize_display(&sel.title))
-                    .style(Style::default().add_modifier(Modifier::BOLD)),
+    for (i, row) in rows.iter().skip(scroll).take(visible).enumerate() {
+        let y = body.y + i as u16;
+        let mut line = row.line.clone();
+        let is_cursor = match app.surface().section {
+            Section::Changes => row.file_idx == Some(app.surface().files_cursor),
+            Section::History => {
+                row.log_pos
+                    == filtered_log_indices(app.surface())
+                        .iter()
+                        .position(|&i| i == app.surface().log_cursor)
+            }
+            Section::Sync => row.branch_idx == Some(app.surface().branch_cursor),
+            _ => false,
+        };
+        if is_cursor {
+            line.spans.insert(
+                0,
+                Span::styled("▸ ".to_string(), Style::default().add_modifier(Modifier::BOLD)),
             );
-            lines.push(Line::from(""));
-            let visible = (inner.height as usize).saturating_sub(3).max(1);
-            if sel.cursor < sel.scroll_top {
-                sel.scroll_top = sel.cursor;
+        }
+        // register this row's hit regions at real screen coords;
+        // the cursor "▸ " prefix shifts content right by 2
+        if interactive {
+            let xoff = if is_cursor { 2 } else { 0 };
+            for (hit, hx, hw) in &row.hits {
+                app.hits.push(
+                    hit.id(),
+                    Rect::new(body.x + hx + xoff, y, *hw, 1),
+                );
             }
-            if sel.cursor >= sel.scroll_top + visible {
-                sel.scroll_top = sel.cursor + 1 - visible;
+        }
+        frame.render_widget(
+            Paragraph::new(line),
+            Rect {
+                x: body.x,
+                y,
+                width: body.width,
+                height: 1,
+            },
+        );
+    }
+    if rows.len() > visible {
+        let shown_end = (scroll + visible).min(rows.len());
+        let note = format!(" {}-{}/{} ", scroll + 1, shown_end, rows.len());
+        frame.render_widget(
+            Paragraph::new(Span::styled(
+                note,
+                Style::default().add_modifier(Modifier::DIM),
+            )),
+            Rect {
+                x: body.x + body.width.saturating_sub(14),
+                y: body.y + body.height - 1,
+                width: 14,
+                height: 1,
+            },
+        );
+    }
+
+    let hint = status_hint(app);
+    frame.render_widget(
+        Paragraph::new(Line::from(vec![
+            Span::styled(
+                format!(" {} ", app.status_left),
+                Style::default().add_modifier(Modifier::DIM),
+            ),
+            Span::styled(hint, Style::default().fg(Color::DarkGray)),
+        ])),
+        Rect {
+            x: area.x,
+            y: status_y,
+            width: area.width,
+            height: 1,
+        },
+    );
+
+    if let Some(top) = app.stack.last() {
+        if !matches!(top, Screen::Surface(_)) {
+            render_overlay(app, frame, body);
+        }
+    }
+}
+
+fn state_strip_lines(app: &mut GitTui, area: Rect) -> Vec<Line<'static>> {
+    let width = area.width;
+    let mut lines = Vec::new();
+    let mut spans: Vec<Span> = Vec::new();
+    if let Some(err) = &app.resolve_error {
+        spans.push(Span::styled(
+            sanitize_display(&format!("✗ {}", describe_error(err, None).title)),
+            Style::default().fg(Color::Red),
+        ));
+    } else if let Some(s) = &app.status {
+        spans.push(Span::styled(
+            repo_dir_name(&s.repo.root),
+            Style::default().add_modifier(Modifier::BOLD),
+        ));
+        spans.push(Span::raw("  "));
+        let b = &s.branch;
+        if b.detached {
+            spans.push(Span::styled(
+                format!("⎇ {}", short_sha7(&b.name)),
+                Style::default().fg(Color::Yellow),
+            ));
+        } else {
+            spans.push(Span::styled(
+                format!("⎇ {}", b.name),
+                Style::default().fg(Color::Cyan),
+            ));
+        }
+        if let Some(up) = &b.upstream {
+            spans.push(Span::styled(
+                format!(" → {}", up),
+                Style::default().add_modifier(Modifier::DIM),
+            ));
+        }
+        let mut ab = String::new();
+        if let Some(a) = b.ahead {
+            if a > 0 {
+                ab.push_str(&format!(" ↑{}", a));
             }
-            sel.scroll_top = sel.scroll_top.min(n.saturating_sub(visible));
-            for i in 0..visible.min(n.saturating_sub(sel.scroll_top)) {
-                let item = &sel.items[sel.scroll_top + i];
-                let is_sel = sel.scroll_top + i == sel.cursor;
-                let prefix = if is_sel { "❯ " } else { "  " };
-                let style = if is_sel {
+        }
+        if let Some(bh) = b.behind {
+            if bh > 0 {
+                ab.push_str(&format!(" ↓{}", bh));
+            }
+        }
+        if !ab.is_empty() {
+            spans.push(Span::styled(ab, Style::default().fg(Color::Blue)));
+        }
+    } else {
+        spans.push(Span::styled("Git", Style::default().add_modifier(Modifier::BOLD)));
+        if app.target.is_some() {
+            spans.push(Span::styled(
+                "  loading…",
+                Style::default().add_modifier(Modifier::DIM),
+            ));
+        }
+    }
+    // refresh chip, right-aligned on row 0
+    let chip_text = "[ ⟳ ]";
+    let used: usize = spans.iter().map(|s| s.content.chars().count()).sum();
+    let chip_w = chip_text.chars().count() as u16;
+    if (used as u16) + chip_w + 2 <= width {
+        let pad = width - used as u16 - chip_w;
+        spans.push(Span::raw(" ".repeat(pad as usize)));
+        spans.push(Span::styled(chip_text, Style::default()));
+        app.hits.push(
+            GitHit::Refresh.id(),
+            Rect::new(area.x + width - chip_w, area.y, chip_w, 1),
+        );
+    }
+    lines.push(Line::from(spans));
+
+    let mut spans2: Vec<Span> = Vec::new();
+    if let Some(s) = &app.status {
+        let c = s.changes;
+        spans2.push(Span::styled(
+            format!(
+                " +{} ~{} ?{}{}",
+                c.staged,
+                c.unstaged,
+                c.untracked,
+                if c.conflicted > 0 {
+                    format!(" !{}", c.conflicted)
+                } else {
+                    String::new()
+                }
+            ),
+            Style::default().fg(Color::DarkGray),
+        ));
+    }
+    if let Some(busy) = app.busy_label() {
+        spans2.push(Span::styled(
+            format!("  ⠿ {}", busy),
+            Style::default().fg(Color::Yellow),
+        ));
+    }
+    if let Some(n) = &app.notice {
+        spans2.push(Span::styled(
+            format!("  {}", sanitize_display(n)),
+            Style::default().fg(Color::DarkGray),
+        ));
+    }
+    lines.push(Line::from(spans2));
+    lines
+}
+
+fn render_tab_strip(app: &mut GitTui, frame: &mut ratatui::Frame, x: u16, y: u16, width: u16) {
+    let interactive = matches!(app.stack.last(), Some(Screen::Surface(_)));
+    let mut spans: Vec<Span> = Vec::new();
+    let mut cx = x;
+    let cur = app.surface().section;
+    for (i, s) in Section::ALL.iter().enumerate() {
+        let label: String = if width < 56 {
+            s.label().chars().take(4).collect()
+        } else {
+            s.label().to_string()
+        };
+        let text = format!(" {} ", label);
+        let style = if *s == cur {
+            Style::default().add_modifier(Modifier::BOLD | Modifier::REVERSED)
+        } else {
+            Style::default().add_modifier(Modifier::DIM)
+        };
+        let w = text.chars().count() as u16;
+        spans.push(Span::styled(text, style));
+        if interactive {
+            app.hits.push(GitHit::Tab(i).id(), Rect::new(cx, y, w, 1));
+        }
+        cx += w;
+    }
+    let hint = " 1-5 · tab · r · ? ";
+    let hint_w = hint.chars().count() as u16;
+    if cx + hint_w <= x + width {
+        while cx < x + width - hint_w {
+            spans.push(Span::raw(" "));
+            cx += 1;
+        }
+        spans.push(Span::styled(hint, Style::default().add_modifier(Modifier::DIM)));
+    }
+    frame.render_widget(
+        Paragraph::new(Line::from(spans)),
+        Rect {
+            x,
+            y,
+            width,
+            height: 1,
+        },
+    );
+}
+
+/// Inline field row: `label: text▏` when focused. Returns the line and
+/// the field's hit region (whole row).
+fn field_row(
+    app: &GitTui,
+    label: &str,
+    field: &FieldState,
+    focus: FieldFocus,
+    hit: GitHit,
+    width: u16,
+) -> BodyRow {
+    let focused = app.surface().field_focus == focus;
+    let prefix = format!("{}: ", label);
+    let mut text = field.text.clone();
+    if focused {
+        text.push('▏');
+    }
+    let budget = (width as usize).saturating_sub(prefix.chars().count() + 12);
+    let truncated: String = text.chars().take(budget).collect();
+    let mut spans = vec![
+        Span::styled(prefix, Style::default().add_modifier(Modifier::DIM)),
+        Span::styled(
+            truncated,
+            if focused {
+                Style::default()
+            } else {
+                Style::default().add_modifier(Modifier::DIM)
+            },
+        ),
+    ];
+    if !focused {
+        spans.push(Span::styled(
+            "  (edit)".to_string(),
+            Style::default().add_modifier(Modifier::DIM),
+        ));
+    }
+    let w = width.min(60);
+    BodyRow::with_hits(Line::from(spans), vec![(hit, 0, w)])
+}
+
+/// Row of action chips; returns line + hit regions with x offsets.
+fn chips_row(app: &GitTui, chips: &[(GitHit, &str, bool)]) -> BodyRow {
+    let _ = app;
+    let mut spans: Vec<Span> = Vec::new();
+    let mut hits = Vec::new();
+    let mut x = 0u16;
+    for (hit, label, enabled) in chips {
+        let (sp, w) = action_chip(label, *enabled, false);
+        spans.extend(sp);
+        hits.push((*hit, x, w));
+        x += w;
+        spans.push(Span::raw(" "));
+        x += 1;
+    }
+    BodyRow::with_hits(Line::from(spans), hits)
+}
+
+fn section_rows(app: &GitTui, width: u16) -> Vec<BodyRow> {
+    let mut rows = Vec::new();
+    match app.surface().section {
+        Section::Changes => changes_rows(app, width, &mut rows),
+        Section::Commit => commit_rows(app, width, &mut rows),
+        Section::History => history_rows(app, width, &mut rows),
+        Section::Compare => compare_rows(app, width, &mut rows),
+        Section::Sync => sync_rows(app, width, &mut rows),
+    }
+    rows
+}
+
+fn current_scroll(app: &GitTui) -> usize {
+    let s = app.surface();
+    match s.section {
+        Section::Changes => s.files_scroll,
+        Section::History => s.log_scroll,
+        Section::Sync => s.branch_scroll,
+        _ => s.scroll,
+    }
+}
+
+fn persist_scroll(app: &mut GitTui, scroll: usize) {
+    let s = app.surface_mut();
+    match s.section {
+        Section::Changes => s.files_scroll = scroll,
+        Section::History => s.log_scroll = scroll,
+        Section::Sync => s.branch_scroll = scroll,
+        _ => s.scroll = scroll,
+    }
+}
+
+/// Content-row index of the cursor row (for scroll-into-view).
+fn cursor_content_row(app: &GitTui, rows: &[BodyRow]) -> Option<usize> {
+    let s = app.surface();
+    rows.iter().position(|r| match s.section {
+        Section::Changes => r.file_idx == Some(s.files_cursor),
+        Section::History => {
+            r.log_pos
+                == filtered_log_indices(s).iter().position(|&i| i == s.log_cursor)
+        }
+        Section::Sync => r.branch_idx == Some(s.branch_cursor),
+        _ => false,
+    })
+}
+
+fn header_row(text: impl Into<String>) -> BodyRow {
+    BodyRow::plain(Line::from(Span::styled(
+        text.into(),
+        Style::default().add_modifier(Modifier::BOLD | Modifier::UNDERLINED),
+    )))
+}
+
+fn dim_row(text: impl Into<String>) -> BodyRow {
+    BodyRow::plain(Line::from(Span::styled(
+        text.into(),
+        Style::default().add_modifier(Modifier::DIM),
+    )))
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FileGroup {
+    Conflicted,
+    Staged,
+    Unstaged,
+    Untracked,
+}
+
+fn file_group(f: &FileChange) -> FileGroup {
+    if f.kind == FileChangeKind::Conflicted {
+        FileGroup::Conflicted
+    } else if f.staged {
+        FileGroup::Staged
+    } else if f.kind == FileChangeKind::Untracked {
+        FileGroup::Untracked
+    } else {
+        FileGroup::Unstaged
+    }
+}
+
+fn changes_rows(app: &GitTui, _width: u16, rows: &mut Vec<BodyRow>) {
+    let s = app.surface();
+    if s.files_loading && s.files.is_empty() {
+        rows.push(dim_row("loading changed files…"));
+        return;
+    }
+    if s.files.is_empty() {
+        rows.push(dim_row("no changes"));
+        rows.push(chips_row(app, &[(GitHit::DiffAll, "whole diff", true)]));
+        return;
+    }
+    for (g, label) in [
+        (FileGroup::Conflicted, "conflicted"),
+        (FileGroup::Staged, "staged"),
+        (FileGroup::Unstaged, "unstaged"),
+        (FileGroup::Untracked, "untracked"),
+    ] {
+        let members: Vec<usize> = s
+            .files
+            .iter()
+            .enumerate()
+            .filter(|(_, f)| file_group(f) == g)
+            .map(|(i, _)| i)
+            .collect();
+        if members.is_empty() {
+            continue;
+        }
+        let mut header = Line::from(Span::styled(
+            format!(" {} ({})", label, members.len()),
+            Style::default().add_modifier(Modifier::BOLD),
+        ));
+        // group bulk action chip appended to the header line
+        let bulk = match g {
+            FileGroup::Staged => Some((GitHit::UnstageAll, "unstage all")),
+            FileGroup::Unstaged | FileGroup::Untracked => Some((GitHit::StageAll, "stage all")),
+            FileGroup::Conflicted => None,
+        };
+        let mut hits = Vec::new();
+        if let Some((hit, chip)) = bulk {
+            let prefix_len = header.spans.iter().map(|s| s.content.chars().count()).sum::<usize>() as u16;
+            header.spans.push(Span::raw("   "));
+            let (sp, w) = action_chip(chip, true, false);
+            header.spans.extend(sp);
+            hits.push((hit, prefix_len + 3, w));
+        }
+        rows.push(BodyRow::with_hits(header, hits));
+        for i in members {
+            rows.push(file_row(app, i));
+        }
+    }
+}
+
+fn file_row(app: &GitTui, idx: usize) -> BodyRow {
+    let f = &app.surface().files[idx];
+    let g = file_group(f);
+    let tag = tui_model::file_status_tag(f);
+    let label = file_label(f);
+    let detail = file_detail(f);
+    let mut spans = vec![
+        Span::styled(format!(" {} ", tag), Style::default().fg(tag_color(g))),
+        Span::raw(ellipsize(&label, 40)),
+    ];
+    if !detail.is_empty() {
+        spans.push(Span::styled(
+            format!("  {}", ellipsize(&detail, 30)),
+            Style::default().add_modifier(Modifier::DIM),
+        ));
+    }
+    spans.push(Span::raw("   "));
+    let can_stage = !f.staged && g != FileGroup::Conflicted;
+    let can_unstage =
+        f.staged || (f.kind != FileChangeKind::Untracked && g != FileGroup::Conflicted);
+    let mut hits = Vec::new();
+    let mut x = spans.iter().map(|s| s.content.chars().count()).sum::<usize>() as u16;
+    hits.push((GitHit::FileRow(idx), 0, x));
+    for (hit, label, enabled) in [
+        (GitHit::FileAction(idx, 0), "stage", can_stage),
+        (GitHit::FileAction(idx, 1), "unstage", can_unstage),
+        (GitHit::FileAction(idx, 2), "diff", true),
+    ] {
+        let (sp, w) = action_chip(label, enabled, false);
+        spans.extend(sp);
+        hits.push((hit, x, w));
+        x += w + 1;
+        spans.push(Span::raw(" "));
+    }
+    BodyRow::file(Line::from(spans), idx, hits)
+}
+
+fn tag_color(g: FileGroup) -> Color {
+    match g {
+        FileGroup::Conflicted => Color::Red,
+        FileGroup::Staged => Color::Green,
+        FileGroup::Unstaged => Color::Yellow,
+        FileGroup::Untracked => Color::DarkGray,
+    }
+}
+
+fn commit_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
+    let s = app.surface();
+    let staged = app.status.as_ref().map(|st| st.changes.staged).unwrap_or(0);
+    rows.push(header_row("commit"));
+    rows.push(dim_row(format!(
+        "{} staged file(s) will be committed",
+        staged
+    )));
+    rows.push(field_row(
+        app,
+        "subject",
+        &s.commit_subject,
+        FieldFocus::CommitSubject,
+        GitHit::Field(0),
+        width,
+    ));
+    let body_preview: String = s.commit_body.text.lines().next().unwrap_or("").to_string();
+    rows.push(BodyRow::plain(Line::from(vec![
+        Span::styled("body: ".to_string(), Style::default().add_modifier(Modifier::DIM)),
+        Span::raw(if body_preview.is_empty() {
+            "(empty — `B` to edit)".to_string()
+        } else {
+            ellipsize(&body_preview, 60)
+        }),
+    ])));
+    rows.push(chips_row(
+        app,
+        &[
+            (GitHit::AmendToggle, if s.amend { "amend: on" } else { "amend" }, true),
+            (GitHit::CommitRun, "commit", staged > 0),
+        ],
+    ));
+    rows.push(dim_row("i subject · B body · a amend · c commit · Enter=commit"));
+}
+
+fn history_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
+    let s = app.surface();
+    rows.push(field_row(
+        app,
+        "filter",
+        &s.filter,
+        FieldFocus::HistoryFilter,
+        GitHit::Field(4),
+        width,
+    ));
+    if s.log_loading && s.log.is_empty() {
+        rows.push(dim_row("loading history…"));
+        return;
+    }
+    let visible = filtered_log_indices(s);
+    if visible.is_empty() {
+        rows.push(dim_row(if s.log.is_empty() {
+            "no commits"
+        } else {
+            "no commits match filter"
+        }));
+        return;
+    }
+    for (pos, &idx) in visible.iter().enumerate() {
+        let c = &s.log[idx];
+        let line = Line::from(vec![
+            Span::styled(
+                format!(" {} ", short_sha7(&c.sha)),
+                Style::default().fg(Color::Blue),
+            ),
+            Span::raw(ellipsize(&c.subject, (width as usize).saturating_sub(30))),
+            Span::styled(
+                format!("  {}", ellipsize(&c.author_name, 20)),
+                Style::default().add_modifier(Modifier::DIM),
+            ),
+        ]);
+        let mut r = BodyRow::log(line, pos);
+        r.hits.push((GitHit::HistoryRow(pos), 0, width));
+        rows.push(r);
+    }
+    if s.log_has_more {
+        rows.push(chips_row(app, &[(GitHit::LogMore, "load more", true)]));
+    } else if s.log_loading {
+        rows.push(dim_row("loading…"));
+    }
+    rows.push(dim_row("/ filter · j/k · Enter=show · m=more"));
+}
+
+fn compare_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
+    let s = app.surface();
+    rows.push(header_row("compare"));
+    rows.push(dim_row("merge-base diff between two revisions"));
+    rows.push(field_row(
+        app,
+        "base",
+        &s.compare_base,
+        FieldFocus::CompareBase,
+        GitHit::Field(1),
+        width,
+    ));
+    rows.push(field_row(
+        app,
+        "head",
+        &s.compare_head,
+        FieldFocus::CompareHead,
+        GitHit::Field(2),
+        width,
+    ));
+    rows.push(chips_row(app, &[(GitHit::CompareRun, "run compare", true)]));
+    rows.push(dim_row("b base · h head · c run · empty base = upstream auto"));
+}
+
+fn sync_rows(app: &GitTui, _width: u16, rows: &mut Vec<BodyRow>) {
+    let s = app.surface();
+    if let Some(st) = &app.status {
+        let b = &st.branch;
+        let mut spans = vec![Span::styled("current  ", Style::default().add_modifier(Modifier::DIM))];
+        spans.push(Span::styled(
+            format!("⎇ {}", b.name),
+            Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
+        ));
+        if let Some(up) = &b.upstream {
+            spans.push(Span::styled(
+                format!(" → {}", up),
+                Style::default().add_modifier(Modifier::DIM),
+            ));
+        }
+        rows.push(BodyRow::plain(Line::from(spans)));
+    }
+    rows.push(chips_row(
+        app,
+        &[
+            (GitHit::FetchRemote, "fetch", true),
+            (GitHit::PushRemote, "push", true),
+            (GitHit::RemotesView, "remotes", true),
+            (GitHit::BranchNew, "new branch", true),
+        ],
+    ));
+    rows.push(header_row(format!("branches ({})", s.branches.len())));
+    if s.branches_loading && s.branches.is_empty() {
+        rows.push(dim_row("loading branches…"));
+    } else if s.branches.is_empty() {
+        rows.push(dim_row("no local branches"));
+    } else {
+        for (i, b) in s.branches.iter().enumerate() {
+            let mut spans = vec![Span::raw(if b.current { "● " } else { "  " }.to_string())];
+            spans.push(Span::styled(
+                b.name.clone(),
+                if b.current {
                     Style::default().add_modifier(Modifier::BOLD)
                 } else {
                     Style::default()
-                };
+                },
+            ));
+            spans.push(Span::styled(
+                format!("  {}", short_sha7(&b.sha)),
+                Style::default().fg(Color::DarkGray),
+            ));
+            if let Some(u) = &b.upstream {
+                spans.push(Span::styled(
+                    format!("  → {}", u),
+                    Style::default().add_modifier(Modifier::DIM),
+                ));
+            }
+            if let Some(t) = &b.track {
+                spans.push(Span::styled(
+                    format!("  {}", t),
+                    Style::default().fg(Color::Blue),
+                ));
+            }
+            let mut hits = Vec::new();
+            hits.push((GitHit::BranchRow(i), 0, 60));
+            if !b.current {
+                spans.push(Span::raw("   "));
+                let x = spans.iter().map(|s| s.content.chars().count()).sum::<usize>() as u16;
+                let (sp, w) = action_chip("switch", true, false);
+                spans.extend(sp);
+                hits.push((GitHit::BranchSwitch(i), x, w));
+            }
+            rows.push(BodyRow::branch(Line::from(spans), i, hits));
+        }
+    }
+    rows.push(chips_row(app, &[(GitHit::UpstreamSet, "set upstream", true)]));
+    rows.push(dim_row("j/k · Enter=switch · n=new · u=upstream · f=fetch · p=push"));
+}
+
+fn status_hint(app: &GitTui) -> String {
+    if app.surface().field_focus != FieldFocus::None {
+        return "editing field — Esc cancel · Enter done".to_string();
+    }
+    match app.surface().section {
+        Section::Changes => {
+            "j/k · s stage · u unstage · d/Enter diff · a all · U unstage-all · D diff".to_string()
+        }
+        Section::Commit => "i subject · B body · a amend · c commit".to_string(),
+        Section::History => "/ filter · j/k · Enter show · m more".to_string(),
+        Section::Compare => "b base · h head · c run".to_string(),
+        Section::Sync => "j/k · Enter switch · n new · u upstream · f fetch · p push".to_string(),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Overlays — pager (expanded), prompt/confirm/select/help
+// ---------------------------------------------------------------------------
+
+fn overlay_area(body: Rect, width: u16, line_count: usize) -> Rect {
+    let w = width.min(body.width.saturating_sub(2)).max(20);
+    let h = (line_count as u16 + 2).min(body.height).max(3);
+    shell::overlay_rect(body, w, h)
+}
+
+fn overlay_box(
+    frame: &mut ratatui::Frame,
+    body: Rect,
+    width: u16,
+    title: &str,
+    text: Vec<Line>,
+) {
+    let area = overlay_area(body, width, text.len());
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .title(format!(" {} ", title));
+    frame.render_widget(Clear, area);
+    frame.render_widget(
+        Paragraph::new(text).block(block),
+        area,
+    );
+}
+
+fn render_overlay(app: &mut GitTui, frame: &mut ratatui::Frame, body: Rect) {
+    match app.current() {
+        Screen::Pager(p) => {
+            // expanded element — near-full body with border
+            let p = p.clone();
+            let area = shell::overlay_rect(body, body.width.saturating_sub(2), body.height);
+            frame.render_widget(Clear, area);
+            render_pager_view(app, frame, area, &p);
+        }
+        Screen::Prompt(p) => {
+            let lines = vec![
+                Line::from(vec![Span::styled(
+                    format!("{}: ", p.label),
+                    Style::default().add_modifier(Modifier::BOLD),
+                )]),
+                Line::from(Span::styled(
+                    format!("{}▏", p.draft),
+                    Style::default(),
+                )),
+                Line::from(Span::styled(
+                    p.placeholder.clone(),
+                    Style::default().add_modifier(Modifier::DIM),
+                )),
+                Line::from(Span::styled(
+                    "Enter submit · Esc cancel".to_string(),
+                    Style::default().add_modifier(Modifier::DIM),
+                )),
+            ];
+            overlay_box(frame, body, 60, "input", lines);
+        }
+        Screen::Confirm(m) => {
+            let mut lines = vec![Line::from(Span::styled(
+                m.title.clone(),
+                Style::default().add_modifier(Modifier::BOLD),
+            ))];
+            for t in &m.target_lines {
+                lines.push(Line::from(Span::raw(format!("  {}", t))));
+            }
+            lines.push(Line::from(Span::styled(
+                m.consequence.clone(),
+                Style::default().add_modifier(Modifier::DIM),
+            )));
+            lines.push(Line::from(Span::raw("")));
+            lines.push(Line::from(vec![
+                Span::styled(
+                    "[y] confirm".to_string(),
+                    Style::default().fg(Color::Green).add_modifier(Modifier::BOLD),
+                ),
+                Span::raw("   "),
+                Span::styled(
+                    "[n] cancel".to_string(),
+                    Style::default().fg(Color::DarkGray),
+                ),
+            ]));
+            let area = overlay_area(body, 64, lines.len());
+            let btn_row = area.y + 1 + (lines.len() - 1) as u16;
+            app.hits.push(GitHit::ConfirmYes.id(), Rect::new(area.x + 1, btn_row, 11, 1));
+            app.hits.push(GitHit::ConfirmNo.id(), Rect::new(area.x + 15, btn_row, 9, 1));
+            overlay_box(frame, body, 64, "confirm", lines);
+        }
+        Screen::Select(s) => {
+            let mut lines = vec![Line::from(Span::styled(
+                s.title.clone(),
+                Style::default().add_modifier(Modifier::BOLD),
+            ))];
+            lines.push(Line::from(""));
+            for (i, item) in s.items.iter().enumerate() {
+                let cursor = if i == s.cursor { "▸ " } else { "  " };
                 lines.push(Line::from(vec![
-                    Span::styled(prefix, style),
-                    Span::styled(sanitize_display(&item.label), style),
+                    Span::raw(cursor.to_string()),
+                    Span::styled(item.label.clone(), Style::default()),
                     Span::styled(
-                        format!("  {}", sanitize_display(&item.detail)),
+                        format!("  {}", item.detail),
                         Style::default().add_modifier(Modifier::DIM),
                     ),
                 ]));
             }
-            if n > visible {
-                lines.push(Line::from(Span::styled(
-                    format!("  {}/{}", sel.cursor + 1, n),
-                    Style::default().add_modifier(Modifier::DIM),
-                )));
-            }
+            let item_count = s.items.len();
+            lines.push(Line::from(""));
             lines.push(Line::from(Span::styled(
-                "j/k move · enter choose · esc cancel",
+                "j/k · Enter select · Esc cancel · click row".to_string(),
                 Style::default().add_modifier(Modifier::DIM),
             )));
-            frame.render_widget(Paragraph::new(lines), inner);
+            let area = overlay_area(body, 60, lines.len());
+            for i in 0..item_count {
+                app.hits.push(
+                    GitHit::SelectItem(i).id(),
+                    Rect::new(area.x + 1, area.y + 3 + i as u16, area.width.saturating_sub(2), 1),
+                );
+            }
+            overlay_box(frame, body, 60, "select", lines);
         }
         Screen::Help => {
-            let mut text: Vec<Line> = Vec::new();
-            text.push(
-                Line::from("Git TUI keymap").style(Style::default().add_modifier(Modifier::BOLD)),
-            );
-            text.push(Line::from(""));
-            for (keys, desc) in [
-                ("tab", "focus list ↔ context (narrow: sheet)"),
-                ("j/k · ↑/↓", "move selection (context: scroll)"),
-                ("pgup/pgdn · space", "page"),
-                ("home/end", "top/bottom"),
-                ("/", "filter list"),
-                ("enter", "open / select / run action"),
-                ("d", "file diff (files)"),
-                ("s", "stage file (files)"),
-                ("u", "unstage file / set upstream (files/branches)"),
-                ("n", "new branch (branches)"),
-                ("r/R", "reload / refresh"),
-                ("tab", "cycle diff scope (diff)"),
-                ("b", "set base revision (compare)"),
-                ("mouse", "click select/focus · wheel scroll"),
-                ("?", "help"),
-                ("esc/q", "back / quit / cancel task"),
-            ] {
-                text.push(Line::from(format!("  {:<24} {}", keys, desc)));
-            }
-            text.push(Line::from(""));
-            for l in wrap_text(
-                "Mutations are confirm-gated and revalidate the pinned target before running.",
-                72,
-            ) {
-                text.push(Line::from(l));
-            }
-            overlay_box(frame, body, 76, "help", text);
+            let lines = vec![
+                Line::from(Span::styled("keys", Style::default().add_modifier(Modifier::BOLD))),
+                Line::from(""),
+                Line::from("1-5 / Tab        switch section"),
+                Line::from("j/k or ↑/↓       move cursor / scroll"),
+                Line::from("r                refresh status + section"),
+                Line::from("?                this help"),
+                Line::from("q / Esc          close overlay / quit at root"),
+                Line::from(""),
+                Line::from(Span::styled(
+                    "per-section keys are shown in the status line".to_string(),
+                    Style::default().add_modifier(Modifier::DIM),
+                )),
+            ];
+            overlay_box(frame, body, 56, "help", lines);
         }
-        _ => {}
+        Screen::Surface(_) => {}
     }
 }
 
-/// `expanded` view (tui-surfaces/v1 §3): full-body pager with a
-/// bordered frame, diff-aware painting, position indicator, and an
-/// explicit way back (esc/q).
-fn render_pager(pager: &mut PagerScreen, frame: &mut ratatui::Frame, area: Rect) {
-    let title = sanitize_display(&pager.title());
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .title(format!(" expanded — {title} "));
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-    // Reserve the last inner row for the position indicator.
-    let body_h = inner.height.saturating_sub(1).max(1) as usize;
-    let source: Vec<String> = if pager.loading && pager.lines.is_empty() && pager.error.is_none() {
-        vec!["(loading…)".to_string()]
-    } else if let Some(err) = &pager.error {
-        let mut v = vec![String::new(), err.title.clone(), String::new()];
-        v.extend(err.lines.clone());
-        v
-    } else if pager.lines.is_empty() {
-        vec!["(empty)".to_string()]
-    } else {
-        pager.lines.clone()
-    };
-    let max_scroll = source.len().saturating_sub(body_h);
-    pager.scroll = pager.scroll.min(max_scroll);
+/// Pager rendered inside the expanded rect (kept from v1 machinery,
+/// re-chromed for v2).
+fn render_pager_view(app: &mut GitTui, frame: &mut ratatui::Frame, area: Rect, pager: &PagerScreen) {
     let mut lines: Vec<Line> = Vec::new();
-    for r in 0..body_h {
-        match source.get(pager.scroll + r) {
-            Some(l) => lines.push(paint_diff_line(l)),
-            None => lines.push(Line::from("")),
+    lines.push(Line::from(Span::styled(
+        pager.title(),
+        Style::default().add_modifier(Modifier::BOLD),
+    )));
+    lines.push(Line::from(""));
+    if pager.loading {
+        lines.push(Line::from(Span::styled(
+            "loading…".to_string(),
+            Style::default().add_modifier(Modifier::DIM),
+        )));
+    } else if let Some(err) = &pager.error {
+        lines.push(Line::from(Span::styled(
+            err.title.clone(),
+            Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
+        )));
+        for l in &err.lines {
+            lines.push(Line::from(Span::raw(sanitize_display(l))));
+        }
+    } else {
+        for l in &pager.lines {
+            lines.push(paint_diff_line(l));
+        }
+        if pager.lines.is_empty() {
+            lines.push(Line::from(Span::styled(
+                "(empty)".to_string(),
+                Style::default().add_modifier(Modifier::DIM),
+            )));
         }
     }
-    let pos = format!("{}/{}", (pager.scroll + 1).min(source.len()), source.len());
-    let state = if pager.loading {
-        " …"
-    } else if pager.error.is_some() {
-        " !"
+    lines.push(Line::from(""));
+    let hint = if pager.is_diff_scope_pager() {
+        "j/k scroll · PgUp/PgDn · r reload · s scope · Esc close"
     } else {
-        ""
+        "j/k scroll · PgUp/PgDn · r reload · Esc close"
     };
-    let w = inner.width as usize;
-    let pos_w = pos.chars().count() + state.len() + 1;
-    let pad = w.saturating_sub(pos_w);
-    lines.push(Line::from(vec![
-        Span::raw(" ".repeat(pad)),
-        Span::styled(
-            format!("{pos}{state}"),
-            Style::default().add_modifier(Modifier::DIM),
-        ),
-    ]));
-    frame.render_widget(Paragraph::new(lines), inner);
+    lines.push(Line::from(Span::styled(
+        hint.to_string(),
+        Style::default().add_modifier(Modifier::DIM),
+    )));
+    let _ = app;
+    let inner = Rect {
+        x: area.x + 1,
+        y: area.y + 1,
+        width: area.width.saturating_sub(2),
+        height: area.height.saturating_sub(2),
+    };
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .title(format!(" {} ", pager.title()));
+    frame.render_widget(Clear, area);
+    frame.render_widget(
+        Paragraph::new(lines).block(block).scroll((pager.scroll as u16, 0)),
+        area,
+    );
+    let _ = inner;
 }
 
 // ---------------------------------------------------------------------------

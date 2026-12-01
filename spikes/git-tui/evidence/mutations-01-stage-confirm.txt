@@ -1,0 +1,33 @@
+# scenario=mutations step=01-stage-confirm size=110x32 bg_rows=[]
+git-tui-repo  ⎇ main                                                                                     [ ⟳ ]
+ +0 ~1 ?1
+ changes  commit  history  compare  sync                                                    1-5 · tab · r · ?
+ unstaged (1)   [ stage all ]
+▸   M  M modified  a.txt  modified · unstaged   [ stage ] [ unstage ] [ diff ]
+ untracked (1)   [ stage all ]
+ ?? ?? untracked  c.txt  untracked · not in index   [ stage ] [ unstage ] [ diff ]
+
+
+
+
+
+
+                       ┌ confirm ─────────────────────────────────────────────────────┐
+                       │stage all changes                                             │
+                       │  2 file(s) in /private/tmp/git-tui-repo                      │
+                       │runs `git add -A` on the pinned repo                          │
+                       │                                                              │
+                       │[y] confirm   [n] cancel                                      │
+                       └──────────────────────────────────────────────────────────────┘
+
+
+
+
+
+
+
+
+
+
+
+ git-tui-repo main (no upstream) j/k · s stage · u unstage · d/Enter diff · a all · U unstage-all · D diff

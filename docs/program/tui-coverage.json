@@ -730,8 +730,8 @@
         }
       ],
       "tui_surface": {
-        "contract": "herdr-plugins.tui-surfaces/v1",
-        "status": "implemented:#397,#412",
+        "contract": "herdr-plugins.tui-surfaces/v2",
+        "status": "implemented:#430 (main) / v1:#412 (forge)",
         "panels": ["primary", "context", "expanded", "overlay"],
         "pointer": "click+wheel",
         "narrow": "sheet",
@@ -744,9 +744,22 @@
           "spikes/git-forge-tui/evidence/",
           "docs/research/git-forge-tui-panel-412.md",
           "docs/research/native-performance-baseline/125-412-git-forge-tui-panel.json",
-          "docs/research/native-performance-baseline/126-412-git-forge-tui-key.json"
+          "docs/research/native-performance-baseline/126-412-git-forge-tui-key.json",
+          "docs/research/git-tui-v2-430.md",
+          "docs/research/native-performance-baseline/138-430-git-tui-v2-key.json"
         ],
-        "notes": "both surfaces migrated: `git tui` main (#397) and `git tui forge` (#412) use tui-surfaces/v1 panels (primary+context+expanded+overlay), click+wheel, sheet<92col"
+        "notes": "`git tui` main migrated to tui-surfaces/v2 (#430): sectioned operations console mirroring GitSurface.tsx — state strip, section tabs, action chips, inline fields, select/confirm overlays, all pointer ops keyboard-equivalent. `git tui forge` remains v1 (#412) pending its own migration. coexistence_evidence pending split-pane proof.",
+        "placements": ["split", "tab", "overlay"],
+        "elements": {
+          "action": "implemented",
+          "field": "implemented",
+          "menu": "implemented",
+          "state": "implemented",
+          "expanded": "implemented",
+          "overlay": "implemented"
+        },
+        "narrow_mode": "40-55,56-91,>=92",
+        "coexistence_evidence": null
       }
     },
     "rebuildup.projects": {
