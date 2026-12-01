@@ -40,7 +40,7 @@ crossterm mouse scope — every pointer op keeps a keyboard equivalent),
 
 | plugin | contract | ticket | commands | declared actions | interactive-TUI plan |
 | --- | --- | --- | --- | --- | --- |
-| rebuildup.inbox | inbox/v1 stable | #230 | 17 | 9 | **implemented #237**: inbox browser + organize verbs + links/transitions + explicit reconcile |
+| rebuildup.inbox | inbox/v1 stable | #230 | 17 | 9 | **implemented #237**: inbox browser + organize verbs + links/transitions + explicit reconcile; **panel-centric surface #394** (`tui-surfaces/v1`: primary+context+expanded+overlay, click+wheel, sheet<92col) |
 | rebuildup.git (+forge) | git/v1 stable | #230 | 17 | 7 | **implemented #238**: status/files/diff/log/compare browser + stage/commit/branch/push; **implemented #239**: PR/issue forge workflows (pane `forge` + `open-forge`) |
 | rebuildup.projects | projects/v1 stable | #231 | 13 | 2 (`open`, `open-scripts`) | implemented #240 — registry browser + repos membership + settings + scripts/run/stop + worktree info; implemented #241 — dedicated scripts surface (project/repo-path target, run, stop, results, logs) |
 | rebuildup.checkpoints | checkpoints/v1 stable | #231 | 12 | 2 (`create`, `open`) | implemented #242 — list/show/diff/plan + guarded create/save/restore/delete + groups + gc/prune dry-run-first |

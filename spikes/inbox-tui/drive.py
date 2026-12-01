@@ -65,6 +65,10 @@ class Session:
 
     def set_size(self, cols, rows):
         fcntl.ioctl(self.master, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+        # Recreate the pyte screen/stream so snapshots match the new
+        # geometry (raw typescript keeps accumulating).
+        self.screen = pyte.Screen(cols, rows)
+        self.stream = pyte.Stream(self.screen)
 
     def pump(self, duration=0.25):
         end = time.time() + duration
@@ -192,6 +196,70 @@ def main():
         s.send("t", settle=0.5)
         s.snap("13-transitions")
         s.send("q", settle=0.2)
+        s.quit()
+
+    elif sc == "panel":
+        # tui-surfaces/v1 wide layout: docked context panel, Tab focus,
+        # expanded detail, modal overlays.
+        s = Session("panel")
+        s.pump(0.8)
+        s.snap("01-docked")
+        s.send("\t")  # Tab → focus context panel
+        s.snap("02-context-focus")
+        s.send("j")   # scroll context down one line
+        s.pump(0.2)
+        s.snap("03-context-scrolled")
+        s.send("\t")  # back to list focus
+        s.send("j")
+        s.send("\r")  # Enter → expanded item detail
+        s.pump(0.3)
+        s.snap("04-expanded-detail")
+        s.send("\x1b", settle=0.2)  # Esc → back to panels
+        s.send("?")
+        s.pump(0.3)
+        s.snap("05-help-overlay")
+        s.send("\x1b", settle=0.2)
+        s.send("s", settle=0.5)   # settle verb → confirm overlay
+        s.snap("06-confirm-overlay")
+        s.send("\x1b", settle=0.2)  # Esc cancels — no mutation
+        s.send("t", settle=0.5)   # transitions → expanded view
+        s.snap("07-expanded-transitions")
+        s.send("\x1b", settle=0.2)
+        s.quit()
+
+    elif sc == "narrow":
+        # tui-surfaces/v1 §6: below the breakpoint the context panel
+        # collapses to an on-demand sheet; resize restores docking.
+        s = Session("narrow")
+        s.set_size(70, 30)
+        s.pump(0.8)
+        s.snap("01-narrow-no-sheet")
+        s.send("\t")  # Tab → open context sheet
+        s.pump(0.3)
+        s.snap("02-narrow-sheet")
+        s.send("\x1b", settle=0.2)  # Esc → close sheet
+        s.snap("03-narrow-sheet-closed")
+        s.set_size(110, 30)  # widen → docked context returns
+        s.pump(0.5)
+        s.snap("04-wide-docked-again")
+        s.quit()
+
+    elif sc == "mouse":
+        # tui-surfaces/v1 §5: SGR mouse — click selects, wheel scrolls,
+        # click on context panel focuses it.
+        s = Session("mouse")
+        s.pump(0.8)
+        s.snap("01-before-click")
+        # Click row 3 of the primary list (inner y≈2, x≈10; 1-based).
+        s.send("\x1b[<0;10;4M\x1b[<0;10;4m", settle=0.3)
+        s.snap("02-after-click-row3")
+        # Wheel down twice → selection moves down.
+        s.send("\x1b[<65;10;6M", settle=0.2)
+        s.send("\x1b[<65;10;6M", settle=0.2)
+        s.snap("03-after-wheel")
+        # Click inside the docked context panel (right side, x≈90).
+        s.send("\x1b[<0;90;6M\x1b[<0;90;6m", settle=0.3)
+        s.snap("04-context-focused")
         s.quit()
 
     else:

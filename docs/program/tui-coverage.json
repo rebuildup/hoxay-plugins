@@ -363,7 +363,20 @@
           "upstream_gap": null,
           "notes": "discovery document"
         }
-      ]
+      ],
+      "tui_surface": {
+        "contract": "herdr-plugins.tui-surfaces/v1",
+        "status": "implemented:#394",
+        "panels": ["primary", "context", "expanded", "overlay"],
+        "pointer": "click+wheel",
+        "narrow": "sheet",
+        "breakpoint_cols": 92,
+        "evidence": [
+          "spikes/inbox-tui/evidence/",
+          "docs/research/native-performance-baseline/97-394-inbox-tui-panel.json",
+          "docs/research/native-performance-baseline/98-394-inbox-tui-key.json"
+        ]
+      }
     },
     "rebuildup.git": {
       "contract": "herdr-plugins.git/v1 + forge surface",

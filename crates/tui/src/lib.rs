@@ -9,11 +9,16 @@
 //! - `safety::bound_text` / `BoundedBuffer` — bounded output and log
 //!   surfaces (contract item 10).
 //!
+//! `shell` (added for #394/ADR-0038) holds the minimal panel-layout
+//! helpers `tui-surfaces/v1` needs — bands, primary/context split with
+//! narrow-width sheet fallback, centered overlays. It is intentionally
+//! rectangles-only: plugins keep owning their widget trees, and richer
+//! shared components are extracted only when a second consumer proves
+//! them (AGENTS.md "only genuinely shared code" rule).
+//!
 //! Deliberately NOT here yet (recorded boundary, ADR-0036 §1):
-//! - the app shell / screen stack / components — each plugin currently
-//!   owns its ratatui widget tree; a shared shell is extracted when a
-//!   second native consumer exists (AGENTS.md "only genuinely shared
-//!   code" rule).
+//! - screen stacks / component toolkit — each plugin owns its ratatui
+//!   widget tree; `shell` computes layout, it does not render widgets.
 //! - `openExternal` / `createThrottle` — no current native consumer;
 //!   port on demand with the same argv-array + scrubbed-env semantics.
 //!
@@ -22,4 +27,5 @@
 //! coexistence.
 
 pub mod safety;
+pub mod shell;
 pub mod text;

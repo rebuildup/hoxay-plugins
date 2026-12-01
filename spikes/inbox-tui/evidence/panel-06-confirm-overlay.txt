@@ -1,0 +1,31 @@
+# scenario=panel step=06-confirm-overlay size=100x30 bg_rows=[]
+ Inbox — /tmp/herdr-iso-tui394/xdg-config/herdr/sessions/tui394/herdr.sock · scope:inbox 4/4
+┌ items — 4 ───────────────────────────────────────────────────┐┌ context — w1:p2 ─────────────────┐
+│  [!] w1:p1                                         w1:p1 bloc││pane:      w1:p2                  │
+│❯ w1:p2                                             w1:p2 work││workspace: w1                     │
+│  w1:p3                                                w1:p3 i││tab:       w1:t2                  │
+│  w1:p4                                                w1:p4 i││cwd:       /private/tmp           │
+│                                                              ││agent:     working                │
+│                                                              ││seq:       2                      │
+│                                                              ││pinned:    no                     │
+│             ┌inbox — confirm───────────────────────────────────────────────────────┐             │
+│             │Settle pane?                                                          │             │
+│             │                                                                      │             │
+│             │pane: w1:p2                                                           │T06:11:38.648│
+│             │cwd: /private/tmp                                                     │             │
+│             │cli: inbox settle w1:p2                                               │the inbox dom│
+│             │                                                                      │ directly. `?│
+│             │Hides the pane from the inbox until its agent state changes.          │             │
+│             │Reversible via restore; attention signals are never hidden.           │ verbs act on│
+│             │enter/y apply · esc cancel                                            │             │
+│             └──────────────────────────────────────────────────────────────────────┘             │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+└──────────────────────────────────────────────────────────────┘└─────────────────────────┘────────┘
+─┘ inbox · 1 attention · ? help · q quit

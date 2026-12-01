@@ -1,0 +1,31 @@
+# scenario=mouse step=01-before-click size=100x30 bg_rows=[]
+ Inbox — /tmp/herdr-iso-tui394/xdg-config/herdr/sessions/tui394/herdr.sock · scope:inbox 4/4
+┌ items — 4 ───────────────────────────────────────────────────┐┌ context — w1:p1 ─────────────────┐
+│❯ [!] w1:p1                                         w1:p1 bloc││pane:      w1:p1                  │
+│  w1:p2                                             w1:p2 work││workspace: w1                     │
+│  w1:p3                                                w1:p3 i││tab:       w1:t1                  │
+│  w1:p4                                                w1:p4 i││cwd:       /private/tmp           │
+│                                                              ││agent:     blocked                │
+│                                                              ││seq:       1                      │
+│                                                              ││pinned:    no                     │
+│                                                              ││attention: yes                    │
+│                                                              ││inbox:     visible                │
+│                                                              ││links:     none                   │
+│                                                              ││generated: 2026-12-01T06:11:59.358│
+│                                                              ││                                  │
+│                                                              ││Mutations go through the inbox dom│
+│                                                              ││writes organize state directly. `?│
+│                                                              ││                                  │
+│                                                              ││enter — full detail · verbs act on│
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+│                                                              ││                                  │
+└──────────────────────────────────────────────────────────────┘└──────────────────────────────────┘
+ 4 inbox · 1 attention · ? help · q quit

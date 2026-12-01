@@ -7,3 +7,4 @@ description = "Shared ratatui/crossterm TUI helpers (stub)"
 
 [dependencies]
 unicode-width = "0.2"
+ratatui = "0.30"
