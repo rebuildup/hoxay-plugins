@@ -1,0 +1,37 @@
+# scenario=main step=14-divergence-panels size=120x36 bg_rows=[]
+ quota vs measured divergence — provider: all · window: all time
+┌ quota vs measured divergence — 3 ────────────────────────────────────────────────┐┌ context — claude ────────────────┐
+│  note: comparisons cover direct provider quota sources only; hub (cliproxy) read…││quota_unavailable · Claude OAuth  │
+│  note: quota used_percent and measured token sums are different units from diffe…││token expired at                  │
+│❯ claude  quota_unavailable · Claude OAuth token expired at 2026-11-25T13:31:20.7…││2026-11-25T13:31:20.781Z; token   │
+│  codex  no_measured_usage · quota answered but the transcript index has no usage…││refresh is out of scope ·         │
+│  opencode  no_data · opencode auth.json stores per-provider API keys; no subscri…││quota:credential_expired ·        │
+│                                                                                  ││measured total_tokens=17,950      │
+│                                                                                  ││                                  │
+│                                                                                  ││{                                 │
+│                                                                                  ││"detail": "Claude OAuth token     │
+│                                                                                  ││expired at                        │
+│                                                                                  ││2026-11-25T13:31:20.781Z; token   │
+│                                                                                  ││refresh is out of scope",         │
+│                                                                                  ││"measured": {                     │
+│                                                                                  ││"events": 4.0                     │
+│                                                                                  ││},                                │
+│                                                                                  ││"provider": "claude",             │
+│                                                                                  ││"quota": {                        │
+│                                                                                  ││"checked_at": null,               │
+│                                                                                  ││"detail": "Claude OAuth token     │
+│                                                                                  ││expired at                        �
+│�                                                                                 ││2026-11-25T13:31:20.781Z; token   │
+│                                                                                  ││refresh is out of scope",         │
+│                                                                                  ││"plan": null,                     │
+│                                                                                  ││"stale": false,                   │
+│                                                                                  ││"status": "credential_expired",   │
+│                                                                                  ││"windows": []                     │
+│                                                                                  ││},                                │
+│                                                                                  ││"verdict": "quota_unavailable",   │
+│                                                                                  ││"window_alignment": "unbounded"   │
+│                                                                                  ││}                                 │
+│                                                                                  ││                                  │
+│                                                                                  ││ 1/3                              │
+└──────────────────────────────────────────────────────────────────────────────────┘└─────────────────────��────────────
+┘┘↓/jk move · enter detail · / filter · r reload · w window · p provider · tab focus · esc back

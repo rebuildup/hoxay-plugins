@@ -1,0 +1,37 @@
+# scenario=main step=06-breakdowns-panels size=120x36 bg_rows=[]
+ breakdowns
+┌ breakdowns — 6 ──────────────────────────────────────────────────────────────────┐┌ context — by_provider ───────────┐
+│❯ by_provider  1 rows                                                             ││1 rows                            │
+│  by_model  1 rows                                                                ││                                  │
+│  by_host  1 rows                                                                 ││enter — select · / filter · esc — │
+│  by_project  1 rows                                                              ││back                              │
+│  by_session  1 rows                                                              ││                                  │
+│  by_pane  1 rows                                                                 ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││�                                 │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+└──────────────────────────────────────────────────────────────────────────────────┘└──────────────────────────────────┘
+ ↑↓/jk move · / filter · enter select · esc back · tab focus

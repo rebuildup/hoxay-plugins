@@ -1,0 +1,37 @@
+# scenario=main step=03-context-focus size=120x36 bg_rows=[]
+ rebuildup.usage
+┌ reports — 4 ─────────────────────────────────────────────────────────────────────┐┌ context — quota ─────────────────┐
+│  usage  token totals by provider/model/host/project/session/pane                 ││subscription quota & reset windows│
+│❯ quota  subscription quota & reset windows (direct + hubs)                       ││(direct + hubs)                   │
+│  cost  estimated API cost (list-price estimate, never a bill)                    ││                                  │
+│  divergence  quota vs measured usage, side by side                               ││enter — open report               │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+└──────────────────────────────────────────────────────────────────────────────────┘└──────────────────────────────────┘
+ ↑↓/jk move · enter open · tab focus · ctx
