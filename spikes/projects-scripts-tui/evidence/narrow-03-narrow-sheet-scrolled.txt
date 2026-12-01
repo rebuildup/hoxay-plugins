@@ -1,0 +1,15 @@
+# scenario=narrow step=03-narrow-sheet-scrolled size=70x14 bg_rows=[]
+┌ choose target — 5 ─────────────────────────────────────────────────┐
+│❯ Alpha Web App (alpha) [pinned]┌ context — Alpha Web App ─────────┐│
+│  Beta CLI Tools (beta)         │title: Alpha Web App              ││
+│  Gamma Data Pipeline (gamma) [a│repos: 2                          ││
+│  repo path…                    │/tmp/repos/alpha-web ←            ││
+│  all runs                      │github.com/acme/alpha-web         ││
+│                                │/tmp/repos/alpha-api ←            ││
+│                                │github.com/acme/alpha-api         ││
+│                                │pinned: true · archived: false    ││
+│                                │created: 2026-11-20T09:00:00Z     ││
+│                                │ 2/6                              ││
+│                                └──────────────────────────────────┘│
+└────────────────────────────────────────────────────────────────────┘
+ · ctx

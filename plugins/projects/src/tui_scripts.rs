@@ -44,14 +44,20 @@ use std::io::{self, IsTerminal, Write};
 use std::sync::mpsc;
 use std::time::Duration;
 
-use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+use crossterm::event::{
+    self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent,
+    MouseEventKind,
+};
 use ratatui::layout::Rect;
-use ratatui::style::{Modifier, Style};
+use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
+use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use ratatui::Terminal;
 use serde_json::{Map, Value};
 
-use hoxay_tui::text::{clip, pad_start};
+use hoxay_tui::safety::sanitize_display;
+use hoxay_tui::shell;
+use hoxay_tui::text::{clip, ellipsize, pad_start, wrap_text};
 
 use crate::cli;
 use crate::state::Project;
@@ -64,6 +70,43 @@ use crate::tui_support::{
 const PLUGIN_VERSION: &str = "0.4.0";
 const ENTRYPOINT: &str = "scripts";
 const LOG_VIEW_MAX_LINES: usize = 4000;
+
+/// `tui-surfaces/v1` §6: below this width the docked `context` panel
+/// collapses to an on-demand right-edge sheet.
+const CONTEXT_BREAKPOINT_COLS: u16 = 92;
+/// Desired docked/sheet width of the `context` panel.
+const CONTEXT_COLS: u16 = 36;
+
+/// Which panel owns keyboard focus on a list base view
+/// (tui-surfaces/v1 §4). Expanded views (`Paged`, `RunDetail`) and
+/// the modal overlay own all keys while on top.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Focus {
+    Primary,
+    Context,
+}
+
+/// Geometry of the panels drawn in the last frame, for mouse
+/// hit-testing (tui-surfaces/v1 §5). Inner rects exclude the 1-cell
+/// border of each panel block; `list_top`/`list_chrome` map a clicked
+/// row back to a filtered-list position.
+#[derive(Clone, Copy)]
+struct PanelRects {
+    /// Inner content rect of the `primary` list panel.
+    primary_inner: Rect,
+    /// Inner content rect of the `context` panel when visible
+    /// (docked, or open as a narrow-width sheet).
+    context_inner: Option<Rect>,
+    /// Whether the context panel is currently docked (wide layout).
+    context_docked: bool,
+    /// `scroll_top` of the list at render time (filtered positions).
+    list_top: usize,
+    /// Rows reserved above the items (1 when the filter line shows).
+    list_chrome: usize,
+    /// Item rows actually rendered — clicks beyond this hit the
+    /// position indicator or blank space and must not select.
+    list_rows: usize,
+}
 
 // --- small local helpers (ports of the TS file-local fns) ------------------------
 
@@ -305,6 +348,16 @@ enum Screen {
     RunDetail(RunDetailScreen),
 }
 
+/// Screens rendered as `primary` + `context` panels
+/// (tui-surfaces/v1 §3). `Paged`/`RunDetail` are `expanded` views;
+/// `modal` is the `overlay`.
+fn is_panel_screen(s: &Screen) -> bool {
+    matches!(
+        s,
+        Screen::Target(_) | Screen::ScriptList(_) | Screen::Runs(_)
+    )
+}
+
 // --- tasks ---------------------------------------------------------------------------
 
 /// What a finished CLI task should do with its payload.
@@ -381,6 +434,14 @@ struct App {
     quit: bool,
     /// A repo-root pick in flight: the project + pending continuation.
     pending_repo_pick: Option<PendingRepoPick>,
+    /// Panel focus on list base views (tui-surfaces/v1 §4).
+    focus: Focus,
+    /// Scroll offset of the `context` panel content.
+    context_scroll: usize,
+    /// Narrow-width mode: whether the context `sheet` is open.
+    context_sheet: bool,
+    /// Panel geometry of the last rendered frame (mouse hit-testing).
+    panels: Option<PanelRects>,
 }
 
 /// Continuation after the multi-repo `ui.select` resolves.
@@ -401,6 +462,10 @@ impl App {
             task_label: String::new(),
             quit: false,
             pending_repo_pick: None,
+            focus: Focus::Primary,
+            context_scroll: 0,
+            context_sheet: false,
+            panels: None,
         }
     }
 
@@ -414,12 +479,22 @@ impl App {
 
     fn push(&mut self, screen: Screen) {
         self.stack.push(screen);
+        self.reset_panel_state();
     }
 
     fn pop(&mut self) {
         if self.stack.len() > 1 {
             self.stack.pop();
+            self.reset_panel_state();
         }
+    }
+
+    /// Panel focus/scroll/sheet state is per-view: reset whenever the
+    /// screen stack changes so a stale sheet cannot leak across views.
+    fn reset_panel_state(&mut self) {
+        self.focus = Focus::Primary;
+        self.context_scroll = 0;
+        self.context_sheet = false;
     }
 
     fn set_status_left(&mut self, left: &str) {
@@ -1085,14 +1160,24 @@ impl App {
         ])
         .split(area);
         self.render_screen(frame, chunks[0]);
+        // `· ctx` marks context-panel focus on list surfaces
+        // (tui-surfaces/v1 §4).
+        let ctx_tag = if is_panel_screen(self.top())
+            && (self.focus == Focus::Context || self.context_sheet)
+        {
+            " · ctx"
+        } else {
+            ""
+        };
         let status = format!(
-            "{}{}",
+            "{}{}{}",
             if self.status_left.is_empty() {
                 String::new()
             } else {
                 format!("{}  ", self.status_left)
             },
-            self.status_right
+            self.status_right,
+            ctx_tag
         );
         frame.render_widget(
             ratatui::widgets::Paragraph::new(clip(&status, chunks[1].width as usize))
@@ -1104,7 +1189,59 @@ impl App {
         }
     }
 
+    /// Whether the top screen is a list surface with loaded data —
+    /// those render as `primary` + `context` panels.
+    fn top_panel_ready(&self) -> bool {
+        match self.top() {
+            Screen::Target(s) => s.phase == Phase::Ready,
+            Screen::ScriptList(s) => s.phase == Phase::Ready,
+            Screen::Runs(s) => s.phase == Phase::Ready,
+            _ => false,
+        }
+    }
+
+    /// `(scroll_top, filter_line_visible, filtered_len)` of the top
+    /// panel screen's list — mouse hit-test geometry.
+    fn top_list_state(&self) -> (usize, bool, usize) {
+        match self.top() {
+            Screen::Target(s) => (
+                s.list.scroll_top(),
+                s.list.filter_line_visible(),
+                s.list.filtered_len(),
+            ),
+            Screen::ScriptList(s) => (
+                s.list.scroll_top(),
+                s.list.filter_line_visible(),
+                s.list.filtered_len(),
+            ),
+            Screen::Runs(s) => (
+                s.list.scroll_top(),
+                s.list.filter_line_visible(),
+                s.list.filtered_len(),
+            ),
+            _ => (0, false, 0),
+        }
+    }
+
+    /// Border title of the `primary` panel for the top screen.
+    fn panel_title(&self) -> String {
+        match self.top() {
+            Screen::Target(_) => "choose target".to_string(),
+            Screen::ScriptList(s) => format!("scripts — {}", s.target.label),
+            Screen::Runs(s) => format!("runs — {}", s.filter.label),
+            _ => "view".to_string(),
+        }
+    }
+
     fn render_screen(&mut self, frame: &mut ratatui::Frame, area: Rect) {
+        // `primary` + `context` panels for loaded list surfaces
+        // (tui-surfaces/v1 §3); expanded views and loading states keep
+        // the full body.
+        if is_panel_screen(self.top()) && self.top_panel_ready() {
+            self.render_panels(frame, area);
+            return;
+        }
+        self.panels = None;
         let width = area.width as usize;
         let height = area.height as usize;
         match self.top_mut() {
@@ -1177,14 +1314,170 @@ impl App {
                 frame.render_widget(ratatui::widgets::Paragraph::new(body), area);
             }
             Screen::Paged(s) => {
-                let lines = render_paged(&s.title, &s.lines, &mut s.scroll, width, height);
-                frame.render_widget(ratatui::widgets::Paragraph::new(lines), area);
+                // `expanded` view: bordered full-body frame
+                // (tui-surfaces/v1 §3); the border carries the title.
+                let block = Block::default()
+                    .borders(Borders::ALL)
+                    .title(format!(" expanded — {} ", sanitize_display(&s.title)));
+                let inner = block.inner(area);
+                frame.render_widget(block, area);
+                let lines = render_paged(
+                    "",
+                    &s.lines,
+                    &mut s.scroll,
+                    inner.width as usize,
+                    inner.height as usize,
+                );
+                frame.render_widget(Paragraph::new(lines), inner);
             }
             Screen::RunDetail(s) => {
-                let lines = render_paged(&s.title, &s.lines, &mut s.scroll, width, height);
-                frame.render_widget(ratatui::widgets::Paragraph::new(lines), area);
+                let block = Block::default()
+                    .borders(Borders::ALL)
+                    .title(format!(" expanded — {} ", sanitize_display(&s.title)));
+                let inner = block.inner(area);
+                frame.render_widget(block, area);
+                let lines = render_paged(
+                    "",
+                    &s.lines,
+                    &mut s.scroll,
+                    inner.width as usize,
+                    inner.height as usize,
+                );
+                frame.render_widget(Paragraph::new(lines), inner);
             }
         }
+    }
+
+    /// `primary` + `context` panels for a loaded list surface
+    /// (tui-surfaces/v1 §3/§6): docked when wide, an on-demand sheet
+    /// when narrow. Records panel geometry for mouse hit-testing.
+    fn render_panels(&mut self, frame: &mut ratatui::Frame, area: Rect) {
+        let card = self.context_card();
+        let title = self.panel_title();
+        let layout = shell::context_layout(area, CONTEXT_BREAKPOINT_COLS, CONTEXT_COLS);
+        let mut panels = PanelRects {
+            primary_inner: area,
+            context_inner: None,
+            context_docked: false,
+            list_top: 0,
+            list_chrome: 0,
+            list_rows: 0,
+        };
+        match layout {
+            shell::PanelLayout::Docked { primary, context } => {
+                panels.context_docked = true;
+                panels.primary_inner = self.render_primary(
+                    frame,
+                    primary,
+                    self.focus == Focus::Primary,
+                    &title,
+                    &mut panels,
+                );
+                let (t, lines) =
+                    card.unwrap_or_else(|| ("context".to_string(), Vec::new()));
+                panels.context_inner = Some(render_context_panel(
+                    frame,
+                    context,
+                    self.focus == Focus::Context,
+                    t,
+                    lines,
+                    &mut self.context_scroll,
+                ));
+            }
+            shell::PanelLayout::Narrow { primary } => {
+                let primary_focused =
+                    self.focus == Focus::Primary && !self.context_sheet;
+                panels.primary_inner = self.render_primary(
+                    frame,
+                    primary,
+                    primary_focused,
+                    &title,
+                    &mut panels,
+                );
+                if self.context_sheet {
+                    match shell::sheet_rect(area, CONTEXT_COLS) {
+                        Some(sheet) => {
+                            frame.render_widget(Clear, sheet);
+                            let (t, lines) = card.unwrap_or_else(|| {
+                                ("context".to_string(), Vec::new())
+                            });
+                            panels.context_inner = Some(render_context_panel(
+                                frame,
+                                sheet,
+                                true,
+                                t,
+                                lines,
+                                &mut self.context_scroll,
+                            ));
+                        }
+                        None => {
+                            // Too small for a sheet — close it honestly.
+                            self.context_sheet = false;
+                            self.focus = Focus::Primary;
+                        }
+                    }
+                }
+            }
+        }
+        // Reset focus state that outlived its panel.
+        if self.focus == Focus::Context && panels.context_inner.is_none() {
+            self.focus = Focus::Primary;
+            self.context_sheet = false;
+        }
+        self.panels = Some(panels);
+    }
+
+    /// `primary` panel: bordered block whose border style marks focus.
+    /// Renders the top screen's `SelectList` without its built-in
+    /// detail column (the `context` panel carries it). Records
+    /// hit-test geometry into `panels`; returns the inner rect.
+    fn render_primary(
+        &mut self,
+        frame: &mut ratatui::Frame,
+        area: Rect,
+        focused: bool,
+        title: &str,
+        panels: &mut PanelRects,
+    ) -> Rect {
+        let border_style = if focused {
+            Style::default().fg(Color::Cyan)
+        } else {
+            Style::default().add_modifier(Modifier::DIM)
+        };
+        let count = self.filtered_len_top();
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(border_style)
+            .title(format!(" {} — {} ", title, count));
+        let inner = block.inner(area);
+        frame.render_widget(block, area);
+
+        let lines = match self.top_mut() {
+            Screen::Target(s) => s
+                .list
+                .render_list_only(inner.width as usize, inner.height as usize),
+            Screen::ScriptList(s) => s
+                .list
+                .render_list_only(inner.width as usize, inner.height as usize),
+            Screen::Runs(s) => s
+                .list
+                .render_list_only(inner.width as usize, inner.height as usize),
+            _ => Vec::new(),
+        };
+        frame.render_widget(Paragraph::new(lines), inner);
+
+        // Hit-test geometry: item rows start after the filter line and
+        // number `min(visible, remaining)` — mirror SelectList::render.
+        let (top, filter_visible, len) = self.top_list_state();
+        panels.list_top = top;
+        panels.list_chrome = usize::from(filter_visible);
+        let chrome_impl = usize::from(filter_visible) + usize::from(len > 0);
+        let visible = (inner.height as usize)
+            .saturating_sub(chrome_impl + 1)
+            .max(1);
+        panels.list_rows = visible.min(len.saturating_sub(top));
+        panels.primary_inner = inner;
+        inner
     }
 
     fn render_modal(&mut self, frame: &mut ratatui::Frame, area: Rect) {
@@ -1252,6 +1545,363 @@ impl App {
         }
     }
 
+    // --- panel focus / context card / mouse (tui-surfaces/v1) -------------------
+
+    /// Whether the top screen's `/` filter is being edited — while it
+    /// is, every key belongs to the list, never to panel focus.
+    fn top_filtering(&self) -> bool {
+        match self.top() {
+            Screen::Target(s) => s.list.filtering(),
+            Screen::ScriptList(s) => s.list.filtering(),
+            Screen::Runs(s) => s.list.filtering(),
+            _ => false,
+        }
+    }
+
+    /// Tab/BackTab: cycle primary ↔ context focus; on narrow layouts
+    /// Tab toggles the context sheet instead (§4/§6). Returns true
+    /// when the key was consumed by panel navigation.
+    fn panel_key(&mut self, ev: &KeyEvent) -> bool {
+        if !is_panel_screen(self.top()) || self.top_filtering() {
+            return false;
+        }
+        match ev.code {
+            KeyCode::Tab | KeyCode::BackTab => {
+                self.toggle_focus();
+                return true;
+            }
+            KeyCode::Esc => {
+                // Esc step-back: close the narrow sheet first, then
+                // unfocus the context panel; only then does the key
+                // reach the screen's own back/quit handling (§4).
+                if self.context_sheet {
+                    self.context_sheet = false;
+                    self.focus = Focus::Primary;
+                    return true;
+                }
+                if self.focus == Focus::Context {
+                    self.focus = Focus::Primary;
+                    return true;
+                }
+                return false;
+            }
+            _ => {}
+        }
+        if self.focus == Focus::Context {
+            let delta = match ev.code {
+                KeyCode::Up | KeyCode::Char('k') => Some(-1isize),
+                KeyCode::Down | KeyCode::Char('j') => Some(1),
+                KeyCode::PageUp => Some(-10),
+                KeyCode::PageDown => Some(10),
+                KeyCode::Home => {
+                    self.context_scroll = 0;
+                    return true;
+                }
+                KeyCode::End => {
+                    self.context_scroll = usize::MAX;
+                    return true;
+                }
+                _ => None,
+            };
+            if let Some(d) = delta {
+                let plain = !ev
+                    .modifiers
+                    .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
+                let is_char = matches!(ev.code, KeyCode::Char('j') | KeyCode::Char('k'));
+                if !is_char || plain {
+                    self.scroll_context(d);
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    fn toggle_focus(&mut self) {
+        if self.panels.map(|p| !p.context_docked).unwrap_or(true) {
+            self.context_sheet = !self.context_sheet;
+            self.focus = if self.context_sheet {
+                Focus::Context
+            } else {
+                Focus::Primary
+            };
+            return;
+        }
+        self.focus = match self.focus {
+            Focus::Primary => Focus::Context,
+            Focus::Context => Focus::Primary,
+        };
+    }
+
+    fn scroll_context(&mut self, delta: isize) {
+        if delta < 0 {
+            self.context_scroll = self
+                .context_scroll
+                .saturating_sub(delta.unsigned_abs());
+        } else {
+            self.context_scroll += delta as usize;
+        }
+    }
+
+    /// Filtered item count of the top panel screen's list.
+    fn filtered_len_top(&self) -> usize {
+        match self.top() {
+            Screen::Target(s) => s.list.filtered_len(),
+            Screen::ScriptList(s) => s.list.filtered_len(),
+            Screen::Runs(s) => s.list.filtered_len(),
+            _ => 0,
+        }
+    }
+
+    /// Wheel-style cursor move on the top panel screen's list.
+    fn nudge_top_list(&mut self, delta: isize) {
+        match self.top_mut() {
+            Screen::Target(s) => s.list.nudge_clamped(delta),
+            Screen::ScriptList(s) => s.list.nudge_clamped(delta),
+            Screen::Runs(s) => s.list.nudge_clamped(delta),
+            _ => {}
+        }
+    }
+
+    /// Move the top panel screen's list cursor to a filtered position.
+    fn set_cursor_filtered(&mut self, pos: usize) {
+        match self.top_mut() {
+            Screen::Target(s) => s.list.set_cursor_filtered(pos),
+            Screen::ScriptList(s) => s.list.set_cursor_filtered(pos),
+            Screen::Runs(s) => s.list.set_cursor_filtered(pos),
+            _ => {}
+        }
+    }
+
+    /// Card lines describing a registered project (shared header for
+    /// the target picker's project entries).
+    fn project_card_lines(&self, p: &Project) -> Vec<String> {
+        let mut lines = vec![
+            format!("id: {}", p.id),
+            format!("title: {}", p.title),
+            format!("repos: {}", p.repos.len()),
+        ];
+        for r in &p.repos {
+            lines.push(format!(
+                "  {}{}",
+                r.root,
+                r.remote
+                    .as_ref()
+                    .map(|rem| format!(" ← {rem}"))
+                    .unwrap_or_default()
+            ));
+        }
+        lines.push(format!(
+            "pinned: {} · archived: {}",
+            p.pinned, p.archived
+        ));
+        lines.push(format!("created: {}", p.created_at));
+        lines.push(format!("updated: {}", p.updated_at));
+        lines
+    }
+
+    /// `context` panel card for the top list screen's selection:
+    /// `(panel title, body lines)`. `None` for expanded views — they
+    /// have no context panel.
+    fn context_card(&self) -> Option<(String, Vec<String>)> {
+        match self.top() {
+            Screen::Target(s) => {
+                if s.phase != Phase::Ready {
+                    return None;
+                }
+                let Some(item) = s.list.current() else {
+                    return Some((
+                        "targets".to_string(),
+                        vec![
+                            "no projects registered — 'repo path…' still works".to_string(),
+                            String::new(),
+                            "enter — open · / — filter · R — reload".to_string(),
+                        ],
+                    ));
+                };
+                match &item.value {
+                    TargetChoice::Project(p) => {
+                        let mut lines = self.project_card_lines(p);
+                        lines.push(String::new());
+                        lines.push(
+                            "enter — scripts for this project · / — filter".to_string(),
+                        );
+                        Some((
+                            ellipsize(&sanitize_display(&p.title), 30),
+                            lines,
+                        ))
+                    }
+                    TargetChoice::RepoPath => Some((
+                        "repo path…".to_string(),
+                        vec![
+                            "explicit repo path — scripts list/results/logs work".to_string(),
+                            "for any git repo; run requires the repo to belong".to_string(),
+                            "to a registered project".to_string(),
+                            String::new(),
+                            "enter — enter repo path".to_string(),
+                        ],
+                    )),
+                    TargetChoice::AllRuns => Some((
+                        "all runs".to_string(),
+                        vec![
+                            "every recorded script run across projects".to_string(),
+                            "(scripts results, no filter)".to_string(),
+                            String::new(),
+                            "enter — open runs".to_string(),
+                        ],
+                    )),
+                }
+            }
+            Screen::ScriptList(s) => {
+                if s.phase != Phase::Ready {
+                    return None;
+                }
+                let mut lines = vec![
+                    format!("target: {}", s.target.label),
+                ];
+                if let Some(root) = &s.repo_root {
+                    lines.push(format!("repo: {root}"));
+                }
+                if let Some(pid) = s
+                    .resolved_project_id
+                    .clone()
+                    .or_else(|| s.target.project_id.clone())
+                {
+                    lines.push(format!("project: {pid}"));
+                }
+                lines.push(String::new());
+                if let Some(item) = s.list.current() {
+                    let sc = &item.value;
+                    lines.push(format!("script: {}", sc.name));
+                    lines.push(format!("id: {}", sc.id));
+                    lines.push(format!("command: {}", sc.command));
+                    lines.push(format!("source: {}", sc.source));
+                    if !sc.flags.is_empty() {
+                        lines.push(format!("flags: {}", sc.flags.join(", ")));
+                    }
+                    lines.push(String::new());
+                    lines.push(
+                        "enter — detail · x — run · R — runs · r — reload".to_string(),
+                    );
+                    Some((
+                        format!("scripts — {}", sc.name),
+                        lines,
+                    ))
+                } else {
+                    lines.push("no scripts resolved for this target".to_string());
+                    Some((format!("scripts — {}", s.target.label), lines))
+                }
+            }
+            Screen::Runs(s) => {
+                if s.phase != Phase::Ready {
+                    return None;
+                }
+                let mut lines = vec![format!("filter: {}", s.filter.label)];
+                lines.push(String::new());
+                if let Some(item) = s.list.current() {
+                    if let Some(run) = item.value.as_object() {
+                        lines.push(format!("run: {}", run_summary(run)));
+                        lines.push(format!(
+                            "result: {}",
+                            jstr(run.get("result"))
+                                .unwrap_or_else(|| "unknown".to_string())
+                        ));
+                        lines.push(format!(
+                            "exit: {}",
+                            cell(run.get("exit_code"))
+                        ));
+                        lines.push(format!(
+                            "repo: {}",
+                            jstr(as_map(run.get("repo")).and_then(|r| r.get("root")))
+                                .unwrap_or_else(|| "?".to_string())
+                        ));
+                        lines.push(format!(
+                            "pane: {}",
+                            jstr(run.get("pane_id"))
+                                .unwrap_or_else(|| "?".to_string())
+                        ));
+                        lines.push(format!(
+                            "started: {}",
+                            jstr(run.get("started_at"))
+                                .unwrap_or_else(|| "?".to_string())
+                        ));
+                        lines.push(String::new());
+                        lines.push(
+                            "enter — detail · s — stop · l — logs · r — reload".to_string(),
+                        );
+                        return Some((
+                            ellipsize(&sanitize_display(&run_summary(run)), 30),
+                            lines,
+                        ));
+                    }
+                }
+                lines.push("no runs recorded".to_string());
+                Some((format!("runs — {}", s.filter.label), lines))
+            }
+            _ => None,
+        }
+    }
+
+    /// Mouse handling (tui-surfaces/v1 §5): click selects a list row
+    /// or focuses the context panel; wheel scrolls the focused panel
+    /// (or the expanded view). The modal overlay ignores the pointer —
+    /// every operation has a keyboard equivalent.
+    fn handle_mouse(&mut self, mouse: MouseEvent) {
+        if self.modal.is_some() {
+            return;
+        }
+        let (col, row) = (mouse.column, mouse.row);
+        match mouse.kind {
+            MouseEventKind::ScrollDown | MouseEventKind::ScrollUp => {
+                let delta: isize = if mouse.kind == MouseEventKind::ScrollDown {
+                    3
+                } else {
+                    -3
+                };
+                if matches!(self.top(), Screen::Paged(_) | Screen::RunDetail(_)) {
+                    match self.top_mut() {
+                        Screen::Paged(s) => {
+                            s.scroll = (s.scroll as isize + delta).max(0) as usize;
+                        }
+                        Screen::RunDetail(s) => {
+                            s.scroll = (s.scroll as isize + delta).max(0) as usize;
+                        }
+                        _ => {}
+                    }
+                } else if is_panel_screen(self.top()) {
+                    if self.focus == Focus::Context {
+                        self.scroll_context(delta);
+                    } else {
+                        self.nudge_top_list(delta);
+                    }
+                }
+            }
+            MouseEventKind::Down(MouseButton::Left) => {
+                if !is_panel_screen(self.top()) {
+                    return;
+                }
+                let Some(p) = self.panels else { return };
+                let inside = |r: Rect| {
+                    col >= r.x && col < r.x + r.width && row >= r.y && row < r.y + r.height
+                };
+                if inside(p.primary_inner) {
+                    let pos = (row - p.primary_inner.y) as usize;
+                    if pos >= p.list_chrome && pos - p.list_chrome < p.list_rows {
+                        let filtered_pos = p.list_top + (pos - p.list_chrome);
+                        self.set_cursor_filtered(filtered_pos);
+                        self.focus = Focus::Primary;
+                    }
+                } else if p.context_inner.map(inside).unwrap_or(false) {
+                    self.focus = Focus::Context;
+                    if !p.context_docked {
+                        self.context_sheet = true;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
     // --- key handling ---------------------------------------------------------------------
 
     fn handle_key(&mut self, ev: &KeyEvent) {
@@ -1266,6 +1916,9 @@ impl App {
             if matches!(ev.code, KeyCode::Esc) {
                 self.cancel_task();
             }
+            return;
+        }
+        if self.panel_key(ev) {
             return;
         }
         self.handle_screen_key(ev);
@@ -1778,6 +2431,69 @@ fn target_choice_item(choice: TargetChoice) -> SelectItem<TargetChoice> {
     }
 }
 
+// --- context panel renderer (tui-surfaces/v1 §3) ------------------------------------
+
+fn render_context_panel(
+    frame: &mut ratatui::Frame,
+    area: Rect,
+    focused: bool,
+    title: String,
+    lines: Vec<String>,
+    scroll: &mut usize,
+) -> Rect {
+    let border_style = if focused {
+        Style::default().fg(Color::Cyan)
+    } else {
+        Style::default().add_modifier(Modifier::DIM)
+    };
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_style(border_style)
+        .title(format!(" context — {} ", title));
+    let inner = block.inner(area);
+    frame.render_widget(block, area);
+
+    let wrapped: Vec<Line> = lines
+        .iter()
+        .flat_map(|l| {
+            wrap_text(&sanitize_display(l), inner.width as usize)
+                .into_iter()
+                .map(Line::from)
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    let visible = (inner.height as usize).saturating_sub(1).max(1);
+    let max_scroll = wrapped.len().saturating_sub(visible);
+    if *scroll > max_scroll {
+        *scroll = max_scroll;
+    }
+    let body_area = if max_scroll > 0 && inner.height > 1 {
+        Rect {
+            height: inner.height - 1,
+            ..inner
+        }
+    } else {
+        inner
+    };
+    frame.render_widget(
+        Paragraph::new(wrapped).scroll((*scroll as u16, 0)),
+        body_area,
+    );
+    if max_scroll > 0 {
+        let hint = format!(" {}/{} ", *scroll + 1, max_scroll + 1);
+        frame.render_widget(
+            Paragraph::new(hint).style(Style::default().add_modifier(Modifier::DIM)),
+            Rect {
+                x: inner.x,
+                y: inner.y + inner.height.saturating_sub(1),
+                width: inner.width,
+                height: 1,
+            },
+        );
+    }
+    inner
+}
+
 // --- paged renderer (PagedTextView.render port) ---------------------------------------------
 
 fn render_paged(
@@ -1920,6 +2636,10 @@ fn tui_main(positional: Option<String>) -> i32 {
             return 1;
         }
     };
+    let _ = crossterm::execute!(
+        io::stdout(),
+        crossterm::event::EnableMouseCapture
+    );
     let result = (|| -> io::Result<()> {
         loop {
             terminal.draw(|f| app.render(f, f.area()))?;
@@ -1928,14 +2648,20 @@ fn tui_main(positional: Option<String>) -> i32 {
                 break;
             }
             if event::poll(Duration::from_millis(100))? {
-                if let Event::Key(key) = event::read()? {
-                    app.handle_key(&key);
+                match event::read()? {
+                    Event::Key(key) => app.handle_key(&key),
+                    Event::Mouse(mouse) => app.handle_mouse(mouse),
+                    _ => {}
                 }
             }
         }
         Ok(())
     })();
 
+    let _ = crossterm::execute!(
+        io::stdout(),
+        crossterm::event::DisableMouseCapture
+    );
     let _ = crossterm::execute!(io::stdout(), crossterm::terminal::LeaveAlternateScreen);
     crossterm::terminal::disable_raw_mode().ok();
     let _ = writeln!(io::stdout(), "{title}");

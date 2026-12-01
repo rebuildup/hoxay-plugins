@@ -1,0 +1,33 @@
+# scenario=mouse step=07-detail-scrolled size=120x32 bg_rows=[]
+┌ expanded — script build ─────────────────────────────────────────────────────────────────────────────────────────────┐
+│id: build                                                                                                             │
+│command: bun run build                                                                                                │
+│source: env-default                                                                                                   │
+│                                                                                                                      │
+│target: Gamma Data Pipeline (gamma)                                                                                   │
+│repo: /tmp/repos/gamma-etl                                                                                            │
+│                                                                                                                      │
+│x — run (confirm) · R — runs/results · esc — back                                                                     │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                   1/8│
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+

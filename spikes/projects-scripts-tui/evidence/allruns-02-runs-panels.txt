@@ -1,0 +1,33 @@
+# scenario=allruns step=02-runs-panels size=120x32 bg_rows=[]
+┌ runs — all runs — 3 ─────────────────────────────────────────────────────────────┐┌ context — run-2026-0002 — test (r┐
+│❯ run-2026-0002 — test (running)                                                  ││filter: all runs                  │
+│  run-2026-0001 — dev (succeeded)                                                 ││                                  │
+│  run-2026-0003 — build (failed)                                                  ││run: run-2026-0002 — test         │
+│                                                                                  ││(running)                         │
+│                                                                                  ││result: running                   │
+│                                                                                  ││exit: —                           │
+│                                                                                  ││repo: /tmp/repos/alpha-api        │
+│                                                                                  ││pane: w1:p10                      │
+│                                                                                  ││started: 2026-11-28T15:30:00Z     │
+│                                                                                  ││                                  │
+│                                                                                  ││enter — detail · s — stop · l —   │
+│                                                                                  ││logs · r — reload                 │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+└─────────────────────────────────────────────────────────────────��────────────────┘└──────────────────────────────────
+

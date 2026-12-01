@@ -1,0 +1,46 @@
+{
+  "label": "projects-scripts-tui",
+  "command": "./target/release/projects tui-scripts main",
+  "runs": 10,
+  "warmup": 2,
+  "pty": "120x40",
+  "first_byte_ms": {
+    "n": 10,
+    "min": 2.2,
+    "p50": 2.8,
+    "p95": 3.1,
+    "p99": 3.1,
+    "max": 3.1,
+    "mean": 2.8,
+    "stdev": 0.3
+  },
+  "advance_ms": {
+    "n": 0
+  },
+  "data_usable_ms": {
+    "n": 10,
+    "min": 103.6,
+    "p50": 104.4,
+    "p95": 205.2,
+    "p99": 205.2,
+    "max": 205.2,
+    "mean": 114.3,
+    "stdev": 30.3
+  },
+  "marker_found": 10,
+  "exit_codes": [0],
+  "maxrss_kb": {
+    "n": 0
+  },
+  "pgid_peak_rss_kb": {
+    "n": 10,
+    "min": 7520,
+    "p50": 7552,
+    "p95": 7616,
+    "p99": 7616,
+    "max": 7616,
+    "mean": 7560.0,
+    "stdev": 28.8
+  },
+  "note": "first_byte = first PTY output; data_usable = first output matching --marker regex (post-load content); maxrss = top-level child only; pgid_peak_rss = summed RSS of process group sampled ~30ms (includes TUI-spawned CLI children, double-counts shared pages)"
+}

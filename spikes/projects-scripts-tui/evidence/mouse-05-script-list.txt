@@ -1,0 +1,33 @@
+# scenario=mouse step=05-script-list size=120x32 bg_rows=[]
+┌ scripts — Gamma Data Pipeline (gamma) — 4 ───────────────────────────────────────┐┌ context — scripts — dev ─────────┐
+│❯ dev                                                                             ││target: Gamma Data Pipeline       │
+│  test                                                                            ││(gamma)                           │
+│  build                                                                           ││repo: /tmp/repos/gamma-etl        │
+│  lint                                                                            ││project: gamma                    │
+│                                                                                  ││                                  │
+│                                                                                  ││script: dev                       │
+│                                                                                  ││id: dev                           │
+│                                                                                  ││command: bun run dev              │
+│                                                                                  ││source: env-default               │
+│                                                                                  ││                                  │
+│                                                                                  ││enter — detail · x — run · R —    │
+│                                                                                  ││runs · r — reload                 │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+└──────────────────────────────────────────────────────────────────────────────────┘└─────────��────────────────────────
+

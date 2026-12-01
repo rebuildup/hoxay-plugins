@@ -1,0 +1,33 @@
+# scenario=overlay step=02-prompt-draft size=120x32 bg_rows=[]
+┌ choose target — 5 ───────────────────────────────────────────────────────────────┐┌ context — repo path… ────────────┐
+│  Alpha Web App (alpha) [pinned]                                                  ││explicit repo path — scripts      │
+│  Beta CLI Tools (beta)                                                           ││list/results/logs work            │
+│  Gamma Data Pipeline (gamma) [archived]                                          ││for any git repo; run requires the│
+│❯ repo path…                                                                      ││repo to belong                    │
+│  all runs                                                                        ││to a registered project           │
+│                                                                                  ││                                  │
+│                                                                                  ││enter — enter repo path           │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                       ┌──────────────────────────────────────────────────────────────────────┐                       │
+│                       │  Repo path                                                           │                       │
+│                                                                                  ││                                  │
+│                       │ /tmp/repos/typed▌                                                   │                        │
+│                       │                                                                      │                       │
+│                       │ Enter — submit · Esc — cancel                                        │                       │
+│                       └──────────────────────────────────────────────────────────────────────┘                       │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+└──────────────────────────────────────────────────────────────────────────────────┘└──────────────────────────────────┘
+
