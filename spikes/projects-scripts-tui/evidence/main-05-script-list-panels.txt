@@ -1,0 +1,33 @@
+# scenario=main step=05-script-list-panels size=120x32 bg_rows=[]
+┌ scripts — Beta CLI Tools (beta) — 4 ─────────────────────────────────────────────┐┌ context — scripts — dev ─────────┐
+│❯ dev                                                                             ││target: Beta CLI Tools (beta)     │
+│  test                                                                            ││repo: /tmp/repos/beta-cli         │
+│  build                                                                           ││project: beta                     │
+│  lint                                                                            ││                                  │
+│                                                                                  ││script: dev                       │
+│                                                                                  ││id: dev                           │
+│                                                                                  ││command: bun run dev              │
+│                                                                                  ││source: env-default               │
+│                                                                                  ││                                  │
+│                                                                                  ││enter — detail · x — run · R —    │
+│                                                                                  ││runs · r — reload                 │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+│                                                                                  ││                                  │
+└──────────────────────────────────────────────────────────────────────────────────┘└─────────���───────────────────────
+

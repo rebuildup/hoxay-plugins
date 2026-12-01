@@ -957,7 +957,7 @@
       ],
       "tui_surface": {
         "contract": "herdr-plugins.tui-surfaces/v1",
-        "status": "implemented:#398",
+        "status": "implemented:#398,#413",
         "panels": ["primary", "context", "expanded", "overlay"],
         "pointer": "click+wheel",
         "narrow": "sheet",
@@ -966,9 +966,13 @@
           "spikes/projects-tui/evidence/",
           "docs/research/projects-tui-panel-398.md",
           "docs/research/native-performance-baseline/103-398-projects-tui-panel.json",
-          "docs/research/native-performance-baseline/104-398-projects-tui-key.json"
+          "docs/research/native-performance-baseline/104-398-projects-tui-key.json",
+          "spikes/projects-scripts-tui/evidence/",
+          "docs/research/projects-scripts-tui-panel-413.md",
+          "docs/research/native-performance-baseline/127-413-projects-scripts-tui-panel.json",
+          "docs/research/native-performance-baseline/128-413-projects-scripts-tui-key.json"
         ],
-        "notes": "registry main surface only; `projects tui-scripts` remains legacy pending a follow-up rollout ticket under #392"
+        "notes": "both surfaces migrated: `projects tui` registry (#398) and `projects tui-scripts` (#413) use tui-surfaces/v1 panels (primary+context+expanded+overlay), click+wheel, sheet<92col"
       }
     },
     "rebuildup.checkpoints": {
