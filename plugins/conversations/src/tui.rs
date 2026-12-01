@@ -31,7 +31,7 @@ use std::time::Duration;
 use crossterm::event::{
     self, Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
-use ratatui::layout::{Constraint, Direction, Layout, Rect};
+use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph, Wrap};
@@ -41,9 +41,10 @@ use unicode_width::UnicodeWidthStr;
 
 // Shared safety helpers (ADR-0036): every untrusted string that can
 // reach the renderer goes through `sanitize_display` first.
+use hoxay_tui::elements::{action_chip, HitMap};
 use hoxay_tui::safety::{bound_text, sanitize_display};
 use hoxay_tui::shell;
-use hoxay_tui::text::{ellipsize, wrap_text};
+use hoxay_tui::text::ellipsize;
 
 const PLUGIN_ID: &str = "rebuildup.conversations";
 const ENTRYPOINT_ID: &str = "main";
@@ -571,90 +572,36 @@ enum ViewState {
 }
 
 enum Screen {
-    /// Top-level session list.
+    /// Session console (tui-surfaces/v2 §3 — always rendered).
     Sessions,
-    /// Paged event browser (history or search).
+    /// Paged event browser (history or search) — `expanded` overlay.
     Events(EventList),
-    /// Scrollable read-only detail.
+    /// Scrollable read-only detail — `expanded` overlay.
     Detail {
         title: String,
         lines: Vec<String>,
         scroll: usize,
     },
-    /// Search query input.
+    /// Search query input — modal overlay.
     Prompt {
         draft: String,
     },
-    /// Confirm-gated `index` re-run.
+    /// Confirm-gated `index` re-run — modal overlay.
     ConfirmIndex,
     Help,
 }
 
-/// Narrow-layout collapse threshold and docked context width
-/// (tui-surfaces/v1 §6).
-const CONTEXT_BREAKPOINT_COLS: u16 = 92;
-const CONTEXT_COLS: u16 = 36;
-
-/// Panel focus target for `tui-surfaces/v1` list surfaces (ADR-0038).
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Focus {
-    Primary,
-    Context,
-}
-
-/// Which `primary`+`context` surface the current screen maps to.
-/// `Prompt`/`ConfirmIndex`/`Help` are modal overlays that sit on top of
-/// the sessions surface.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum PanelTag {
-    Sessions,
-    Events,
-}
-
-impl Screen {
-    /// Panel surface identity; `None` for expanded/other views. Drives
-    /// the per-view focus/scroll reset in `render`.
-    fn panel_tag(&self) -> Option<PanelTag> {
-        match self {
-            Screen::Sessions => Some(PanelTag::Sessions),
-            Screen::Events(_) => Some(PanelTag::Events),
-            Screen::Prompt { .. } | Screen::ConfirmIndex | Screen::Help => {
-                Some(PanelTag::Sessions)
-            }
-            Screen::Detail { .. } => None,
-        }
-    }
-
-    /// Interactive panel screen — overlays are modal and ignore the
-    /// pointer, and `Detail` is an expanded view.
-    fn is_panel_screen(&self) -> bool {
-        matches!(self, Screen::Sessions | Screen::Events(_))
-    }
-}
-
-/// Geometry of the panels drawn in the last frame, for mouse
-/// hit-testing (tui-surfaces/v1 §5). Inner rects exclude the 1-cell
-/// border of each panel block; `list_top`/`list_chrome`/`list_rows`
-/// map a clicked row back to a list position.
-#[derive(Clone, Copy)]
-struct PanelRects {
-    /// Inner content rect of the `primary` list panel.
-    primary_inner: Rect,
-    /// Inner content rect of the `context` panel when visible
-    /// (docked, or open as a narrow-width sheet).
-    context_inner: Option<Rect>,
-    /// Whether the context panel is currently docked (wide layout).
-    context_docked: bool,
-    /// Scroll offset of the list at render time (filtered positions
-    /// for sessions, absolute row index for events).
-    list_top: usize,
-    /// Rows reserved above the items (always 0 here — kept for parity
-    /// with the shared hit-test shape).
-    list_chrome: usize,
-    /// Item rows actually rendered — clicks beyond this hit the
-    /// position indicator or blank space and must not select.
-    list_rows: usize,
-}
+// Hit ids (tui-surfaces/v2 §5): header chips, console session rows,
+// events-overlay rows, modal buttons.
+const HIT_SEARCH: u32 = 1;
+const HIT_INDEX: u32 = 2;
+const HIT_REFRESH: u32 = 3;
+/// `HIT_ITEM_BASE + filtered position` — console session rows.
+const HIT_ITEM_BASE: u32 = 100;
+/// `HIT_EVENTS_ITEM_BASE + absolute row index` — events overlay rows.
+const HIT_EVENTS_ITEM_BASE: u32 = 4_000;
+const HIT_MODAL_YES: u32 = 9_000;
+const HIT_MODAL_NO: u32 = 9_001;
 
 struct App {
     screen: Screen,
@@ -670,17 +617,8 @@ struct App {
     caps_ok: bool,
     mutation_commands: HashSet<String>,
     caps_error: Option<String>,
-    /// Panel focus for `tui-surfaces/v1` surfaces (ADR-0038).
-    focus: Focus,
-    /// Scroll offset of the docked `context` panel.
-    context_scroll: usize,
-    /// Whether the narrow-width context sheet is open.
-    context_sheet: bool,
-    /// Panel geometry of the last frame (mouse hit-testing).
-    panels: Option<PanelRects>,
-    /// Panel surface rendered last frame — panel state resets when it
-    /// changes so a stale sheet cannot leak across views.
-    panel_tag: Option<PanelTag>,
+    /// Hit regions recorded during the last frame (tui-surfaces/v2 §5).
+    hits: HitMap,
 }
 
 impl App {
@@ -698,41 +636,14 @@ impl App {
             caps_ok: false,
             mutation_commands: HashSet::new(),
             caps_error: None,
-            focus: Focus::Primary,
-            context_scroll: 0,
-            context_sheet: false,
-            panels: None,
-            panel_tag: None,
+            hits: HitMap::new(),
         }
     }
 
-    /// Panel focus/scroll/sheet state is per-view: reset whenever the
-    /// surface identity changes (tui-surfaces/v1 §4).
-    fn reset_panel_state(&mut self) {
-        self.focus = Focus::Primary;
-        self.context_scroll = 0;
-        self.context_sheet = false;
-    }
-
     fn filtered(&self) -> Vec<&SessionEntry> {
-        let q = self.query.to_lowercase();
         self.entries
             .iter()
-            .filter(|e| {
-                if q.is_empty() {
-                    return true;
-                }
-                let hay = format!(
-                    "{}:{} {} {} {}",
-                    e.provider,
-                    e.session_id,
-                    e.status,
-                    e.cwd.clone().unwrap_or_default(),
-                    e.key
-                )
-                .to_lowercase();
-                hay.contains(&q)
-            })
+            .filter(|e| session_matches(e, &self.query))
             .collect()
     }
 
@@ -877,389 +788,7 @@ impl App {
         self.reload();
     }
 
-    // --- panel focus / context card / mouse (tui-surfaces/v1) -------------------
-
-    /// Whether the current surface renders `primary` + `context`
-    /// panels — the sessions list once loaded, and the event browser
-    /// (which loads synchronously on entry).
-    fn panel_ready(&self) -> bool {
-        match self.screen.panel_tag() {
-            Some(PanelTag::Sessions) | Some(PanelTag::Events) => {
-                matches!(self.state, ViewState::Ready) || matches!(self.screen, Screen::Events(_))
-            }
-            None => false,
-        }
-    }
-
-    /// Whether the `/` session filter is being edited — while it is,
-    /// every key belongs to the filter draft, never to panel focus.
-    fn filtering(&self) -> bool {
-        matches!(self.screen, Screen::Sessions) && self.filter_mode
-    }
-
-    /// Session-list rows for the `primary` panel (and the full-body
-    /// fallback): `(lines, scroll_top, item_rows)` where `item_rows`
-    /// counts selectable rows for mouse hit-testing.
-    fn session_panel_lines(
-        &mut self,
-        width: usize,
-        height: usize,
-    ) -> (Vec<Line<'_>>, usize, usize) {
-        let list: Vec<&SessionEntry> = self
-            .entries
-            .iter()
-            .filter(|e| session_matches(e, &self.query))
-            .collect();
-        if list.is_empty() {
-            let msg = if self.entries.is_empty() {
-                "  (no indexed sessions — press i to index, or run `conversations index`)"
-            } else {
-                "  no sessions match the current filter"
-            };
-            return (
-                vec![
-                    Line::from(Span::styled(
-                        "  (empty)",
-                        Style::default().add_modifier(Modifier::DIM),
-                    )),
-                    Line::from(msg),
-                ],
-                0,
-                0,
-            );
-        }
-        let visible = height.saturating_sub(1).max(1);
-        let n = list.len();
-        if self.cursor < self.scroll_top {
-            self.scroll_top = self.cursor;
-        }
-        if self.cursor >= self.scroll_top + visible {
-            self.scroll_top = self.cursor + 1 - visible;
-        }
-        self.scroll_top = self.scroll_top.min(n.saturating_sub(visible));
-        let rows = visible.min(n.saturating_sub(self.scroll_top));
-        let mut lines: Vec<Line> = Vec::new();
-        for i in 0..rows {
-            let entry = list[self.scroll_top + i];
-            let is_sel = self.scroll_top + i == self.cursor;
-            let sel_style = if is_sel {
-                Style::default().add_modifier(Modifier::BOLD)
-            } else {
-                Style::default()
-            };
-            let prefix = if is_sel { "❯ " } else { "  " };
-            let label = session_label(entry);
-            let detail = session_detail(entry);
-            let used = prefix.chars().count() + label.chars().count() + 1;
-            let mut spans = vec![
-                Span::styled(prefix, sel_style),
-                Span::styled(sanitize_display(&label), sel_style),
-            ];
-            if used < width {
-                spans.push(Span::styled(
-                    format!(" {}", clip(&sanitize_display(&detail), width - used)),
-                    Style::default().add_modifier(Modifier::DIM),
-                ));
-            }
-            lines.push(Line::from(spans));
-        }
-        if n > visible {
-            lines.push(Line::from(Span::styled(
-                format!("  {}/{}", self.cursor + 1, n),
-                Style::default().add_modifier(Modifier::DIM),
-            )));
-        }
-        (lines, self.scroll_top, rows)
-    }
-
-    /// `primary` + `context` panels for the current surface
-    /// (tui-surfaces/v1 §3/§6): docked when wide, an on-demand sheet
-    /// when narrow. `suspended` renders the panels read-only beneath a
-    /// modal overlay (search/confirm/help). Records panel geometry for
-    /// mouse hit-testing.
-    fn render_panels(&mut self, frame: &mut ratatui::Frame, area: Rect, suspended: bool) {
-        let tag = self.screen.panel_tag();
-        let eff_focus = if suspended {
-            Focus::Primary
-        } else {
-            self.focus
-        };
-        let title = self.panel_title(tag);
-        let count = self.panel_count(tag);
-        let layout = shell::context_layout(area, CONTEXT_BREAKPOINT_COLS, CONTEXT_COLS);
-        let mut panels = PanelRects {
-            primary_inner: area,
-            context_inner: None,
-            context_docked: false,
-            list_top: 0,
-            list_chrome: 0,
-            list_rows: 0,
-        };
-        match layout {
-            shell::PanelLayout::Docked { primary, context } => {
-                panels.context_docked = true;
-                panels.primary_inner = self.render_primary(
-                    frame,
-                    primary,
-                    eff_focus == Focus::Primary,
-                    &title,
-                    count,
-                    &mut panels,
-                );
-                // Computed after the primary render so the event
-                // browser's scroll clamp has been applied.
-                let card = self.context_card();
-                let (t, lines) = card.unwrap_or_else(|| ("context".to_string(), Vec::new()));
-                panels.context_inner = Some(render_context_panel(
-                    frame,
-                    context,
-                    eff_focus == Focus::Context,
-                    t,
-                    lines,
-                    &mut self.context_scroll,
-                ));
-            }
-            shell::PanelLayout::Narrow { primary } => {
-                panels.primary_inner = self.render_primary(
-                    frame,
-                    primary,
-                    eff_focus == Focus::Primary && !self.context_sheet,
-                    &title,
-                    count,
-                    &mut panels,
-                );
-                if self.context_sheet && !suspended {
-                    match shell::sheet_rect(area, CONTEXT_COLS) {
-                        Some(sheet) => {
-                            frame.render_widget(Clear, sheet);
-                            let card = self.context_card();
-                            let (t, lines) =
-                                card.unwrap_or_else(|| ("context".to_string(), Vec::new()));
-                            panels.context_inner = Some(render_context_panel(
-                                frame,
-                                sheet,
-                                true,
-                                t,
-                                lines,
-                                &mut self.context_scroll,
-                            ));
-                        }
-                        None => {
-                            // Too small for a sheet — close it honestly.
-                            self.context_sheet = false;
-                            self.focus = Focus::Primary;
-                        }
-                    }
-                }
-            }
-        }
-        // Reset focus state that outlived its panel.
-        if !suspended && self.focus == Focus::Context && panels.context_inner.is_none() {
-            self.focus = Focus::Primary;
-            self.context_sheet = false;
-        }
-        self.panels = Some(panels);
-    }
-
-    /// `primary` panel: bordered block whose border style marks focus.
-    /// Renders the surface's list without a detail column (the
-    /// `context` panel carries it). Records hit-test geometry into
-    /// `panels`; returns the inner rect.
-    fn render_primary(
-        &mut self,
-        frame: &mut ratatui::Frame,
-        area: Rect,
-        focused: bool,
-        title: &str,
-        count: usize,
-        panels: &mut PanelRects,
-    ) -> Rect {
-        let border_style = if focused {
-            Style::default().fg(Color::Cyan)
-        } else {
-            Style::default().add_modifier(Modifier::DIM)
-        };
-        let block = Block::default()
-            .borders(Borders::ALL)
-            .border_style(border_style)
-            .title(format!(
-                " {} — {} ",
-                sanitize_display(title),
-                count
-            ));
-        let inner = block.inner(area);
-        frame.render_widget(block, area);
-
-        let width = inner.width as usize;
-        let height = inner.height as usize;
-        let (lines, top, rows) = match self.screen.panel_tag() {
-            Some(PanelTag::Sessions) => {
-                let (lines, top, rows) = self.session_panel_lines(width, height);
-                (lines, top, rows)
-            }
-            Some(PanelTag::Events) => match &mut self.screen {
-                Screen::Events(list) => {
-                    let (lines, top, rows) = event_lines(list, width, height);
-                    (lines, top, rows)
-                }
-                _ => (Vec::new(), 0, 0),
-            },
-            None => (Vec::new(), 0, 0),
-        };
-        frame.render_widget(Paragraph::new(lines), inner);
-
-        panels.list_top = top;
-        panels.list_chrome = 0;
-        panels.list_rows = rows;
-        panels.primary_inner = inner;
-        inner
-    }
-
-    /// Border title of the `primary` panel for the current surface.
-    fn panel_title(&self, tag: Option<PanelTag>) -> String {
-        match tag {
-            Some(PanelTag::Sessions) => {
-                if self.query.is_empty() {
-                    "sessions".to_string()
-                } else {
-                    format!("sessions · /{}", self.query)
-                }
-            }
-            Some(PanelTag::Events) => match &self.screen {
-                Screen::Events(list) => list.title.clone(),
-                _ => "events".to_string(),
-            },
-            None => "view".to_string(),
-        }
-    }
-
-    /// Item count shown in the `primary` panel border title.
-    fn panel_count(&self, tag: Option<PanelTag>) -> usize {
-        match tag {
-            Some(PanelTag::Sessions) => self.filtered().len(),
-            Some(PanelTag::Events) => match &self.screen {
-                Screen::Events(list) => list.rows.len(),
-                _ => 0,
-            },
-            None => 0,
-        }
-    }
-
-    /// `context` panel card for the current surface's selection:
-    /// `(panel title, body lines)`. `None` for expanded views.
-    fn context_card(&self) -> Option<(String, Vec<String>)> {
-        match self.screen.panel_tag()? {
-            PanelTag::Sessions => {
-                if !matches!(self.state, ViewState::Ready) {
-                    return None;
-                }
-                match self.current() {
-                    Some(entry) => Some(session_context_card(entry)),
-                    None => {
-                        let mut lines = vec![if self.query.is_empty() {
-                            "no indexed sessions — i reindex · s search".to_string()
-                        } else {
-                            format!("no sessions match \"/{}\"", self.query)
-                        }];
-                        lines.push(String::new());
-                        lines.push(
-                            "enter — history · s search · i reindex · / filter".to_string(),
-                        );
-                        Some(("sessions".to_string(), lines))
-                    }
-                }
-            }
-            PanelTag::Events => match &self.screen {
-                Screen::Events(list) => Some(events_context_card(list)),
-                _ => None,
-            },
-        }
-    }
-
-    /// Tab/BackTab: cycle primary ↔ context focus; on narrow layouts
-    /// Tab toggles the context sheet instead (§4/§6). Returns true
-    /// when the key was consumed by panel navigation.
-    fn panel_key(&mut self, ev: &KeyEvent) -> bool {
-        if !self.screen.is_panel_screen() || self.filtering() {
-            return false;
-        }
-        match ev.code {
-            KeyCode::Tab | KeyCode::BackTab => {
-                self.toggle_focus();
-                return true;
-            }
-            KeyCode::Esc => {
-                // Esc step-back: close the narrow sheet first, then
-                // unfocus the context panel; only then does the key
-                // reach the screen's own back/quit handling (§4).
-                if self.context_sheet {
-                    self.context_sheet = false;
-                    self.focus = Focus::Primary;
-                    return true;
-                }
-                if self.focus == Focus::Context {
-                    self.focus = Focus::Primary;
-                    return true;
-                }
-                return false;
-            }
-            _ => {}
-        }
-        if self.focus == Focus::Context {
-            let delta = match ev.code {
-                KeyCode::Up | KeyCode::Char('k') => Some(-1isize),
-                KeyCode::Down | KeyCode::Char('j') => Some(1),
-                KeyCode::PageUp => Some(-10),
-                KeyCode::PageDown => Some(10),
-                KeyCode::Home => {
-                    self.context_scroll = 0;
-                    return true;
-                }
-                KeyCode::End => {
-                    self.context_scroll = usize::MAX;
-                    return true;
-                }
-                _ => None,
-            };
-            if let Some(d) = delta {
-                let plain = !ev
-                    .modifiers
-                    .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
-                let is_char = matches!(ev.code, KeyCode::Char('j') | KeyCode::Char('k'));
-                if !is_char || plain {
-                    self.scroll_context(d);
-                    return true;
-                }
-            }
-        }
-        false
-    }
-
-    fn toggle_focus(&mut self) {
-        if self.panels.map(|p| !p.context_docked).unwrap_or(true) {
-            self.context_sheet = !self.context_sheet;
-            self.focus = if self.context_sheet {
-                Focus::Context
-            } else {
-                Focus::Primary
-            };
-            return;
-        }
-        self.focus = match self.focus {
-            Focus::Primary => Focus::Context,
-            Focus::Context => Focus::Primary,
-        };
-    }
-
-    fn scroll_context(&mut self, delta: isize) {
-        if delta < 0 {
-            self.context_scroll = self.context_scroll.saturating_sub(delta.unsigned_abs());
-        } else {
-            self.context_scroll += delta as usize;
-        }
-    }
-
-    /// Wheel-style cursor move on the sessions list.
+    /// Wheel-style cursor move on the sessions console.
     fn nudge_sessions(&mut self, delta: isize) {
         let n = self.filtered().len();
         if n == 0 {
@@ -1269,14 +798,23 @@ impl App {
         self.cursor = next.clamp(0, n as isize - 1) as usize;
     }
 
-    /// Mouse handling (tui-surfaces/v1 §5): click selects a list row
-    /// or focuses the context panel; wheel scrolls the focused panel
-    /// (or the expanded view). Modal overlays ignore the pointer —
-    /// every operation has a keyboard equivalent.
+    // --- mouse + hit dispatch (tui-surfaces/v2 §5) -------------------------------
+
+    /// Mouse handling: wheel scrolls the top overlay (or the console
+    /// cursor when it is on top); click dispatches the topmost hit
+    /// region recorded during the last frame. Modal regions sit above
+    /// everything, so clicks while a modal is open only reach modal
+    /// hit ids — the console beneath is click-through-safe.
     fn handle_mouse(&mut self, mouse: MouseEvent) {
         let (col, row) = (mouse.column, mouse.row);
         match mouse.kind {
             MouseEventKind::ScrollDown | MouseEventKind::ScrollUp => {
+                if matches!(
+                    self.screen,
+                    Screen::Prompt { .. } | Screen::ConfirmIndex | Screen::Help
+                ) {
+                    return;
+                }
                 let delta: isize = if mouse.kind == MouseEventKind::ScrollDown {
                     3
                 } else {
@@ -1285,53 +823,68 @@ impl App {
                 match &mut self.screen {
                     Screen::Detail { scroll, .. } => {
                         *scroll = (*scroll as isize + delta).max(0) as usize;
-                        return;
                     }
                     Screen::Events(list) => {
                         list.scroll = (list.scroll as isize + delta).max(0) as usize;
-                        return;
                     }
-                    Screen::Sessions => {}
-                    _ => return,
-                }
-                if self.focus == Focus::Context {
-                    self.scroll_context(delta);
-                } else {
-                    self.nudge_sessions(delta);
+                    Screen::Sessions => self.nudge_sessions(delta),
+                    _ => {}
                 }
             }
             MouseEventKind::Down(MouseButton::Left) => {
-                if !self.screen.is_panel_screen() {
+                let Some(id) = self.hits.hit(col, row) else {
+                    return;
+                };
+                if matches!(
+                    self.screen,
+                    Screen::Prompt { .. } | Screen::ConfirmIndex | Screen::Help
+                ) {
+                    if id >= HIT_MODAL_YES {
+                        self.dispatch_modal_hit(id);
+                    }
                     return;
                 }
-                let Some(p) = self.panels else { return };
-                let inside = |r: Rect| {
-                    col >= r.x && col < r.x + r.width && row >= r.y && row < r.y + r.height
-                };
-                if inside(p.primary_inner) {
-                    let pos = (row - p.primary_inner.y) as usize;
-                    if pos >= p.list_chrome && pos - p.list_chrome < p.list_rows {
-                        let target = p.list_top + (pos - p.list_chrome);
-                        let n = self.filtered().len();
-                        match &mut self.screen {
-                            Screen::Sessions => {
-                                if n > 0 {
-                                    self.cursor = target.min(n - 1);
-                                }
-                                self.focus = Focus::Primary;
-                            }
-                            Screen::Events(list) => {
-                                list.scroll = target;
-                            }
-                            _ => {}
-                        }
-                    }
-                } else if p.context_inner.map(inside).unwrap_or(false) {
-                    self.focus = Focus::Context;
-                    if !p.context_docked {
-                        self.context_sheet = true;
-                    }
+                self.dispatch_hit(id);
+            }
+            _ => {}
+        }
+    }
+
+    /// Dispatch a console/overlay hit id (mouse click).
+    fn dispatch_hit(&mut self, id: u32) {
+        match id {
+            HIT_SEARCH => self.search(),
+            HIT_INDEX => self.reindex(),
+            HIT_REFRESH => self.reload(),
+            _ if (HIT_ITEM_BASE..HIT_EVENTS_ITEM_BASE).contains(&id) => {
+                let pos = (id - HIT_ITEM_BASE) as usize;
+                let n = self.filtered().len();
+                if n > 0 {
+                    self.cursor = pos.min(n - 1);
                 }
+            }
+            _ if (HIT_EVENTS_ITEM_BASE..HIT_MODAL_YES).contains(&id) => {
+                if let Screen::Events(list) = &mut self.screen {
+                    list.scroll = (id - HIT_EVENTS_ITEM_BASE) as usize;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Dispatch a modal hit id: confirm buttons only.
+    fn dispatch_modal_hit(&mut self, id: u32) {
+        if !matches!(self.screen, Screen::ConfirmIndex) {
+            return;
+        }
+        match id {
+            HIT_MODAL_YES => {
+                self.screen = Screen::Sessions;
+                self.run_index();
+            }
+            HIT_MODAL_NO => {
+                self.screen = Screen::Sessions;
+                self.notice = "cancelled".to_string();
             }
             _ => {}
         }
@@ -1342,9 +895,6 @@ impl App {
     /// Returns true when the key was consumed (app keeps running).
     fn handle_key(&mut self, key: KeyEvent) -> bool {
         if key.kind != event::KeyEventKind::Press {
-            return true;
-        }
-        if self.panel_key(&key) {
             return true;
         }
         if matches!(self.screen, Screen::Events(_)) {
@@ -1575,8 +1125,7 @@ impl App {
 const KEYMAP: &[(&str, &str)] = &[
     ("↑↓/jk", "move / scroll"),
     ("pgup/pgdn/space", "page"),
-    ("enter", "open / detail"),
-    ("tab", "focus list/context"),
+    ("enter", "history / detail"),
     ("/", "filter sessions"),
     ("s", "search all sessions"),
     ("i", "reindex (confirm)"),
@@ -1588,60 +1137,43 @@ const KEYMAP: &[(&str, &str)] = &[
 
 fn render(app: &mut App, frame: &mut ratatui::Frame) {
     let area = frame.area();
-    let chunks = Layout::default()
-        .direction(Direction::Vertical)
-        .constraints([
-            Constraint::Length(1),
-            Constraint::Min(1),
-            Constraint::Length(1),
-        ])
-        .split(area);
+    app.hits.clear();
+    let chunks = ratatui::layout::Layout::vertical([
+        ratatui::layout::Constraint::Min(1),
+        ratatui::layout::Constraint::Length(1),
+    ])
+    .split(area);
 
-    // Panel focus/scroll/sheet state is per-view: reset when the
-    // surface identity changes (tui-surfaces/v1 §4).
-    let tag = app.screen.panel_tag();
-    if app.panel_tag != tag {
-        app.reset_panel_state();
-        app.panel_tag = tag;
-    }
-    // Search/confirm/help are modal overlays suspended over the
-    // sessions panels (tui-surfaces/v1 §3).
-    let suspended = matches!(
+    // The sessions console always renders; pushed screens float above
+    // it as `expanded` overlays and prompts/confirm/help as modal
+    // overlays (tui-surfaces/v2 §3).
+    app.render_console(frame, chunks[0]);
+    let modal = matches!(
         app.screen,
         Screen::Prompt { .. } | Screen::ConfirmIndex | Screen::Help
     );
-
-    // Header — session-derived text is untrusted/env-derived.
-    let title = match &app.screen {
-        Screen::Events(list) => {
-            format!(
-                " {} — page {}/{}",
-                list.title,
-                list.pos + 1,
-                list.cursors.len().max(1)
-            )
+    if !modal && !matches!(app.screen, Screen::Sessions) {
+        let rect = shell::overlay_rect(
+            chunks[0],
+            chunks[0].width.saturating_sub(4),
+            chunks[0].height.saturating_sub(2),
+        );
+        frame.render_widget(Clear, rect);
+        match &mut app.screen {
+            Screen::Events(list) => render_events_overlay(&mut app.hits, frame, rect, list),
+            Screen::Detail {
+                title,
+                lines,
+                scroll,
+            } => render_detail_overlay(frame, rect, title, lines, *scroll),
+            _ => {}
         }
-        _ => " rebuildup.conversations — sessions".to_string(),
-    };
-    frame.render_widget(
-        Paragraph::new(sanitize_display(&title))
-            .style(Style::default().add_modifier(Modifier::BOLD)),
-        chunks[0],
-    );
-
-    // Body: `primary` + `context` panels for loaded surfaces
-    // (tui-surfaces/v1 §3); expanded views and loading states keep the
-    // full body.
-    let panel_shown = tag.is_some() && app.panel_ready();
-    if panel_shown {
-        app.render_panels(frame, chunks[1], suspended);
-    } else {
-        app.panels = None;
-        render_body(app, frame, chunks[1]);
+    }
+    if modal {
+        app.render_modal(frame, chunks[0]);
     }
 
-    // Footer — `· ctx` marks context-panel focus on list surfaces
-    // (tui-surfaces/v1 §4).
+    // Footer — per-top-screen hint plus notice/capability status.
     let mut hint = match &app.screen {
         Screen::Sessions if app.filter_mode => format!(
             " filter: /{}█ — enter apply · esc cancel",
@@ -1663,141 +1195,380 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
             format!(" {} · ? help · q quit", sanitize_display(&status))
         }
     };
-    if app.screen.is_panel_screen() && (app.focus == Focus::Context || app.context_sheet) {
-        hint.push_str(" · ctx");
+    if hint.is_empty() && matches!(app.screen, Screen::Sessions) && !app.query.is_empty() {
+        hint = format!(
+            " filter: /{} · enter history · s search · i reindex",
+            app.query
+        );
     }
     frame.render_widget(
         Paragraph::new(hint).style(Style::default().add_modifier(Modifier::DIM)),
-        chunks[2],
+        chunks[1],
     );
-
-    // Modal overlays float above the panels (tui-surfaces/v1 §3).
-    if suspended {
-        render_overlay(app, frame, chunks[1]);
-    }
 }
 
-/// Full-body fallback for surfaces without panel data (loading /
-/// error) and the `expanded` event-detail view.
-fn render_body(app: &mut App, frame: &mut ratatui::Frame, area: Rect) {
-    // Overlay screens without loaded panel data fall back to the
-    // sessions view; the overlay itself is drawn separately.
-    if !matches!(
-        app.screen,
-        Screen::Sessions | Screen::Events(_) | Screen::Detail { .. }
-    ) {
-        render_sessions(app, frame, area);
-        return;
-    }
-    match &mut app.screen {
-        Screen::Sessions => render_sessions(app, frame, area),
-        Screen::Events(list) => render_events(list, frame, area),
-        Screen::Detail {
-            title,
-            lines,
-            scroll,
-        } => {
-            // Clamp scroll into range, then render a window of lines.
-            let max_scroll = lines.len().saturating_sub(1);
-            *scroll = (*scroll).min(max_scroll);
-            let height = area.height as usize;
-            let start = (*scroll).saturating_sub(height.saturating_sub(1));
-            let window: Vec<String> = lines
-                .iter()
-                .skip(start)
-                .take(height)
-                .map(|l| sanitize_display(l))
-                .collect();
-            frame.render_widget(
-                Paragraph::new(window.join("\n"))
-                    .block(
-                        Block::default()
-                            .borders(Borders::ALL)
-                            .title(format!(" expanded — {} ", sanitize_display(title))),
-                    )
-                    .wrap(Wrap { trim: false }),
-                area,
-            );
+impl App {
+    /// v2 console (`tui-surfaces/v2` §3): header action chips mirroring
+    /// the GUI header (search panel + Index now + refresh), a
+    /// selected-session summary row, the `/` filter line, scrollable
+    /// session rows with recorded hit regions.
+    fn render_console(&mut self, frame: &mut ratatui::Frame, area: Rect) {
+        let width = area.width as usize;
+        let height = area.height as usize;
+        if height == 0 {
+            return;
         }
-        _ => {}
-    }
-}
-
-/// Modal overlays (tui-surfaces/v1 §3): centered boxes over the
-/// suspended panels. The pointer ignores them — every operation has a
-/// keyboard equivalent.
-fn render_overlay(app: &mut App, frame: &mut ratatui::Frame, area: Rect) {
-    match &app.screen {
-        Screen::Prompt { draft } => {
-            let lines = vec![
-                Line::from("Search all indexed sessions")
-                    .style(Style::default().add_modifier(Modifier::BOLD)),
-                Line::from(format!("> {}█", sanitize_display(draft))),
-                Line::from(Span::styled(
-                    "substring over text/tool/model fields · enter submit · esc cancel",
-                    Style::default().add_modifier(Modifier::DIM),
-                )),
-            ];
-            let rect = shell::overlay_rect(area, 64, 7);
-            frame.render_widget(Clear, rect);
-            frame.render_widget(
-                Paragraph::new(lines)
-                    .block(Block::default().borders(Borders::ALL).title("search")),
-                rect,
-            );
-        }
-        Screen::ConfirmIndex => {
-            let text = vec![
-                Line::from("Reindex conversations")
-                    .style(Style::default().add_modifier(Modifier::BOLD)),
-                Line::from(""),
-                Line::from("scope: every agent pane transcript visible to herdr in this session"),
-                Line::from(
-                    "writes: <stateDir>/events/*.jsonl + state.json (opencode logs are rewritten)",
-                ),
-                Line::from(""),
-                Line::from(
-                    "Re-scans provider transcripts and rewrites normalized event logs.",
-                ),
-                Line::from(
-                    "This is the plugin's only mutation; it never touches PTY or agent state.",
-                ),
-                Line::from(Span::styled(
-                    "enter/y apply · esc cancel",
-                    Style::default().add_modifier(Modifier::DIM),
-                )),
-            ];
-            let rect = shell::overlay_rect(area, 84, 12);
-            frame.render_widget(Clear, rect);
-            frame.render_widget(
-                Paragraph::new(text)
-                    .block(Block::default().borders(Borders::ALL).title("confirm")),
-                rect,
-            );
-        }
-        Screen::Help => {
-            let mut lines: Vec<Line> = vec![
-                Line::from("conversations TUI keymap")
-                    .style(Style::default().add_modifier(Modifier::BOLD)),
-                Line::from(""),
-            ];
-            for (keys, desc) in KEYMAP {
-                lines.push(Line::from(format!("  {:<18} {}", keys, desc)));
+        match &self.state {
+            ViewState::Loading => {
+                frame.render_widget(Paragraph::new("  loading…"), area);
+                return;
             }
-            lines.push(Line::from(""));
-            lines.push(Line::from(
-                "Reads go through the conversations CLI contract; `index` is the only mutation and is confirm-gated.",
-            ));
-            let rect = shell::overlay_rect(area, 56, 19);
-            frame.render_widget(Clear, rect);
+            ViewState::Error(e) => {
+                let text = vec![
+                    Line::from(Span::styled(
+                        "  error: ",
+                        Style::default().add_modifier(Modifier::BOLD).fg(Color::Red),
+                    )),
+                    Line::from(format!("  {}", sanitize_display(e))),
+                    Line::from("  r — retry · q — quit"),
+                ];
+                frame.render_widget(Paragraph::new(text), area);
+                return;
+            }
+            ViewState::Ready => {}
+        }
+
+        // --- header: title + action chips -------------------------------
+        // Chip set mirrors the GUI header (Index now + refresh) plus
+        // the search entry point. Vec order = left-to-right display;
+        // placement runs right-to-left so the LAST entry (refresh —
+        // the GUI refresh button) is dropped last at narrow widths.
+        let index_ok = self.caps_ok && self.mutation_commands.contains("index");
+        let chips: Vec<(u32, String, bool, u16)> = vec![
+            (HIT_SEARCH, "search".to_string(), true, 0),
+            (HIT_INDEX, "index".to_string(), index_ok, 44),
+            (HIT_REFRESH, "refresh".to_string(), true, 0),
+        ];
+        let n_sessions = self.filtered().len();
+        let mut cx = area.x + area.width;
+        let mut chip_zone = area.x + area.width;
+        for (_, label, enabled, min_w) in chips.iter().rev() {
+            let (_, w) = action_chip(label, *enabled, false);
+            if area.width < *min_w {
+                continue;
+            }
+            if cx < area.x + w + 8 {
+                continue;
+            }
+            cx = cx.saturating_sub(w + 1);
+            chip_zone = cx;
+        }
+        let left = format!(
+            " conversations — {} session{} ",
+            n_sessions,
+            if n_sessions == 1 { "" } else { "s" },
+        );
+        let left_max = (chip_zone - area.x).saturating_sub(4) as usize;
+        frame.render_widget(
+            Paragraph::new(Line::from(Span::styled(
+                ellipsize(&left, left_max.max(8)),
+                Style::default().add_modifier(Modifier::BOLD),
+            ))),
+            Rect::new(area.x, area.y, area.width, 1),
+        );
+        let mut cx = area.x + area.width;
+        for (id, label, enabled, min_w) in chips.iter().rev() {
+            let (spans, w) = action_chip(label, *enabled, false);
+            if area.width < *min_w {
+                continue;
+            }
+            if cx.saturating_sub(w) < chip_zone {
+                continue;
+            }
+            cx = cx.saturating_sub(w);
             frame.render_widget(
-                Paragraph::new(lines)
-                    .block(Block::default().borders(Borders::ALL).title("help")),
-                rect,
+                Paragraph::new(Line::from(spans)),
+                Rect::new(cx, area.y, w, 1),
+            );
+            self.hits.push(*id, Rect::new(cx, area.y, w, 1));
+            cx = cx.saturating_sub(1);
+        }
+
+        // --- selected-session summary row -------------------------------
+        let mut y = area.y + 1;
+        if y < area.y + area.height {
+            let summary = match self.current() {
+                Some(entry) => {
+                    let label = session_label(entry);
+                    let mut detail = session_detail(entry);
+                    if entry.stale {
+                        if let Some(reason) = &entry.stale_reason {
+                            detail.push_str(&format!(" · stale: {}", reason));
+                        }
+                    }
+                    format!(
+                        " ▸ {} — {}",
+                        sanitize_display(&ellipsize(&label, 36)),
+                        sanitize_display(&ellipsize(&detail, 90)),
+                    )
+                }
+                None => {
+                    if self.entries.is_empty() {
+                        " no indexed sessions — i reindex · s search".to_string()
+                    } else {
+                        " no sessions match the current filter".to_string()
+                    }
+                }
+            };
+            frame.render_widget(
+                Paragraph::new(Line::from(Span::styled(
+                    clip(&summary, width),
+                    Style::default().add_modifier(Modifier::DIM),
+                ))),
+                Rect::new(area.x, y, area.width, 1),
+            );
+            y += 1;
+        }
+
+        // --- filter line --------------------------------------------------
+        if (self.filter_mode || !self.query.is_empty()) && y < area.y + area.height {
+            let text = if self.filter_mode {
+                format!(
+                    " filter: /{}█ — enter apply · esc cancel",
+                    sanitize_display(&self.filter_draft)
+                )
+            } else {
+                format!(" filter: /{}", sanitize_display(&self.query))
+            };
+            frame.render_widget(
+                Paragraph::new(Line::from(Span::styled(
+                    text,
+                    Style::default().add_modifier(Modifier::DIM),
+                ))),
+                Rect::new(area.x, y, area.width, 1),
+            );
+            y += 1;
+        }
+
+        // --- session rows --------------------------------------------------
+        let footer_y = area.y + area.height.saturating_sub(1);
+        let body_h = footer_y.saturating_sub(y) as usize;
+        if body_h == 0 || y >= footer_y {
+            return;
+        }
+        let list: Vec<&SessionEntry> = self
+            .entries
+            .iter()
+            .filter(|e| session_matches(e, &self.query))
+            .collect();
+        if list.is_empty() {
+            return; // summary row already explains the empty state
+        }
+        let visible = body_h.saturating_sub(1).max(1); // reserve pos line
+        let n = list.len();
+        if self.cursor < self.scroll_top {
+            self.scroll_top = self.cursor;
+        }
+        if self.cursor >= self.scroll_top + visible {
+            self.scroll_top = self.cursor + 1 - visible;
+        }
+        self.scroll_top = self.scroll_top.min(n.saturating_sub(visible));
+        let rows = visible.min(n.saturating_sub(self.scroll_top));
+        let mut lines: Vec<Line> = Vec::with_capacity(rows + 1);
+        for i in 0..rows {
+            let pos = self.scroll_top + i;
+            let entry = list[pos];
+            let is_sel = pos == self.cursor;
+            let sel_style = if is_sel {
+                Style::default().add_modifier(Modifier::BOLD)
+            } else {
+                Style::default()
+            };
+            let prefix = if is_sel { "❯ " } else { "  " };
+            let label = session_label(entry);
+            let detail = session_detail(entry);
+            let used = prefix.chars().count() + label.chars().count() + 1;
+            let mut spans = vec![
+                Span::styled(prefix, sel_style),
+                Span::styled(sanitize_display(&label), sel_style),
+            ];
+            if used < width {
+                spans.push(Span::styled(
+                    format!(" {}", clip(&sanitize_display(&detail), width - used)),
+                    Style::default().add_modifier(Modifier::DIM),
+                ));
+            }
+            lines.push(Line::from(spans));
+            self.hits.push(
+                HIT_ITEM_BASE + pos as u32,
+                Rect::new(area.x, y + i as u16, area.width, 1),
             );
         }
-        _ => {}
+        if n > visible {
+            lines.push(Line::from(Span::styled(
+                format!("  {}/{}", self.cursor + 1, n),
+                Style::default().add_modifier(Modifier::DIM),
+            )));
+        }
+        frame.render_widget(
+            Paragraph::new(lines),
+            Rect::new(area.x, y, area.width, body_h as u16),
+        );
     }
+
+    /// Modal overlays (tui-surfaces/v2 §3.1): centered bordered boxes
+    /// with clickable controls where the operation has a pointer
+    /// equivalent.
+    fn render_modal(&mut self, frame: &mut ratatui::Frame, area: Rect) {
+        match &self.screen {
+            Screen::Prompt { draft } => {
+                let lines = vec![
+                    Line::from("Search all indexed sessions")
+                        .style(Style::default().add_modifier(Modifier::BOLD)),
+                    Line::from(format!("> {}\u{2588}", sanitize_display(draft))),
+                    Line::from(Span::styled(
+                        "substring over text/tool/model fields · enter submit · esc cancel",
+                        Style::default().add_modifier(Modifier::DIM),
+                    )),
+                ];
+                let rect = shell::overlay_rect(area, 72, 7);
+                frame.render_widget(Clear, rect);
+                frame.render_widget(
+                    Paragraph::new(lines)
+                        .block(Block::default().borders(Borders::ALL).title(" search ")),
+                    rect,
+                );
+            }
+            Screen::ConfirmIndex => {
+                let yes_label = "[ apply ]";
+                let no_label = "[ cancel ]";
+                let content: Vec<Line> = vec![
+                    Line::from("Reindex conversations")
+                        .style(Style::default().add_modifier(Modifier::BOLD)),
+                    Line::from(""),
+                    Line::from("scope: every agent pane transcript visible to herdr in this session"),
+                    Line::from(
+                        "writes: <stateDir>/events/*.jsonl + state.json (opencode logs are rewritten)",
+                    ),
+                    Line::from(""),
+                    Line::from(
+                        "Re-scans provider transcripts and rewrites normalized event logs.",
+                    ),
+                    Line::from(
+                        "This is the plugin's only mutation; it never touches PTY or agent state.",
+                    ),
+                    Line::from(""),
+                    Line::from(format!("  {}      {}", yes_label, no_label)),
+                ];
+                let w = (area.width as usize * 3 / 5).clamp(40, 84);
+                let h = (content.len() + 2).min(area.height as usize).max(6);
+                let x = area.x + (area.width.saturating_sub(w as u16)) / 2;
+                let y = area.y + (area.height.saturating_sub(h as u16)) / 2;
+                let rect = Rect::new(x, y, w as u16, h as u16);
+                frame.render_widget(Clear, rect);
+                let block = Block::default()
+                    .borders(Borders::ALL)
+                    .title(" confirm — reindex ");
+                let inner = block.inner(rect);
+                frame.render_widget(block, rect);
+                let btn_idx = content.len() - 1;
+                let visible: Vec<Line> = content.into_iter().take(inner.height as usize).collect();
+                frame.render_widget(Paragraph::new(visible), inner);
+                if (btn_idx as u16) < inner.height {
+                    let btn_y = inner.y + btn_idx as u16;
+                    let yes_w = yes_label.chars().count() as u16;
+                    let no_x = inner.x + 2 + yes_w + 6;
+                    let no_w = no_label.chars().count() as u16;
+                    self.hits
+                        .push(HIT_MODAL_YES, Rect::new(inner.x + 2, btn_y, yes_w, 1));
+                    self.hits
+                        .push(HIT_MODAL_NO, Rect::new(no_x, btn_y, no_w, 1));
+                }
+            }
+            Screen::Help => {
+                let mut lines: Vec<Line> = vec![
+                    Line::from("conversations TUI keymap")
+                        .style(Style::default().add_modifier(Modifier::BOLD)),
+                    Line::from(""),
+                ];
+                for (keys, desc) in KEYMAP {
+                    lines.push(Line::from(format!("  {:<18} {}", keys, desc)));
+                }
+                lines.push(Line::from(""));
+                lines.push(Line::from(
+                    "Reads go through the conversations CLI contract; `index` is the only mutation and is confirm-gated.",
+                ));
+                let rect = shell::overlay_rect(area, 56, 19);
+                frame.render_widget(Clear, rect);
+                frame.render_widget(
+                    Paragraph::new(lines)
+                        .block(Block::default().borders(Borders::ALL).title(" help ")),
+                    rect,
+                );
+            }
+            _ => {}
+        }
+    }
+}
+
+/// `expanded` overlay for the paged event browser (history /
+/// search): bordered box over the console with clickable rows.
+fn render_events_overlay(
+    hits: &mut HitMap,
+    frame: &mut ratatui::Frame,
+    area: Rect,
+    list: &mut EventList,
+) {
+    let block = Block::default().borders(Borders::ALL).title(format!(
+        " {} — page {}/{} ",
+        sanitize_display(&ellipsize(
+            &list.title,
+            area.width.saturating_sub(14) as usize
+        )),
+        list.pos + 1,
+        list.cursors.len().max(1)
+    ));
+    let inner = block.inner(area);
+    frame.render_widget(block, area);
+    let (lines, top, rendered) = event_lines(list, inner.width as usize, inner.height as usize);
+    frame.render_widget(Paragraph::new(lines), inner);
+    // Clickable rows: item k sits at `inner.y + k` (event_lines
+    // emits item rows first in the non-error path); clicks set the
+    // browser scroll/selection like a row click in v1.
+    for i in 0..rendered {
+        let pos = top + i;
+        hits.push(
+            HIT_EVENTS_ITEM_BASE + pos as u32,
+            Rect::new(inner.x, inner.y + i as u16, inner.width, 1),
+        );
+    }
+}
+
+/// `expanded` overlay for the read-only event detail.
+fn render_detail_overlay(
+    frame: &mut ratatui::Frame,
+    area: Rect,
+    title: &str,
+    lines: &[String],
+    scroll: usize,
+) {
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .title(format!(" expanded — {} ", sanitize_display(title)));
+    let inner = block.inner(area);
+    frame.render_widget(block, area);
+    let height = inner.height as usize;
+    let start = scroll.saturating_sub(height.saturating_sub(1));
+    let window: Vec<String> = lines
+        .iter()
+        .skip(start)
+        .take(height)
+        .map(|l| sanitize_display(l))
+        .collect();
+    frame.render_widget(
+        Paragraph::new(window.join("\n")).wrap(Wrap { trim: false }),
+        inner,
+    );
 }
 
 fn session_label(entry: &SessionEntry) -> String {
@@ -1825,7 +1596,7 @@ fn session_detail(entry: &SessionEntry) -> String {
     d
 }
 
-/// Case-insensitive substring filter over label+detail (SelectList `/`).
+/// Case-insensitive substring filter over label+detail.
 fn session_matches(entry: &SessionEntry, query: &str) -> bool {
     if query.is_empty() {
         return true;
@@ -1836,39 +1607,12 @@ fn session_matches(entry: &SessionEntry, query: &str) -> bool {
         .contains(&q)
 }
 
-fn render_sessions(app: &mut App, frame: &mut ratatui::Frame, area: Rect) {
-    match &app.state {
-        ViewState::Loading => {
-            frame.render_widget(Paragraph::new("  loading…"), area);
-        }
-        ViewState::Error(e) => {
-            let text = vec![
-                Line::from(Span::styled(
-                    "  error: ",
-                    Style::default().add_modifier(Modifier::BOLD).fg(Color::Red),
-                )),
-                Line::from(format!("  {}", sanitize_display(e))),
-                Line::from("  R — retry · q — quit"),
-            ];
-            frame.render_widget(Paragraph::new(text), area);
-        }
-        ViewState::Ready => {
-            let (lines, _, _) =
-                app.session_panel_lines(area.width as usize, area.height as usize);
-            frame.render_widget(Paragraph::new(lines), area);
-        }
-    }
-}
-
-/// Event-browser rows for the `primary` panel (and the full-body
-/// fallback): `(lines, scroll_top, item_rows)` where `scroll_top` is
-/// the absolute index of the first rendered row and `item_rows`
-/// counts selectable rows for mouse hit-testing.
-fn event_lines(
-    list: &mut EventList,
-    width: usize,
-    height: usize,
-) -> (Vec<Line<'_>>, usize, usize) {
+/// Event-browser rows for the `expanded` overlay: `(lines, scroll_top,
+/// item_rows)` where `scroll_top` is the absolute index of the first
+/// rendered row and `item_rows` counts selectable rows for mouse
+/// hit-testing. Item rows are emitted first, so item `i` sits at
+/// output line `i`.
+fn event_lines(list: &mut EventList, width: usize, height: usize) -> (Vec<Line<'_>>, usize, usize) {
     let mut out: Vec<Line> = Vec::new();
 
     if let Some(err) = &list.error {
@@ -1956,176 +1700,6 @@ fn event_lines(
     }
     (out, top, rendered)
 }
-
-fn render_events(list: &mut EventList, frame: &mut ratatui::Frame, area: Rect) {
-    let height = area.height as usize;
-    let (mut out, _, _) = event_lines(list, area.width as usize, height);
-
-    // Pad/truncate to the body height.
-    while out.len() < height {
-        out.push(Line::from(""));
-    }
-    out.truncate(height.max(1));
-    frame.render_widget(Paragraph::new(out), area);
-}
-
-/// `context` panel card for the selected session (tui-surfaces/v1 §3).
-fn session_context_card(entry: &SessionEntry) -> (String, Vec<String>) {
-    let mut lines = vec![
-        format!("provider:  {}", entry.provider),
-        format!("session:   {}", entry.session_id),
-        format!("key:        {}", entry.key),
-        format!(
-            "status:     {}{}",
-            entry.status,
-            if entry.stale { " · STALE" } else { "" }
-        ),
-        format!(
-            "events:     {} · turns: {}",
-            entry.event_count as u64,
-            entry.turn_count as u64
-        ),
-        format!(
-            "last:       {}",
-            ts_short(entry.last_event_at.as_deref())
-        ),
-        format!(
-            "cwd:        {}",
-            entry.cwd.clone().unwrap_or_else(|| "(no cwd)".to_string())
-        ),
-    ];
-    if let Some(reason) = &entry.stale_reason {
-        lines.push(format!("stale:      {}", reason));
-    }
-    if let Some(err) = &entry.error {
-        lines.push(format!("error:      {}", err));
-    }
-    if !entry.transcript_present {
-        lines.push("transcript: missing".to_string());
-    }
-    lines.push(String::new());
-    lines.push("enter — history · s search · i reindex · / filter".to_string());
-    (ellipsize(&session_label(entry), 30), lines)
-}
-
-/// `context` panel card for the event row under the browser's
-/// scroll/selection (tui-surfaces/v1 §3). Detail text is bounded —
-/// the expanded `Detail` view carries the full record.
-fn events_context_card(list: &EventList) -> (String, Vec<String>) {
-    let mut lines = vec![
-        format!("page:   {}/{}", list.pos + 1, list.cursors.len().max(1)),
-        format!("events: {}", list.rows.len()),
-    ];
-    if let Some(err) = &list.error {
-        lines.push(String::new());
-        lines.push(format!("error: {}", err));
-        lines.push(String::new());
-        lines.push("r — retry".to_string());
-        return (ellipsize(&list.title, 30), lines);
-    }
-    match list.rows.get(list.scroll) {
-        Some(row) => {
-            lines.push(String::new());
-            if !row.session_key.is_empty() {
-                lines.push(format!("session: {}", row.session_key));
-            }
-            // Bound the card — the expanded detail view has the rest.
-            let mut budget = 80usize;
-            'outer: for l in event_detail_lines(row) {
-                for part in l.split('\n') {
-                    if budget == 0 {
-                        break 'outer;
-                    }
-                    budget -= 1;
-                    lines.push(bound_text(part, 400));
-                }
-            }
-            if budget == 0 {
-                lines.push("… (enter — full detail)".to_string());
-            }
-            lines.push(String::new());
-            lines.push("enter — detail · n/p — page · r — reload".to_string());
-        }
-        None => {
-            lines.push(String::new());
-            // empty_text embeds session keys/status or the raw search
-            // query — untrusted/provider-derived; sanitized at render.
-            lines.push(list.empty_text.clone());
-            for n in list.notes.iter().take(4) {
-                lines.push(n.clone());
-            }
-            lines.push(String::new());
-            lines.push("n/p — page · r — reload".to_string());
-        }
-    }
-    (ellipsize(&list.title, 30), lines)
-}
-
-/// `context` panel chrome shared by every list surface
-/// (tui-surfaces/v1 §3): bordered block whose border style marks
-/// focus, wrapped body lines, and a scroll-position hint when the
-/// card overflows. Returns the inner content rect for hit-testing.
-fn render_context_panel(
-    frame: &mut ratatui::Frame,
-    area: Rect,
-    focused: bool,
-    title: String,
-    lines: Vec<String>,
-    scroll: &mut usize,
-) -> Rect {
-    let border_style = if focused {
-        Style::default().fg(Color::Cyan)
-    } else {
-        Style::default().add_modifier(Modifier::DIM)
-    };
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .border_style(border_style)
-        .title(format!(" context — {} ", title));
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-
-    let wrapped: Vec<Line> = lines
-        .iter()
-        .flat_map(|l| {
-            wrap_text(&sanitize_display(l), inner.width as usize)
-                .into_iter()
-                .map(Line::from)
-                .collect::<Vec<_>>()
-        })
-        .collect();
-    let visible = (inner.height as usize).saturating_sub(1).max(1);
-    let max_scroll = wrapped.len().saturating_sub(visible);
-    if *scroll > max_scroll {
-        *scroll = max_scroll;
-    }
-    let body_area = if max_scroll > 0 && inner.height > 1 {
-        Rect {
-            height: inner.height - 1,
-            ..inner
-        }
-    } else {
-        inner
-    };
-    frame.render_widget(
-        Paragraph::new(wrapped).scroll((*scroll as u16, 0)),
-        body_area,
-    );
-    if max_scroll > 0 {
-        let hint = format!(" {}/{} ", *scroll + 1, max_scroll + 1);
-        frame.render_widget(
-            Paragraph::new(hint).style(Style::default().add_modifier(Modifier::DIM)),
-            Rect {
-                x: inner.x,
-                y: inner.y + inner.height.saturating_sub(1),
-                width: inner.width,
-                height: 1,
-            },
-        );
-    }
-    inner
-}
-
 // --- entrypoint --------------------------------------------------------------------
 
 /// argv for `plugin.pane.open` (exported for tests).
@@ -2216,10 +1790,7 @@ fn tui_main(args: &[String]) -> i32 {
             return 1;
         }
     };
-    let _ = crossterm::execute!(
-        io::stdout(),
-        crossterm::event::EnableMouseCapture
-    );
+    let _ = crossterm::execute!(io::stdout(), crossterm::event::EnableMouseCapture);
     // NOTE: no terminal.clear() here — ratatui's clear() queries the
     // cursor position (ESC[6n) and blocks ~2s on terminals that never
     // answer DSR. EnterAlternateScreen already gives a blank screen,
@@ -2243,10 +1814,7 @@ fn tui_main(args: &[String]) -> i32 {
         Ok(())
     })();
 
-    let _ = crossterm::execute!(
-        io::stdout(),
-        crossterm::event::DisableMouseCapture
-    );
+    let _ = crossterm::execute!(io::stdout(), crossterm::event::DisableMouseCapture);
     let _ = terminal.show_cursor();
     crossterm::execute!(io::stdout(), crossterm::terminal::LeaveAlternateScreen).ok();
     crossterm::terminal::disable_raw_mode().ok();

@@ -1568,18 +1568,28 @@
         }
       ],
       "tui_surface": {
-        "contract": "herdr-plugins.tui-surfaces/v1",
-        "status": "implemented:#401",
-        "panels": ["primary", "context", "expanded", "overlay"],
-        "pointer": "click+wheel",
-        "narrow": "sheet",
-        "breakpoint_cols": 92,
+        "contract": "herdr-plugins.tui-surfaces/v2",
+        "status": "implemented:#444",
         "evidence": [
           "spikes/conversations-tui/evidence/",
+          "docs/research/conversations-tui-v2-444.md",
+          "docs/research/native-performance-baseline/141-444-conversations-tui-v2-key.json",
           "docs/research/conversations-tui-panel-401.md",
           "docs/research/native-performance-baseline/109-401-conversations-tui-panel.json",
           "docs/research/native-performance-baseline/110-401-conversations-tui-key.json"
-        ]
+        ],
+        "notes": "`conversations tui` migrated to tui-surfaces/v2 (#444): operations console mirroring ConversationsSurface.tsx — header chips ([ search ]/[ index ]/[ refresh ]; index chip only when capability advertises it, refresh dropped last at narrow widths), selected-session summary row, session rows with status/stale/error/transcript flags, history+search paged event browser and event detail as bordered expanded overlays, search-prompt/reindex-confirm/help modal overlays with clickable [ apply ]/[ cancel ]; all pointer ops keyboard-equivalent. Narrow drops [ index ] <44 and ellipsizes title before chip zone.",
+        "placements": ["split", "tab"],
+        "elements": {
+          "action": "implemented",
+          "field": "implemented",
+          "menu": "implemented",
+          "state": "implemented",
+          "expanded": "implemented",
+          "overlay": "implemented"
+        },
+        "narrow_mode": "verified 40/48/70/100 cols; index chip hidden <44 or when capability-gated, title ellipsizes before chip zone",
+        "coexistence_evidence": "docs/research/tui-v2-coexistence/"
       }
     },
     "rebuildup.usage": {

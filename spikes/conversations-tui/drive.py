@@ -161,100 +161,96 @@ def main():
     sc = sys.argv[1] if len(sys.argv) > 1 else "main"
 
     if sc == "main":
-        # tui-surfaces/v1: docked primary+context panels, Tab focus,
-        # context scroll on the events surface, expanded detail, and
-        # modal overlays over the suspended sessions panels.
+        # tui-surfaces/v2: session console with header chips, selected
+        # summary row, history/search as `expanded` overlays, detail
+        # overlay, and modal overlays (search prompt / reindex confirm /
+        # help).
         s = Session("main")
-        s.pump(1.2)  # boot: capability + sessions load
-        s.snap("01-sessions-panels")
+        s.pump(1.5)  # boot: capability + sessions load
+        s.snap("01-console")
         s.send("j")
+        s.pump(0.3)
         s.snap("02-selection-moved")
-        s.send("\t", settle=0.3)  # Tab → context focus
-        s.snap("03-context-focus")
-        s.send("\x1b", settle=0.3)  # Esc → back to primary
-        s.send("k")  # cursor back to sess-aaa (has events)
-        s.send("\r", settle=0.1)  # Enter → session history panels
-        s.pump(2.0)
-        s.snap("04-events-panels")
-        s.send("\t", settle=0.3)  # Tab → context focus (event card)
-        s.snap("05-context-focus")
-        s.send("\x1b", settle=0.3)  # unfocus → scroll the event list
-        s.send(" ", settle=0.2)  # PageDown → row 10
-        s.send("jj", settle=0.2)  # → row 12 (long-text event)
-        s.snap("06-events-scrolled")
-        s.send("\t", settle=0.3)  # Tab → context focus (overflowing card)
-        s.send("j", settle=0.2)
-        s.snap("07-context-scrolled")
-        s.send("\x1b", settle=0.3)  # unfocus context
-        s.send("\r", settle=0.3)  # Enter → expanded event detail
-        s.snap("08-detail-expanded")
-        s.send("\x1b", settle=0.3)  # Esc → back to sessions
-        s.snap("09-back-to-sessions")
-        # 's' search prompt: modal overlay over the sessions panels.
-        s.send("s", settle=0.3)
-        s.send("cache invalidation", settle=0.1)
-        s.snap("10-search-overlay")
+        s.send("k")  # back to sess-aaa (has events)
         s.send("\r", settle=0.1)
         s.pump(2.0)
-        s.snap("11-search-results")
-        s.send("\x1b", settle=0.3)  # back to sessions
+        s.snap("03-history-overlay")
+        s.send(" ", settle=0.2)  # PageDown → scroll event rows
+        s.send("jj", settle=0.2)
+        s.snap("04-history-scrolled")
+        s.send("\r", settle=0.3)  # Enter → expanded event detail
+        s.snap("05-detail-overlay")
+        s.send("\x1b", settle=0.3)  # detail → console (v1 step-back)
+        s.snap("06-back-to-console")
+        # 's' search prompt modal.
+        s.send("s", settle=0.3)
+        s.send("cache", settle=0.1)
+        s.snap("07-search-prompt")
+        s.send("\r", settle=0.1)
+        s.pump(2.0)
+        s.snap("08-search-results")
+        s.send("\x1b", settle=0.3)  # back to console
         # '?' help overlay.
         s.send("?")
         s.pump(0.3)
-        s.snap("12-help-overlay")
+        s.snap("09-help-overlay")
         s.send("?", settle=0.2)  # '?' closes
         # Confirm-gated reindex: overlay → Esc cancel (no mutation).
         s.send("i", settle=0.4)
-        s.snap("13-confirm-overlay")
+        s.snap("10-confirm-overlay")
         s.send("\x1b", settle=0.3)
-        s.snap("14-after-cancel")
+        s.snap("11-after-cancel")
         s.quit()
 
     elif sc == "narrow":
-        # tui-surfaces/v1 §6: below the 92-col breakpoint the context
-        # panel collapses to an on-demand sheet toggled by Tab.
+        # tui-surfaces/v2 narrow honesty: chips degrade by width,
+        # title ellipsizes before the chip zone; overlays still float.
         s = Session("narrow", cols=70, rows=ROWS)
-        s.pump(1.2)
-        s.snap("01-narrow-primary-only")
-        s.send("\t", settle=0.3)  # Tab → context sheet opens
-        s.snap("02-narrow-sheet-open")
-        s.send("j", settle=0.2)  # scroll inside the sheet
-        s.snap("03-sheet-scrolled")
-        s.send("\x1b", settle=0.3)  # Esc → close sheet
-        s.snap("04-sheet-closed")
-        s.set_size(COLS, ROWS)  # widen → docked context again
+        s.pump(1.5)
+        s.snap("01-w70-console")
+        s.set_size(48, ROWS)
         s.pump(0.6)
-        s.snap("05-wide-docked-again")
+        s.snap("02-w48-console")
+        s.set_size(40, ROWS)
+        s.pump(0.6)
+        s.snap("03-w40-console")
+        s.set_size(COLS, ROWS)
+        s.pump(0.6)
+        s.snap("04-wide-again")
         s.quit()
 
     elif sc == "mouse":
-        # tui-surfaces/v1 §5: click selects rows / focuses context,
-        # wheel scrolls the focused panel.
+        # tui-surfaces/v2 §5: click selects console rows / hits chips,
+        # wheel scrolls the top overlay or nudges the console cursor.
         s = Session("mouse")
-        s.pump(1.2)
-        s.snap("01-before-click")
-        # primary_inner ≈ x1..63, y2..27 at 100x30; click row index 1.
-        s.mouse(0, 10, 3)
-        s.snap("02-after-click-row2")
-        # wheel down over primary → cursor nudge
-        s.mouse(65, 10, 10)
+        s.pump(1.5)
+        s.snap("01-console")
+        # Session rows start at SGR row 4 (title=1, summary=2, row1=3? —
+        # verify against snap: rows begin on the line after summary).
+        s.mouse(0, 10, 5)  # click second session row (sess-bbb)
+        s.pump(0.3)
+        s.snap("02-after-row-click")
+        s.mouse(65, 10, 12)  # wheel down → cursor nudge
+        s.pump(0.3)
         s.snap("03-after-wheel")
-        # click inside the docked context panel (x≥65) → context focus
-        s.mouse(0, 90, 5)
-        s.snap("04-context-focused")
-        # open the session history (sess-aaa has events), then
-        # wheel-scroll the context card
-        s.send("\x1b", settle=0.2)  # unfocus
+        # Click the [ search ] chip (right-aligned header; spans ~68-77).
+        s.mouse(0, 70, 1)
+        s.pump(0.3)
+        s.snap("04-search-prompt")
+        s.send("\x1b", settle=0.2)
+        # Open sess-aaa history via keyboard, then click an event row.
         s.send("kkkk", settle=0.1)  # cursor back to sess-aaa
         s.send("\r", settle=0.1)
         s.pump(2.0)
-        s.send(" ", settle=0.2)  # PageDown → row 10
-        s.send("jj", settle=0.2)  # → row 12 (long-text event)
-        s.mouse(0, 90, 5)  # focus context on the events card
-        s.mouse(65, 90, 10)  # wheel down → context scroll
-        s.snap("05-events-context-scrolled")
-        s.send("\x1b", settle=0.2)  # unfocus context
-        s.send("\x1b", settle=0.2)  # Events → Sessions
+        s.snap("05-history-overlay")
+        s.mouse(0, 10, 4)  # click first event row → scroll/selection
+        s.pump(0.3)
+        s.snap("06-after-event-click")
+        s.mouse(65, 10, 12)  # wheel down → event scroll
+        s.pump(0.3)
+        s.snap("07-after-event-wheel")
+        s.send("\x1b", settle=0.2)
+        s.send("\x1b", settle=0.2)
         s.quit()
 
     else:
