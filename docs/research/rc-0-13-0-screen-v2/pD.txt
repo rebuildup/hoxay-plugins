@@ -1,0 +1,39 @@
+ projects 1/1
+[ register ]  [ discover ]  [ archived ]  [ refresh ]
+ repo — 1 repo · unpinned · active
+❯ Demo Fixture Repo (repo)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter open · / filter · j/k move · n register · d discover · a archived · r refresh · q quit

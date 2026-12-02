@@ -1,0 +1,39 @@
+handoffs                                                                        [  create  ] [  filter  ] [  refresh  ]
+all statuses · ws w1 · pane w1:p8
+ ▸ ho-mx43ecga-9c396c8a  [pending portable_context] — status: pending · strategy: portable_context
+❯ ho-mx43ecga-9c396c8a  [pending portable_context]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+enter detail · c create · f filter · r refresh · / filter · esc/q quit

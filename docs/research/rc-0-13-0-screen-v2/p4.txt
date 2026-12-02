@@ -1,0 +1,39 @@
+ checkpoints — ws w1 · pane w1:p3 · cwd /U…     [ refresh ] [ capture ] [ save group ] [ groups ] [ maint ] [ drain 1 ]
+ repo: (all)     group: (all)    [ limit 500 ]
+❯ mx43ecec [manual] demo checkpoint — 2026-12-01T02:43:20.004Z
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+enter detail · p plan · d diff · o side · r restore · x delete · c/w/s/g/m/a · f repo · F group · l limit · j/k move ·

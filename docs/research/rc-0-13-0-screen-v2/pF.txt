@@ -1,0 +1,40 @@
+ secrets — ws w1 · pane w1:pE · cwd /Users/rebu…     [ resolve ] [ run ] [ inject ] [ capability ] [ init ] [ refresh ]
+config: /tmp/herdr-rc298v/xdg-config/herdr/plugins/config/rebuildup.secrets/config.json
+ ▸ DEMO_API_KEY · DEMO_API_KEY → infisical:dev:/demo/app:API_KEY
+❯ DEMO_API_KEY → DEMO_API_KEY
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter detail · / filter · r resolve · n run · i inject · c capability · w init · R refresh · ? help · q quit
+1 binding(s) — enter detail · r resolve · n run · i inject · c capability · w init config

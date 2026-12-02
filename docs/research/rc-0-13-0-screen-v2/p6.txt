@@ -1,0 +1,40 @@
+ conversations — 1 session                                                             [ search ] [ index ] [ refresh ]
+ ▸ claude:2aa75a78… — ok · 6 events · 2 turns · last 12-01 02:46 · /private/tmp/rc298v-fixture/repo · STALE · s…
+❯ claude:2aa75a78… ok · 6 events · 2 turns · last 12-01 02:46 · /private/tmp/rc298v-fixture/repo · STALE
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  · ? help · q quit

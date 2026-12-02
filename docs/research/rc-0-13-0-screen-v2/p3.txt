@@ -1,0 +1,39 @@
+ automations — ws w1 · pane w1:p2 · cwd /Users/rebui/wor…     [ actions ] [ drivers ] [ new ] [ reconcile ] [ refresh ]
+ ▸ nightly-review — every 86400000ms — next 2026-12-03T02:43:25.987Z · 0 runs
+❯ nightly-review (task_6606ffae-820d-4cce-b32c-3bffa797044b) [1 missed]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+enter detail · a actions · n new · H runs · d drivers · c reconcile · r reload · j/k move · / filter
