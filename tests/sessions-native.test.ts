@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { sessionsBinary } from "./helpers/sessions-bin";
@@ -1006,5 +1006,85 @@ describe("archive retention (#491)", () => {
     expect(adopt.deduplicated).toBe(true);
     expect(adopt.archived).toBe(true);
     expect((adopt.session as Record<string, unknown>).id).toBe(victim);
+  });
+});
+
+describe("archive spill tier (#503)", () => {
+  test("archive overflow spills oldest records to archive.d — ids never dropped", () => {
+    const dir = tempDir();
+    // Live set at cap; archive already past max_archived (5000) so the
+    // next eviction forces spill of the two oldest archived records.
+    const live: Record<string, unknown> = {};
+    for (let i = 0; i < 2000; i++) {
+      const id = fakeSessionId(10000 + i);
+      live[id] = minimalSession(id, `2026-03-${String((i % 27) + 1).padStart(2, "0")}T00:00:00.000Z`, "active");
+    }
+    writeFileSync(path.join(dir, "state.json"), JSON.stringify({ version: 1, sessions: live }));
+
+    const archived: Record<string, unknown> = {};
+    for (let i = 0; i < 5001; i++) {
+      const id = fakeSessionId(i);
+      const s = minimalSession(id, `2026-01-${String((i % 27) + 1).padStart(2, "0")}T00:00:${String(i % 60).padStart(2, "0")}.000Z`);
+      // ids 0 and 1 get strictly oldest timestamps → first spill victims.
+      if (i === 0) {
+        (s as Record<string, unknown>).updated_at = "2025-01-01T00:00:00.000Z";
+        (s as Record<string, unknown>).created_at = "2025-01-01T00:00:00.000Z";
+        s.external_refs = [{ kind: "agent_router_task", value: "SPILLED-T" }];
+      }
+      if (i === 1) {
+        (s as Record<string, unknown>).updated_at = "2025-01-02T00:00:00.000Z";
+        (s as Record<string, unknown>).created_at = "2025-01-02T00:00:00.000Z";
+      }
+      archived[id] = s;
+    }
+    writeFileSync(
+      path.join(dir, "archive.json"),
+      JSON.stringify({ version: 1, sessions: archived, dropped_total: 0 }),
+    );
+
+    sessionId(run(["create"], dir)); // evicts 1 live → archive 5002 → spill 2
+
+    const spillDir = path.join(dir, "archive.d");
+    const spilledFiles = readdirSync(spillDir).sort();
+    expect(spilledFiles).toEqual([`${fakeSessionId(0)}.json`, `${fakeSessionId(1)}.json`]);
+
+    const hot = JSON.parse(readFileSync(path.join(dir, "archive.json"), "utf8")) as {
+      sessions: Record<string, unknown>;
+      dropped_total: number;
+    };
+    expect(Object.keys(hot.sessions)).toHaveLength(5000);
+    expect(hot.dropped_total).toBe(0); // spill is not a drop
+
+    // Spill records resolve on every read path, flagged archived.
+    const s0 = fakeSessionId(0);
+    const s1 = fakeSessionId(1);
+    expect(mustJson(run(["show", s0], dir)).archived).toBe(true);
+    expect(mustJson(run(["history", s1], dir)).archived).toBe(true);
+    expect(run(["close", s0, "--expected-revision", "1"], dir).error?.kind).toBe("session_archived");
+
+    // Reverse lookups and archived enumeration span the spill tier.
+    const byTask = mustJson(run(["list", "--external", "agent_router_task=SPILLED-T"], dir));
+    expect(byTask.total).toBe(1);
+    expect((byTask.sessions as Record<string, unknown>[])[0]?.id).toBe(s0);
+    const arch = mustJson(run(["list", "--archived"], dir));
+    expect(arch.total).toBe(5002);
+    expect(arch.archived_total).toBe(5002);
+    expect(arch.dropped).toBeUndefined(); // nothing was permanently lost
+  });
+
+  test("corrupt spill file: point lookup → not_found, enumeration → state_error", () => {
+    const dir = tempDir();
+    const victim = fakeSessionId(42);
+    writeFileSync(path.join(dir, "state.json"), JSON.stringify({ version: 1, sessions: {} }));
+    writeFileSync(
+      path.join(dir, "archive.json"),
+      JSON.stringify({ version: 1, sessions: {}, dropped_total: 0 }),
+    );
+    const spillDir = path.join(dir, "archive.d");
+    mkdirSync(spillDir);
+    writeFileSync(path.join(spillDir, `${victim}.json`), "{not json");
+
+    expect(run(["show", victim], dir).error?.kind).toBe("not_found");
+    expect(run(["list", "--archived"], dir).error?.kind).toBe("state_error");
   });
 });
