@@ -1140,6 +1140,7 @@ pub fn execute_handoff(
         remote: remote_info.clone(),
         bundle: bundle_info,
         worktree: record.execution.as_ref().and_then(|e| e.worktree.clone()),
+        delivery: record.execution.as_ref().and_then(|e| e.delivery.clone()),
     };
     let id_owned = id.to_string();
     update_state(|s| {
@@ -1811,5 +1812,217 @@ pub fn reconcile_remote_delivered(
         }
         r.updated_at = now_iso(now_ms);
         Ok(Some(r.clone()))
+    })
+}
+
+// --- settle (external delivery, program #491/#494) -----------------------------
+//
+// `execute` owns plugin-driven delivery. `settle` is the settlement path for
+// callers that deliver through their OWN managed worker (Agent Router argv
+// hardening, credential policy, task fencing): the plugin still owns the
+// strategy decision, prompt materialization, and record lifecycle — the
+// caller only reports the outcome. The plugin never creates surfaces,
+// starts agents, or sends prompts here.
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SettleOutcome {
+    Delivered,
+    Failed,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SettleResult {
+    pub record: HandoffRecord,
+    pub outcome: SettleOutcome,
+    /// Recomputed prompt text (never trusted from the caller). The external
+    /// executor obtains it via `execute --dry-run` BEFORE injecting; settle
+    /// returns it again so the record and the delivered bytes stay honest.
+    pub prompt_text: String,
+}
+
+/// Settle a handoff record on behalf of an external executor. Same
+/// source-identity gate and plan recomputation as `execute`; persists the
+/// `ready` execution bundle (when absent) and the reported outcome in ONE
+/// atomic write. `delivered` marks `execution.delivery = "external"`.
+pub fn settle_handoff(
+    id: &str,
+    outcome: SettleOutcome,
+    note: Option<&str>,
+    target_pane: Option<&str>,
+    deps: &ExecuteDeps,
+) -> Result<SettleResult, HandoffExecError> {
+    let transport = deps.transport;
+    let now_ms = deps.now_ms;
+
+    let state = load_state().map_err(|e| match e {
+        StateError::Handoff(h) => h,
+        StateError::Other(m) => HandoffExecError::new(m, "state_error"),
+    })?;
+    let Some(record) = state.handoffs.get(id).cloned() else {
+        return Err(HandoffExecError::new(
+            format!("handoff not found: {id}"),
+            "handoff_not_found",
+        ));
+    };
+    if record.status != HandoffStatus::Pending && record.status != HandoffStatus::Ready {
+        return Err(HandoffExecError::new(
+            format!(
+                "handoff {id} has status \"{}\"; only pending/ready records can settle",
+                record.status.as_str()
+            ),
+            "invalid_state",
+        )
+        .with_extra(json!({ "status": record.status.as_str() })));
+    }
+
+    // Same live-snapshot + staleness gate as execute: settling a stale
+    // source would record delivery against the wrong identity.
+    let snapshot = transport.snapshot().map_err(|e| {
+        HandoffExecError::new(
+            format!("herdr session unreachable: {}", e.message),
+            "session_unreachable",
+        )
+    })?;
+    let transfer_check = check_transfer(&record, Some(&snapshot), deps.session_key.as_deref());
+    if transfer_check != crate::model::TransferCheck::Ok {
+        let (state_str, reason_str) = match &transfer_check {
+            crate::model::TransferCheck::Stale { reason } => ("stale", reason.as_str()),
+            crate::model::TransferCheck::Unchecked { reason } => ("unchecked", reason.as_str()),
+            crate::model::TransferCheck::Ok => unreachable!(),
+        };
+        return Err(HandoffExecError::new(
+            format!(
+                "refusing to settle handoff {id}: source identity check is {state_str} ({reason_str})"
+            ),
+            "stale_source",
+        )
+        .with_extra(json!({
+            "transfer_check": { "state": state_str, "reason": reason_str },
+        })));
+    }
+
+    // Recompute — the plugin owns the decision and the prompt bytes; the
+    // caller's claim is only the outcome.
+    let decision = decide_strategy(&record, None)?;
+    let prompt_text = build_handoff_prompt(&record, &decision, None)?;
+    let prompt_chars = utf16_len(&prompt_text) as f64;
+
+    let delivered = outcome == SettleOutcome::Delivered;
+    let id_owned = id.to_string();
+    let note_owned = note.map(str::to_string);
+    let pane_owned = target_pane.map(str::to_string);
+    let decided_at = now_iso(now_ms);
+    let settled_at = now_iso(now_ms);
+    let strategy_used = decision.used;
+    let provider_kind = Some(decision.provider_kind.clone());
+    let decision_reason = decision.reason.clone();
+    let resume_args = decision.resume_args.clone();
+
+    update_state(|s| {
+        let Some(r) = s.handoffs.get_mut(&id_owned) else {
+            return Err(err_exec(
+                format!("handoff not found: {id_owned}"),
+                "handoff_not_found",
+            ));
+        };
+        // Build on any existing ready execution (idempotent re-settle of
+        // fields the caller does not own); a pending record gets the full
+        // ready bundle in the same write — the persisted result is
+        // identical to execute's pending→ready→outcome sequence.
+        let mut exec = r.execution.clone().unwrap_or_else(|| HandoffExecution {
+            decided_at: decided_at.clone(),
+            strategy_used,
+            provider_kind: provider_kind.clone(),
+            decision: decision_reason.clone(),
+            resume_args: resume_args.clone(),
+            target: None,
+            agent: None,
+            prompt: None,
+            error: None,
+            cleaned_up: false,
+            observed: None,
+            remote: None,
+            bundle: None,
+            worktree: None,
+            delivery: None,
+        });
+        exec.delivery = Some("external".to_string());
+        if delivered {
+            exec.prompt = Some(crate::model::ExecutionPrompt {
+                delivered_at: settled_at.clone(),
+                chars: prompt_chars,
+                waited: false,
+            });
+            if let Some(pane) = &pane_owned {
+                exec.target = Some(ExecutionTarget {
+                    pane_id: pane.clone(),
+                    workspace_id: None,
+                    tab_id: None,
+                    created: false,
+                });
+            }
+            exec.error = None;
+            // pending→delivered collapses the ready transition into this
+            // write (the ready bundle above IS the persisted ready state);
+            // ready→delivered is the legal edge.
+            if r.status == HandoffStatus::Pending
+                || can_transition_status(r.status, HandoffStatus::Delivered)
+            {
+                r.status = HandoffStatus::Delivered;
+            }
+        } else {
+            exec.error = Some(ExecutionError {
+                step: "external".to_string(),
+                message: note_owned
+                    .clone()
+                    .unwrap_or_else(|| "external delivery failed".to_string()),
+                at: settled_at.clone(),
+            });
+            exec.prompt = None;
+            // pending|ready → failed is a legal edge for both.
+            if can_transition_status(r.status, HandoffStatus::Failed) {
+                r.status = HandoffStatus::Failed;
+            }
+        }
+        r.execution = Some(exec);
+        r.updated_at = settled_at.clone();
+
+        // Sibling supersede on delivery — identical rule to execute.
+        if delivered {
+            let (sess_key, pane_id) = (r.transfer.session_key.clone(), r.transfer.pane_id.clone());
+            for other in s.handoffs.values_mut() {
+                if other.id == id_owned {
+                    continue;
+                }
+                if (other.status == HandoffStatus::Pending || other.status == HandoffStatus::Ready)
+                    && other.transfer.session_key == sess_key
+                    && other.transfer.pane_id == pane_id
+                {
+                    other.status = HandoffStatus::Superseded;
+                    other.updated_at = settled_at.clone();
+                }
+            }
+        }
+        Ok(())
+    })
+    .map_err(|e| match e {
+        StateError::Handoff(h) => h,
+        StateError::Other(m) => HandoffExecError::new(m, "state_error"),
+    })?;
+
+    let record = load_state()
+        .map_err(|e| match e {
+            StateError::Handoff(h) => h,
+            StateError::Other(m) => HandoffExecError::new(m, "state_error"),
+        })?
+        .handoffs
+        .get(id)
+        .cloned()
+        .unwrap_or(record);
+    Ok(SettleResult {
+        record,
+        outcome,
+        prompt_text,
     })
 }
