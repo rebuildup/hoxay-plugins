@@ -251,7 +251,7 @@ describe("adopt", () => {
     const execs = s.executions as Record<string, unknown>[];
     expect(execs).toHaveLength(1);
     expect(execs[0]?.runtime).toBe("herdr");
-    expect((execs[0]?.surface as Record<string, unknown>).kind).toBe("agent_router");
+    expect((execs[0]?.surface as Record<string, unknown> | undefined)?.kind).toBe("agent_router");
     // Idempotent: same task+attempt returns the same session.
     const again = run(
       ["adopt", "--from", "agent-router", "--task", "task-1", "--attempt", "claude.sonnet#mbp#1"],
@@ -259,6 +259,57 @@ describe("adopt", () => {
     );
     expect(mustJson(again).deduplicated).toBe(true);
     expect((mustJson(again).session as Record<string, unknown>).id).toBe(s.id);
+  });
+
+  test("adopt --from herdr maps agent_session kinds id/path to provider_session", () => {
+    const dir = tempDir();
+    // herdr's AgentSessionRefKind emits exactly `id` and `path`; both are
+    // native references into the provider's own session store (#475).
+    for (const kind of ["id", "path"]) {
+      const r = run(
+        [
+          "adopt",
+          "--from",
+          "herdr",
+          "--agent",
+          "claude",
+          "--kind",
+          kind,
+          "--value",
+          `sess-${kind}`,
+          "--socket",
+          "/tmp/sessions-iso.sock",
+        ],
+        dir,
+      );
+      const binding = (sessionOf(r).bindings as Record<string, unknown>[])[0] as Record<
+        string,
+        unknown
+      >;
+      expect(binding.kind).toBe("provider_session");
+      expect(binding.session_namespace).toMatch(/^herdr\.agent_session:/);
+      expect(binding.session_ref).toBe(`claude:${kind}:sess-${kind}`);
+      expect(binding.source).toBe("adopted");
+    }
+    // Non-session-id kinds remain harness_session.
+    const r2 = run(
+      [
+        "adopt",
+        "--from",
+        "herdr",
+        "--agent",
+        "omp",
+        "--kind",
+        "token",
+        "--value",
+        "tok-1",
+        "--socket",
+        "/tmp/sessions-iso.sock",
+      ],
+      dir,
+    );
+    const b2 = (sessionOf(r2).bindings as Record<string, unknown>[])[0] as Record<string, unknown>;
+    expect(b2.kind).toBe("harness_session");
   });
 
   test("adopt conflicting native ref → binding_conflict", () => {
