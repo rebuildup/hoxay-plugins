@@ -1348,6 +1348,16 @@ fn cmd_continue_plan(cli: &Cli) -> Result<Value, CliFailure> {
     });
     let _ = (target_runtime, target_host); // accepted for forward-compat; v1 ignores
 
+    // Portable context refs are ALSO surfaced at top level: a session
+    // with zero bindings emits `resume: []`, and per-entry refs alone
+    // would make cross-harness transfer unreachable exactly when it is
+    // needed (program #491 / dotfiles#281).
+    let portable_top: Vec<Value> = session
+        .external_refs
+        .iter()
+        .filter(|r| matches!(r.kind.as_str(), "handoff_record" | "conversation_session"))
+        .map(external_ref_json)
+        .collect();
     let mut payload = json!({
         "contract": CONTRACT,
         "command": "continue-plan",
@@ -1356,6 +1366,7 @@ fn cmd_continue_plan(cli: &Cli) -> Result<Value, CliFailure> {
         "revision": session.revision,
         "status": session.status,
         "resume": resume,
+        "portable_context_refs": portable_top,
         "suggested_target": suggested,
         "external_refs": session.external_refs.iter().map(external_ref_json).collect::<Vec<_>>(),
         "warnings": warnings,

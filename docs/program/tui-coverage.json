@@ -1987,6 +1987,18 @@
           "notes": "merge-back; confirm"
         },
         {
+          "command": "settle",
+          "mutating": true,
+          "class": "mutation",
+          "cli": "implemented",
+          "tui_action": "none",
+          "interactive_tui": "n/a",
+          "gui": "consumer:hoxay (#7)",
+          "real_machine_evidence": ["docs/research/session-convergence-rc-verification.md"],
+          "upstream_gap": null,
+          "notes": "external-executor delivery settlement (#494); #495 assessment: n/a — agent-facing ledger verb, human settlement review stays in hoxay Handoffs surface"
+        },
+        {
           "command": "capability",
           "mutating": false,
           "class": "diagnostic",

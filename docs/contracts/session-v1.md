@@ -390,11 +390,17 @@ Read-only. Returns a plan document:
       "portable_context_refs": []
     }
   ],
+  "portable_context_refs": [],
   "suggested_target": { "runtime": "…", "host": "…" } | null,
   "external_refs": [],
   "warnings": []
 }
 ```
+
+Top-level `portable_context_refs` lists the session's
+`handoff_record`/`conversation_session` external refs regardless of
+bindings — `resume` is empty for a binding-less session, and portable
+context must stay reachable exactly then (cross-harness transfer).
 
 `resume_hint.argv_hint` is `null` in v1 — the layer does not bake
 harness CLI spellings into the contract; consumers (Agent Router,
