@@ -47,10 +47,12 @@ migration records only** — no routing (Agent Router), no execution
 
 `<state dir>/state.json`, schema `version: 1`, record cap 2000
 (closed-first eviction, `dropped` reported on reads). Resolution:
-`--state-dir` → `SESSION_STATE_DIR` → `HERDR_PLUGIN_STATE_DIR` →
-platform default (`~/.local/state/hoxay/session`,
-`%LOCALAPPDATA%\hoxay\session` on Windows). No herdr installation is
-required; herdr plugin packaging is one distribution channel.
+`--state-dir` → `SESSION_STATE_DIR` → platform default
+(`~/.local/state/hoxay/session`, `%LOCALAPPDATA%\hoxay\session` on
+Windows). `HERDR_PLUGIN_STATE_DIR` is deliberately not honored — the
+ledger must resolve identically for plugin-runtime (`plugin_call`)
+and direct-CLI callers. No herdr installation is required; herdr
+plugin packaging is one distribution channel.
 
 ## Install / invoke
 
