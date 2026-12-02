@@ -1,0 +1,39 @@
+ artifacts — session rc298w · ws w1 · pane w1:p1 · cwd /home…     [ register ] [ gc ] [ verify ] [ search ] [ refresh ]
+ registry empty — n register an artifact · s search
+registry empty — n register an artifact
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter detail · / filter · s search · n register · g gc · v verify · r refresh · ? help · q quit

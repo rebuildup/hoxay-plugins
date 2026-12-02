@@ -1,0 +1,40 @@
+✗ Not a git repository                                                                                            [ ⟳ ]
+
+ changes  commit  history  compare  sync                                                             1-5 · tab · r · ?
+no changes
+[ whole diff ]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Git j/k · s stage · u unstage · d/Enter diff · a all · U unstage-all · D diff

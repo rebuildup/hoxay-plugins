@@ -1,0 +1,39 @@
+ checkpoints — ws w1 · pane w1:p1 · cwd C:\Users\rebui…     [ refresh ] [ capture ] [ save group ] [ groups ] [ maint ]
+ repo: (all)     group: (all)    [ limit 500 ]
+  no checkpoints — c capture · w capture by repo · s save group
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+enter detail · p plan · d diff · o side · r restore · x delete · c/w/s/g/m/a · f repo · F group · l limit · j/k move ·

@@ -1,0 +1,39 @@
+handoffs                                                                        [  create  ] [  filter  ] [  refresh  ]
+all statuses · ws w1 · pane w1:p1
+ no handoff records — c create one from a pane
+  no handoff records — c create one from a pane
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+enter detail · c create · f filter · r refresh · / filter · esc/q quit

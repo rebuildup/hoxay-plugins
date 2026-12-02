@@ -1,0 +1,40 @@
+ inbox — C:\Users\rebui\rcw\xdg-config\herdr\sessions\rcw\herdr.sock  10/10                                       [ ⟳ ]
+ as of 2026-12-02T05:24:53.047Z  organized:0 attention:0
+ inbox  all  hidden  attention  log                                                                            filter:
+w1:p1                                                             [ settle ] [ snooze ] [ restore ] [ pin ] [ actions ]
+▸ w1:pJ                                                             [ settle ] [ snooze ] [ restore ] [ pin ] [ actions
+w1:pK                                                             [ settle ] [ snooze ] [ restore ] [ pin ] [ actions ]
+w1:pM                                                             [ settle ] [ snooze ] [ restore ] [ pin ] [ actions ]
+w1:pN                                                             [ settle ] [ snooze ] [ restore ] [ pin ] [ actions ]
+w1:pP                                                             [ settle ] [ snooze ] [ restore ] [ pin ] [ actions ]
+w1:pQ                                                             [ settle ] [ snooze ] [ restore ] [ pin ] [ actions ]
+w1:pR                                                             [ settle ] [ snooze ] [ restore ] [ pin ] [ actions ]
+w1:pS                                                             [ settle ] [ snooze ] [ restore ] [ pin ] [ actions ]
+w1:pT                                                             [ settle ] [ snooze ] [ restore ] [ pin ] [ actions ]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 10 inbox · 0 attention j/k move · enter detail · s settle · n snooze · r restore · p pin · a archive · m actions · / f
