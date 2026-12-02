@@ -759,9 +759,9 @@ function minimalSession(id: string, updatedAt: string, status = "closed") {
     origin: "created",
     objective: { refs: [] },
     parent: null,
-    bindings: [],
-    executions: [],
-    external_refs: [],
+    bindings: [] as Record<string, unknown>[],
+    executions: [] as Record<string, unknown>[],
+    external_refs: [] as Record<string, unknown>[],
   };
 }
 
