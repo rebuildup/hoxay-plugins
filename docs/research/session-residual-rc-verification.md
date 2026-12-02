@@ -59,13 +59,18 @@ this RC, every harness ran with isolated config/auth roots:
 | opencode | isolated `XDG_DATA_HOME`/`XDG_CONFIG_HOME` + copied `auth.json`/`opencode.json` |
 | pi | `PI_CODING_AGENT_DIR=/tmp/rc500-pi/agent` + copied `auth.json`/`models.json`/`settings.json` |
 
-Residual risk (documented, not fully eliminated): first-run onboarding
-wizards (omp `OMP_SKIP_SETUP`, claude trust dialog) still write into
-the profile dir they are pointed at — isolation must cover the harness
-config root, not just herdr. Agent panes also inherit the user's shell
-rc PATH; mise shims break under isolated XDG, so pane `PATH` was
-augmented with direct binary paths (`target/debug` symlinks for
-`claude`/`codex`/`opencode`/`pi`).
+Residual risk (documented at the time; **enforced since #505**):
+first-run onboarding wizards (omp `OMP_SKIP_SETUP`, claude trust
+dialog) still write into the profile dir they are pointed at —
+isolation must cover the harness config root, not just herdr.
+`scripts/herdr-isolated.sh` now pins `CODEX_HOME`,
+`CLAUDE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`, and `PI_CONFIG_DIR` (the
+omp `--profile` root override — `<PI_CONFIG_DIR>/profiles/<name>/agent`)
+under `$ROOT/harness/` by default, so harnesses cannot resolve real
+profiles; credential copying is explicit opt-in via `--seed-auth`.
+Agent panes also inherit the user's shell rc PATH; mise shims break
+under isolated XDG, so pane `PATH` was augmented with direct binary
+paths (`target/debug` symlinks for `claude`/`codex`/`opencode`/`pi`).
 
 ## 4. Session-ID persistence — regression verified (reused + re-run)
 
