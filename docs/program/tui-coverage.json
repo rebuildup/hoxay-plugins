@@ -2865,7 +2865,7 @@
     },
     "rebuildup.sessions": {
       "contract": "herdr-plugins.session/v1",
-      "contract_status": "draft",
+      "contract_status": "stable",
       "implementation_ticket": "#474",
       "commands": [
         {
@@ -2875,10 +2875,13 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:hoxay (#478)",
-          "real_machine_evidence": [],
+          "gui": "consumer:hoxay (#981)",
+          "real_machine_evidence": [
+            "docs/research/session-v1-rc-verification.md",
+            "docs/research/session-adopt-migration-verification.md"
+          ],
           "upstream_gap": null,
-          "notes": "contract self-description; agent/CLI contract surface (ADR-0040), TUI coverage assessed under #479"
+          "notes": "contract self-description; #479 assessment: n/a — agent-facing ledger (ADR-0040), human reads via CLI + hoxay GUI"
         },
         {
           "command": "create",
@@ -2887,10 +2890,13 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:hoxay (#478)",
-          "real_machine_evidence": [],
+          "gui": "consumer:hoxay (#981)",
+          "real_machine_evidence": [
+            "docs/research/session-v1-rc-verification.md",
+            "docs/research/session-adopt-migration-verification.md"
+          ],
           "upstream_gap": null,
-          "notes": "mint ses_ logical session; agent/CLI contract surface (ADR-0040), TUI coverage assessed under #479"
+          "notes": "mint ses_ logical session; #479 assessment: n/a — agent-facing ledger (ADR-0040), human reads via CLI + hoxay GUI"
         },
         {
           "command": "adopt",
@@ -2899,10 +2905,13 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:hoxay (#478)",
-          "real_machine_evidence": [],
+          "gui": "consumer:hoxay (#981)",
+          "real_machine_evidence": [
+            "docs/research/session-v1-rc-verification.md",
+            "docs/research/session-adopt-migration-verification.md"
+          ],
           "upstream_gap": null,
-          "notes": "idempotent import of existing native history; agent/CLI contract surface (ADR-0040), TUI coverage assessed under #479"
+          "notes": "idempotent import of existing native history; #479 assessment: n/a — agent-facing ledger (ADR-0040), human reads via CLI + hoxay GUI"
         },
         {
           "command": "bind",
@@ -2911,10 +2920,13 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:hoxay (#478)",
-          "real_machine_evidence": [],
+          "gui": "consumer:hoxay (#981)",
+          "real_machine_evidence": [
+            "docs/research/session-v1-rc-verification.md",
+            "docs/research/session-adopt-migration-verification.md"
+          ],
           "upstream_gap": null,
-          "notes": "attach NativeBinding (namespace+ref unique fence); agent/CLI contract surface (ADR-0040), TUI coverage assessed under #479"
+          "notes": "attach NativeBinding (namespace+ref unique fence); #479 assessment: n/a — agent-facing ledger (ADR-0040), human reads via CLI + hoxay GUI"
         },
         {
           "command": "observe",
@@ -2923,10 +2935,13 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:hoxay (#478)",
-          "real_machine_evidence": [],
+          "gui": "consumer:hoxay (#981)",
+          "real_machine_evidence": [
+            "docs/research/session-v1-rc-verification.md",
+            "docs/research/session-adopt-migration-verification.md"
+          ],
           "upstream_gap": null,
-          "notes": "record ExecutionRef observation; agent/CLI contract surface (ADR-0040), TUI coverage assessed under #479"
+          "notes": "record ExecutionRef observation; #479 assessment: n/a — agent-facing ledger (ADR-0040), human reads via CLI + hoxay GUI"
         },
         {
           "command": "continue-plan",
@@ -2935,10 +2950,13 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:hoxay (#478)",
-          "real_machine_evidence": [],
+          "gui": "consumer:hoxay (#981)",
+          "real_machine_evidence": [
+            "docs/research/session-v1-rc-verification.md",
+            "docs/research/session-adopt-migration-verification.md"
+          ],
           "upstream_gap": null,
-          "notes": "read-only continuation plan for a session; agent/CLI contract surface (ADR-0040), TUI coverage assessed under #479"
+          "notes": "read-only continuation plan for a session; #479 assessment: n/a — agent-facing ledger (ADR-0040), human reads via CLI + hoxay GUI"
         },
         {
           "command": "fork",
@@ -2947,10 +2965,13 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:hoxay (#478)",
-          "real_machine_evidence": [],
+          "gui": "consumer:hoxay (#981)",
+          "real_machine_evidence": [
+            "docs/research/session-v1-rc-verification.md",
+            "docs/research/session-adopt-migration-verification.md"
+          ],
           "upstream_gap": null,
-          "notes": "branch a session with lineage; agent/CLI contract surface (ADR-0040), TUI coverage assessed under #479"
+          "notes": "branch a session with lineage; #479 assessment: n/a — agent-facing ledger (ADR-0040), human reads via CLI + hoxay GUI"
         },
         {
           "command": "transfer",
@@ -2959,10 +2980,13 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:hoxay (#478)",
-          "real_machine_evidence": [],
+          "gui": "consumer:hoxay (#981)",
+          "real_machine_evidence": [
+            "docs/research/session-v1-rc-verification.md",
+            "docs/research/session-adopt-migration-verification.md"
+          ],
           "upstream_gap": null,
-          "notes": "record transfer intent; agent/CLI contract surface (ADR-0040), TUI coverage assessed under #479"
+          "notes": "record transfer intent; #479 assessment: n/a — agent-facing ledger (ADR-0040), human reads via CLI + hoxay GUI"
         },
         {
           "command": "close",
@@ -2971,10 +2995,13 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:hoxay (#478)",
-          "real_machine_evidence": [],
+          "gui": "consumer:hoxay (#981)",
+          "real_machine_evidence": [
+            "docs/research/session-v1-rc-verification.md",
+            "docs/research/session-adopt-migration-verification.md"
+          ],
           "upstream_gap": null,
-          "notes": "close session (idempotent); agent/CLI contract surface (ADR-0040), TUI coverage assessed under #479"
+          "notes": "close session (idempotent); #479 assessment: n/a — agent-facing ledger (ADR-0040), human reads via CLI + hoxay GUI"
         },
         {
           "command": "list",
@@ -2983,10 +3010,13 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:hoxay (#478)",
-          "real_machine_evidence": [],
+          "gui": "consumer:hoxay (#981)",
+          "real_machine_evidence": [
+            "docs/research/session-v1-rc-verification.md",
+            "docs/research/session-adopt-migration-verification.md"
+          ],
           "upstream_gap": null,
-          "notes": "session list; agent/CLI contract surface (ADR-0040), TUI coverage assessed under #479"
+          "notes": "session list; #479 assessment: n/a — agent-facing ledger (ADR-0040), human reads via CLI + hoxay GUI"
         },
         {
           "command": "show",
@@ -2995,10 +3025,13 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:hoxay (#478)",
-          "real_machine_evidence": [],
+          "gui": "consumer:hoxay (#981)",
+          "real_machine_evidence": [
+            "docs/research/session-v1-rc-verification.md",
+            "docs/research/session-adopt-migration-verification.md"
+          ],
           "upstream_gap": null,
-          "notes": "session detail; agent/CLI contract surface (ADR-0040), TUI coverage assessed under #479"
+          "notes": "session detail; #479 assessment: n/a — agent-facing ledger (ADR-0040), human reads via CLI + hoxay GUI"
         },
         {
           "command": "history",
@@ -3007,10 +3040,13 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:hoxay (#478)",
-          "real_machine_evidence": [],
+          "gui": "consumer:hoxay (#981)",
+          "real_machine_evidence": [
+            "docs/research/session-v1-rc-verification.md",
+            "docs/research/session-adopt-migration-verification.md"
+          ],
           "upstream_gap": null,
-          "notes": "session event history; agent/CLI contract surface (ADR-0040), TUI coverage assessed under #479"
+          "notes": "session event history; #479 assessment: n/a — agent-facing ledger (ADR-0040), human reads via CLI + hoxay GUI"
         }
       ]
     }

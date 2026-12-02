@@ -978,13 +978,31 @@ fn cmd_bind(cli: &Cli) -> Result<Value, CliFailure> {
         require_mutable(target)?;
         check_revision(target, expected)?;
         check_binding_conflicts(state, std::slice::from_ref(&binding), Some(&id))?;
+        // Idempotent re-bind: a pair already active on THIS session is
+        // refreshed in place (last_seen_at/cwd) instead of minting a
+        // duplicate binding row. Cross-session conflicts were already
+        // rejected by check_binding_conflicts above.
+        let refresh_idx = target.bindings.iter().position(|b| {
+            b.status == "active"
+                && b.session_namespace == binding.session_namespace
+                && b.session_ref == binding.session_ref
+        });
+        let mut target = target.clone();
+        if let Some(idx) = refresh_idx {
+            target.bindings[idx].last_seen_at = now_iso();
+            if binding.cwd.is_some() {
+                target.bindings[idx].cwd = binding.cwd.clone();
+            }
+            touch(&mut target);
+            state.sessions.insert(target.id.clone(), target.clone());
+            return Ok::<Session, CliFailure>(target);
+        }
         if target.bindings.len() >= MAX_BINDINGS_PER_SESSION {
             return Err(fail_kind(
                 "limit_exceeded",
                 format!("bindings would exceed {MAX_BINDINGS_PER_SESSION}"),
             ));
         }
-        let mut target = target.clone();
         target.bindings.push(binding.clone());
         touch(&mut target);
         state.sessions.insert(target.id.clone(), target.clone());
@@ -1623,7 +1641,7 @@ struct Cli {
 }
 
 const USAGE: &str = "rebuildup.sessions — harness-independent logical session identity (contract herdr-plugins.session/v1)\n\nUsage:\n  sessions create [--native NS=REF ...] [--binding-kind KIND]\n      [--native-run RUN] [--cwd PATH] [--objective-ref REF ...]\n      [--note TEXT] [--parent SES --relationship fork|branch|continue]\n      [--source declared|observed|adopted]\n  sessions adopt (--native NS=REF ... | --from conversations|herdr|agent-router ...)
-      [--into SES --expected-revision N] [--objective-ref REF ...]\n      [--note TEXT] [--session NAME] [--socket PATH]\n  sessions bind SES --native NS=REF [--binding-kind KIND] [--native-run RUN]\n      [--cwd PATH] [--source S] --expected-revision N\n  sessions observe SES --runtime R [--host H] [--surface KIND]\n      [--surface-ref K=V ...] [--route R] [--cwd PATH]\n      [--agent-session V] [--seq N] [--external KIND=VALUE ...]\n      [--note TEXT] --expected-revision N\n  sessions continue-plan SES [--target-runtime R] [--target-host H]\n  sessions fork PARENT [--relationship fork|branch|continue]\n      [--native NS=REF ...] [--objective-ref REF ...] [--note TEXT]\n      [--runtime R] [--host H] [--cwd PATH]\n  sessions transfer SES --runtime R [--host H] [--surface KIND]\n      [--surface-ref K=V ...] [--route R] [--cwd PATH]\n      [--release-binding BINDING_ID ...] [--note TEXT]\n      --expected-revision N\n  sessions close SES [--note TEXT] --expected-revision N\n  sessions list [--status active|dormant|closed] [--external KIND=VALUE ...]\n      [--binding NS=REF ...] [--limit N]\n  sessions show SES\n  sessions history SES\n  sessions capability\n\nState dir: --state-dir > SESSION_STATE_DIR > HERDR_PLUGIN_STATE_DIR >\nplatform default (~/.local/state/hoxay/session). No herdr required.\nMutations on existing sessions require --expected-revision (see `show`).\nSee docs/contracts/session-v1.md.\n";
+      [--into SES --expected-revision N] [--objective-ref REF ...]\n      [--note TEXT] [--session NAME] [--socket PATH]\n  sessions bind SES --native NS=REF [--binding-kind KIND] [--native-run RUN]\n      [--cwd PATH] [--source S] --expected-revision N\n  sessions observe SES --runtime R [--host H] [--surface KIND]\n      [--surface-ref K=V ...] [--route R] [--cwd PATH]\n      [--agent-session V] [--seq N] [--external KIND=VALUE ...]\n      [--note TEXT] --expected-revision N\n  sessions continue-plan SES [--target-runtime R] [--target-host H]\n  sessions fork PARENT [--relationship fork|branch|continue]\n      [--native NS=REF ...] [--objective-ref REF ...] [--note TEXT]\n      [--runtime R] [--host H] [--cwd PATH]\n  sessions transfer SES --runtime R [--host H] [--surface KIND]\n      [--surface-ref K=V ...] [--route R] [--cwd PATH]\n      [--release-binding BINDING_ID ...] [--note TEXT]\n      --expected-revision N\n  sessions close SES [--note TEXT] --expected-revision N\n  sessions list [--status active|dormant|closed] [--external KIND=VALUE ...]\n      [--binding NS=REF ...] [--limit N]\n  sessions show SES\n  sessions history SES\n  sessions capability\n\nState dir: --state-dir > SESSION_STATE_DIR > platform default\n(~/.local/state/hoxay/session). HERDR_PLUGIN_STATE_DIR is ignored\ndeliberately — the ledger must be caller-independent. No herdr required.\nMutations on existing sessions require --expected-revision (see `show`).\nSee docs/contracts/session-v1.md.\n";
 
 fn run_args(args: &[String]) -> Result<Value, CliFailure> {
     let options = parse_args(args);

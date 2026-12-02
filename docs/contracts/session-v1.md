@@ -85,10 +85,17 @@ Every command accepts `--state-dir PATH`. Resolution order:
 
 1. `--state-dir PATH`
 2. `SESSION_STATE_DIR` environment variable
-3. `HERDR_PLUGIN_STATE_DIR` (set by herdr for plugin invocations)
-4. platform default: `$XDG_STATE_HOME/hoxay/session` or
+3. platform default: `$XDG_STATE_HOME/hoxay/session` or
    `~/.local/state/hoxay/session` (macOS/Linux);
    `%LOCALAPPDATA%\hoxay\session` (Windows)
+
+`HERDR_PLUGIN_STATE_DIR` is **deliberately not honored**. herdr sets it
+per plugin invocation, so honoring it would split the ledger between
+plugin-runtime callers (`plugin_call`, e.g. the hoxay GUI) and direct
+CLI callers (the Agent Router, handoff resolution, scripts). The
+logical-session store MUST resolve identically for every caller;
+callers needing an isolated store use `--state-dir` or
+`SESSION_STATE_DIR`.
 
 The state file is `<state dir>/state.json`, schema `version: 1`.
 Writes are serialized through an exclusive `state.json.lock`
@@ -297,9 +304,11 @@ sessions bind SES_ID --native NS=REF [--binding-kind KIND]
 ```
 
 Attaches one NativeBinding. Refuses `session_closed`,
-`stale_revision`, `binding_conflict` (pair active elsewhere), and
-`invalid_argument` (session id malformed). `--source` defaults to
-`declared`.
+`stale_revision`, `binding_conflict` (pair active on a DIFFERENT
+session), and `invalid_argument` (session id malformed). Re-binding a
+pair already `active` on the SAME session is idempotent: the existing
+binding's `last_seen_at` (and `cwd` when supplied) is refreshed and no
+duplicate row is minted. `--source` defaults to `declared`.
 
 ### `observe`
 

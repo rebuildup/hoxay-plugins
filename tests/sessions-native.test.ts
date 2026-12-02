@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { sessionsBinary } from "./helpers/sessions-bin";
@@ -625,6 +625,38 @@ describe("state dir resolution", () => {
     ).toBe(true);
     expect(cli(["show", id], { SESSION_STATE_DIR: envDir }).error?.kind).toBe("not_found");
   });
+
+  test("HERDR_PLUGIN_STATE_DIR does not redirect the shared store", () => {
+    // #479 RC finding: herdr sets HERDR_PLUGIN_STATE_DIR per plugin
+    // invocation; honoring it would split the ledger between
+    // plugin-runtime callers (hoxay plugin_call) and direct CLI callers
+    // (Agent Router). The env var must be ignored, so both caller
+    // shapes must resolve the same platform-default store.
+    const xdg = tempDir();
+    const pluginDir = tempDir();
+    const callerEnv = {
+      XDG_STATE_HOME: xdg,
+      LOCALAPPDATA: path.join(xdg, "localappdata"),
+      // Direct CLI callers have no plugin-runtime env; empty string keeps
+      // testEnv's default HERDR_PLUGIN_STATE_DIR injection inert.
+      HERDR_PLUGIN_STATE_DIR: "",
+    };
+    // Plugin-runtime caller: HERDR_PLUGIN_STATE_DIR present (as herdr
+    // injects for plugin_call), SESSION_STATE_DIR absent.
+    const r = cli(["create"], { ...callerEnv, HERDR_PLUGIN_STATE_DIR: pluginDir });
+    const id = sessionId(r);
+    // Direct CLI caller (Agent Router style): no HERDR_* at all.
+    const shown = cli(["show", id], callerEnv);
+    expect(mustJson(shown).ok).toBe(true);
+    // Nothing was written under the plugin-runtime dir; the shared
+    // platform-default store holds the record.
+    expect(existsSync(path.join(pluginDir, "state.json"))).toBe(false);
+    const defaultStore =
+      process.platform === "win32"
+        ? path.join(xdg, "localappdata", "hoxay", "session", "state.json")
+        : path.join(xdg, "hoxay", "session", "state.json");
+    expect(existsSync(defaultStore)).toBe(true);
+  });
 });
 
 describe("wrong-session-operation prevention", () => {
@@ -640,6 +672,29 @@ describe("wrong-session-operation prevention", () => {
       dir,
     );
     expect(mustJson(ok).ok).toBe(true);
+  });
+
+  test("re-bind of an active pair on the same session refreshes, not duplicates (#479)", () => {
+    const dir = tempDir();
+    const id = sessionId(run(["create", "--native", "prov=same"], dir));
+    const before = sessionOf(run(["show", id], dir));
+    const bindingsBefore = before.bindings as Record<string, unknown>[];
+    expect(bindingsBefore).toHaveLength(1);
+    const bindingId = bindingsBefore[0]?.binding_id;
+    const lastSeen = bindingsBefore[0]?.last_seen_at;
+
+    const r = run(
+      ["bind", id, "--native", "prov=same", "--cwd", "/tmp/new-cwd", "--expected-revision", "1"],
+      dir,
+    );
+    expect(mustJson(r).ok).toBe(true);
+
+    const after = sessionOf(run(["show", id], dir));
+    const bindingsAfter = after.bindings as Record<string, unknown>[];
+    expect(bindingsAfter).toHaveLength(1);
+    expect(bindingsAfter[0]?.binding_id).toBe(bindingId);
+    expect(bindingsAfter[0]?.cwd).toBe("/tmp/new-cwd");
+    expect(bindingsAfter[0]?.last_seen_at).not.toBe(lastSeen);
   });
 
   test("superseded binding frees the pair but stays in history", () => {

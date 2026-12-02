@@ -130,10 +130,12 @@ commands never require it), `--timeout MS`, `--state-dir PATH`.
 `<state dir>/state.json`, schema versioned, single-writer
 `lock` + write-tmp-then-rename (inbox/projects/handoff discipline).
 State dir resolution: `--state-dir` → `SESSION_STATE_DIR` →
-`HERDR_PLUGIN_STATE_DIR`-equivalent plugin dir when installed as a
-herdr plugin → platform default (`~/.local/state/hoxay/session/` on
-macOS/Linux, `%LOCALAPPDATA%\hoxay\session\` on Windows). Cap records
-(2000 sessions; terminal `closed` evict first, then oldest
+platform default (`~/.local/state/hoxay/session/` on
+macOS/Linux, `%LOCALAPPDATA%\hoxay\session\` on Windows).
+`HERDR_PLUGIN_STATE_DIR` is deliberately not honored — herdr sets it
+per plugin invocation and honoring it would split the shared ledger
+between plugin-runtime and direct-CLI callers (RC finding, #479).
+Cap records (2000 sessions; terminal `closed` evict first, then oldest
 `updated_at`) with `dropped` reporting on reads — same honesty rule as
 handoff's 500-cap.
 
