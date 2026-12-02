@@ -156,43 +156,44 @@ def main():
     sc = sys.argv[1] if len(sys.argv) > 1 else "main"
 
     if sc == "main":
+        # v2 console: title + chips + summary + item rows.
         s = Session("main")
         s.pump(1.2)  # registry list loads on a worker thread
-        s.snap("01-docked-list")
+        s.snap("01-console")
         s.send("j")
         s.snap("02-selection-moved")
-        # Tab → context focus; j/k now scroll the context card.
-        s.send("\t", settle=0.2)
-        s.snap("03-context-focus")
-        s.send("j", settle=0.2)
-        s.snap("04-context-scrolled")
-        s.send("\t", settle=0.2)
-        # Enter → expanded project detail.
+        s.send("/")
+        s.send("alp", settle=0.3)
+        s.snap("03-filtered")
+        s.send("\r", settle=0.3)  # Enter commits filter
+        s.snap("04-filtered-committed")
+        # Enter on the filtered project → expanded detail overlay.
         s.send("\r", settle=1.0)
         s.snap("05-expanded-detail")
-        s.send("\x1b", settle=0.4)  # Esc → back to list
-        s.snap("06-back-to-list")
+        s.send("\x1b", settle=0.4)  # Esc → back to console
+        s.snap("06-back-to-console")
         s.quit()
 
     elif sc == "subviews":
-        # Detail → settings (panels) → scripts (panels) → back.
+        # Detail overlay → settings console → scripts console → back.
         s = Session("subviews")
         s.pump(1.2)
         s.send("\r", settle=1.0)  # open first project detail
         s.snap("01-expanded-detail")
         s.send("s", settle=1.0)  # push settings surface
-        s.snap("02-settings-panels")
+        s.snap("02-settings-console")
         s.send("j", settle=0.3)
         s.snap("03-settings-selection")
         s.send("\x1b", settle=0.6)  # back to detail
         s.send("j", settle=1.0)  # 'j' on detail → push scripts
-        s.snap("04-scripts-panels")
+        s.snap("04-scripts-console")
         s.send("\x1b", settle=0.4)
         s.send("\x1b", settle=0.4)
         s.quit()
 
     elif sc == "overlay":
         # Prompt overlay: 'n' register → repo path prompt; Esc cancels.
+        # Then 'd' discover → select modal (bordered, clickable rows).
         s = Session("overlay")
         s.pump(1.2)
         s.send("n", settle=0.4)
@@ -201,42 +202,53 @@ def main():
         s.snap("02-prompt-draft")
         s.send("\x1b", settle=0.3)  # cancel — nothing submitted
         s.snap("03-after-cancel")
+        s.send("d", settle=1.0)  # discover → select modal if repos found
+        s.snap("04-discover-modal")
+        s.send("\x1b", settle=0.3)
         s.quit()
 
     elif sc == "narrow":
-        # tui-surfaces/v1 §6: below the breakpoint the context panel
-        # collapses to an on-demand sheet; widening restores docking.
+        # v2: console stays a single column at narrow widths; chips
+        # degrade by clipping, no sheet/panel split exists.
         s = Session("narrow")
         s.set_size(70, 32)
         s.pump(1.2)
-        s.snap("01-narrow-no-sheet")
-        s.send("\t")  # Tab → open context sheet
-        s.pump(0.3)
-        s.snap("02-narrow-sheet")
-        s.send("\x1b", settle=0.2)  # Esc → close sheet
-        s.snap("03-narrow-sheet-closed")
-        s.set_size(120, 32)  # widen → docked context returns
+        s.snap("01-narrow-console")
+        s.send("j", settle=0.2)
+        s.send("\r", settle=1.0)
+        s.snap("02-narrow-detail")
+        s.send("\x1b", settle=0.4)
+        s.set_size(120, 32)
         s.pump(0.5)
-        s.snap("04-wide-docked-again")
+        s.snap("03-wide-console")
         s.quit()
 
     elif sc == "mouse":
-        # tui-surfaces/v1 §5: SGR mouse — click selects, wheel scrolls,
-        # click on context panel focuses it.
+        # v2 §5: SGR mouse — click selects a row, wheel scrolls the
+        # expanded overlay, clicks hit chips and modal buttons.
         s = Session("mouse")
         s.pump(1.2)
-        s.snap("01-before-click")
-        # Click the beta row of the primary list (2nd item; SGR coords
-        # are 1-based → row 3 = inner row index 2).
-        s.send("\x1b[<0;10;3M\x1b[<0;10;3m", settle=0.3)
-        s.snap("02-after-click-row3")
-        # Wheel down twice → selection moves down.
+        s.snap("01-console")
+        # Item rows start at screen row 4 (title=1, chips=2,
+        # summary=3, list=4..; SGR rows are 1-based).
+        s.send("\x1b[<0;10;5M\x1b[<0;10;5m", settle=0.3)
+        s.snap("02-after-row-click")
+        # Wheel down on the console scrolls the list cursor.
         s.send("\x1b[<65;10;8M", settle=0.2)
         s.send("\x1b[<65;10;8M", settle=0.2)
         s.snap("03-after-wheel")
-        # Click inside the docked context panel (right side, x≈110).
-        s.send("\x1b[<0;110;8M\x1b[<0;110;8m", settle=0.3)
-        s.snap("04-context-focused")
+        # Enter → detail overlay; wheel scrolls its body.
+        s.send("\r", settle=1.0)
+        s.snap("04-detail")
+        s.send("\x1b[<65;10;10M", settle=0.2)
+        s.send("\x1b[<65;10;10M", settle=0.2)
+        s.snap("05-detail-scrolled")
+        # Click the [ settings ] chip inside the overlay: border is
+        # SGR row 1, chips SGR row 2; [ settings ] ~cols 68-79.
+        s.send("\x1b[<0;74;2M\x1b[<0;74;2m", settle=1.0)
+        s.snap("06-settings-via-chip")
+        s.send("\x1b", settle=0.4)
+        s.send("\x1b", settle=0.4)
         s.quit()
 
     else:

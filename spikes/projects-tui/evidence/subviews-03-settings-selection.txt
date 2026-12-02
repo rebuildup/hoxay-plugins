@@ -1,33 +1,33 @@
 # scenario=subviews step=03-settings-selection size=120x32 bg_rows=[]
-┌ settings — alpha — 6 ────────────────────────────────────────────────────────────┐┌ context — settings — alpha ──────┐
-│  defaultProjectScripts                                                           ││id: alpha                         │
-│❯ defaultThreadEnvMode                                                            ││title: Alpha Web App              │
-│  display.iconPath                                                                ││repos: 2                          │
-│  display.title                                                                   ││/tmp/repos/alpha-web ←            │
-│  worktreeCleanup                                                                 ││github.com/acme/alpha-web         │
-│  worktreeSubmodules                                                              ││/tmp/repos/alpha-api ←            │
-│                                                                                  ││github.com/acme/alpha-api         │
-│                                                                                  ││pinned: true · archived: false    │
-│                                                                                  ││updated: 2026-11-28T15:00:00Z     │
-│                                                                                  ││                                  │
-│                                                                                  ││key: defaultThreadEnvMode         │
-│                                                                                  ││value: (unset — registry default  │
-│                                                                                  ││applies)                          │
-│                                                                                  ││write: allowed                    │
-│                                                                                  ││                                  │
-│                                                                                  ││enter — edit value · / — filter   │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-└──────────────────────────────────────────────────────────────────────────────────┘└──────────────────────────────────┘
+ settings — alpha 6/6
+ defaultThreadEnvMode = (unset)
+  defaultProjectScripts
+❯ defaultThreadEnvMode
+  display.iconPath
+  display.title
+  worktreeCleanup
+  worktreeSubmodules
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter open · / filter · j/k move · n register · d discover · a archived · r refresh · q quit
 

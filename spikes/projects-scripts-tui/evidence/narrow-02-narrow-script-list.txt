@@ -1,0 +1,15 @@
+# scenario=narrow step=02-narrow-script-list size=70x14 bg_rows=[]
+ scripts — Beta CLI Tools (beta) 4/4
+[ run ]  [ runs ]  [ refresh ]
+ dev — bun run dev (env-default)
+❯ dev
+  test
+  build
+  lint
+
+
+
+
+
+ enter open · / filter · j/k move · x run · R runs · r refresh · q qui
+

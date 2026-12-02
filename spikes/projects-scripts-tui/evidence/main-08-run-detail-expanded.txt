@@ -1,0 +1,33 @@
+# scenario=main step=08-run-detail-expanded size=120x32 bg_rows=[]
+┌ expanded — run run-2026-0003 ────────────────────────────────────────────────────────────────────────────────────────┐
+│[ stop ]  [ logs ]  [ refresh ]                                                                                       │
+│run: run-2026-0003                                                                                                    │
+│script: build (build)                                                                                                 │
+│command: bun run build                                                                                                │
+│command_line: bun run build                                                                                           │
+│result: failed · exit 1                                                                                               │
+│repo: /tmp/repos/beta-cli                                                                                             │
+│project: beta                                                                                                         │
+│pane: w1:p11 · workspace: w1 · tab: —                                                                                 │
+│cwd: /tmp/repos/beta-cli                                                                                              │
+│started: 2026-11-27T09:00:00Z · finished: 2026-11-27T09:04:12Z                                                        │
+│shell: sh (host_default)                                                                                              │
+│host: local · session_key: tui394                                                                                     │
+│log_path: —                                                                                                           │
+│error: build exited 1                                                                                                 │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                  1/14│
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+
