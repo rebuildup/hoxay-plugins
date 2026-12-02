@@ -2,7 +2,8 @@
 //!
 //! Rust port of `plugins/git/src/tui-forge.ts` +
 //! `tui-forge-support.ts` + `tui-forge-views.ts`
-//! (contract herdr-plugins.tui/v1, issues #239/#292).
+//! (contract herdr-plugins.tui-surfaces/v2 since #463; originally
+//! herdr-plugins.tui/v1, issues #239/#292/#312).
 //!
 //! Design rules honored (same as the TS surface):
 //! - the TUI calls the plugin's domain core in-process through the same
@@ -52,6 +53,7 @@ use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use hoxay_herdr_client::socket;
 use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions};
+use hoxay_tui::elements::{action_chip, HitId, HitMap};
 use hoxay_tui::safety::sanitize_display;
 use hoxay_tui::shell;
 
@@ -1067,44 +1069,8 @@ impl FScreen {
 }
 
 // ===========================================================================
-// Panel types (tui-surfaces/v1)
+// Root picker entries `(label, detail)` for the `Home` console.
 // ===========================================================================
-
-/// Which panel owns keyboard focus on a panel base view
-/// (tui-surfaces/v1 §4). `Detail` expanded views and the modal
-/// overlays own all keys while on top.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Focus {
-    List,
-    Context,
-}
-
-/// Geometry of the panels drawn in the last frame, for mouse
-/// hit-testing (tui-surfaces/v1 §5). Inner rects exclude the 1-cell
-/// border of each panel block; `list_top`/`list_chrome`/`list_rows`
-/// map a clicked row back to a filtered-list position.
-#[derive(Clone, Copy)]
-struct PanelRects {
-    /// Inner content rect of the `primary` panel.
-    primary_inner: Rect,
-    /// Inner content rect of the `context` panel when visible
-    /// (docked, or open as a narrow-width sheet).
-    context_inner: Option<Rect>,
-    /// Whether the context panel is currently docked (wide layout).
-    context_docked: bool,
-    /// `scroll_top` of the list at render time (filtered positions).
-    list_top: usize,
-    /// Rows reserved above the items (1 when the filter line shows).
-    list_chrome: usize,
-    /// Item rows rendered in the primary panel (0 while loading/error).
-    list_rows: usize,
-}
-
-/// Plugin-declared context breakpoint: below this many columns the
-/// docked context panel collapses to an on-demand sheet (§6).
-const CONTEXT_BREAKPOINT_COLS: u16 = 92;
-/// Width of the docked context panel / narrow-width sheet.
-const CONTEXT_COLS: u16 = 36;
 
 /// Root picker entries `(label, detail)` for the `Home` base view.
 const FORGE_HOME_ITEMS: [(&str, &str); 3] = [
@@ -2981,4 +2947,3 @@ fn issue_create_on_cli(
         ],
     }
 }
-

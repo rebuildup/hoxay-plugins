@@ -741,7 +741,7 @@
       ],
       "tui_surface": {
         "contract": "herdr-plugins.tui-surfaces/v2",
-        "status": "implemented:#430 (main) / v1:#412 (forge)",
+        "status": "implemented:#430 (main) / #463 (forge)",
         "evidence": [
           "spikes/git-tui/evidence/",
           "docs/research/git-tui-panel-397.md",
@@ -752,9 +752,11 @@
           "docs/research/native-performance-baseline/125-412-git-forge-tui-panel.json",
           "docs/research/native-performance-baseline/126-412-git-forge-tui-key.json",
           "docs/research/git-tui-v2-430.md",
-          "docs/research/native-performance-baseline/138-430-git-tui-v2-key.json"
+          "docs/research/native-performance-baseline/138-430-git-tui-v2-key.json",
+          "docs/research/git-forge-tui-v2-463.md",
+          "docs/research/native-performance-baseline/151-463-git-forge-tui-v2-key.json"
         ],
-        "notes": "`git tui` main migrated to tui-surfaces/v2 (#430): sectioned operations console mirroring GitSurface.tsx — state strip, section tabs, action chips, inline fields, select/confirm overlays, all pointer ops keyboard-equivalent. `git tui forge` remains v1 (#412) pending its own migration. Split-pane coexistence verified in docs/research/tui-v2-coexistence/.",
+        "notes": "`git tui` main migrated to tui-surfaces/v2 (#430): sectioned operations console mirroring GitSurface.tsx — state strip, section tabs, action chips, inline fields, select/confirm overlays, all pointer ops keyboard-equivalent. `git tui forge` migrated to tui-surfaces/v2 (#463): Home console with surface rows + target chips, per-kind list consoles with action/filter/refresh chips and hit-region rows, expanded PR/issue details with gated mutation chips, bordered confirm/select modals with clickable buttons/rows. Split-pane coexistence verified in docs/research/tui-v2-coexistence/.",
         "placements": ["split", "tab"],
         "elements": {
           "action": "implemented",

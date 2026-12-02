@@ -1,0 +1,33 @@
+# scenario=mouse step=05-after-filter-chip size=110x32 bg_rows=[]
+Git Forge v0.7.0 — pane w1:p5
+ issues (closed) — 1                     [ pane ] [ repo ] [ new ] [ state ] [ labels ] [ filter ] [ refresh ]
+state: closed
+#5 Forge TUI shows stale pane id (open) — number: 5
+ /stale
+❯ #5 Forge TUI shows stale pane id (open)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                                                         1/1
+ enter open · s state · l labels · n create · / filter · R refresh · esc back
+ issue state filter → closed

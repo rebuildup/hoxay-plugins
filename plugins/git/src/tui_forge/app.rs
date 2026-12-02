@@ -22,20 +22,126 @@ struct ForgeTui {
     global_prompt: Option<GlobalPrompt>,
     /// Issue label-filter prompt pending (not a flow, not global p/o).
     pending_label_prompt: bool,
-    /// Panel focus on `List`/`Home` base views (tui-surfaces/v1 §4).
-    focus: Focus,
-    /// Scroll offset of the `context` panel content.
-    context_scroll: usize,
-    /// Narrow-width mode: whether the context `sheet` is open.
-    context_sheet: bool,
-    /// Panel geometry of the last rendered frame (mouse hit-testing).
-    panels: Option<PanelRects>,
+    /// Clickable regions recorded during the last rendered frame
+    /// (tui-surfaces/v2).
+    hits: HitMap,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum GlobalPrompt {
     PaneId,
     RepoOverride,
+}
+
+/// Clickable regions recorded during render (tui-surfaces/v2 §5).
+/// Ids are namespaced: console chips < 100, home rows 100+, list rows
+/// 1_000+, detail chips 2_000+, modal regions 900_000+.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ForgeHit {
+    PanePrompt,
+    RepoPrompt,
+    ChipFilter,
+    ChipRefresh,
+    ChipNew,
+    ChipState,
+    ChipLabels,
+    ChipReply,
+    /// Home picker row index (0=prs 1=issues 2=status).
+    HomeRow(usize),
+    /// Filtered-list row ordinal (position inside `filtered_indices`).
+    ListRow(usize),
+    // Detail expanded-overlay chips.
+    DetailComments,
+    DetailReviews,
+    DetailChecks,
+    DetailLogs,
+    DetailComment,
+    DetailReview,
+    DetailReviewers,
+    DetailMerge,
+    DetailUrl,
+    DetailIssueComment,
+    DetailIssueEdit,
+    DetailIssueClose,
+    DetailIssueUrl,
+    DetailRefresh,
+    DetailBack,
+    // Modal overlays.
+    ConfirmYes,
+    ConfirmNo,
+    SelectItem(usize),
+}
+
+impl ForgeHit {
+    fn id(self) -> HitId {
+        match self {
+            ForgeHit::PanePrompt => 1,
+            ForgeHit::RepoPrompt => 2,
+            ForgeHit::ChipFilter => 10,
+            ForgeHit::ChipRefresh => 11,
+            ForgeHit::ChipNew => 12,
+            ForgeHit::ChipState => 13,
+            ForgeHit::ChipLabels => 14,
+            ForgeHit::ChipReply => 15,
+            ForgeHit::HomeRow(i) => 100 + i as HitId,
+            ForgeHit::ListRow(i) => 10_000 + i as HitId,
+            ForgeHit::DetailComments => 2_000,
+            ForgeHit::DetailReviews => 2_001,
+            ForgeHit::DetailChecks => 2_002,
+            ForgeHit::DetailLogs => 2_003,
+            ForgeHit::DetailComment => 2_004,
+            ForgeHit::DetailReview => 2_005,
+            ForgeHit::DetailReviewers => 2_006,
+            ForgeHit::DetailMerge => 2_007,
+            ForgeHit::DetailUrl => 2_008,
+            ForgeHit::DetailIssueComment => 2_009,
+            ForgeHit::DetailIssueEdit => 2_010,
+            ForgeHit::DetailIssueClose => 2_011,
+            ForgeHit::DetailIssueUrl => 2_012,
+            ForgeHit::DetailRefresh => 2_013,
+            ForgeHit::DetailBack => 2_014,
+            ForgeHit::ConfirmYes => 990_000,
+            ForgeHit::ConfirmNo => 990_001,
+            ForgeHit::SelectItem(i) => 900_000 + i as HitId,
+        }
+    }
+
+    fn from_id(id: HitId) -> Option<ForgeHit> {
+        Some(match id {
+            1 => ForgeHit::PanePrompt,
+            2 => ForgeHit::RepoPrompt,
+            10 => ForgeHit::ChipFilter,
+            11 => ForgeHit::ChipRefresh,
+            12 => ForgeHit::ChipNew,
+            13 => ForgeHit::ChipState,
+            14 => ForgeHit::ChipLabels,
+            15 => ForgeHit::ChipReply,
+            990_000 => ForgeHit::ConfirmYes,
+            990_001 => ForgeHit::ConfirmNo,
+            i if (900_000..910_000).contains(&i) => ForgeHit::SelectItem((i - 900_000) as usize),
+            i if (2_000..3_000).contains(&i) => match i {
+                2_000 => ForgeHit::DetailComments,
+                2_001 => ForgeHit::DetailReviews,
+                2_002 => ForgeHit::DetailChecks,
+                2_003 => ForgeHit::DetailLogs,
+                2_004 => ForgeHit::DetailComment,
+                2_005 => ForgeHit::DetailReview,
+                2_006 => ForgeHit::DetailReviewers,
+                2_007 => ForgeHit::DetailMerge,
+                2_008 => ForgeHit::DetailUrl,
+                2_009 => ForgeHit::DetailIssueComment,
+                2_010 => ForgeHit::DetailIssueEdit,
+                2_011 => ForgeHit::DetailIssueClose,
+                2_012 => ForgeHit::DetailIssueUrl,
+                2_013 => ForgeHit::DetailRefresh,
+                2_014 => ForgeHit::DetailBack,
+                _ => return None,
+            },
+            i if (10_000..100_000).contains(&i) => ForgeHit::ListRow((i - 10_000) as usize),
+            i if (100..1_000).contains(&i) => ForgeHit::HomeRow((i - 100) as usize),
+            _ => return None,
+        })
+    }
 }
 
 impl ForgeTui {
@@ -57,10 +163,7 @@ impl ForgeTui {
             modal_for_flow: false,
             global_prompt: None,
             pending_label_prompt: false,
-            focus: Focus::List,
-            context_scroll: 0,
-            context_sheet: false,
-            panels: None,
+            hits: HitMap::new(),
         }
     }
 
@@ -80,27 +183,17 @@ impl ForgeTui {
 
     fn push(&mut self, screen: FScreen) {
         self.stack.push(screen);
-        self.reset_panel_state();
     }
 
     fn pop(&mut self) {
         if self.stack.len() > 1 {
             self.stack.pop();
-            self.reset_panel_state();
         }
     }
 
-    /// Panel focus/scroll/sheet state is per-view: reset whenever the
-    /// screen stack changes so a stale sheet cannot leak across views.
-    fn reset_panel_state(&mut self) {
-        self.focus = Focus::List;
-        self.context_scroll = 0;
-        self.context_sheet = false;
-    }
-
     /// Modal overlays float above the base view; `Home`/`List` render
-    /// `primary`+`context` panels and `Detail` renders `expanded`
-    /// (tui-surfaces/v1 §2–§3).
+    /// as v2 consoles and `Detail` renders `expanded`
+    /// (tui-surfaces/v2).
     fn is_overlay(screen: &FScreen) -> bool {
         matches!(
             screen,
@@ -1179,249 +1272,6 @@ impl ForgeTui {
     // Key handling
     // ===========================================================================
 
-    // --- panel focus / context card / mouse (tui-surfaces/v1) ---------------
-
-    /// Tab/BackTab: cycle list ↔ context focus; on narrow layouts Tab
-    /// toggles the context sheet instead (§4/§6).
-    fn toggle_focus(&mut self) {
-        if self.panels.map(|p| !p.context_docked).unwrap_or(true) {
-            self.context_sheet = !self.context_sheet;
-            self.focus = if self.context_sheet {
-                Focus::Context
-            } else {
-                Focus::List
-            };
-            return;
-        }
-        self.focus = match self.focus {
-            Focus::List => Focus::Context,
-            Focus::Context => Focus::List,
-        };
-    }
-
-    fn scroll_context(&mut self, delta: isize) {
-        if delta < 0 {
-            self.context_scroll = self.context_scroll.saturating_sub(delta.unsigned_abs());
-        } else {
-            self.context_scroll += delta as usize;
-        }
-    }
-
-    /// `context` panel card for the base view's selection:
-    /// `(panel title, body lines)`. `None` on `Detail` expanded
-    /// views, which have no context panel.
-    fn context_card(&self) -> Option<(String, Vec<String>)> {
-        match &self.stack[self.base_pos()] {
-            FScreen::List(list) => {
-                let kind_title = match list.kind {
-                    ListKind::Prs => "pull requests",
-                    ListKind::Issues => "issues",
-                    ListKind::Comments => "comments",
-                    ListKind::Logs => "logs",
-                };
-                let mut lines: Vec<String> = Vec::new();
-                match list.kind {
-                    ListKind::Prs => lines.push(format!("state filter: {}", list.state)),
-                    ListKind::Issues => {
-                        lines.push(format!("state filter: {}", list.state));
-                        if !list.label_filter.is_empty() {
-                            lines.push(format!("labels: {}", list.label_filter));
-                        }
-                    }
-                    ListKind::Comments => {
-                        if let Some(n) = list.pr_number {
-                            lines.push(format!("pr: #{n}"));
-                        }
-                    }
-                    ListKind::Logs => {
-                        if let Some(n) = list.pr_number {
-                            lines.push(format!("pr: #{n}"));
-                        }
-                        match list.log_mode {
-                            LogMode::Runs => lines.push("view: workflow runs".to_string()),
-                            LogMode::Jobs => {
-                                lines.push(format!(
-                                    "view: jobs for run {}",
-                                    list.current_run_id.clone().unwrap_or_else(|| "?".into())
-                                ));
-                            }
-                        }
-                    }
-                }
-                lines.push(String::new());
-                let Some(item) = list.current() else {
-                    lines.push("no selection — list is empty".to_string());
-                    lines.push(String::new());
-                    lines.push(forge_list_hint(list.kind).to_string());
-                    return Some((kind_title.to_string(), lines));
-                };
-                let title = clip_text(&sanitize_display(&item.label), 34);
-                for l in item.detail.lines() {
-                    lines.push(sanitize_display(l));
-                }
-                lines.push(String::new());
-                lines.push(forge_list_hint(list.kind).to_string());
-                Some((title, lines))
-            }
-            FScreen::Home { .. } => {
-                let mut lines: Vec<String> = vec![
-                    format!("target: {}", self.target_label),
-                    format!(
-                        "pane: {}",
-                        self.forge
-                            .pane_id
-                            .clone()
-                            .unwrap_or_else(|| "(none — press p to set)".into())
-                    ),
-                    format!(
-                        "repo override: {}",
-                        self.forge
-                            .repo_override
-                            .clone()
-                            .unwrap_or_else(|| "(none)".into())
-                    ),
-                ];
-                match &self.capability {
-                    Some(cap) => {
-                        let contract = jstr(cap.get("contract"))
-                            .or_else(|| jstr(cap.get("id")))
-                            .unwrap_or_else(|| "unknown".into());
-                        lines.push(format!("capability: {contract}"));
-                    }
-                    None => lines.push("capability: unavailable".to_string()),
-                }
-                lines.push(String::new());
-                lines.push("enter — open surface · p pane · o repo".to_string());
-                Some(("forge target".to_string(), lines))
-            }
-            _ => None,
-        }
-    }
-
-    /// Panel keys for `List`/`Home` base views (tui-surfaces/v1 §4):
-    /// Tab focus cycling, context scroll ownership, and the
-    /// sheet → unfocus → back Esc/q ordering. Returns `true` when the
-    /// key was consumed; `false` lets the screen's own handler run.
-    fn panel_key(&mut self, key: KeyEvent) -> bool {
-        // The list filter draft owns every key, Tab included.
-        if matches!(self.current(), FScreen::List(l) if l.filter_active) {
-            return false;
-        }
-        if key.modifiers.contains(KeyModifiers::CONTROL) {
-            return false;
-        }
-        match key.code {
-            KeyCode::Tab | KeyCode::BackTab => {
-                self.toggle_focus();
-                return true;
-            }
-            KeyCode::Esc | KeyCode::Char('q') => {
-                // Step back one level before the screen's own Esc/q
-                // handling (sheet → unfocus → pop/quit).
-                if self.context_sheet {
-                    self.context_sheet = false;
-                    self.focus = Focus::List;
-                    return true;
-                }
-                if self.focus == Focus::Context {
-                    self.focus = Focus::List;
-                    return true;
-                }
-                return false;
-            }
-            _ => {}
-        }
-        if self.focus == Focus::Context {
-            let delta = match key.code {
-                KeyCode::Up | KeyCode::Char('k') => Some(-1),
-                KeyCode::Down | KeyCode::Char('j') => Some(1),
-                KeyCode::PageUp => Some(-10),
-                KeyCode::PageDown => Some(10),
-                KeyCode::Home => {
-                    self.context_scroll = 0;
-                    return true;
-                }
-                KeyCode::End => {
-                    self.context_scroll = usize::MAX;
-                    return true;
-                }
-                _ => None,
-            };
-            if let Some(d) = delta {
-                self.scroll_context(d);
-                return true;
-            }
-        }
-        false
-    }
-
-    /// Mouse handling (tui-surfaces/v1 §5): click selects a row or
-    /// focuses the context panel; wheel scrolls the focused panel,
-    /// the expanded detail, or nudges the list selection. Modal
-    /// overlays ignore the pointer — every operation has a keyboard
-    /// equivalent.
-    fn handle_mouse(&mut self, mouse: MouseEvent) {
-        if Self::is_overlay(self.current()) {
-            return;
-        }
-        let (col, row) = (mouse.column, mouse.row);
-        let base = self.base_pos();
-        match mouse.kind {
-            MouseEventKind::ScrollDown | MouseEventKind::ScrollUp => {
-                let delta: isize = if mouse.kind == MouseEventKind::ScrollDown {
-                    3
-                } else {
-                    -3
-                };
-                match &mut self.stack[base] {
-                    FScreen::Detail(d) => {
-                        if delta < 0 {
-                            d.scroll = d.scroll.saturating_sub(3);
-                        } else {
-                            d.scroll += 3;
-                        }
-                    }
-                    FScreen::List(_) | FScreen::Home { .. } => {
-                        if self.focus == Focus::Context {
-                            self.scroll_context(delta);
-                        } else {
-                            self.nudge_cursor(delta);
-                        }
-                    }
-                    _ => {}
-                }
-            }
-            MouseEventKind::Down(MouseButton::Left) => {
-                let Some(p) = self.panels else { return };
-                let inside = |r: Rect| {
-                    col >= r.x && col < r.x + r.width && row >= r.y && row < r.y + r.height
-                };
-                if inside(p.primary_inner) {
-                    let pos = (row - p.primary_inner.y) as usize;
-                    if pos >= p.list_chrome && pos - p.list_chrome < p.list_rows {
-                        match &mut self.stack[base] {
-                            FScreen::List(list) => {
-                                let idx = p.list_top + (pos - p.list_chrome);
-                                if idx < list.filtered_indices().len() {
-                                    list.cursor = idx;
-                                    self.focus = Focus::List;
-                                }
-                            }
-                            FScreen::Home { cursor } if pos < FORGE_HOME_ITEMS.len() => {
-                                *cursor = pos;
-                                self.focus = Focus::List;
-                            }
-                            _ => {}
-                        }
-                    }
-                } else if p.context_inner.map(inside).unwrap_or(false) {
-                    self.focus = Focus::Context;
-                }
-            }
-            _ => {}
-        }
-    }
-
     /// Wheel-driven selection move, clamped at both ends (no wrap).
     fn nudge_cursor(&mut self, delta: isize) {
         let base = self.base_pos();
@@ -1441,17 +1291,230 @@ impl ForgeTui {
         }
     }
 
+    /// Mouse handling (tui-surfaces/v2 §5): clicks dispatch through the
+    /// hit regions recorded during the last frame; the wheel scrolls
+    /// the expanded detail or nudges the list/home selection.
+    fn handle_mouse(&mut self, mouse: MouseEvent) {
+        match mouse.kind {
+            MouseEventKind::Down(MouseButton::Left) => {
+                if let Some(id) = self.hits.hit(mouse.column, mouse.row) {
+                    self.dispatch_hit(id);
+                }
+            }
+            MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
+                let delta: isize = if mouse.kind == MouseEventKind::ScrollDown {
+                    3
+                } else {
+                    -3
+                };
+                let base = self.base_pos();
+                match &mut self.stack[base] {
+                    FScreen::Detail(d) => {
+                        if delta < 0 {
+                            d.scroll = d.scroll.saturating_sub(3);
+                        } else {
+                            d.scroll += 3;
+                        }
+                    }
+                    FScreen::List(_) | FScreen::Home { .. } => self.nudge_cursor(delta),
+                    _ => {}
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Dispatch a click hit id recorded during render (tui-surfaces/v2).
+    /// Every chip/button maps to the same code path its keyboard
+    /// equivalent uses.
+    fn dispatch_hit(&mut self, id: HitId) {
+        let Some(hit) = ForgeHit::from_id(id) else {
+            return;
+        };
+        // Base-view hits stay registered under a modal overlay; they
+        // must not act while the modal owns the screen. Modal hits
+        // (confirm/select) self-guard on the current screen type.
+        let modal_hit = matches!(
+            hit,
+            ForgeHit::ConfirmYes | ForgeHit::ConfirmNo | ForgeHit::SelectItem(_)
+        );
+        if !modal_hit && ForgeTui::is_overlay(self.current()) {
+            return;
+        }
+        match hit {
+            ForgeHit::PanePrompt => self.open_global_prompt(GlobalPrompt::PaneId),
+            ForgeHit::RepoPrompt => self.open_global_prompt(GlobalPrompt::RepoOverride),
+            ForgeHit::HomeRow(i) => match i {
+                0 => self.open_pr_list(),
+                1 => self.open_issue_list(),
+                _ => self.open_pr_status(),
+            },
+            ForgeHit::ChipFilter => {
+                if let FScreen::List(l) = self.current_mut() {
+                    if !l.filter_active {
+                        l.filter_active = true;
+                        l.filter_draft = l.committed_filter.clone();
+                    }
+                }
+            }
+            ForgeHit::ChipRefresh => {
+                if let FScreen::List(l) = self.current() {
+                    let id = l.id;
+                    self.reload_list_screen(id);
+                } else if let FScreen::Detail(d) = self.current() {
+                    let id = d.id;
+                    self.reload_current_detail(id);
+                }
+            }
+            ForgeHit::ChipNew => {
+                let kind = match self.current() {
+                    FScreen::List(l) => Some(l.kind),
+                    _ => None,
+                };
+                match kind {
+                    Some(ListKind::Prs) if self.gate("pr") => self.start_pr_create(),
+                    Some(ListKind::Issues) if self.gate("issue") => self.start_issue_create(),
+                    _ => {}
+                }
+            }
+            ForgeHit::ChipState => {
+                if let FScreen::List(l) = self.current() {
+                    let (id, kind) = (l.id, l.kind);
+                    match kind {
+                        ListKind::Prs => self.cycle_pr_state(id),
+                        ListKind::Issues => self.cycle_issue_state(id),
+                        _ => {}
+                    }
+                }
+            }
+            ForgeHit::ChipLabels => {
+                if matches!(self.current(), FScreen::List(l) if l.kind == ListKind::Issues) {
+                    self.pending_label_prompt = true;
+                    let current = match self.current() {
+                        FScreen::List(l) => l.label_filter.clone(),
+                        _ => String::new(),
+                    };
+                    self.push(FScreen::Prompt(FPromptScreen {
+                        label: "Label filter (comma-separated — empty clears)".to_string(),
+                        draft: current,
+                    }));
+                }
+            }
+            ForgeHit::ChipReply => {
+                if let FScreen::List(l) = self.current() {
+                    let (id, item) = (l.id, l.current().cloned());
+                    self.on_comments_reply(id, item.as_ref());
+                }
+            }
+            ForgeHit::ListRow(pos) => {
+                if let FScreen::List(l) = self.current_mut() {
+                    let n = l.filtered_indices().len();
+                    if pos < n {
+                        l.cursor = pos;
+                    }
+                }
+            }
+            ForgeHit::DetailComments
+            | ForgeHit::DetailReviews
+            | ForgeHit::DetailChecks
+            | ForgeHit::DetailLogs
+            | ForgeHit::DetailComment
+            | ForgeHit::DetailReview
+            | ForgeHit::DetailReviewers
+            | ForgeHit::DetailMerge
+            | ForgeHit::DetailUrl
+            | ForgeHit::DetailIssueComment
+            | ForgeHit::DetailIssueEdit
+            | ForgeHit::DetailIssueClose
+            | ForgeHit::DetailIssueUrl
+            | ForgeHit::DetailRefresh
+            | ForgeHit::DetailBack => self.dispatch_detail_hit(hit),
+            ForgeHit::ConfirmYes => {
+                if matches!(self.current(), FScreen::Confirm(_)) {
+                    self.pop();
+                    self.route_modal_result(ModalResult::Bool(true));
+                }
+            }
+            ForgeHit::ConfirmNo => {
+                if matches!(self.current(), FScreen::Confirm(_)) {
+                    self.pop();
+                    self.route_modal_result(ModalResult::Bool(false));
+                }
+            }
+            ForgeHit::SelectItem(i) => {
+                let value = match self.current() {
+                    FScreen::Select(s) => s.items.get(i).map(|it| it.value.clone()),
+                    _ => None,
+                };
+                if value.is_some() {
+                    self.pop();
+                    self.route_modal_result(ModalResult::Choice(value));
+                }
+            }
+        }
+    }
+
+    /// Detail-overlay chips map onto the same actions as the detail
+    /// keymap (`handle_detail_key` / `detail_action_key`).
+    fn dispatch_detail_hit(&mut self, hit: ForgeHit) {
+        let Some((number, is_issue, owner_id)) = self.detail_context() else {
+            return;
+        };
+        let actionable = matches!(self.current(), FScreen::Detail(d) if d.load_kind == Some(LoadKind::PrDetail) || d.load_kind == Some(LoadKind::IssueDetail));
+        let phase_ready =
+            matches!(self.current(), FScreen::Detail(d) if d.phase == DetailPhase::Ready);
+        match hit {
+            ForgeHit::DetailBack => {
+                self.pop();
+            }
+            ForgeHit::DetailRefresh if actionable => self.reload_current_detail(owner_id),
+            ForgeHit::DetailComments if actionable && phase_ready && !is_issue => {
+                let (u, h) = self.detail_freshness(owner_id);
+                self.open_pr_comments(number, u, h);
+            }
+            ForgeHit::DetailReviews if actionable && phase_ready && !is_issue => {
+                self.push_pr_payload(number, "reviews", PayloadTag::Reviews);
+            }
+            ForgeHit::DetailChecks if actionable && phase_ready && !is_issue => {
+                self.push_pr_payload(number, "checks", PayloadTag::Checks);
+            }
+            ForgeHit::DetailLogs if actionable && phase_ready && !is_issue => {
+                self.open_pr_logs(number);
+            }
+            ForgeHit::DetailComment if actionable && phase_ready && !is_issue => {
+                self.start_pr_comment_flow(number, owner_id);
+            }
+            ForgeHit::DetailReview if actionable && phase_ready && !is_issue => {
+                self.start_pr_review_flow(number, owner_id);
+            }
+            ForgeHit::DetailReviewers if actionable && phase_ready && !is_issue => {
+                self.start_pr_reviewers_flow(number, owner_id);
+            }
+            ForgeHit::DetailMerge if actionable && phase_ready && !is_issue => {
+                self.start_pr_merge_flow(number, owner_id);
+            }
+            ForgeHit::DetailUrl if actionable && phase_ready && !is_issue => {
+                self.open_pr_url(owner_id);
+            }
+            ForgeHit::DetailIssueComment if actionable && phase_ready && is_issue => {
+                self.start_issue_comment_flow(number, owner_id);
+            }
+            ForgeHit::DetailIssueEdit if actionable && phase_ready && is_issue => {
+                self.start_issue_edit_flow(number, owner_id);
+            }
+            ForgeHit::DetailIssueClose if actionable && phase_ready && is_issue => {
+                self.start_issue_close_reopen(number, owner_id);
+            }
+            ForgeHit::DetailIssueUrl if actionable && phase_ready && is_issue => {
+                self.open_issue_url(owner_id);
+            }
+            _ => {}
+        }
+    }
+
     fn handle_key(&mut self, key: KeyEvent) -> bool {
         if key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL) {
             return false;
-        }
-        // Panel focus/scroll keys apply only on panel base views
-        // (`List`/`Home`); overlays and `Detail` expanded views own
-        // all keys while on top (tui-surfaces/v1 §3–§4).
-        if matches!(self.current(), FScreen::List(_) | FScreen::Home { .. })
-            && self.panel_key(key)
-        {
-            return true;
         }
         match self.current_mut() {
             FScreen::Prompt(_) => self.handle_prompt_key(key),
@@ -2647,6 +2710,7 @@ fn render_scrollable(
 }
 
 fn render_forge(app: &mut ForgeTui, frame: &mut ratatui::Frame) {
+    app.hits.clear();
     let area = frame.area();
     let chunks = Layout::default()
         .direction(Direction::Vertical)
@@ -2657,28 +2721,18 @@ fn render_forge(app: &mut ForgeTui, frame: &mut ratatui::Frame) {
         ])
         .split(area);
 
-    // Header: pinned target label + `· ctx` focus marker
-    // (tui-surfaces/v1 §4).
-    let base_is_panel = matches!(
-        app.stack[app.base_pos()],
-        FScreen::List(_) | FScreen::Home { .. }
-    );
-    let focus_tag = if base_is_panel && (app.focus == Focus::Context || app.context_sheet) {
-        " · ctx"
-    } else {
-        ""
-    };
     frame.render_widget(
         Paragraph::new(sanitize_display(&format!(
-            "Git Forge v{PLUGIN_VERSION} — {}{}",
-            app.target_label, focus_tag
+            "Git Forge v{PLUGIN_VERSION} — {}",
+            app.target_label
         )))
         .style(Style::default().add_modifier(Modifier::BOLD)),
         chunks[0],
     );
 
-    // Body: base view (panels for lists/home, expanded for details)
-    // with modal overlays floated on top (tui-surfaces/v1 §2–§3).
+    // Body: `Home`/`List` render v2 consoles, `Detail` renders the
+    // `expanded` overlay; a modal overlay floats on top
+    // (tui-surfaces/v2).
     render_forge_body(app, frame, chunks[1]);
 
     let busy = app
@@ -2696,31 +2750,566 @@ fn render_forge(app: &mut ForgeTui, frame: &mut ratatui::Frame) {
     );
 }
 
-// --- panel / overlay / expanded rendering (tui-surfaces/v1) --------------------
+// --- console / expanded / modal rendering (tui-surfaces/v2) --------------------
 
-/// Body region dispatcher: a `List`/`Home` base renders `primary` +
-/// `context` panels, a `Detail` base renders the `expanded` view; a
-/// modal overlay (prompt/confirm/select) floats on top of whichever
-/// base is showing.
-fn render_forge_body(app: &mut ForgeTui, frame: &mut ratatui::Frame, body: Rect) {
-    let base = app.base_pos();
-    if matches!(app.stack[base], FScreen::Detail(_)) {
-        app.panels = None;
-        if let FScreen::Detail(d) = &mut app.stack[base] {
-            render_forge_detail(d, frame, body);
+/// Right-aligned action chips with width-tier degradation
+/// (tui-surfaces/v2 §4): `chips` are ordered left→right and later
+/// entries survive narrow widths. `left` is the bold console title;
+/// returns the x where chip rendering started so callers can clamp
+/// the title. Chip hit rects are recorded into `hits`.
+fn render_chip_row(
+    hits: &mut HitMap,
+    frame: &mut ratatui::Frame,
+    area: Rect,
+    left: &str,
+    chips: &[(ForgeHit, &str, bool, u16)],
+) {
+    // First pass: find the leftmost chip x (right-aligned pack).
+    let mut cx = area.x + area.width;
+    let mut chip_zone = area.x + area.width;
+    for (_, label, enabled, min_w) in chips.iter().rev() {
+        let (_, w) = action_chip(label, *enabled, false);
+        if area.width < *min_w {
+            continue;
         }
-    } else {
-        render_forge_panels(app, frame, body);
+        if cx < area.x + w + 8 {
+            continue;
+        }
+        cx = cx.saturating_sub(w + 1);
+        chip_zone = cx;
     }
-    if ForgeTui::is_overlay(app.current()) {
-        render_forge_overlay(app, frame, body);
+    let left_max = (chip_zone - area.x).saturating_sub(4) as usize;
+    frame.render_widget(
+        Paragraph::new(Line::from(Span::styled(
+            clip_text(&sanitize_display(left), left_max.max(8)),
+            Style::default().add_modifier(Modifier::BOLD),
+        ))),
+        Rect::new(area.x, area.y, area.width, 1),
+    );
+    let mut cx = area.x + area.width;
+    for (id, label, enabled, min_w) in chips.iter().rev() {
+        let (spans, w) = action_chip(label, *enabled, false);
+        if area.width < *min_w {
+            continue;
+        }
+        if cx.saturating_sub(w) < chip_zone {
+            continue;
+        }
+        cx = cx.saturating_sub(w);
+        frame.render_widget(
+            Paragraph::new(Line::from(spans)),
+            Rect::new(cx, area.y, w, 1),
+        );
+        hits.push(id.id(), Rect::new(cx, area.y, w, 1));
+        cx = cx.saturating_sub(1);
     }
 }
 
-/// `expanded` view (tui-surfaces/v1 §3): bordered full-body frame
-/// around the scrollable payload viewer; the border carries the
-/// title and the last inner row keeps the position indicator.
-fn render_forge_detail(d: &mut FDetailScreen, frame: &mut ratatui::Frame, area: Rect) {
+/// Chips for the `Home` console: target editing only — the three
+/// surfaces are the item rows below.
+fn home_chips() -> Vec<(ForgeHit, &'static str, bool, u16)> {
+    vec![
+        (ForgeHit::PanePrompt, "pane", true, 30),
+        (ForgeHit::RepoPrompt, "repo", true, 26),
+    ]
+}
+
+/// Target inspector lines formerly shown in the v1 context panel —
+/// now inline console content (tui-surfaces/v2).
+fn home_info_lines(
+    target_label: &str,
+    forge: &ForgeTarget,
+    capability: Option<&Value>,
+) -> Vec<String> {
+    let mut lines = vec![
+        format!("target: {target_label}"),
+        format!(
+            "pane: {}",
+            forge
+                .pane_id
+                .clone()
+                .unwrap_or_else(|| "(none — press p to set)".into())
+        ),
+        format!(
+            "repo override: {}",
+            forge
+                .repo_override
+                .clone()
+                .unwrap_or_else(|| "(none)".into())
+        ),
+    ];
+    match capability {
+        Some(cap) => {
+            let contract = jstr(cap.get("contract"))
+                .or_else(|| jstr(cap.get("id")))
+                .unwrap_or_else(|| "unknown".into());
+            lines.push(format!("capability: {contract}"));
+        }
+        None => lines.push("capability: unavailable".to_string()),
+    }
+    lines
+}
+
+/// `Home` console (tui-surfaces/v2): chips for target editing, the
+/// pinned-target inspector inline, and the three surface entries as
+/// selectable rows with click hits.
+fn render_home_console(
+    cursor: &mut usize,
+    target_label: &str,
+    forge: &ForgeTarget,
+    capability: Option<&Value>,
+    hits: &mut HitMap,
+    frame: &mut ratatui::Frame,
+    body: Rect,
+) {
+    let header = Rect::new(body.x, body.y, body.width, 1);
+    render_chip_row(
+        hits,
+        frame,
+        header,
+        " forge — pick a surface ",
+        &home_chips(),
+    );
+    let mut y = body.y + 1;
+    for l in home_info_lines(target_label, forge, capability) {
+        if y >= body.y + body.height {
+            return;
+        }
+        frame.render_widget(
+            Paragraph::new(Line::from(Span::styled(
+                clip_text(&sanitize_display(&l), body.width as usize),
+                Style::default().add_modifier(Modifier::DIM),
+            ))),
+            Rect::new(body.x, y, body.width, 1),
+        );
+        y += 1;
+    }
+    y += 1; // blank separator
+    for (i, (label, detail)) in FORGE_HOME_ITEMS.iter().enumerate() {
+        if y >= body.y + body.height {
+            return;
+        }
+        let sel = i == *cursor;
+        let style = if sel {
+            Style::default().add_modifier(Modifier::BOLD)
+        } else {
+            Style::default()
+        };
+        let line = Line::from(vec![
+            Span::styled(if sel { "❯ " } else { "  " }, style),
+            Span::styled(sanitize_display(label), style),
+            Span::styled(
+                format!("  {}", sanitize_display(detail)),
+                Style::default().add_modifier(Modifier::DIM),
+            ),
+        ]);
+        frame.render_widget(Paragraph::new(line), Rect::new(body.x, y, body.width, 1));
+        hits.push(
+            ForgeHit::HomeRow(i).id(),
+            Rect::new(body.x, y, body.width, 1),
+        );
+        y += 1;
+    }
+    // Hint row (last body row).
+    let hint_y = body.y + body.height.saturating_sub(1);
+    frame.render_widget(
+        Paragraph::new(Line::from(Span::styled(
+            " enter open · j/k move · p pane · o repo · q quit ",
+            Style::default().add_modifier(Modifier::DIM),
+        ))),
+        Rect::new(body.x, hint_y, body.width, 1),
+    );
+}
+
+/// Compact filter/state line for a list console (replaces the v1
+/// context card's inspector content).
+fn list_info_line(list: &FListScreen) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    match list.kind {
+        ListKind::Prs => parts.push(format!("state: {}", list.state)),
+        ListKind::Issues => {
+            parts.push(format!("state: {}", list.state));
+            if !list.label_filter.is_empty() {
+                parts.push(format!("labels: {}", list.label_filter));
+            }
+        }
+        ListKind::Comments => {
+            if let Some(n) = list.pr_number {
+                parts.push(format!("pr: #{n}"));
+            }
+        }
+        ListKind::Logs => {
+            if let Some(n) = list.pr_number {
+                parts.push(format!("pr: #{n}"));
+            }
+            match list.log_mode {
+                LogMode::Runs => parts.push("view: workflow runs".to_string()),
+                LogMode::Jobs => parts.push(format!(
+                    "view: jobs for run {}",
+                    list.current_run_id.clone().unwrap_or_else(|| "?".into())
+                )),
+            }
+        }
+    }
+    parts.join("  ·  ")
+}
+
+/// Action chips for a list console, ordered so the most resilient
+/// controls sit rightmost (`refresh` survives the narrowest widths).
+fn list_chips(
+    list: &FListScreen,
+    capability: Option<&Value>,
+) -> Vec<(ForgeHit, &'static str, bool, u16)> {
+    let pr_ok = mutation_allowed(capability, "pr").0;
+    let issue_ok = mutation_allowed(capability, "issue").0;
+    let mut chips: Vec<(ForgeHit, &'static str, bool, u16)> = vec![
+        (ForgeHit::PanePrompt, "pane", true, 34),
+        (ForgeHit::RepoPrompt, "repo", true, 30),
+    ];
+    match list.kind {
+        ListKind::Prs => {
+            chips.push((ForgeHit::ChipNew, "new", pr_ok, 44));
+            chips.push((ForgeHit::ChipState, "state", true, 48));
+        }
+        ListKind::Issues => {
+            chips.push((ForgeHit::ChipNew, "new", issue_ok, 44));
+            chips.push((ForgeHit::ChipState, "state", true, 48));
+            chips.push((ForgeHit::ChipLabels, "labels", true, 52));
+        }
+        ListKind::Comments => {
+            chips.push((ForgeHit::ChipReply, "reply", true, 48));
+        }
+        ListKind::Logs => {}
+    }
+    chips.push((ForgeHit::ChipFilter, "filter", true, 44));
+    chips.push((ForgeHit::ChipRefresh, "refresh", true, 0));
+    chips
+}
+
+/// `List` console (tui-surfaces/v2): chip row, filter/state info,
+/// selected-item summary, filter draft chrome, hit-region item rows,
+/// position + hint footer. Loading/error phases render honestly in
+/// the same body area.
+fn render_list_console(
+    list: &mut FListScreen,
+    target_label: &str,
+    capability: Option<&Value>,
+    hits: &mut HitMap,
+    frame: &mut ratatui::Frame,
+    body: Rect,
+) {
+    let filtered = list.filtered_indices();
+    let n = filtered.len();
+    let ready = list.phase == LoadPhase::Ready;
+    let w = body.width as usize;
+
+    // Header: panel title + count left, action chips right.
+    let panel_title = forge_panel_title(list);
+    let title = if ready {
+        format!(" {} — {n} ", sanitize_display(&panel_title))
+    } else {
+        format!(" {} ", sanitize_display(&panel_title))
+    };
+    let header = Rect::new(body.x, body.y, body.width, 1);
+    render_chip_row(hits, frame, header, &title, &list_chips(list, capability));
+    let _ = target_label;
+
+    let mut y = body.y + 1;
+    let bottom = body.y + body.height;
+    let pos_y = bottom.saturating_sub(2);
+    let hint_y = bottom.saturating_sub(1);
+
+    // Info row: active filters / view context.
+    if y < pos_y {
+        let info = list_info_line(list);
+        frame.render_widget(
+            Paragraph::new(Line::from(Span::styled(
+                clip_text(&sanitize_display(&info), w),
+                Style::default().add_modifier(Modifier::DIM),
+            ))),
+            Rect::new(body.x, y, body.width, 1),
+        );
+        y += 1;
+    }
+    // Selected-item summary row.
+    if ready && y < pos_y {
+        match list.current() {
+            Some(item) => {
+                let det = item.detail.lines().next().unwrap_or("");
+                let text = if det.is_empty() {
+                    sanitize_display(&item.label)
+                } else {
+                    format!(
+                        "{} — {}",
+                        sanitize_display(&item.label),
+                        sanitize_display(det)
+                    )
+                };
+                frame.render_widget(
+                    Paragraph::new(Line::from(Span::styled(
+                        clip_text(&text, w),
+                        Style::default(),
+                    ))),
+                    Rect::new(body.x, y, body.width, 1),
+                );
+            }
+            None => {
+                frame.render_widget(
+                    Paragraph::new(Line::from(Span::styled(
+                        " (no selection)",
+                        Style::default().add_modifier(Modifier::DIM),
+                    ))),
+                    Rect::new(body.x, y, body.width, 1),
+                );
+            }
+        }
+        y += 1;
+    }
+    // Filter chrome row.
+    if ready && (list.filter_active || !list.committed_filter.is_empty()) && y < pos_y {
+        let q = if list.filter_active {
+            list.filter_draft.clone()
+        } else {
+            list.committed_filter.clone()
+        };
+        frame.render_widget(
+            Paragraph::new(Line::from(Span::styled(
+                format!(" /{}", sanitize_display(&q)),
+                Style::default().add_modifier(Modifier::DIM),
+            ))),
+            Rect::new(body.x, y, body.width, 1),
+        );
+        y += 1;
+    }
+
+    // Content rows down to the position row.
+    match list.phase {
+        LoadPhase::Loading => {
+            let label = match list.kind {
+                ListKind::Prs => format!("loading pull requests ({})…", list.state),
+                ListKind::Issues => format!("loading issues ({})…", list.state),
+                ListKind::Comments => {
+                    format!("loading comments for pr #{}…", list.pr_number.unwrap_or(0))
+                }
+                ListKind::Logs => {
+                    if list.log_mode == LogMode::Jobs {
+                        format!(
+                            "loading jobs for run #{}…",
+                            list.current_run_id.clone().unwrap_or_else(|| "?".into())
+                        )
+                    } else {
+                        format!("loading runs for pr #{}…", list.pr_number.unwrap_or(0))
+                    }
+                }
+            };
+            if y < pos_y {
+                frame.render_widget(
+                    Paragraph::new(Line::from(Span::styled(
+                        label,
+                        Style::default().add_modifier(Modifier::DIM),
+                    ))),
+                    Rect::new(body.x, y, body.width, 1),
+                );
+            }
+        }
+        LoadPhase::Error => {
+            let (kind, msg) = list
+                .error
+                .clone()
+                .unwrap_or((None, "unknown error".to_string()));
+            let mut ey = y;
+            let push = |frame: &mut ratatui::Frame, ey: &mut u16, text: String, style: Style| {
+                if *ey < pos_y {
+                    frame.render_widget(
+                        Paragraph::new(Line::from(Span::styled(
+                            clip_text(&sanitize_display(&text), w),
+                            style,
+                        ))),
+                        Rect::new(body.x, *ey, body.width, 1),
+                    );
+                    *ey += 1;
+                }
+            };
+            push(
+                frame,
+                &mut ey,
+                "failed to load".to_string(),
+                Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
+            );
+            for l in forge_error_lines(kind.as_deref(), &msg) {
+                push(frame, &mut ey, l, Style::default().fg(Color::Red));
+            }
+            push(
+                frame,
+                &mut ey,
+                "R — retry · p — set pane · esc — back".to_string(),
+                Style::default().add_modifier(Modifier::DIM),
+            );
+        }
+        LoadPhase::Ready => {
+            if filtered.is_empty() {
+                if y < pos_y {
+                    let empty = match list.kind {
+                        ListKind::Prs => "no pull requests",
+                        ListKind::Issues => "no issues",
+                        ListKind::Comments => "no comments",
+                        ListKind::Logs => "no entries",
+                    };
+                    frame.render_widget(
+                        Paragraph::new(vec![
+                            Line::from(Span::styled(
+                                "  (empty)",
+                                Style::default().add_modifier(Modifier::DIM),
+                            )),
+                            Line::from(empty),
+                        ]),
+                        Rect::new(body.x, y, body.width, pos_y - y),
+                    );
+                }
+            } else {
+                let visible = pos_y.saturating_sub(y).max(1) as usize;
+                if list.cursor < list.scroll_top {
+                    list.scroll_top = list.cursor;
+                }
+                if list.cursor >= list.scroll_top + visible {
+                    list.scroll_top = list.cursor + 1 - visible;
+                }
+                list.scroll_top = list.scroll_top.min(n.saturating_sub(visible));
+                for i in 0..visible.min(n.saturating_sub(list.scroll_top)) {
+                    let row_y = y + i as u16;
+                    if row_y >= pos_y {
+                        break;
+                    }
+                    let ord = list.scroll_top + i;
+                    let idx = filtered[ord];
+                    let item = &list.items[idx];
+                    let is_sel = ord == list.cursor;
+                    let style = if is_sel {
+                        Style::default().add_modifier(Modifier::BOLD)
+                    } else {
+                        Style::default()
+                    };
+                    let line = Line::from(vec![
+                        Span::styled(if is_sel { "❯ " } else { "  " }, style),
+                        Span::styled(
+                            clip_text(&sanitize_display(&item.label), w.saturating_sub(2)),
+                            style,
+                        ),
+                    ]);
+                    frame.render_widget(
+                        Paragraph::new(line),
+                        Rect::new(body.x, row_y, body.width, 1),
+                    );
+                    hits.push(
+                        ForgeHit::ListRow(ord).id(),
+                        Rect::new(body.x, row_y, body.width, 1),
+                    );
+                }
+            }
+        }
+    }
+
+    // Position row + hint row.
+    if ready {
+        let pos = format!(" {}/{} ", list.cursor + 1, n);
+        let pw = UnicodeWidthStr::width(pos.as_str()) as u16;
+        frame.render_widget(
+            Paragraph::new(Line::from(Span::styled(
+                pos,
+                Style::default().add_modifier(Modifier::DIM),
+            ))),
+            Rect::new(body.x + body.width.saturating_sub(pw + 1), pos_y, pw + 1, 1),
+        );
+    }
+    let hint = forge_list_hint(list.kind);
+    frame.render_widget(
+        Paragraph::new(Line::from(Span::styled(
+            format!(" {} ", hint),
+            Style::default().add_modifier(Modifier::DIM),
+        ))),
+        Rect::new(body.x, hint_y, body.width, 1),
+    );
+}
+
+/// Body region dispatcher: `Home`/`List` render v2 consoles, `Detail`
+/// renders the `expanded` view; a modal overlay (prompt/confirm/
+/// select) floats on top of whichever base is showing.
+fn render_forge_body(app: &mut ForgeTui, frame: &mut ratatui::Frame, body: Rect) {
+    let base = app.base_pos();
+    match &mut app.stack[base] {
+        FScreen::Home { cursor } => render_home_console(
+            cursor,
+            &app.target_label,
+            &app.forge,
+            app.capability.as_ref(),
+            &mut app.hits,
+            frame,
+            body,
+        ),
+        FScreen::List(list) => render_list_console(
+            list,
+            &app.target_label,
+            app.capability.as_ref(),
+            &mut app.hits,
+            frame,
+            body,
+        ),
+        FScreen::Detail(d) => {
+            render_forge_detail(d, app.capability.as_ref(), &mut app.hits, frame, body)
+        }
+        _ => {}
+    }
+    if ForgeTui::is_overlay(app.current()) {
+        if let Some(s) = app.stack.last_mut() {
+            render_forge_overlay(s, &mut app.hits, frame, body);
+        }
+    }
+}
+
+/// Detail-overlay chips for an actionable PR detail (phase Ready).
+/// Ordered least→most resilient: `render_chip_row` drops leftmost
+/// chips first, so navigation (comments/reviews/checks/logs) and
+/// back/refresh survive the narrowest widths while niche mutations
+/// (reviewers/url) degrade first.
+fn pr_detail_chips(pr_ok: bool) -> Vec<(ForgeHit, &'static str, bool, u16)> {
+    vec![
+        (ForgeHit::DetailReviewers, "reviewers", pr_ok, 0),
+        (ForgeHit::DetailUrl, "url", true, 0),
+        (ForgeHit::DetailMerge, "merge", pr_ok, 0),
+        (ForgeHit::DetailReview, "review", pr_ok, 0),
+        (ForgeHit::DetailComment, "comment", pr_ok, 0),
+        (ForgeHit::DetailLogs, "logs", true, 0),
+        (ForgeHit::DetailChecks, "checks", true, 0),
+        (ForgeHit::DetailReviews, "reviews", true, 0),
+        (ForgeHit::DetailComments, "comments", true, 0),
+        (ForgeHit::DetailRefresh, "refresh", true, 0),
+        (ForgeHit::DetailBack, "back", true, 0),
+    ]
+}
+
+/// Detail-overlay chips for an actionable issue detail (phase Ready).
+fn issue_detail_chips(issue_ok: bool) -> Vec<(ForgeHit, &'static str, bool, u16)> {
+    vec![
+        (ForgeHit::DetailIssueComment, "comment", issue_ok, 0),
+        (ForgeHit::DetailIssueEdit, "edit", issue_ok, 0),
+        (ForgeHit::DetailIssueClose, "close", issue_ok, 0),
+        (ForgeHit::DetailIssueUrl, "url", true, 0),
+        (ForgeHit::DetailRefresh, "refresh", true, 0),
+        (ForgeHit::DetailBack, "back", true, 0),
+    ]
+}
+
+/// `expanded` view (tui-surfaces/v2 §3): bordered full-body frame
+/// around the scrollable payload viewer; actionable PR/issue details
+/// carry an action-chip row inside the border, and every detail gets
+/// a `[ back ]` chip. Chip hit regions are recorded for clicks.
+fn render_forge_detail(
+    d: &mut FDetailScreen,
+    capability: Option<&Value>,
+    hits: &mut HitMap,
+    frame: &mut ratatui::Frame,
+    area: Rect,
+) {
     let title = clip_text(
         &sanitize_display(&d.title),
         area.width.saturating_sub(14) as usize,
@@ -2730,6 +3319,29 @@ fn render_forge_detail(d: &mut FDetailScreen, frame: &mut ratatui::Frame, area: 
         .title(format!(" expanded — {title} "));
     let inner = block.inner(area);
     frame.render_widget(block, area);
+
+    let actionable = matches!(
+        d.load_kind,
+        Some(LoadKind::PrDetail) | Some(LoadKind::IssueDetail)
+    );
+    let phase_ready = d.phase == DetailPhase::Ready;
+    let chips: Vec<(ForgeHit, &'static str, bool, u16)> = if actionable && phase_ready {
+        if d.is_issue {
+            issue_detail_chips(mutation_allowed(capability, "issue").0)
+        } else {
+            pr_detail_chips(mutation_allowed(capability, "pr").0)
+        }
+    } else {
+        // Payload viewers / loading / error: navigation chip only.
+        vec![(ForgeHit::DetailBack, "back", true, 0u16)]
+    };
+    let chip_area = Rect::new(inner.x, inner.y, inner.width, 1);
+    render_chip_row(hits, frame, chip_area, "", &chips);
+    let content = Rect {
+        y: inner.y + 1,
+        height: inner.height.saturating_sub(1),
+        ..inner
+    };
 
     let source: Vec<String> = match d.phase {
         DetailPhase::Loading => vec!["loading…".to_string()],
@@ -2751,275 +3363,11 @@ fn render_forge_detail(d: &mut FDetailScreen, frame: &mut ratatui::Frame, area: 
         "",
         &source,
         &mut d.scroll,
-        inner.width as usize,
-        inner.height as usize,
+        content.width as usize,
+        content.height as usize,
         &footer,
     );
-    frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), inner);
-}
-
-/// `primary` list/home + `context` inspector: docked when wide, an
-/// on-demand sheet when narrow (tui-surfaces/v1 §3/§6). Records panel
-/// geometry for mouse hit-testing.
-fn render_forge_panels(app: &mut ForgeTui, frame: &mut ratatui::Frame, body: Rect) {
-    let card = app.context_card();
-    let layout = shell::context_layout(body, CONTEXT_BREAKPOINT_COLS, CONTEXT_COLS);
-    let mut panels = PanelRects {
-        primary_inner: body,
-        context_inner: None,
-        context_docked: false,
-        list_top: 0,
-        list_chrome: 0,
-        list_rows: 0,
-    };
-    match layout {
-        shell::PanelLayout::Docked { primary, context } => {
-            panels.context_docked = true;
-            panels.primary_inner = render_forge_primary(
-                app,
-                frame,
-                primary,
-                app.focus == Focus::List,
-                &mut panels,
-            );
-            let (title, lines) = card.unwrap_or_else(|| ("context".to_string(), Vec::new()));
-            panels.context_inner = Some(render_forge_context(
-                frame,
-                context,
-                app.focus == Focus::Context,
-                title,
-                lines,
-                &mut app.context_scroll,
-            ));
-        }
-        shell::PanelLayout::Narrow { primary } => {
-            let primary_focused = app.focus == Focus::List && !app.context_sheet;
-            panels.primary_inner =
-                render_forge_primary(app, frame, primary, primary_focused, &mut panels);
-            if app.context_sheet {
-                match shell::sheet_rect(body, CONTEXT_COLS) {
-                    Some(sheet) => {
-                        frame.render_widget(Clear, sheet);
-                        let (title, lines) =
-                            card.unwrap_or_else(|| ("context".to_string(), Vec::new()));
-                        panels.context_inner = Some(render_forge_context(
-                            frame,
-                            sheet,
-                            true,
-                            title,
-                            lines,
-                            &mut app.context_scroll,
-                        ));
-                    }
-                    None => {
-                        // Too small for a sheet — close it honestly.
-                        app.context_sheet = false;
-                        app.focus = Focus::List;
-                    }
-                }
-            }
-        }
-    }
-    // Reset focus state that outlived its panel.
-    if app.focus == Focus::Context && panels.context_inner.is_none() {
-        app.focus = Focus::List;
-        app.context_sheet = false;
-    }
-    app.panels = Some(panels);
-}
-
-/// `primary` panel: bordered block whose border style marks focus.
-/// Handles both the `Home` picker and `List` screens; records
-/// hit-test geometry into `panels` and returns the inner content
-/// rect.
-fn render_forge_primary(
-    app: &mut ForgeTui,
-    frame: &mut ratatui::Frame,
-    area: Rect,
-    focused: bool,
-    panels: &mut PanelRects,
-) -> Rect {
-    let border_style = if focused {
-        Style::default().fg(Color::Cyan)
-    } else {
-        Style::default().add_modifier(Modifier::DIM)
-    };
-    let base = app.base_pos();
-    match &mut app.stack[base] {
-        FScreen::Home { cursor } => {
-            let block = Block::default()
-                .borders(Borders::ALL)
-                .border_style(border_style)
-                .title(format!(" forge — {} ", FORGE_HOME_ITEMS.len()));
-            let inner = block.inner(area);
-            frame.render_widget(block, area);
-            panels.primary_inner = inner;
-            panels.list_rows = FORGE_HOME_ITEMS.len();
-            let mut lines: Vec<Line> = Vec::new();
-            for (i, (label, detail)) in FORGE_HOME_ITEMS.iter().enumerate() {
-                let sel = i == *cursor;
-                let style = if sel {
-                    Style::default().add_modifier(Modifier::BOLD)
-                } else {
-                    Style::default()
-                };
-                lines.push(Line::from(vec![
-                    Span::styled(if sel { "❯ " } else { "  " }, style),
-                    Span::styled(sanitize_display(label), style),
-                    Span::styled(
-                        format!("  {detail}"),
-                        Style::default().add_modifier(Modifier::DIM),
-                    ),
-                ]));
-            }
-            frame.render_widget(Paragraph::new(lines), inner);
-            inner
-        }
-        FScreen::List(list) => render_forge_list_panel(list, frame, area, border_style, panels),
-        _ => area,
-    }
-}
-
-/// `primary` panel body for an `FListScreen`: the border title
-/// carries kind/state/count, the filter draft and position
-/// indicator stay as chrome rows, and loading/error phases render
-/// inside the same panel. Records hit-test geometry into `panels`.
-fn render_forge_list_panel(
-    list: &mut FListScreen,
-    frame: &mut ratatui::Frame,
-    area: Rect,
-    border_style: Style,
-    panels: &mut PanelRects,
-) -> Rect {
-    let filtered = list.filtered_indices();
-    let n = filtered.len();
-    let panel_title = forge_panel_title(list);
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .border_style(border_style)
-        .title(format!(" {} — {} ", sanitize_display(&panel_title), n));
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-    panels.primary_inner = inner;
-    panels.list_top = 0;
-    panels.list_chrome = 0;
-    panels.list_rows = 0;
-
-    let inner_w = inner.width as usize;
-    let inner_h = inner.height as usize;
-    let mut lines: Vec<Line> = Vec::new();
-    match list.phase {
-        LoadPhase::Loading => {
-            let label = match list.kind {
-                ListKind::Prs => format!("loading pull requests ({})…", list.state),
-                ListKind::Issues => format!("loading issues ({})…", list.state),
-                ListKind::Comments => {
-                    format!("loading comments for pr #{}…", list.pr_number.unwrap_or(0))
-                }
-                ListKind::Logs => {
-                    if list.log_mode == LogMode::Jobs {
-                        format!(
-                            "loading jobs for run #{}…",
-                            list.current_run_id.clone().unwrap_or_else(|| "?".into())
-                        )
-                    } else {
-                        format!("loading runs for pr #{}…", list.pr_number.unwrap_or(0))
-                    }
-                }
-            };
-            lines.push(Line::from(Span::styled(
-                label,
-                Style::default().add_modifier(Modifier::DIM),
-            )));
-        }
-        LoadPhase::Error => {
-            let (kind, msg) = list
-                .error
-                .clone()
-                .unwrap_or((None, "unknown error".to_string()));
-            lines.push(Line::from(Span::styled(
-                "failed to load",
-                Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
-            )));
-            for l in forge_error_lines(kind.as_deref(), &msg) {
-                lines.push(Line::from(Span::styled(
-                    clip_text(&sanitize_display(&l), inner_w),
-                    Style::default().fg(Color::Red),
-                )));
-            }
-            lines.push(Line::from(Span::styled(
-                "R — retry · p — set pane · esc — back",
-                Style::default().add_modifier(Modifier::DIM),
-            )));
-        }
-        LoadPhase::Ready => {
-            if filtered.is_empty() {
-                lines.push(Line::from(Span::styled(
-                    "  (empty)",
-                    Style::default().add_modifier(Modifier::DIM),
-                )));
-                let empty = match list.kind {
-                    ListKind::Prs => "no pull requests",
-                    ListKind::Issues => "no issues",
-                    ListKind::Comments => "no comments",
-                    ListKind::Logs => "no entries",
-                };
-                lines.push(Line::from(empty));
-            } else {
-                let chrome = usize::from(list.filter_active || !list.committed_filter.is_empty());
-                // Reserve the last inner row for the position indicator.
-                let visible = inner_h.saturating_sub(chrome + 1).max(1);
-                if list.cursor < list.scroll_top {
-                    list.scroll_top = list.cursor;
-                }
-                if list.cursor >= list.scroll_top + visible {
-                    list.scroll_top = list.cursor + 1 - visible;
-                }
-                list.scroll_top = list.scroll_top.min(n.saturating_sub(visible));
-                panels.list_top = list.scroll_top;
-                panels.list_chrome = chrome;
-                panels.list_rows = visible;
-
-                if chrome == 1 {
-                    let q = if list.filter_active {
-                        list.filter_draft.clone()
-                    } else {
-                        list.committed_filter.clone()
-                    };
-                    lines.push(Line::from(Span::styled(
-                        format!(" /{}", sanitize_display(&q)),
-                        Style::default().add_modifier(Modifier::DIM),
-                    )));
-                }
-                for i in 0..visible.min(n.saturating_sub(list.scroll_top)) {
-                    let idx = filtered[list.scroll_top + i];
-                    let item = &list.items[idx];
-                    let is_sel = list.scroll_top + i == list.cursor;
-                    let style = if is_sel {
-                        Style::default().add_modifier(Modifier::BOLD)
-                    } else {
-                        Style::default()
-                    };
-                    lines.push(Line::from(vec![
-                        Span::styled(if is_sel { "❯ " } else { "  " }, style),
-                        Span::styled(
-                            clip_text(
-                                &sanitize_display(&item.label),
-                                inner_w.saturating_sub(2),
-                            ),
-                            style,
-                        ),
-                    ]));
-                }
-                lines.push(Line::from(Span::styled(
-                    format!("  {}/{}", list.cursor + 1, n),
-                    Style::default().add_modifier(Modifier::DIM),
-                )));
-            }
-        }
-    }
-    frame.render_widget(Paragraph::new(lines), inner);
-    inner
+    frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), content);
 }
 
 /// Border title for a list panel: kind + active filters.
@@ -3056,73 +3404,8 @@ fn forge_list_hint(kind: ListKind) -> &'static str {
     }
 }
 
-/// `context` panel: bordered inspector card for the base view's
-/// selection, scrollable via `scroll` (tui-surfaces/v1 §3). Long lines
-/// are wrapped so required info is never clipped (§7). Returns the
-/// inner content rect.
-fn render_forge_context(
-    frame: &mut ratatui::Frame,
-    area: Rect,
-    focused: bool,
-    title: String,
-    lines: Vec<String>,
-    scroll: &mut usize,
-) -> Rect {
-    let border_style = if focused {
-        Style::default().fg(Color::Cyan)
-    } else {
-        Style::default().add_modifier(Modifier::DIM)
-    };
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .border_style(border_style)
-        .title(format!(" context — {} ", sanitize_display(&title)));
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-
-    let wrapped: Vec<Line> = lines
-        .iter()
-        .flat_map(|l| {
-            wrap_text(&sanitize_display(l), inner.width as usize)
-                .into_iter()
-                .map(Line::from)
-                .collect::<Vec<_>>()
-        })
-        .collect();
-    let visible = (inner.height as usize).saturating_sub(1).max(1);
-    let max_scroll = wrapped.len().saturating_sub(visible);
-    if *scroll > max_scroll {
-        *scroll = max_scroll;
-    }
-    let body_area = if max_scroll > 0 && inner.height > 1 {
-        Rect {
-            height: inner.height - 1,
-            ..inner
-        }
-    } else {
-        inner
-    };
-    frame.render_widget(
-        Paragraph::new(wrapped).scroll((*scroll as u16, 0)),
-        body_area,
-    );
-    if max_scroll > 0 {
-        let hint = format!(" {}/{} ", *scroll + 1, max_scroll + 1);
-        frame.render_widget(
-            Paragraph::new(hint).style(Style::default().add_modifier(Modifier::DIM)),
-            Rect {
-                x: inner.x,
-                y: inner.y + inner.height.saturating_sub(1),
-                width: inner.width,
-                height: 1,
-            },
-        );
-    }
-    inner
-}
-
-/// Centered modal chrome shared by all overlays: Clear + bordered
-/// block + content-sized paragraph (tui-surfaces/v1 §3).
+/// Centered modal chrome shared by the prompt overlay: Clear +
+/// bordered block + content-sized paragraph.
 fn forge_overlay_box(
     frame: &mut ratatui::Frame,
     body: Rect,
@@ -3141,11 +3424,17 @@ fn forge_overlay_box(
     frame.render_widget(Paragraph::new(text), inner);
 }
 
-/// Modal overlays (tui-surfaces/v1 §3): prompt / confirm / select,
-/// floated over the base view. Consequence and required text is
-/// wrapped, never clipped.
-fn render_forge_overlay(app: &mut ForgeTui, frame: &mut ratatui::Frame, body: Rect) {
-    match app.current_mut() {
+/// Modal overlays (tui-surfaces/v2 §3): prompt / confirm / select,
+/// floated over the base console. Confirm buttons and select rows
+/// carry click hit regions; the prompt stays keyboard-driven (text
+/// entry has no meaningful pointer op).
+fn render_forge_overlay(
+    screen: &mut FScreen,
+    hits: &mut HitMap,
+    frame: &mut ratatui::Frame,
+    body: Rect,
+) {
+    match screen {
         FScreen::Prompt(p) => {
             let text = vec![
                 Line::from(Span::styled(
@@ -3175,19 +3464,43 @@ fn render_forge_overlay(app: &mut ForgeTui, frame: &mut ratatui::Frame, body: Re
             for l in wrap_text(&sanitize_display(&c.consequence), 74) {
                 text.push(Line::from(l));
             }
-            let hint_style = if c.danger {
-                Style::default().fg(Color::Red).add_modifier(Modifier::DIM)
-            } else {
-                Style::default().add_modifier(Modifier::DIM)
-            };
-            text.push(Line::from(Span::styled(
-                format!(
-                    "enter/y {} · esc/{} cancel",
-                    c.confirm_label, c.cancel_label
-                ),
-                hint_style,
-            )));
-            forge_overlay_box(frame, body, 78, "confirm", text);
+            // +1 row for the button chips.
+            let height = (text.len() as u16 + 3).clamp(5, body.height);
+            let rect = shell::overlay_rect(body, 78, height);
+            let block = Block::default().borders(Borders::ALL).title("confirm");
+            let inner = block.inner(rect);
+            frame.render_widget(Clear, rect);
+            frame.render_widget(block, rect);
+            let body_h = inner.height.saturating_sub(1);
+            frame.render_widget(
+                Paragraph::new(text),
+                Rect {
+                    height: body_h,
+                    ..inner
+                },
+            );
+            // Button chips, right-aligned on the last inner row:
+            // `[ cancel ]  [ confirm ]`.
+            let btn_y = inner.y + inner.height.saturating_sub(1);
+            let mut cx = inner.x + inner.width;
+            for (id, label, danger) in [
+                (ForgeHit::ConfirmYes, c.confirm_label.as_str(), c.danger),
+                (ForgeHit::ConfirmNo, c.cancel_label.as_str(), false),
+            ] {
+                let (mut spans, w) = action_chip(label, true, !danger);
+                if danger {
+                    for sp in spans.iter_mut() {
+                        sp.style = sp.style.fg(Color::Red);
+                    }
+                }
+                cx = cx.saturating_sub(w);
+                frame.render_widget(
+                    Paragraph::new(Line::from(spans)),
+                    Rect::new(cx, btn_y, w, 1),
+                );
+                hits.push(id.id(), Rect::new(cx, btn_y, w, 1));
+                cx = cx.saturating_sub(2);
+            }
         }
         FScreen::Select(s) => {
             let n = s.items.len();
@@ -3227,6 +3540,13 @@ fn render_forge_overlay(app: &mut ForgeTui, frame: &mut ratatui::Frame, body: Re
                         Style::default().add_modifier(Modifier::DIM),
                     ),
                 ]));
+                let row = inner.y + (i - start) as u16;
+                if row < inner.y + inner.height.saturating_sub(2) {
+                    hits.push(
+                        ForgeHit::SelectItem(i).id(),
+                        Rect::new(inner.x, row, inner.width, 1),
+                    );
+                }
             }
             if n > visible {
                 lines.push(Line::from(Span::styled(
@@ -3243,7 +3563,6 @@ fn render_forge_overlay(app: &mut ForgeTui, frame: &mut ratatui::Frame, body: Re
         _ => {}
     }
 }
-
 
 // ===========================================================================
 // openExternal port (argv array + scrubbed env, safety.ts semantics)

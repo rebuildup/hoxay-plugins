@@ -1,0 +1,33 @@
+# scenario=main step=06-filter-cleared size=110x32 bg_rows=[]
+Git Forge v0.7.0 — pane w1:p5
+ prs (open) — 2                                     [ pane ] [ repo ] [ new ] [ state ] [ filter ] [ refresh ]
+state: open
+#7 Add forge TUI parity fixes (open) — number: 7
+❯ #7 Add forge TUI parity fixes (open)
+  #8 Port git plugin CLI to Rust (open,draft)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                                                         1/2
+ enter open · s state · n create · / filter · R refresh · esc back
+ Git Forge

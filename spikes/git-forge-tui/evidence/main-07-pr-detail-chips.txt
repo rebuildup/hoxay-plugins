@@ -1,6 +1,7 @@
-# scenario=mouse step=06-detail-scrolled size=110x32 bg_rows=[]
+# scenario=main step=07-pr-detail-chips size=110x32 bg_rows=[]
 Git Forge v0.7.0 — pane w1:p5
 ┌ expanded — pr #7 ──────────────────────────────────────────────────────────────────────────────────────────┐
+│          [ merge ] [ review ] [ comment ] [ logs ] [ checks ] [ reviews ] [ comments ] [ refresh ] [ back ]│
 │#7 Add forge TUI parity fixes                                                                               │
 │state: open                                                                                                 │
 │author: octo                                                                                                │
@@ -27,7 +28,6 @@ Git Forge v0.7.0 — pane w1:p5
 │                                                                                                            │
 │                                                                                                            │
 │                                                                                                            │
-│                                                                                                            │
 │c comments · v reviews · t checks · l logs · m comment · r review · e reviewers · g merge · u url · R   1/13│
-└──────────────────────────────────────────────────────────���────────────────────────────────────────────────
-─┘it Forge
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ Git Forge
