@@ -1,0 +1,15 @@
+# scenario=narrow step=01-narrow-56 size=56x14 bg_rows=[]
+ secret…  [ inject ] [ capability ] [ init ] [ refresh ]
+config: /tmp/secrets-tui-config/config.json
+warning: invalid binding bad-ref: ref "op://vault/item/f
+warning: invalid binding herdr-env: env name "HERDR_FOO"
+ ▸ api-token · API_TOKEN → infisical:prod:/app/api:token
+❯ api-token → API_TOKEN
+  bad-ref → ?
+  db-password → DB_PASSWORD
+  github-pat → GITHUB_PAT
+  herdr-env → ?
+                                                     1/8
+
+ enter detail · / filter · r resolve · n run · i inject
+8 binding(s) — enter detail · r resolve · n run · i inje

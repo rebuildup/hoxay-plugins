@@ -1,0 +1,31 @@
+# scenario=main step=08-confirm-or-next size=100x30 bg_rows=[]
+ secrets — no pinned target …     [ resolve ] [ run ] [ inject ] [ capability ] [ init ] [ refresh ]
+config: /tmp/secrets-tui-config/config.json
+warning: invalid binding bad-ref: ref "op://vault/item/field" is not a valid infisical:<env>:<path>:
+warning: invalid binding herdr-env: env name "HERDR_FOO" collides with the reserved HERDR_* prefix
+ ▸ api-token · API_TOKEN → infisical:prod:/app/api:token
+/api
+❯ api-token → API_TO┌──────────────────────────────────────────────────────────┐
+  openai-key → OPENA│Write starter secrets config?                             │
+                    │                                                          │
+                    │config.json under the plugin config dir                   │
+                    │                                                          │
+                    │creates a template config with an empty bindings array —  │
+                    │edit it to declare bindings; no secret values are involved│
+                    │                                                          │
+                    │                                                          │
+                    │                                                          │
+                    │                                                          │
+                    │                                                          │
+                    │                                                          │
+                    │                                                          │
+                    │                                                          │
+                    │[Write config]   Cancel                                   │
+                    │tab — switch · enter/space — activate · y/n · esc — cancel│
+                    └──────────────────────────────────────────────────────────┘
+
+
+
+
+ enter detail · / filter · r resolve · n run · i inject · c capability · w init · R refresh · ? help
+no bindings selected — cancelled

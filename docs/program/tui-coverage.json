@@ -2354,18 +2354,28 @@
         }
       ],
       "tui_surface": {
-        "contract": "herdr-plugins.tui-surfaces/v1",
-        "status": "implemented:#407",
-        "panels": ["primary", "context", "expanded", "overlay"],
-        "pointer": "click+wheel",
-        "narrow": "sheet",
-        "breakpoint_cols": 92,
+        "contract": "herdr-plugins.tui-surfaces/v2",
+        "status": "implemented:#454",
         "evidence": [
           "spikes/secrets-tui/evidence/",
+          "docs/research/secrets-tui-v2-454.md",
+          "docs/research/native-performance-baseline/145-454-secrets-tui-v2-key.json",
           "docs/research/secrets-tui-panel-407.md",
           "docs/research/native-performance-baseline/121-407-secrets-tui-panel.json",
           "docs/research/native-performance-baseline/122-407-secrets-tui-key.json"
-        ]
+        ],
+        "notes": "`secrets tui` migrated to tui-surfaces/v2 (#454): bindings console mirroring SecretsSurface.tsx — header action chips ([ resolve ]/[ run ]/[ inject ]/[ capability ]/[ init ]/[ refresh ], run/inject/init capability-gated via mutation_allowed fail-closed, refresh rightmost), dim config/warning meta lines, selected-binding summary row (name · env → ref, invalid marker), `/`-filterable binding rows with click hit regions and disabled invalid bindings; binding detail / resolve / inject / capability results / help are expanded overlays full-width under the header, prompt/select/confirm are centered modal overlays with clickable confirm buttons and select rows. All v1 panel machinery removed; run keeps the terminal hand-off; ADR-0027 metadata-only boundary unchanged.",
+        "placements": ["split", "tab"],
+        "elements": {
+          "action": "implemented",
+          "field": "implemented",
+          "menu": "implemented",
+          "state": "implemented",
+          "expanded": "implemented",
+          "overlay": "implemented"
+        },
+        "narrow_mode": "verified 56/44/100 cols; resolve/inject/capability chips drop below their min widths, run/init/refresh survive, overlays go full-width",
+        "coexistence_evidence": "docs/research/tui-v2-coexistence/"
       }
     },
     "rebuildup.machines": {

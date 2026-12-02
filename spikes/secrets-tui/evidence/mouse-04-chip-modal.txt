@@ -1,0 +1,31 @@
+# scenario=mouse step=04-chip-modal size=100x30 bg_rows=[]
+ secrets — no pinned target …     [ resolve ] [ run ] [ inject ] [ capability ] [ init ] [ refresh ]
+config: /tmp/secrets-tui-config/config.json
+warning: invalid binding bad-ref: ref "op://vault/item/field" is not a valid infisical:<env>:<path>:
+warning: invalid binding herdr-env: env name "HERDR_FOO" collides with the reserved HERDR_* prefix
+ ▸ openai-key · OPENAI_API_KEY → infisical:prod:/ai/openai:api_key
+  api-token → API_TOKEN
+  bad-ref → ?       ┌──────────────────────────────────────────────────────────┐
+  db-password → DB_P│select bindings                                           │
+  github-pat → GITHU│❯ api-token → API_TOKEN                                   │
+  herdr-env → ?     │  db-password → DB_PASSWORD                               │
+❯ openai-key → OPENA│  github-pat → GITHUB_PAT                                 │
+  slack-webhook → SL│  openai-key → OPENAI_API_KEY                             │
+  stripe-key → STRIP│  slack-webhook → SLACK_WEBHOOK_URL                       │
+                    │  stripe-key → STRIPE_SECRET_KEY                          │
+                    │  cancel                                                  │
+                    │                                                          │
+                    │                                                          │
+                    │                                                          │
+                    │                                                          │
+                    │                                                          │
+                    │                                                          │
+                    │                                                          │
+                    │                                                          │
+                    └──────────────────────────────────────────────────────────┘
+
+
+
+
+ enter detail · / filter · r resolve · n run · i inject · c capability · w init · R refresh · ? help
+8 binding(s) — enter detail · r resolve · n run · i inject · c capability · w init config

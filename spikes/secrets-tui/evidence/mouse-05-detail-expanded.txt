@@ -1,8 +1,10 @@
 # scenario=mouse step=05-detail-expanded size=100x30 bg_rows=[]
-┌ expanded — binding api-token ────────────────────────────────────────────────────────────────────┐
-│binding api-token                                                                                 │
-│env name: API_TOKEN                                                                               │
-│ref: infisical:prod:/app/api:token                                                                │
+ secrets — no pinned target …     [ resolve ] [ run ] [ inject ] [ capability ] [ init ] [ refresh ]
+┌ binding db-password ─────────────────────────────────────────────────────────────────────────────┐
+│binding db-password                                                                               │
+│env name: DB_PASSWORD                                                                             │
+│ref: infisical:prod:/app/database:password                                                        │
+│project: proj-demo-123                                                                            │
 │                                                                                                  │
 │secret values are NEVER displayed, logged, or placed in argv                                      │
 │(ADR-0027). Only the name/env/ref metadata above is rendered.                                     │
@@ -24,8 +26,6 @@
 │                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
 │                                              ? — help · r resolve · n run · i inject · esc — back│
-└────────────────────────────────────────���────────────────────────────────────────────────────────
-─┘binding(s) — enter detail · r resolve · n run · i inject · c capability · w init config
+└─────────────────────────────────────────────────────────────────────────────���───────────────────
+─┘ bindings selected — cancelled
