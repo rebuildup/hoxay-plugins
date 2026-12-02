@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+    "plugins/sessions",
     "crates/herdr-client",
     "crates/tui",
     "plugins/artifacts",

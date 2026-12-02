@@ -2,7 +2,7 @@
 
 Harness/provider/execution-environment-independent session identity —
 program #472, design ticket #473, decision record
-`docs/adr/0037-logical-session-identity.md`. This spec fixes the model,
+`docs/adr/0040-logical-session-identity.md`. This spec fixes the model,
 command surface, state discipline, and acceptance direction; the
 normative wire contract is `docs/contracts/session-v1.md`, published by
 #474.

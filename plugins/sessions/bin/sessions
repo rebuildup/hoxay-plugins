@@ -1,0 +1,35 @@
+#!/bin/sh
+# hoxay native plugin launcher (ADR-0035/0037): dispatches to the
+# per-target payload committed next to this script as
+# `<name>-<target>`. Uses only shell builtins for path handling so it
+# survives minimal PATH environments; falls back to probing payloads
+# when uname is unavailable.
+set -u
+here=${0%/*}
+[ "$here" = "$0" ] && here=.
+name=${0##*/}
+os=$(uname -s 2>/dev/null)
+arch=$(uname -m 2>/dev/null)
+target=
+case "$os-$arch" in
+  Darwin-arm64)  target=aarch64-apple-darwin ;;
+  Darwin-x86_64) target=x86_64-apple-darwin ;;
+  Linux-x86_64)  target=x86_64-unknown-linux-gnu ;;
+  Linux-aarch64) target=aarch64-unknown-linux-gnu ;;
+esac
+if [ -n "$target" ] && [ -x "$here/$name-$target" ]; then
+  exec "$here/$name-$target" "$@"
+fi
+# Fallback (no uname / unknown platform / missing payload): probe the
+# committed payloads with `capability`. A wrong-platform binary either
+# fails exec (126/127) or — when the shell falls back to interpreting
+# it after ENOEXEC — exits non-zero on the syntax error, so only a
+# genuinely runnable payload passes the probe and is exec'd.
+for p in "$here/$name"-*; do
+  [ -f "$p" ] && [ -x "$p" ] || continue
+  if "$p" capability >/dev/null 2>&1; then
+    exec "$p" "$@"
+  fi
+done
+printf '%s: no runnable binary for %s/%s\n' "$name" "${os:-unknown}" "${arch:-unknown}" >&2
+exit 127

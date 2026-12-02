@@ -11,6 +11,7 @@ import { inboxBinary } from "./helpers/inbox-bin";
 import { machinesBinary } from "./helpers/machines-bin";
 import { projectsBinary } from "./helpers/projects-bin";
 import { secretsBinary } from "./helpers/secrets-bin";
+import { sessionsBinary } from "./helpers/sessions-bin";
 import { testEnv } from "./helpers/test-env";
 import { textgenBinary } from "./helpers/textgen-bin";
 import { usageBinary } from "./helpers/usage-bin";
@@ -53,6 +54,7 @@ const PLUGINS: Record<string, () => string> = {
   "rebuildup.machines": machinesBinary,
   "rebuildup.projects": projectsBinary,
   "rebuildup.secrets": secretsBinary,
+  "rebuildup.sessions": sessionsBinary,
   "rebuildup.textgen": textgenBinary,
   "rebuildup.usage": usageBinary,
 };
