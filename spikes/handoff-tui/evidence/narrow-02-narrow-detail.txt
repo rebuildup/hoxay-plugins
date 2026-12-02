@@ -1,0 +1,31 @@
+# scenario=narrow step=02-narrow-detail size=70x30 bg_rows=[]
+┌ expanded — handoff ho-mx4lfbkr-cf2a1031 ───────────────────────────┐
+│                                            [  merge  ] [  reload  ]│
+│handoff ho-mx4lfbkr-cf2a1031                                        │
+│id: ho-mx4lfbkr-cf2a1031 · status: pending · strategy:              │
+│portable_context                                                    │
+│source: host mac · session default · ws w1 · tab w1:t3 · pane       │
+│w1:p3                                                               │
+│provider: codex · agent_session: none · seq: 3.0                    │
+│execution: never executed                                           │
+│transfer_check: ok · target_check: unchecked (not_executed) ·       │
+│remote_check: unknown                                               │
+│payload refs: unresolved (--no-resolve-refs; press R to resolve)    │
+│                                                                    │
+│ops: x execute · d delegate · m merge-back · i resume-info · f      │
+│focus source · R refresh+refs · s reconcile · r reload              │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│1/12                                                                │
+└────────────────────────────────────────────────────────────────────┘
+

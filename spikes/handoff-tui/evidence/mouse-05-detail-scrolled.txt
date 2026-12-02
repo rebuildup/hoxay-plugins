@@ -1,5 +1,6 @@
-# scenario=main step=05-detail-scrolled size=100x30 bg_rows=[]
+# scenario=mouse step=05-detail-scrolled size=100x30 bg_rows=[]
 ┌ expanded — handoff ho-mx4lfbkr-cf2a1031 ─────────────────────────────────────────────────────────┐
+│                                             [  execute  ] [  delegate  ] [  merge  ] [  reload  ]│
 │handoff ho-mx4lfbkr-cf2a1031                                                                      │
 │id: ho-mx4lfbkr-cf2a1031 · status: pending · strategy: portable_context                           │
 │source: host mac · session default · ws w1 · tab w1:t3 · pane w1:p3                               │
@@ -10,7 +11,6 @@
 │                                                                                                  │
 │ops: x execute · d delegate · m merge-back · i resume-info · f focus source · R refresh+refs · s  │
 │reconcile · r reload                                                                              │
-│                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │

@@ -59,8 +59,8 @@ use hoxay_herdr_client::commands::{session_snapshot, CallOptions};
 use hoxay_herdr_client::snapshot::{PaneInfo, SessionSnapshot, WorkspaceInfo};
 use hoxay_herdr_client::socket;
 use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions};
+use hoxay_tui::elements::{action_chip, HitId, HitMap};
 use hoxay_tui::safety::sanitize_display;
-use hoxay_tui::shell;
 
 use crate::cli::{self, CliFail};
 use crate::model::{HANDOFF_STATUSES, HANDOFF_STRATEGIES, PLUGIN_ID};
@@ -1162,13 +1162,7 @@ impl<T: Clone> SelectList<T> {
         }
     }
 
-    /// Render the list into styled lines for `width`×`height`.
-    fn render(&mut self, width: usize, height: usize) -> Vec<Line<'static>> {
-        self.render_impl(width, height, true).0
-    }
-
-    /// List-only render for the `primary` panel — no inline detail
-    /// column (the `context` panel carries it). Returns
+    /// List-only render — no inline detail column. Returns
     /// `(lines, scroll_top, chrome_rows, item_rows)` where the last
     /// three describe the item-row hit-test geometry.
     fn render_panel(
@@ -1177,11 +1171,6 @@ impl<T: Clone> SelectList<T> {
         height: usize,
     ) -> (Vec<Line<'static>>, usize, usize, usize) {
         self.render_impl(width, height, false)
-    }
-
-    /// `/` filter draft is being edited — every key is swallowed.
-    fn is_filtering(&self) -> bool {
-        self.filter_active
     }
 
     /// Wheel-style cursor move (clamped through the filtered,
@@ -1580,39 +1569,21 @@ enum Screen {
     Scroll(ScrollScreen),
 }
 
-// --- panel surfaces (tui-surfaces/v1, ADR-0038) -----------------------------
+// --- v2 console hit ids (tui-surfaces/v2, ADR-0039) ----------------------
 
-/// Panel focus target on the List surface.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Focus {
-    Primary,
-    Context,
-}
-
-/// Geometry recorded during `render_panels` for mouse hit-testing.
-#[derive(Clone, Copy)]
-struct PanelRects {
-    /// Inner rect of the `primary` panel (inside its border).
-    primary_inner: Rect,
-    /// Inner rect of the `context` panel when rendered.
-    context_inner: Option<Rect>,
-    /// Whether the context panel is docked (vs. the narrow sheet).
-    context_docked: bool,
-    /// First rendered list row index (filtered scroll offset).
-    list_top: usize,
-    /// Non-item rows above the first item row (filter line).
-    list_chrome: usize,
-    /// Number of item rows rendered.
-    list_rows: usize,
-}
-
-const CONTEXT_BREAKPOINT_COLS: u16 = 92;
-const CONTEXT_COLS: u16 = 36;
-
-/// True while the top screen is the panel surface (the record list).
-fn is_panel_screen(screen: &Screen) -> bool {
-    matches!(screen, Screen::List(_))
-}
+/// Console chips use ids 1..; list rows use `HIT_ITEM_BASE + filtered
+/// position`; detail-overlay chips use 10..; modal regions use 200+.
+const HIT_CREATE: HitId = 1;
+const HIT_FILTER: HitId = 2;
+const HIT_REFRESH: HitId = 3;
+const HIT_DETAIL_EXECUTE: HitId = 10;
+const HIT_DETAIL_DELEGATE: HitId = 11;
+const HIT_DETAIL_MERGE: HitId = 12;
+const HIT_DETAIL_RELOAD: HitId = 13;
+const HIT_ITEM_BASE: HitId = 100;
+const HIT_CONFIRM_YES: HitId = 200;
+const HIT_CONFIRM_NO: HitId = 201;
+const HIT_SELECT_BASE: HitId = 300;
 
 // --- tasks ------------------------------------------------------------------------
 
@@ -1808,6 +1779,7 @@ struct SelectModal {
 }
 
 /// What a confirmed mutation runs.
+#[derive(Clone)]
 enum ConfirmAction {
     /// Run CLI argv as a task with the given done-routing.
     Run {
@@ -1864,14 +1836,9 @@ struct App {
     /// Fresh record returned by the latest revalidate, consumed by the
     /// "record changed" confirm or the flow continuation.
     pending_fresh: Option<Value>,
-    /// Panel focus on the List surface (tui-surfaces/v1).
-    focus: Focus,
-    /// Context card scroll offset (line units).
-    context_scroll: usize,
-    /// Narrow-width context sheet is open.
-    context_sheet: bool,
-    /// Panel geometry from the last `render_panels` (mouse hit-test).
-    panels: Option<PanelRects>,
+    /// Mouse hit regions recorded during the last render
+    /// (tui-surfaces/v2 §5).
+    hits: HitMap,
 }
 
 impl App {
@@ -1887,10 +1854,7 @@ impl App {
             task_label: String::new(),
             quit: false,
             pending_fresh: None,
-            focus: Focus::Primary,
-            context_scroll: 0,
-            context_sheet: false,
-            panels: None,
+            hits: HitMap::new(),
         }
     }
 
@@ -1903,24 +1867,13 @@ impl App {
     }
 
     fn push(&mut self, screen: Screen) {
-        self.reset_panel_state();
         self.stack.push(screen);
     }
 
     fn pop(&mut self) {
         if self.stack.len() > 1 {
             self.stack.pop();
-            self.reset_panel_state();
         }
-    }
-
-    /// Panel focus/scroll/sheet state is per-view: reset whenever the
-    /// top screen changes so a stale sheet cannot leak across views.
-    fn reset_panel_state(&mut self) {
-        self.focus = Focus::Primary;
-        self.context_scroll = 0;
-        self.context_sheet = false;
-        self.panels = None;
     }
 
     fn set_status_left(&mut self, left: &str) {
@@ -3476,350 +3429,6 @@ impl App {
         }
     }
 
-    // --- panel surfaces (tui-surfaces/v1, ADR-0038) -----------------------------
-
-    /// True while the List `/` filter draft is being edited — filter
-    /// mode swallows every key including Tab.
-    fn filtering(&self) -> bool {
-        matches!(self.top(), Screen::List(s) if s.list.is_filtering())
-    }
-
-    /// Tab/BackTab: cycle primary ↔ context focus; on narrow layouts
-    /// Tab toggles the context sheet instead (§4/§6). Returns true
-    /// when the key was consumed by panel navigation.
-    fn panel_key(&mut self, ev: &KeyEvent) -> bool {
-        if !is_panel_screen(self.top()) || self.filtering() {
-            return false;
-        }
-        match ev.code {
-            KeyCode::Tab | KeyCode::BackTab => {
-                self.toggle_focus();
-                return true;
-            }
-            KeyCode::Esc => {
-                // Esc step-back: close the narrow sheet first, then
-                // unfocus the context panel; only then does the key
-                // reach the screen's own back/quit handling (§4).
-                if self.context_sheet {
-                    self.context_sheet = false;
-                    self.focus = Focus::Primary;
-                    return true;
-                }
-                if self.focus == Focus::Context {
-                    self.focus = Focus::Primary;
-                    return true;
-                }
-                return false;
-            }
-            _ => {}
-        }
-        if self.focus == Focus::Context {
-            let delta = match ev.code {
-                KeyCode::Up | KeyCode::Char('k') => Some(-1isize),
-                KeyCode::Down | KeyCode::Char('j') => Some(1),
-                KeyCode::PageUp => Some(-10),
-                KeyCode::PageDown => Some(10),
-                KeyCode::Home => {
-                    self.context_scroll = 0;
-                    return true;
-                }
-                KeyCode::End => {
-                    self.context_scroll = usize::MAX;
-                    return true;
-                }
-                _ => None,
-            };
-            if let Some(d) = delta {
-                let plain = !ev
-                    .modifiers
-                    .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
-                let is_char = matches!(ev.code, KeyCode::Char('j') | KeyCode::Char('k'));
-                if !is_char || plain {
-                    self.scroll_context(d);
-                    return true;
-                }
-            }
-        }
-        false
-    }
-
-    fn toggle_focus(&mut self) {
-        if self.panels.map(|p| !p.context_docked).unwrap_or(true) {
-            self.context_sheet = !self.context_sheet;
-            self.focus = if self.context_sheet {
-                Focus::Context
-            } else {
-                Focus::Primary
-            };
-            return;
-        }
-        self.focus = match self.focus {
-            Focus::Primary => Focus::Context,
-            Focus::Context => Focus::Primary,
-        };
-    }
-
-    fn scroll_context(&mut self, delta: isize) {
-        if delta < 0 {
-            self.context_scroll = self.context_scroll.saturating_sub(delta.unsigned_abs());
-        } else {
-            self.context_scroll += delta as usize;
-        }
-    }
-
-    /// Mouse handling (tui-surfaces/v1 §5): click selects a list row
-    /// or focuses the context panel; wheel scrolls the focused panel
-    /// (or the expanded view). Overlays and running tasks ignore the
-    /// pointer — every operation has a keyboard equivalent.
-    fn handle_mouse(&mut self, mouse: MouseEvent) {
-        if self.modal.is_some() || self.task.is_some() {
-            return;
-        }
-        let (col, row) = (mouse.column, mouse.row);
-        match mouse.kind {
-            MouseEventKind::ScrollDown | MouseEventKind::ScrollUp => {
-                let delta: isize = if mouse.kind == MouseEventKind::ScrollDown {
-                    3
-                } else {
-                    -3
-                };
-                match self.top() {
-                    Screen::Detail(_) => {
-                        if let Screen::Detail(s) = self.top_mut() {
-                            s.scroll = (s.scroll as isize + delta).max(0) as usize;
-                        }
-                        return;
-                    }
-                    Screen::Scroll(_) => {
-                        if let Screen::Scroll(s) = self.top_mut() {
-                            s.scroll = (s.scroll as isize + delta).max(0) as usize;
-                        }
-                        return;
-                    }
-                    _ => {}
-                }
-                if self.focus == Focus::Context {
-                    self.scroll_context(delta);
-                } else if let Screen::List(s) = self.top_mut() {
-                    s.list.nudge(delta);
-                }
-            }
-            MouseEventKind::Down(MouseButton::Left) => {
-                if !is_panel_screen(self.top()) {
-                    return;
-                }
-                let Some(p) = self.panels else { return };
-                let inside = |r: Rect| {
-                    col >= r.x && col < r.x + r.width && row >= r.y && row < r.y + r.height
-                };
-                if inside(p.primary_inner) {
-                    let pos = (row - p.primary_inner.y) as usize;
-                    if pos >= p.list_chrome && pos - p.list_chrome < p.list_rows {
-                        if let Screen::List(s) = self.top_mut() {
-                            s.list.select_filtered_position(p.list_top + (pos - p.list_chrome));
-                        }
-                        self.focus = Focus::Primary;
-                    }
-                } else if p.context_inner.map(inside).unwrap_or(false) {
-                    self.focus = Focus::Context;
-                    if !p.context_docked {
-                        self.context_sheet = true;
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-
-    /// `primary` + `context` panels for the List surface
-    /// (tui-surfaces/v1 §3/§6): docked when wide, an on-demand sheet
-    /// when narrow. `suspended` renders the panels read-only beneath a
-    /// modal overlay. Records panel geometry for mouse hit-testing.
-    fn render_panels(&mut self, frame: &mut ratatui::Frame, area: Rect, suspended: bool) {
-        let card = self.context_card();
-        let title = self.panel_title();
-        let count = self.panel_count();
-        let layout = shell::context_layout(area, CONTEXT_BREAKPOINT_COLS, CONTEXT_COLS);
-        let eff_focus = if suspended {
-            Focus::Primary
-        } else {
-            self.focus
-        };
-        let mut panels = PanelRects {
-            primary_inner: area,
-            context_inner: None,
-            context_docked: false,
-            list_top: 0,
-            list_chrome: 0,
-            list_rows: 0,
-        };
-        match layout {
-            shell::PanelLayout::Docked { primary, context } => {
-                panels.context_docked = true;
-                panels.primary_inner = self.render_primary(
-                    frame,
-                    primary,
-                    eff_focus == Focus::Primary,
-                    &title,
-                    count,
-                    &mut panels,
-                );
-                // Computed after the primary render so the list
-                // scroll clamp has been applied.
-                let (t, lines) = card.unwrap_or_else(|| ("handoffs".to_string(), Vec::new()));
-                panels.context_inner = Some(render_context_panel(
-                    frame,
-                    context,
-                    eff_focus == Focus::Context,
-                    t,
-                    lines,
-                    &mut self.context_scroll,
-                ));
-            }
-            shell::PanelLayout::Narrow { primary } => {
-                panels.primary_inner = self.render_primary(
-                    frame,
-                    primary,
-                    eff_focus == Focus::Primary && !self.context_sheet,
-                    &title,
-                    count,
-                    &mut panels,
-                );
-                if self.context_sheet && !suspended {
-                    match shell::sheet_rect(area, CONTEXT_COLS) {
-                        Some(sheet) => {
-                            frame.render_widget(Clear, sheet);
-                            let (t, lines) =
-                                card.unwrap_or_else(|| ("handoffs".to_string(), Vec::new()));
-                            panels.context_inner = Some(render_context_panel(
-                                frame,
-                                sheet,
-                                true,
-                                t,
-                                lines,
-                                &mut self.context_scroll,
-                            ));
-                        }
-                        None => {
-                            // Too small for a sheet — close it honestly.
-                            self.context_sheet = false;
-                            self.focus = Focus::Primary;
-                        }
-                    }
-                }
-            }
-        }
-        // Reset focus state that outlived its panel.
-        if self.focus == Focus::Context && panels.context_inner.is_none() {
-            self.focus = Focus::Primary;
-            self.context_sheet = false;
-        }
-        self.panels = Some(panels);
-    }
-
-    /// `primary` panel: bordered block whose border style marks focus.
-    /// Renders the record list without a detail column (the `context`
-    /// panel carries it). Records hit-test geometry into `panels`;
-    /// returns the inner rect.
-    fn render_primary(
-        &mut self,
-        frame: &mut ratatui::Frame,
-        area: Rect,
-        focused: bool,
-        title: &str,
-        count: usize,
-        panels: &mut PanelRects,
-    ) -> Rect {
-        let border_style = if focused {
-            Style::default().fg(Color::Cyan)
-        } else {
-            Style::default().add_modifier(Modifier::DIM)
-        };
-        let block = Block::default()
-            .borders(Borders::ALL)
-            .border_style(border_style)
-            .title(format!(" {} — {} ", sanitize_display(title), count));
-        let inner = block.inner(area);
-        frame.render_widget(block, area);
-
-        let width = inner.width as usize;
-        let height = inner.height as usize;
-        if let Screen::List(s) = self.top_mut() {
-            if s.phase == Phase::Ready {
-                let (lines, top, chrome, rows) = s.list.render_panel(width, height);
-                frame.render_widget(Paragraph::new(lines), inner);
-                panels.list_top = top;
-                panels.list_chrome = chrome;
-                panels.list_rows = rows;
-            } else {
-                let lines = loading_error_lines(
-                    s.phase,
-                    "loading handoff records…",
-                    "failed to load records",
-                    &s.error_text,
-                    width,
-                    height,
-                    "R — retry · Esc — close",
-                );
-                frame.render_widget(Paragraph::new(lines), inner);
-            }
-        }
-        panels.primary_inner = inner;
-        inner
-    }
-
-    /// Border title of the `primary` panel for the List surface.
-    fn panel_title(&self) -> String {
-        match self.top() {
-            Screen::List(s) if !s.status_filter.is_empty() => {
-                format!("handoffs · status:{}", sanitize_display(&s.status_filter))
-            }
-            _ => "handoffs".to_string(),
-        }
-    }
-
-    /// Item count shown in the `primary` panel border title.
-    fn panel_count(&self) -> usize {
-        match self.top() {
-            Screen::List(s) if s.phase == Phase::Ready => s.list.filtered_len(),
-            _ => 0,
-        }
-    }
-
-    /// `context` panel card for the List selection: `(panel title,
-    /// body lines)`.
-    fn context_card(&self) -> Option<(String, Vec<String>)> {
-        let Screen::List(s) = self.top() else {
-            return None;
-        };
-        if s.phase != Phase::Ready {
-            return None;
-        }
-        match s.list.selected() {
-            Some(item) => {
-                let mut lines: Vec<String> = item
-                    .detail
-                    .lines()
-                    .map(sanitize_display)
-                    .collect();
-                lines.push(String::new());
-                lines.push("enter — detail · / filter".to_string());
-                Some((
-                    ellipsize(&sanitize_display(&item.label), 30),
-                    lines,
-                ))
-            }
-            None => Some((
-                "handoffs".to_string(),
-                vec![
-                    "no handoff records — c create one from a pane".to_string(),
-                    String::new(),
-                    "/ filter · r refresh".to_string(),
-                ],
-            )),
-        }
-    }
-
     // --- key handling ----------------------------------------------------------------
 
     fn handle_key(&mut self, ev: &KeyEvent) {
@@ -3835,9 +3444,6 @@ impl App {
             if matches!(ev.code, KeyCode::Esc) {
                 self.cancel_task();
             }
-            return;
-        }
-        if self.panel_key(ev) {
             return;
         }
         self.handle_screen_key(ev);
@@ -4001,31 +3607,51 @@ impl App {
     // --- rendering ------------------------------------------------------------------
 
     fn render(&mut self, frame: &mut ratatui::Frame, area: Rect) {
+        self.hits.clear();
         let chunks = ratatui::layout::Layout::vertical([
             ratatui::layout::Constraint::Min(0),
             ratatui::layout::Constraint::Length(1),
         ])
         .split(area);
-        // Base view (tui-surfaces/v1 §3): the List renders primary +
-        // context panels; Detail/Scroll render as `expanded` frames.
-        // The modal overlay draws on top afterwards.
+        // v2 console for the record list; Detail/Scroll are expanded
+        // bordered overlays. The modal overlay draws on top afterwards.
         if matches!(self.top(), Screen::List(_)) {
-            self.render_panels(frame, chunks[0], self.modal.is_some());
+            self.render_console(frame, chunks[0]);
         } else {
             let title = match self.top() {
                 Screen::Detail(s) => format!("handoff {}", s.record_id),
                 Screen::Scroll(s) => s.title.clone(),
                 _ => unreachable!("non-list screens are Detail or Scroll"),
             };
+            frame.render_widget(Clear, chunks[0]);
             let block = Block::default()
                 .borders(Borders::ALL)
                 .title(format!(" expanded — {} ", sanitize_display(&title)));
             let inner = block.inner(chunks[0]);
             frame.render_widget(block, chunks[0]);
-            self.render_screen(frame, inner);
+            if matches!(self.top(), Screen::Detail(_)) {
+                // Action chips mirror the GUI mutation row
+                // (Execute / Delegate / Merge back) plus reload.
+                let mut inner = inner;
+                if inner.height > 1 {
+                    let (chip_area, body) = (
+                        Rect::new(inner.x, inner.y, inner.width, 1),
+                        Rect {
+                            y: inner.y + 1,
+                            height: inner.height - 1,
+                            ..inner
+                        },
+                    );
+                    inner = body;
+                    self.render_detail_chips(frame, chip_area);
+                }
+                self.render_screen(frame, inner);
+            } else {
+                self.render_screen(frame, inner);
+            }
         }
         // Status line.
-        let mut status = format!(
+        let status = format!(
             "{}{}",
             if self.status_left.is_empty() {
                 String::new()
@@ -4034,9 +3660,6 @@ impl App {
             },
             self.status_right
         );
-        if is_panel_screen(self.top()) && (self.focus == Focus::Context || self.context_sheet) {
-            status.push_str(" · ctx");
-        }
         frame.render_widget(
             Paragraph::new(clip(&status, chunks[1].width as usize))
                 .style(Style::default().add_modifier(Modifier::DIM)),
@@ -4047,44 +3670,354 @@ impl App {
         }
     }
 
+    /// v2 console (`tui-surfaces/v2` §3): header action chips
+    /// mirroring the GUI `HandoffsSurface` operations (create /
+    /// status filter / refresh — refresh rightmost so it drops last
+    /// at narrow widths), a dim meta line, the selected-record
+    /// summary row, the `/`-filterable record list with hit regions,
+    /// and a hint footer.
+    fn render_console(&mut self, frame: &mut ratatui::Frame, area: Rect) {
+        let width = area.width as usize;
+        if width == 0 || area.height == 0 {
+            return;
+        }
+
+        // --- header: title + action chips -------------------------------
+        let (title, count, meta) = match self.top() {
+            Screen::List(s) => {
+                let count = if s.phase == Phase::Ready {
+                    s.list.filtered_len()
+                } else {
+                    0
+                };
+                let title = if s.status_filter.is_empty() {
+                    format!("handoffs — {count}")
+                } else {
+                    format!("handoffs · status:{} — {count}", sanitize_display(&s.status_filter))
+                };
+                let meta = format!(
+                    "{} · {}",
+                    if s.status_filter.is_empty() {
+                        "all statuses".to_string()
+                    } else {
+                        format!("status: {}", sanitize_display(&s.status_filter))
+                    },
+                    format_target_label(&self.target)
+                );
+                (title, count, meta)
+            }
+            _ => ("handoffs".to_string(), 0, String::new()),
+        };
+        let _ = count;
+
+        let cap = self.capability.as_ref();
+        let chips: Vec<(HitId, String, bool, u16)> = vec![
+            (HIT_CREATE, " create ".into(), true, 64),
+            (HIT_FILTER, " filter ".into(), true, 52),
+            (HIT_REFRESH, " refresh ".into(), true, 44),
+        ];
+        let _ = cap;
+        let title_zone = width.saturating_sub(240);
+        frame.render_widget(
+            Paragraph::new(Line::from(Span::styled(
+                clip(&title, title_zone.max(8)),
+                Style::default().add_modifier(Modifier::BOLD),
+            ))),
+            Rect::new(area.x, area.y, area.width.min(title_zone.max(8) as u16), 1),
+        );
+        let mut cx = area.x + area.width;
+        for (id, label, enabled, min_w) in chips.iter().rev() {
+            let (spans, w) = action_chip(label, *enabled, false);
+            if area.width < *min_w {
+                continue;
+            }
+            if cx.saturating_sub(w) < area.x + title_zone as u16 {
+                continue;
+            }
+            cx = cx.saturating_sub(w);
+            frame.render_widget(
+                Paragraph::new(Line::from(spans)),
+                Rect::new(cx, area.y, w, 1),
+            );
+            self.hits.push(*id, Rect::new(cx, area.y, w, 1));
+            cx = cx.saturating_sub(1);
+        }
+
+        let mut y = area.y + 1;
+        let footer_y = area.y + area.height.saturating_sub(1);
+
+        // --- meta line ----------------------------------------------------
+        if y < footer_y && !meta.is_empty() {
+            frame.render_widget(
+                Paragraph::new(Line::from(Span::styled(
+                    clip(&meta, width),
+                    Style::default().add_modifier(Modifier::DIM),
+                ))),
+                Rect::new(area.x, y, area.width, 1),
+            );
+            y += 1;
+        }
+
+        // --- summary row: selected record --------------------------------
+        if y < footer_y {
+            let summary = match self.top() {
+                Screen::List(s) if s.phase == Phase::Ready => match s.list.selected() {
+                    Some(item) => {
+                        let mut text = format!(
+                            " ▸ {}",
+                            sanitize_display(&ellipsize(&item.label, 48))
+                        );
+                        let first = item.detail.lines().next().unwrap_or("");
+                        if !first.is_empty() {
+                            text.push_str(&format!(
+                                " — {}",
+                                sanitize_display(&ellipsize(first, 60))
+                            ));
+                        }
+                        if item.disabled {
+                            text.push_str(" · disabled");
+                        }
+                        text
+                    }
+                    None => " no handoff records — c create one from a pane".to_string(),
+                },
+                Screen::List(s) if s.phase == Phase::Loading => {
+                    " loading handoff records…".to_string()
+                }
+                Screen::List(s) if s.phase == Phase::Error => {
+                    format!(" failed to load records: {}", s.error_text)
+                }
+                _ => String::new(),
+            };
+            frame.render_widget(
+                Paragraph::new(Line::from(Span::styled(
+                    clip(&summary, width),
+                    Style::default().add_modifier(Modifier::DIM),
+                ))),
+                Rect::new(area.x, y, area.width, 1),
+            );
+            y += 1;
+        }
+
+        // --- body: record rows -------------------------------------------
+        let body_h = footer_y.saturating_sub(y) as usize;
+        if body_h == 0 {
+            return;
+        }
+        let body = Rect::new(area.x, y, area.width, body_h as u16);
+        if let Screen::List(s) = self.top_mut() {
+            if s.phase == Phase::Ready {
+                let (list_lines, top, chrome, rows) =
+                    s.list.render_panel(width, body_h);
+                let mut lines = list_lines;
+                lines.truncate(body_h);
+                while lines.len() < body_h {
+                    lines.push(Line::from(""));
+                }
+                frame.render_widget(Paragraph::new(lines), body);
+                for i in 0..rows {
+                    let ry = y + chrome as u16 + i as u16;
+                    if ry < footer_y {
+                        self.hits.push(
+                            HIT_ITEM_BASE + (top + i) as HitId,
+                            Rect::new(area.x, ry, area.width, 1),
+                        );
+                    }
+                }
+            } else {
+                let lines = loading_error_lines(
+                    s.phase,
+                    "loading handoff records…",
+                    "failed to load records",
+                    &s.error_text,
+                    width,
+                    body_h,
+                    "R — retry · Esc — quit",
+                );
+                frame.render_widget(Paragraph::new(lines), body);
+            }
+        }
+
+        // --- footer hint --------------------------------------------------
+        frame.render_widget(
+            Paragraph::new(Line::from(Span::styled(
+                clip(
+                    "enter detail · c create · f filter · r refresh · / filter · esc/q quit",
+                    width,
+                ),
+                Style::default().add_modifier(Modifier::DIM),
+            ))),
+            Rect::new(area.x, footer_y, area.width, 1),
+        );
+    }
+
+    /// Action-chip row inside the expanded Detail overlay — mirrors the
+    /// GUI `HandoffsSurface` mutation row (Execute / Delegate /
+    /// Merge back) plus reload. Mutations stay capability-gated and
+    /// confirm-gated through the same flows as the keyboard path.
+    fn render_detail_chips(&mut self, frame: &mut ratatui::Frame, area: Rect) {
+        let width = area.width as usize;
+        if width == 0 {
+            return;
+        }
+        let gate = |cmd: &str| {
+            mutation_allowed(self.capability.as_ref(), cmd).allowed
+        };
+        let chips: Vec<(HitId, String, bool, u16)> = vec![
+            (HIT_DETAIL_EXECUTE, " execute ".into(), gate("execute"), 72),
+            (HIT_DETAIL_DELEGATE, " delegate ".into(), gate("delegate"), 72),
+            (HIT_DETAIL_MERGE, " merge ".into(), gate("merge-back"), 64),
+            (HIT_DETAIL_RELOAD, " reload ".into(), true, 52),
+        ];
+        let mut cx = area.x + area.width;
+        for (id, label, enabled, min_w) in chips.iter().rev() {
+            let (spans, w) = action_chip(label, *enabled, false);
+            if width < *min_w as usize {
+                continue;
+            }
+            if cx.saturating_sub(w) < area.x + 8 {
+                continue;
+            }
+            cx = cx.saturating_sub(w);
+            frame.render_widget(
+                Paragraph::new(Line::from(spans)),
+                Rect::new(cx, area.y, w, 1),
+            );
+            self.hits.push(*id, Rect::new(cx, area.y, w, 1));
+            cx = cx.saturating_sub(1);
+        }
+    }
+
+    // --- v2 console surface (tui-surfaces/v2, ADR-0039) ----------------------
+
+    /// Mouse handling (tui-surfaces/v2 §5): console hit regions select
+    /// records and activate chips; detail-overlay chips run the same
+    /// gated flows as their keys; the wheel scrolls the expanded
+    /// detail/scroll view or nudges the record selection. Modal
+    /// overlays take their hits from `render_modal`.
+    fn handle_mouse(&mut self, mouse: MouseEvent) {
+        let (col, row) = (mouse.column, mouse.row);
+        match mouse.kind {
+            MouseEventKind::ScrollDown | MouseEventKind::ScrollUp => {
+                if self.modal.is_some() || self.task.is_some() {
+                    return;
+                }
+                let delta: isize = if mouse.kind == MouseEventKind::ScrollDown {
+                    3
+                } else {
+                    -3
+                };
+                match self.top_mut() {
+                    Screen::Detail(s) => {
+                        s.scroll = (s.scroll as isize + delta).max(0) as usize;
+                    }
+                    Screen::Scroll(s) => {
+                        s.scroll = (s.scroll as isize + delta).max(0) as usize;
+                    }
+                    Screen::List(s) => s.list.nudge(delta),
+                }
+            }
+            MouseEventKind::Down(MouseButton::Left) => {
+                let Some(id) = self.hits.hit(col, row) else {
+                    return;
+                };
+                if self.modal.is_some() {
+                    self.dispatch_modal_hit(id);
+                } else {
+                    self.dispatch_hit(id);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Dispatch a console/detail hit id recorded during render.
+    fn dispatch_hit(&mut self, id: HitId) {
+        match self.top() {
+            Screen::List(_) => match id {
+                HIT_CREATE => self.apply_key_act(KeyAct::CreateFlow),
+                HIT_FILTER => self.apply_key_act(KeyAct::FilterFlow),
+                HIT_REFRESH => self.apply_key_act(KeyAct::ReloadList),
+                _ => {
+                    if id >= HIT_ITEM_BASE {
+                        if let Screen::List(s) = self.top_mut() {
+                            s.list
+                                .select_filtered_position((id - HIT_ITEM_BASE) as usize);
+                        }
+                    }
+                }
+            },
+            Screen::Detail(d) => {
+                let record_id = d.record_id.clone();
+                match id {
+                    HIT_DETAIL_EXECUTE => self.execute_start(&record_id),
+                    HIT_DETAIL_DELEGATE => self.delegate_start(&record_id),
+                    HIT_DETAIL_MERGE => self.merge_back_start(&record_id),
+                    HIT_DETAIL_RELOAD => self.detail_reload(&record_id),
+                    _ => {}
+                }
+            }
+            Screen::Scroll(_) => {}
+        }
+    }
+
+    /// Dispatch a modal-overlay hit id recorded by `render_modal`:
+    /// confirm buttons activate/cancel directly, select rows choose
+    /// the option under the pointer.
+    fn dispatch_modal_hit(&mut self, id: HitId) {
+        match self.modal.take() {
+            Some(Modal::Select(mut sel)) => {
+                if id >= HIT_SELECT_BASE {
+                    let pos = (id - HIT_SELECT_BASE) as usize;
+                    sel.list.select_filtered_position(pos);
+                    let picked = sel
+                        .list
+                        .selected()
+                        .filter(|i| !i.disabled)
+                        .map(|i| i.value.clone());
+                    match picked {
+                        Some(value) => {
+                            let purpose = sel.purpose.clone();
+                            self.resolve_select(purpose, value);
+                        }
+                        None => {
+                            self.modal = Some(Modal::Select(sel));
+                        }
+                    }
+                } else {
+                    self.modal = Some(Modal::Select(sel));
+                }
+            }
+            Some(Modal::Confirm(c)) => {
+                if id == HIT_CONFIRM_YES {
+                    if c.focus_confirm {
+                        let action = c.action.clone();
+                        self.confirm_accepted(action);
+                    } else {
+                        self.modal = Some(Modal::Confirm(c));
+                    }
+                } else if id == HIT_CONFIRM_NO {
+                    if c.refresh_detail_on_cancel {
+                        if let Some(d) = self.detail() {
+                            let id = d.record_id.clone();
+                            self.detail_reload(&id);
+                        }
+                    }
+                } else {
+                    self.modal = Some(Modal::Confirm(c));
+                }
+            }
+            other => {
+                self.modal = other;
+            }
+        }
+    }
+
     fn render_screen(&mut self, frame: &mut ratatui::Frame, area: Rect) {
         let width = area.width as usize;
         let height = area.height as usize;
-        let target_label = format_target_label(&self.target);
         match self.top_mut() {
-            Screen::List(s) => {
-                if s.phase != Phase::Ready {
-                    let lines = loading_error_lines(
-                        s.phase,
-                        "loading handoff records…",
-                        "failed to load records",
-                        &s.error_text,
-                        width,
-                        height,
-                        "R — retry · Esc — close",
-                    );
-                    frame.render_widget(Paragraph::new(lines), area);
-                    return;
-                }
-                let filter_label = if s.status_filter.is_empty() {
-                    "all statuses".to_string()
-                } else {
-                    format!("status: {}", s.status_filter)
-                };
-                let header = format!("{filter_label} · {target_label}");
-                let body_h = height.saturating_sub(1).max(1);
-                let body = s.list.render(width, body_h);
-                let mut lines = vec![Line::from(Span::styled(
-                    clip(&header, width),
-                    Style::default().add_modifier(Modifier::DIM),
-                ))];
-                lines.extend(body);
-                lines.truncate(height);
-                while lines.len() < height {
-                    lines.push(Line::from(""));
-                }
-                frame.render_widget(Paragraph::new(lines), area);
-            }
+            Screen::List(_) => {}
             Screen::Detail(s) => {
                 if s.phase != Phase::Ready {
                     let title = if s.phase == Phase::Missing {
@@ -4214,10 +4147,9 @@ impl App {
                     ]));
                 }
                 all.push(Line::from(Span::raw("└".to_string() + &"─".repeat(w - 2) + "┘")));
-                frame.render_widget(
-                    Paragraph::new(all),
-                    Rect::new(x, y, w as u16, (h + 2) as u16),
-                );
+                let rect = Rect::new(x, y, w as u16, (h + 2) as u16);
+                frame.render_widget(Clear, rect);
+                frame.render_widget(Paragraph::new(all), rect);
                 // Re-insert the modal (render consumed it).
                 self.modal = Some(Modal::Prompt {
                     kind,
@@ -4245,17 +4177,34 @@ impl App {
         let h = (area.height as usize * 3 / 5).clamp(8, 20);
         let x = area.x + (area.width.saturating_sub(w as u16)) / 2;
         let y = area.y + (area.height.saturating_sub(h as u16)) / 2;
-        let body = sel.list.render(w, h.saturating_sub(2));
-        let mut lines: Vec<Line> = vec![Line::from(Span::styled(
-            format!(" {}", sel.title),
-            Style::default().add_modifier(Modifier::BOLD),
-        ))];
-        lines.extend(body);
-        lines.truncate(h);
-        while lines.len() < h {
+        let rect = Rect::new(x, y, w as u16, h as u16);
+        frame.render_widget(Clear, rect);
+        let inner_w = w.saturating_sub(2);
+        let inner_h = h.saturating_sub(2);
+        let (body, top, chrome, rows) = sel.list.render_panel(inner_w, inner_h);
+        let mut lines = body;
+        lines.truncate(inner_h);
+        while lines.len() < inner_h {
             lines.push(Line::from(""));
         }
-        frame.render_widget(Paragraph::new(lines), Rect::new(x, y, w as u16, h as u16));
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .title(Span::styled(
+                format!(" {} ", sel.title),
+                Style::default().add_modifier(Modifier::BOLD),
+            ));
+        frame.render_widget(Paragraph::new(lines).block(block), rect);
+        // Item rows start one line below the top border; `chrome`
+        // non-item rows (filter line) precede them.
+        for i in 0..rows {
+            let ry = y + 1 + chrome as u16 + i as u16;
+            if ry < y + h as u16 - 1 {
+                self.hits.push(
+                    HIT_SELECT_BASE + (top + i) as HitId,
+                    Rect::new(x + 1, ry, inner_w as u16, 1),
+                );
+            }
+        }
         self.modal = Some(Modal::Select(sel));
     }
 
@@ -4336,10 +4285,34 @@ impl App {
             format!("└{}┘", "─".repeat(w.saturating_sub(2))),
             Style::default().add_modifier(Modifier::DIM),
         )));
-        frame.render_widget(
-            Paragraph::new(all),
-            Rect::new(x, y, w as u16, ((h + 2).min(area.height as usize)) as u16),
-        );
+        let rect = Rect::new(x, y, w as u16, ((h + 2).min(area.height as usize)) as u16);
+        frame.render_widget(Clear, rect);
+        frame.render_widget(Paragraph::new(all), rect);
+        // Button hit regions: content lines render one row below the
+        // top border; the button line index derives from the builder
+        // layout (title + blank + targets + blank + consequence +
+        // blank + buttons).
+        let btn_idx = 4usize
+            + c.target_lines.len()
+            + c.consequence.lines().count();
+        let btn_y = y + 1 + btn_idx as u16;
+        let yes_w = (c.confirm_label.len() + 2 + if c.danger { 2 } else { 0 }) as u16;
+        let text_x = x + 2;
+        if btn_y < y + rect.height {
+            self.hits.push(
+                HIT_CONFIRM_YES,
+                Rect::new(text_x, btn_y, yes_w.min(w as u16 - 4), 1),
+            );
+            self.hits.push(
+                HIT_CONFIRM_NO,
+                Rect::new(
+                    text_x + yes_w + 3,
+                    btn_y,
+                    (w as u16 - 4).saturating_sub(yes_w + 3),
+                    1,
+                ),
+            );
+        }
         self.modal = Some(Modal::Confirm(Box::new(c)));
     }
 }
@@ -4561,69 +4534,6 @@ fn loading_error_lines(
     lines
 }
 
-/// `context` panel card renderer (tui-surfaces/v1 §3): bordered block
-/// whose border style marks focus, body scrolls via `scroll` with a
-/// `n/max` position hint on the last row.
-fn render_context_panel(
-    frame: &mut ratatui::Frame,
-    area: Rect,
-    focused: bool,
-    title: String,
-    lines: Vec<String>,
-    scroll: &mut usize,
-) -> Rect {
-    let border_style = if focused {
-        Style::default().fg(Color::Cyan)
-    } else {
-        Style::default().add_modifier(Modifier::DIM)
-    };
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .border_style(border_style)
-        .title(format!(" context — {} ", title));
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-
-    let wrapped: Vec<Line> = lines
-        .iter()
-        .flat_map(|l| {
-            wrap_text(&sanitize_display(l), inner.width as usize)
-                .into_iter()
-                .map(Line::from)
-                .collect::<Vec<_>>()
-        })
-        .collect();
-    let visible = (inner.height as usize).saturating_sub(1).max(1);
-    let max_scroll = wrapped.len().saturating_sub(visible);
-    if *scroll > max_scroll {
-        *scroll = max_scroll;
-    }
-    let body_area = if max_scroll > 0 && inner.height > 1 {
-        Rect {
-            height: inner.height - 1,
-            ..inner
-        }
-    } else {
-        inner
-    };
-    frame.render_widget(
-        Paragraph::new(wrapped).scroll((*scroll as u16, 0)),
-        body_area,
-    );
-    if max_scroll > 0 {
-        let hint = format!(" {}/{} ", *scroll + 1, max_scroll + 1);
-        frame.render_widget(
-            Paragraph::new(hint).style(Style::default().add_modifier(Modifier::DIM)),
-            Rect {
-                x: inner.x,
-                y: inner.y + inner.height.saturating_sub(1),
-                width: inner.width,
-                height: 1,
-            },
-        );
-    }
-    inner
-}
 
 /// Shared scrollable-body renderer (ScrollableTextView port): title,
 /// dim rule, wrapped source lines, position footer.

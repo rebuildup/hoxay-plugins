@@ -1,0 +1,31 @@
+# scenario=main step=07-create-modal size=100x30 bg_rows=[]
+handoffs                                                     [  create  ] [  filter  ] [  refresh  ]
+all statuses · no pinned target
+ ▸ ho-mx4lfbkr-cf2a1031  [pending portable_context] — status: pending · strategy: portable_context
+  ho-mx4lfbl1-9106f7de  [pending portable_context]
+❯ ho-mx4lfbkr-cf2a1031  [pending portable_context]
+  ho-mx4lfbke-223c2e6c  [pending portable_context]
+  ho-mx4lfbjt-f67253┌ create handoff — pick source pane ───────────────────────┐
+                    │❯ w1:p1  /private/tmp                                     │
+                    │  w1:p2  /private/tmp                                     │
+                    │  w1:p6  /private/tmp/herdr-iso-tui394/xdg-config/herdr…  │
+                    │  w1:p3  /private/tmp                                     │
+                    │  w1:p4  /private/tmp                                     │
+                    │  w1:p5  /Users/rebui/work/herdr-plugin                   │
+                    │  w1:p9  /private/tmp/herdr-iso-tui394/xdg-config/herdr…  │
+                    │                                                          │
+                    │                                                          │
+                    │                                                          │
+                    │                                                          │
+                    │                                                          │
+                    │                                                          │
+                    │                                                          │
+                    │                                                          │
+                    │                                                          │
+                    └──────────────────────────────────────────────────────────┘
+
+
+
+
+enter detail · c create · f filter · r refresh · / filter · esc/q quit
+
