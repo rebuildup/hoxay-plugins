@@ -1,0 +1,33 @@
+# scenario=main step=06-run-confirm-overlay size=120x32 bg_rows=[]
+
+
+
+
+
+
+
+                      ┌──────────────────────────────────────────────────────────────────────────┐
+                      │                            Run script "test"?                            │
+                      │ ──────────────────────────────────────────────────────────────────────── │
+                      │ project: beta                                                            │
+                      │ script: test (test)                                                      │
+                      │ command: bun test                                                        │
+                      │ repo: /tmp/repos/beta-cli                                                │
+                      │ shell: auto                                                              │
+                      │ target: no pinned target                                                 │
+                      │                                                                          │
+                      │ executes the repo-defined command in a dedicated herdr pane (trusted     │
+                      │ repo content); result stays 'running' until the completion marker is     │
+                      │ observed                                                                 │
+                      │                                                                          │
+                      │                           [ Run ]  [ Cancel ]                            │
+                      │                      Esc — cancel · Enter — confirm                      │
+                      └──────────────────────────────────────────────────────────────────────────┘
+
+
+
+
+
+
+
+

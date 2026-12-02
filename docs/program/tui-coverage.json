@@ -982,23 +982,29 @@
         }
       ],
       "tui_surface": {
-        "contract": "herdr-plugins.tui-surfaces/v1",
-        "status": "implemented:#398,#413",
-        "panels": ["primary", "context", "expanded", "overlay"],
-        "pointer": "click+wheel",
-        "narrow": "sheet",
-        "breakpoint_cols": 92,
+        "contract": "herdr-plugins.tui-surfaces/v2",
+        "status": "implemented:#451",
         "evidence": [
           "spikes/projects-tui/evidence/",
-          "docs/research/projects-tui-panel-398.md",
-          "docs/research/native-performance-baseline/103-398-projects-tui-panel.json",
-          "docs/research/native-performance-baseline/104-398-projects-tui-key.json",
+          "docs/research/projects-tui-v2-451.md",
+          "docs/research/native-performance-baseline/149-451-projects-tui-v2-key.json",
           "spikes/projects-scripts-tui/evidence/",
-          "docs/research/projects-scripts-tui-panel-413.md",
-          "docs/research/native-performance-baseline/127-413-projects-scripts-tui-panel.json",
-          "docs/research/native-performance-baseline/128-413-projects-scripts-tui-key.json"
+          "docs/research/native-performance-baseline/150-451-projects-scripts-tui-v2-key.json",
+          "docs/research/projects-tui-panel-398.md",
+          "docs/research/projects-scripts-tui-panel-413.md"
         ],
-        "notes": "both surfaces migrated: `projects tui` registry (#398) and `projects tui-scripts` (#413) use tui-surfaces/v1 panels (primary+context+expanded+overlay), click+wheel, sheet<92col"
+        "notes": "both surfaces migrated to tui-surfaces/v2 (#451): `projects tui` registry console (chips [ register ]/[ discover ]/[ archived ]/[ refresh ], summary row, hit-region rows) + expanded project detail with action chips ([ edit ]/[ pin ]/[ archive ]/[ +repo ]/[ -repo ]/[ scripts ]/[ settings ]/[ reload ]) mirroring ProjectsSurface.tsx flag buttons/repo actions/section links; settings+scripts pushed surfaces are consoles too. `projects tui-scripts` target/script-list/runs consoles with [ run ]/[ runs ]/[ refresh ] chips and run-detail overlay chips ([ stop ]/[ logs ]/[ refresh ]) mirroring ProjectScriptsSurface.tsx. All v1 panel machinery removed from both files; modals are bordered overlays with row/button hit regions.",
+        "placements": ["split", "tab"],
+        "elements": {
+          "action": "implemented",
+          "field": "implemented",
+          "menu": "implemented",
+          "state": "implemented",
+          "expanded": "implemented",
+          "overlay": "implemented"
+        },
+        "narrow_mode": "verified 70 cols; chips clip by priority, rows clip honestly, overlays go full-width",
+        "coexistence_evidence": "docs/research/tui-v2-coexistence/"
       }
     },
     "rebuildup.checkpoints": {

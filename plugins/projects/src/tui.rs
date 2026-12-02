@@ -44,19 +44,19 @@ use crossterm::event::{
     MouseEventKind,
 };
 use ratatui::layout::Rect;
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use ratatui::Terminal;
 use serde_json::{json, Value};
+use hoxay_tui::elements::{HitId, HitMap};
 use hoxay_tui::safety::sanitize_display;
-use hoxay_tui::shell;
-use hoxay_tui::text::{clip, ellipsize, wrap_text};
+use hoxay_tui::text::{clip, ellipsize};
 
 use crate::cli;
 use crate::state::{Project, SETTINGS_ALLOW_LIST};
 use crate::tui_support::{
-    self, as_array_records, as_project, as_projects, capability_doc, failure_line,
+    self, as_array_records, chip_row, as_project, as_projects, capability_doc, failure_line,
     format_discover_payload, format_repos_payload, format_runs_payload,
     format_target_label, loading_error_lines, mutation_allowed, plain_char,
     project_header_lines, project_select_item, render_scroll_body, scroll_key, wrap_all,
@@ -66,42 +66,28 @@ use crate::tui_support::{
 
 const PLUGIN_VERSION: &str = "0.4.0";
 
-/// `tui-surfaces/v1` §6: below this width the docked `context` panel
-/// collapses to an on-demand right-edge sheet.
-const CONTEXT_BREAKPOINT_COLS: u16 = 92;
-/// Desired docked/sheet width of the `context` panel.
-const CONTEXT_COLS: u16 = 36;
+// --- v2 console hit ids (tui-surfaces/v2, ADR-0039) ----------------------
 
-/// Which panel owns keyboard focus on a list base view
-/// (tui-surfaces/v1 §4). Expanded views (`ProjectDetail`, `Scroll`)
-/// and the modal overlay own all keys while on top.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Focus {
-    Primary,
-    Context,
-}
-
-/// Geometry of the panels drawn in the last frame, for mouse
-/// hit-testing (tui-surfaces/v1 §5). Inner rects exclude the 1-cell
-/// border of each panel block; `list_top`/`list_chrome` map a clicked
-/// row back to a filtered-list position.
-#[derive(Clone, Copy)]
-struct PanelRects {
-    /// Inner content rect of the `primary` list panel.
-    primary_inner: Rect,
-    /// Inner content rect of the `context` panel when visible
-    /// (docked, or open as a narrow-width sheet).
-    context_inner: Option<Rect>,
-    /// Whether the context panel is currently docked (wide layout).
-    context_docked: bool,
-    /// `scroll_top` of the list at render time (filtered positions).
-    list_top: usize,
-    /// Rows reserved above the items (1 when the filter line shows).
-    list_chrome: usize,
-    /// Item rows actually rendered — clicks beyond this hit the
-    /// position indicator or blank space and must not select.
-    list_rows: usize,
-}
+/// Console chips use ids 1..; list rows use `HIT_ITEM_BASE + filtered
+/// position`; detail-overlay chips use 10..; modal regions use 200+.
+const HIT_REGISTER: HitId = 1;
+const HIT_DISCOVER: HitId = 2;
+const HIT_ARCHIVED: HitId = 3;
+const HIT_REFRESH: HitId = 4;
+const HIT_DETAIL_EDIT: HitId = 10;
+const HIT_DETAIL_PIN: HitId = 11;
+const HIT_DETAIL_ARCHIVE: HitId = 12;
+const HIT_DETAIL_ADD_REPO: HitId = 13;
+const HIT_DETAIL_REMOVE_REPO: HitId = 14;
+const HIT_DETAIL_SCRIPTS: HitId = 15;
+const HIT_DETAIL_SETTINGS: HitId = 16;
+const HIT_DETAIL_RELOAD: HitId = 17;
+const HIT_SCRIPTS_RUN: HitId = 18;
+const HIT_SCRIPTS_RUNS: HitId = 19;
+const HIT_ITEM_BASE: HitId = 100;
+const HIT_CONFIRM_YES: HitId = 200;
+const HIT_CONFIRM_NO: HitId = 201;
+const HIT_SELECT_BASE: HitId = 300;
 
 // --- screens ---------------------------------------------------------------------
 
@@ -475,24 +461,9 @@ struct App {
     /// Project mutation awaiting its post-revalidate run (set when a
     /// confirm is accepted; consumed by `revalidate_result`).
     pending_revalidate: Option<PendingRevalidate>,
-    /// Panel focus on list base views (tui-surfaces/v1 §4).
-    focus: Focus,
-    /// Scroll offset of the `context` panel content.
-    context_scroll: usize,
-    /// Narrow-width mode: whether the context `sheet` is open.
-    context_sheet: bool,
-    /// Panel geometry of the last rendered frame (mouse hit-testing).
-    panels: Option<PanelRects>,
-}
-
-/// Screens rendered as `primary` + `context` panels
-/// (tui-surfaces/v1 §3). `ProjectDetail`/`Scroll` are `expanded`
-/// views; `modal` is the `overlay`.
-fn is_panel_screen(s: &Screen) -> bool {
-    matches!(
-        s,
-        Screen::ProjectList(_) | Screen::Settings(_) | Screen::Scripts(_)
-    )
+    /// Mouse hit regions recorded during the last render
+    /// (tui-surfaces/v2 §5).
+    hits: HitMap,
 }
 
 impl App {
@@ -508,10 +479,7 @@ impl App {
             task_label: String::new(),
             quit: false,
             pending_revalidate: None,
-            focus: Focus::Primary,
-            context_scroll: 0,
-            context_sheet: false,
-            panels: None,
+            hits: HitMap::new(),
         }
     }
 
@@ -525,22 +493,12 @@ impl App {
 
     fn push(&mut self, screen: Screen) {
         self.stack.push(screen);
-        self.reset_panel_state();
     }
 
     fn pop(&mut self) {
         if self.stack.len() > 1 {
             self.stack.pop();
-            self.reset_panel_state();
         }
-    }
-
-    /// Panel focus/scroll/sheet state is per-view: reset whenever the
-    /// screen stack changes so a stale sheet cannot leak across views.
-    fn reset_panel_state(&mut self) {
-        self.focus = Focus::Primary;
-        self.context_scroll = 0;
-        self.context_sheet = false;
     }
 
     fn set_status_left(&mut self, left: &str) {
@@ -1784,25 +1742,16 @@ impl App {
             ratatui::layout::Constraint::Length(1),
         ])
         .split(area);
+        self.hits.clear();
         self.render_screen(frame, chunks[0]);
-        // `· ctx` marks context-panel focus on list surfaces
-        // (tui-surfaces/v1 §4).
-        let ctx_tag = if is_panel_screen(self.top())
-            && (self.focus == Focus::Context || self.context_sheet)
-        {
-            " · ctx"
-        } else {
-            ""
-        };
         let status = format!(
-            "{}{}{}",
+            "{}{}",
             if self.status_left.is_empty() {
                 String::new()
             } else {
                 format!("{}  ", self.status_left)
             },
-            self.status_right,
-            ctx_tag
+            self.status_right
         );
         frame.render_widget(
             ratatui::widgets::Paragraph::new(clip(&status, chunks[1].width as usize))
@@ -1814,71 +1763,20 @@ impl App {
         }
     }
 
-    /// Whether the top screen is a list surface with loaded data —
-    /// those render as `primary` + `context` panels.
-    fn top_panel_ready(&self) -> bool {
-        match self.top() {
-            Screen::ProjectList(s) => s.phase == Phase::Ready,
-            Screen::Settings(s) => s.phase == Phase::Ready,
-            Screen::Scripts(s) => s.phase == Phase::Ready,
-            _ => false,
-        }
-    }
-
-    /// `(scroll_top, filter_line_visible, filtered_len)` of the top
-    /// panel screen's list — mouse hit-test geometry.
-    fn top_list_state(&self) -> (usize, bool, usize) {
-        match self.top() {
-            Screen::ProjectList(s) => (
-                s.list.scroll_top(),
-                s.list.filter_line_visible(),
-                s.list.filtered_len(),
-            ),
-            Screen::Settings(s) => (
-                s.list.scroll_top(),
-                s.list.filter_line_visible(),
-                s.list.filtered_len(),
-            ),
-            Screen::Scripts(s) => (
-                s.list.scroll_top(),
-                s.list.filter_line_visible(),
-                s.list.filtered_len(),
-            ),
-            _ => (0, false, 0),
-        }
-    }
-
-    /// Border title of the `primary` panel for the top screen.
-    fn panel_title(&self) -> String {
-        match self.top() {
-            Screen::ProjectList(s) => format!(
-                "projects · {}",
-                if s.include_archived {
-                    "archived"
-                } else {
-                    "active"
-                }
-            ),
-            Screen::Settings(s) => format!("settings — {}", s.project_id),
-            Screen::Scripts(s) => format!("scripts — {}", s.project_id),
-            _ => "view".to_string(),
-        }
-    }
-
     fn render_screen(&mut self, frame: &mut ratatui::Frame, area: Rect) {
-        // `primary` + `context` panels for loaded list surfaces
-        // (tui-surfaces/v1 §3); expanded views and loading states keep
-        // the full body.
-        if is_panel_screen(self.top()) && self.top_panel_ready() {
-            self.render_panels(frame, area);
+        // `tui-surfaces/v2`: loaded list surfaces render as the
+        // console; expanded views and loading states keep the full
+        // body.
+        if self.top_console_ready() {
+            self.render_console(frame, area);
             return;
         }
-        self.panels = None;
         let width = area.width as usize;
         let height = area.height as usize;
+        let mut overlay_hits: Vec<(HitId, Rect)> = Vec::new();
         match self.top_mut() {
-            // Ready list surfaces render via `render_panels`; only the
-            // loading/error states reach this match arm.
+            // Ready list surfaces render via `render_console`; only
+            // the loading/error states reach this match arm.
             Screen::ProjectList(s) => {
                 let lines = loading_error_lines(
                     s.phase,
@@ -1936,8 +1834,30 @@ impl App {
                     .title(format!(" expanded — {} ", sanitize_display(&title)));
                 let inner = block.inner(area);
                 frame.render_widget(block, area);
-                let width = inner.width as usize;
-                let height = inner.height as usize;
+                // Action chips inside the expanded overlay
+                // (tui-surfaces/v2 §3): direct operations on the
+                // selected project, mirroring the GUI detail pane.
+                let mut body_top = inner.y;
+                if inner.height > 2 {
+                    let chip_area = Rect::new(inner.x, inner.y, inner.width, 1);
+                    let chips: Vec<(HitId, &'static str, bool)> = vec![
+                        (HIT_DETAIL_EDIT, "edit", true),
+                        (HIT_DETAIL_PIN, "pin", true),
+                        (HIT_DETAIL_ARCHIVE, "archive", true),
+                        (HIT_DETAIL_ADD_REPO, "+repo", true),
+                        (HIT_DETAIL_REMOVE_REPO, "-repo", true),
+                        (HIT_DETAIL_SCRIPTS, "scripts", true),
+                        (HIT_DETAIL_SETTINGS, "settings", true),
+                        (HIT_DETAIL_RELOAD, "reload", true),
+                    ];
+                    let (line, rects) = chip_row(&chips, chip_area);
+                    frame.render_widget(Paragraph::new(line), chip_area);
+                    overlay_hits.extend(rects);
+                    body_top += 1;
+                }
+                let body_area = Rect::new(inner.x, body_top, inner.width, inner.y + inner.height - body_top);
+                let width = body_area.width as usize;
+                let height = body_area.height as usize;
                 let body_lines = project_detail_body(s);
                 let wrapped = wrap_all(&body_lines, width.saturating_sub(2).max(1));
                 let max_scroll = wrapped.len().saturating_sub(height.saturating_sub(1));
@@ -1970,7 +1890,7 @@ impl App {
                     Style::default().add_modifier(Modifier::DIM),
                 )));
                 lines.truncate(height);
-                frame.render_widget(Paragraph::new(lines), inner);
+                frame.render_widget(Paragraph::new(lines), body_area);
             }
             Screen::Settings(s) => {
                 let loading = if s.phase == Phase::Loading {
@@ -2024,137 +1944,11 @@ impl App {
                 frame.render_widget(Paragraph::new(lines), inner);
             }
         }
-    }
-
-    /// `primary` + `context` panels for a loaded list surface
-    /// (tui-surfaces/v1 §3/§6): docked when wide, an on-demand sheet
-    /// when narrow. Records panel geometry for mouse hit-testing.
-    fn render_panels(&mut self, frame: &mut ratatui::Frame, area: Rect) {
-        let card = self.context_card();
-        let title = self.panel_title();
-        let layout = shell::context_layout(area, CONTEXT_BREAKPOINT_COLS, CONTEXT_COLS);
-        let mut panels = PanelRects {
-            primary_inner: area,
-            context_inner: None,
-            context_docked: false,
-            list_top: 0,
-            list_chrome: 0,
-            list_rows: 0,
-        };
-        match layout {
-            shell::PanelLayout::Docked { primary, context } => {
-                panels.context_docked = true;
-                panels.primary_inner =
-                    self.render_primary(frame, primary, self.focus == Focus::Primary, &title, &mut panels);
-                let (t, lines) =
-                    card.unwrap_or_else(|| ("context".to_string(), Vec::new()));
-                panels.context_inner = Some(render_context_panel(
-                    frame,
-                    context,
-                    self.focus == Focus::Context,
-                    t,
-                    lines,
-                    &mut self.context_scroll,
-                ));
-            }
-            shell::PanelLayout::Narrow { primary } => {
-                let primary_focused =
-                    self.focus == Focus::Primary && !self.context_sheet;
-                panels.primary_inner = self.render_primary(
-                    frame,
-                    primary,
-                    primary_focused,
-                    &title,
-                    &mut panels,
-                );
-                if self.context_sheet {
-                    match shell::sheet_rect(area, CONTEXT_COLS) {
-                        Some(sheet) => {
-                            frame.render_widget(Clear, sheet);
-                            let (t, lines) = card.unwrap_or_else(|| {
-                                ("context".to_string(), Vec::new())
-                            });
-                            panels.context_inner = Some(render_context_panel(
-                                frame,
-                                sheet,
-                                true,
-                                t,
-                                lines,
-                                &mut self.context_scroll,
-                            ));
-                        }
-                        None => {
-                            // Too small for a sheet — close it honestly.
-                            self.context_sheet = false;
-                            self.focus = Focus::Primary;
-                        }
-                    }
-                }
-            }
+        for (id, r) in overlay_hits {
+            self.hits.push(id, r);
         }
-        // Reset focus state that outlived its panel.
-        if self.focus == Focus::Context && panels.context_inner.is_none() {
-            self.focus = Focus::Primary;
-            self.context_sheet = false;
-        }
-        self.panels = Some(panels);
     }
 
-    /// `primary` panel: bordered block whose border style marks focus.
-    /// Renders the top screen's `SelectList` without its built-in
-    /// detail column (the `context` panel carries it). Records
-    /// hit-test geometry into `panels`; returns the inner rect.
-    fn render_primary(
-        &mut self,
-        frame: &mut ratatui::Frame,
-        area: Rect,
-        focused: bool,
-        title: &str,
-        panels: &mut PanelRects,
-    ) -> Rect {
-        let border_style = if focused {
-            Style::default().fg(Color::Cyan)
-        } else {
-            Style::default().add_modifier(Modifier::DIM)
-        };
-        let count = self.filtered_len_top();
-        let block = Block::default()
-            .borders(Borders::ALL)
-            .border_style(border_style)
-            .title(format!(" {} — {} ", title, count));
-        let inner = block.inner(area);
-        frame.render_widget(block, area);
-
-        let lines = match self.top_mut() {
-            Screen::ProjectList(s) => s.list.render_list_only(
-                inner.width as usize,
-                inner.height as usize,
-            ),
-            Screen::Settings(s) => s.list.render_list_only(
-                inner.width as usize,
-                inner.height as usize,
-            ),
-            Screen::Scripts(s) => s.list.render_list_only(
-                inner.width as usize,
-                inner.height as usize,
-            ),
-            _ => Vec::new(),
-        };
-        frame.render_widget(Paragraph::new(lines), inner);
-
-        // Hit-test geometry: item rows start after the filter line and
-        // number `min(visible, remaining)` — mirror SelectList::render.
-        let (top, filter_visible, len) = self.top_list_state();
-        panels.list_top = top;
-        panels.list_chrome = usize::from(filter_visible);
-        let chrome_impl = usize::from(filter_visible) + usize::from(len > 0);
-        let visible = (inner.height as usize)
-            .saturating_sub(chrome_impl + 1)
-            .max(1);
-        panels.list_rows = visible.min(len.saturating_sub(top));
-        panels.primary_inner = inner;
-        inner
-    }
 
     fn render_modal(&mut self, frame: &mut ratatui::Frame, area: Rect) {
         match self.modal.take() {
@@ -2173,29 +1967,35 @@ impl App {
                 });
             }
             Some(Modal::Select(sel)) => {
+                frame.render_widget(Clear, area);
                 let mut sel = sel;
                 let w = (area.width as usize * 3 / 5).clamp(30, 80);
                 let h = (area.height as usize * 3 / 5).clamp(8, 20);
                 let x = area.x + (area.width.saturating_sub(w as u16)) / 2;
                 let y = area.y + (area.height.saturating_sub(h as u16)) / 2;
-                let body = sel.list.render(w, h.saturating_sub(2));
-                let mut lines: Vec<Line> = vec![Line::from(Span::styled(
-                    format!(" {}", sel.title),
-                    Style::default().add_modifier(Modifier::BOLD),
-                ))];
-                lines.extend(body);
-                lines.truncate(h);
-                while lines.len() < h {
-                    lines.push(Line::from(""));
+                let rect = Rect::new(x, y, w as u16, h as u16);
+                let block = Block::default()
+                    .borders(Borders::ALL)
+                    .border_style(Style::default().add_modifier(Modifier::DIM))
+                    .title(format!(" {} ", sanitize_display(&sel.title)));
+                let inner = block.inner(rect);
+                frame.render_widget(block, rect);
+                let (lines, scroll_top, chrome, item_rows) =
+                    sel.list.render_panel(inner.width as usize, inner.height as usize);
+                frame.render_widget(Paragraph::new(lines), inner);
+                // Hit regions: one per visible item row.
+                for i in 0..item_rows {
+                    let pos = scroll_top + i;
+                    self.hits.push(
+                        HIT_SELECT_BASE + pos as HitId,
+                        Rect::new(inner.x, inner.y + chrome as u16 + i as u16, inner.width, 1),
+                    );
                 }
-                frame.render_widget(
-                    ratatui::widgets::Paragraph::new(lines),
-                    Rect::new(x, y, w as u16, h as u16),
-                );
                 self.modal = Some(Modal::Select(sel));
             }
             Some(Modal::Confirm(c)) => {
-                tui_support::render_confirm_box(
+                frame.render_widget(Clear, area);
+                let (yes, no) = tui_support::render_confirm_box(
                     frame,
                     area,
                     &c.title,
@@ -2206,323 +2006,191 @@ impl App {
                     &c.cancel_label,
                     c.focus_confirm,
                 );
+                self.hits.push(HIT_CONFIRM_YES, yes);
+                self.hits.push(HIT_CONFIRM_NO, no);
                 self.modal = Some(Modal::Confirm(c));
             }
             None => {}
         }
     }
 
-    // --- panel focus / context card / mouse (tui-surfaces/v1) -------------------
+    // --- console / mouse (tui-surfaces/v2) ---------------------------------------
 
-    /// Whether the top screen's `/` filter is being edited — while it
-    /// is, every key belongs to the list, never to panel focus.
-    fn top_filtering(&self) -> bool {
+    /// Whether the top screen is a list surface in its ready state —
+    /// those render as the v2 console.
+    fn top_console_ready(&self) -> bool {
         match self.top() {
-            Screen::ProjectList(s) => s.list.filtering(),
-            Screen::Settings(s) => s.list.filtering(),
-            Screen::Scripts(s) => s.list.filtering(),
+            Screen::ProjectList(s) => s.phase == Phase::Ready,
+            Screen::Settings(s) => s.phase == Phase::Ready,
+            Screen::Scripts(s) => s.phase == Phase::Ready,
             _ => false,
         }
     }
 
-    /// Tab/BackTab: cycle primary ↔ context focus; on narrow layouts
-    /// Tab toggles the context sheet instead (§4/§6). Returns true
-    /// when the key was consumed by panel navigation.
-    fn panel_key(&mut self, ev: &KeyEvent) -> bool {
-        if !is_panel_screen(self.top()) || self.top_filtering() {
-            return false;
+    /// Render the chip row with hit regions. `chips` are
+    /// `(hit_id, label, enabled)` in left-to-right order.
+    fn render_chip_row(
+        &mut self,
+        frame: &mut ratatui::Frame,
+        area: Rect,
+        chips: &[(HitId, &str, bool)],
+    ) -> Rect {
+        let (line, rects) = chip_row(chips, area);
+        frame.render_widget(Paragraph::new(line), area);
+        for (id, r) in rects {
+            self.hits.push(id, r);
         }
-        match ev.code {
-            KeyCode::Tab | KeyCode::BackTab => {
-                self.toggle_focus();
-                return true;
-            }
-            KeyCode::Esc => {
-                // Esc step-back: close the narrow sheet first, then
-                // unfocus the context panel; only then does the key
-                // reach the screen's own back/quit handling (§4).
-                if self.context_sheet {
-                    self.context_sheet = false;
-                    self.focus = Focus::Primary;
-                    return true;
-                }
-                if self.focus == Focus::Context {
-                    self.focus = Focus::Primary;
-                    return true;
-                }
-                return false;
-            }
-            _ => {}
-        }
-        if self.focus == Focus::Context {
-            let delta = match ev.code {
-                KeyCode::Up | KeyCode::Char('k') => Some(-1isize),
-                KeyCode::Down | KeyCode::Char('j') => Some(1),
-                KeyCode::PageUp => Some(-10),
-                KeyCode::PageDown => Some(10),
-                KeyCode::Home => {
-                    self.context_scroll = 0;
-                    return true;
-                }
-                KeyCode::End => {
-                    self.context_scroll = usize::MAX;
-                    return true;
-                }
-                _ => None,
-            };
-            if let Some(d) = delta {
-                let plain = !ev
-                    .modifiers
-                    .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
-                let is_char = matches!(ev.code, KeyCode::Char('j') | KeyCode::Char('k'));
-                if !is_char || plain {
-                    self.scroll_context(d);
-                    return true;
-                }
-            }
-        }
-        false
+        area
     }
 
-    fn toggle_focus(&mut self) {
-        if self.panels.map(|p| !p.context_docked).unwrap_or(true) {
-            self.context_sheet = !self.context_sheet;
-            self.focus = if self.context_sheet {
-                Focus::Context
-            } else {
-                Focus::Primary
-            };
+    /// The v2 console for the three list surfaces: title + action
+    /// chips + selected-item summary + the item list itself.
+    fn render_console(&mut self, frame: &mut ratatui::Frame, area: Rect) {
+        frame.render_widget(Clear, area);
+        let width = area.width as usize;
+        let height = area.height as usize;
+        if height == 0 || width == 0 {
             return;
         }
-        self.focus = match self.focus {
-            Focus::Primary => Focus::Context,
-            Focus::Context => Focus::Primary,
+        let mut y = area.y;
+        // Title row: surface name + item count.
+        let (title, _count, chips): (String, usize, Vec<(HitId, &'static str, bool)>) =
+            match self.top() {
+                Screen::ProjectList(_) => (
+                    "projects".to_string(),
+                    self.filtered_len_top(),
+                    vec![
+                        (HIT_REGISTER, "register", true),
+                        (HIT_DISCOVER, "discover", true),
+                        (HIT_ARCHIVED, "archived", true),
+                        (HIT_REFRESH, "refresh", true),
+                    ],
+                ),
+                Screen::Settings(s) => (
+                    format!("settings — {}", s.project_id),
+                    self.filtered_len_top(),
+                    Vec::new(),
+                ),
+                Screen::Scripts(s) => (
+                    format!("scripts — {}", s.project_id),
+                    self.filtered_len_top(),
+                    vec![
+                        (HIT_SCRIPTS_RUN, "run", true),
+                        (HIT_SCRIPTS_RUNS, "runs", true),
+                    ],
+                ),
+                _ => unreachable!(),
+            };
+        // Reserve the right side for chips by truncating the title.
+        let title_line = Line::from(vec![
+            Span::styled(
+                format!(" {} ", ellipsize(&sanitize_display(&title), width.saturating_sub(24))),
+                Style::default().add_modifier(Modifier::BOLD),
+            ),
+            Span::styled(
+                format!("{}/{}", self.filtered_len_top(), self.total_len_top()),
+                Style::default().add_modifier(Modifier::DIM),
+            ),
+        ]);
+        frame.render_widget(Paragraph::new(title_line), Rect::new(area.x, y, area.width, 1));
+        y += 1;
+        if !chips.is_empty() && height > 2 {
+            let chip_area = Rect::new(area.x, y, area.width, 1);
+            self.render_chip_row(frame, chip_area, &chips);
+            y += 1;
+        }
+        // Summary row: selected item one-liner.
+        if height > y as usize - area.y as usize + 2 {
+            let summary = self.console_summary();
+            frame.render_widget(
+                Paragraph::new(Line::from(Span::styled(
+                    format!(" {}", clip(&summary, width.saturating_sub(1))),
+                    Style::default().add_modifier(Modifier::DIM),
+                ))),
+                Rect::new(area.x, y, area.width, 1),
+            );
+            y += 1;
+        }
+        // Item list fills the rest.
+        let list_area = Rect::new(area.x, y, area.width, area.y + area.height - y);
+        if list_area.height == 0 {
+            return;
+        }
+        let lw = list_area.width as usize;
+        let lh = list_area.height as usize;
+        let (lines, scroll_top, chrome, item_rows) = match self.top_mut() {
+            Screen::ProjectList(s) => s.list.render_panel(lw, lh),
+            Screen::Settings(s) => s.list.render_panel(lw, lh),
+            Screen::Scripts(s) => s.list.render_panel(lw, lh),
+            _ => unreachable!(),
         };
-    }
-
-    fn scroll_context(&mut self, delta: isize) {
-        if delta < 0 {
-            self.context_scroll = self
-                .context_scroll
-                .saturating_sub(delta.unsigned_abs());
-        } else {
-            self.context_scroll += delta as usize;
+        frame.render_widget(Paragraph::new(lines), list_area);
+        // Hit regions: item rows start after the filter line; row i
+        // maps to filtered position scroll_top + i.
+        let row_y = list_area.y + chrome as u16;
+        for i in 0..item_rows {
+            let pos = scroll_top + i;
+            self.hits.push(
+                HIT_ITEM_BASE + pos as HitId,
+                Rect::new(list_area.x, row_y + i as u16, list_area.width, 1),
+            );
+        }
+        // Footer hint.
+        if area.height >= 2 {
+            let hint = " enter open · / filter · j/k move · n register · d discover · a archived · r refresh · q quit ";
+            frame.render_widget(
+                Paragraph::new(Line::from(Span::styled(
+                    clip(hint, width),
+                    Style::default().add_modifier(Modifier::DIM),
+                ))),
+                Rect::new(area.x, area.y + area.height - 1, area.width, 1),
+            );
         }
     }
 
-    /// Look up a project by id from the root registry list — used by
-    /// the settings/scripts context cards.
-    fn project_by_id(&self, id: &str) -> Option<Project> {
-        let Screen::ProjectList(s) = &self.stack[0] else {
-            return None;
-        };
-        s.projects.iter().find(|p| p.id == id).cloned()
-    }
-
-    /// Card lines describing a project (shared header for the
-    /// settings/scripts context panels).
-    fn project_card_lines(&self, project_id: &str) -> Vec<String> {
-        match self.project_by_id(project_id) {
-            Some(p) => {
-                let mut lines = vec![
-                    format!("id: {}", p.id),
-                    format!("title: {}", p.title),
-                    format!("repos: {}", p.repos.len()),
-                ];
-                for r in &p.repos {
-                    lines.push(format!(
-                        "  {}{}",
-                        r.root,
-                        r.remote
-                            .as_ref()
-                            .map(|rem| format!(" ← {rem}"))
-                            .unwrap_or_default()
-                    ));
-                }
-                lines.push(format!(
-                    "pinned: {} · archived: {}",
-                    p.pinned, p.archived
-                ));
-                lines.push(format!("updated: {}", p.updated_at));
-                lines
-            }
-            None => vec![format!("project: {project_id}")],
-        }
-    }
-
-    /// `context` panel card for the top list screen's selection:
-    /// `(panel title, body lines)`. `None` for expanded views — they
-    /// have no context panel.
-    fn context_card(&self) -> Option<(String, Vec<String>)> {
+    /// Unfiltered item count of the top list surface.
+    fn total_len_top(&self) -> usize {
         match self.top() {
-            Screen::ProjectList(s) => {
-                if s.phase != Phase::Ready {
-                    return None;
-                }
-                let Some(item) = s.list.current() else {
-                    return Some((
-                        "registry".to_string(),
-                        vec![
-                            "no projects — n register · d discover".to_string(),
-                            String::new(),
-                            "a — include archived · r — refresh".to_string(),
-                        ],
-                    ));
-                };
-                let p = &item.value;
-                let mut lines = vec![
-                    format!("id: {}", p.id),
-                    format!("title: {}", p.title),
-                    format!("repos: {}", p.repos.len()),
-                ];
-                for r in &p.repos {
-                    lines.push(format!(
-                        "  {}{}",
-                        r.root,
-                        r.remote
-                            .as_ref()
-                            .map(|rem| format!(" ← {rem}"))
-                            .unwrap_or_default()
-                    ));
-                }
-                lines.push(format!(
-                    "pinned: {} · archived: {}",
-                    p.pinned, p.archived
-                ));
-                lines.push(format!("created: {}", p.created_at));
-                lines.push(format!("updated: {}", p.updated_at));
-                lines.push(String::new());
-                lines.push(
-                    "enter — open · n register · d discover · a archived".to_string(),
-                );
-                Some((
-                    ellipsize(&sanitize_display(&p.title), 30),
-                    lines,
-                ))
-            }
-            Screen::Settings(s) => {
-                if s.phase != Phase::Ready {
-                    return None;
-                }
-                let mut lines = self.project_card_lines(&s.project_id);
-                lines.push(String::new());
-                if let Some(item) = s.list.current() {
-                    let gate = mutation_allowed(self.capability.as_ref(), "settings set");
-                    lines.push(format!("key: {}", item.value.key));
-                    lines.push(match &item.value.value {
-                        Some(v) => format!("value: {v}"),
-                        None => "value: (unset — registry default applies)".to_string(),
-                    });
-                    lines.push(format!(
-                        "write: {}",
-                        if gate.allowed {
-                            "allowed".to_string()
-                        } else {
-                            gate.reason
-                                .unwrap_or_else(|| "mutations disabled".to_string())
-                        }
-                    ));
-                    lines.push(String::new());
-                    lines.push("enter — edit value · / — filter".to_string());
-                    Some((
-                        format!("settings — {}", s.project_id),
-                        lines,
-                    ))
-                } else {
-                    lines.push("no settings keys".to_string());
-                    Some((format!("settings — {}", s.project_id), lines))
-                }
-            }
-            Screen::Scripts(s) => {
-                if s.phase != Phase::Ready {
-                    return None;
-                }
-                let mut lines = self.project_card_lines(&s.project_id);
-                if let Some(root) = &s.repo_root {
-                    lines.push(format!("repo: {root}"));
-                }
-                lines.push(String::new());
-                if let Some(item) = s.list.current() {
-                    let sc = &item.value;
-                    lines.push(format!("script: {}", sc.name));
-                    lines.push(format!("id: {}", sc.id));
-                    lines.push(format!("command: {}", sc.command));
-                    lines.push(format!("source: {}", sc.source));
-                    if !sc.flags.is_empty() {
-                        lines.push(format!("flags: {}", sc.flags.join(", ")));
-                    }
-                    lines.push(String::new());
-                    lines.push("enter — detail · x — run · R — runs".to_string());
-                    Some((
-                        format!("scripts — {}", sc.name),
-                        lines,
-                    ))
-                } else {
-                    lines.push("no scripts resolved for this project".to_string());
-                    Some((format!("scripts — {}", s.project_id), lines))
-                }
-            }
-            _ => None,
+            Screen::ProjectList(s) => s.projects.len().max(s.list.filtered_len()),
+            Screen::Settings(s) => s.list.filtered_len(),
+            Screen::Scripts(s) => s.list.filtered_len(),
+            _ => 0,
         }
     }
 
-    /// Mouse handling (tui-surfaces/v1 §5): click selects a list row
-    /// or focuses the context panel; wheel scrolls the focused panel
-    /// (or the expanded view). The modal overlay ignores the pointer —
-    /// every operation has a keyboard equivalent.
-    fn handle_mouse(&mut self, mouse: MouseEvent) {
-        if self.modal.is_some() {
-            return;
-        }
-        let (col, row) = (mouse.column, mouse.row);
-        match mouse.kind {
-            MouseEventKind::ScrollDown | MouseEventKind::ScrollUp => {
-                let delta: isize = if mouse.kind == MouseEventKind::ScrollDown {
-                    3
-                } else {
-                    -3
-                };
-                if matches!(self.top(), Screen::ProjectDetail(_) | Screen::Scroll(_)) {
-                    match self.top_mut() {
-                        Screen::ProjectDetail(s) => {
-                            s.scroll = (s.scroll as isize + delta).max(0) as usize;
-                        }
-                        Screen::Scroll(s) => {
-                            s.scroll = (s.scroll as isize + delta).max(0) as usize;
-                        }
-                        _ => {}
-                    }
-                } else if is_panel_screen(self.top()) {
-                    if self.focus == Focus::Context {
-                        self.scroll_context(delta);
-                    } else {
-                        self.nudge_top_list(delta);
-                    }
+    /// One-line summary of the selected item on the top list surface.
+    fn console_summary(&self) -> String {
+        match self.top() {
+            Screen::ProjectList(s) => match s.list.current() {
+                Some(item) => {
+                    let p = &item.value;
+                    format!(
+                        "{} — {} repo{} · {} · {}",
+                        p.id,
+                        p.repos.len(),
+                        if p.repos.len() == 1 { "" } else { "s" },
+                        if p.pinned { "pinned" } else { "unpinned" },
+                        if p.archived { "archived" } else { "active" }
+                    )
                 }
-            }
-            MouseEventKind::Down(MouseButton::Left) => {
-                if !is_panel_screen(self.top()) {
-                    return;
-                }
-                let Some(p) = self.panels else { return };
-                let inside = |r: Rect| {
-                    col >= r.x && col < r.x + r.width && row >= r.y && row < r.y + r.height
-                };
-                if inside(p.primary_inner) {
-                    let pos = (row - p.primary_inner.y) as usize;
-                    if pos >= p.list_chrome && pos - p.list_chrome < p.list_rows {
-                        let filtered_pos = p.list_top + (pos - p.list_chrome);
-                        self.set_cursor_filtered(filtered_pos);
-                        self.focus = Focus::Primary;
-                    }
-                } else if p.context_inner.map(inside).unwrap_or(false) {
-                    self.focus = Focus::Context;
-                    if !p.context_docked {
-                        self.context_sheet = true;
-                    }
-                }
-            }
-            _ => {}
+                None => "no project selected".to_string(),
+            },
+            Screen::Settings(s) => match s.list.current() {
+                Some(item) => format!(
+                    "{} = {}",
+                    item.value.key,
+                    item.value.value.clone().unwrap_or_else(|| "(unset)".to_string())
+                ),
+                None => "no setting selected".to_string(),
+            },
+            Screen::Scripts(s) => match s.list.current() {
+                Some(item) => format!(
+                    "{} — {} ({})",
+                    item.value.name, item.value.command, item.value.source
+                ),
+                None => "no script selected".to_string(),
+            },
+            _ => String::new(),
         }
     }
 
@@ -2556,6 +2224,136 @@ impl App {
         }
     }
 
+    /// v2 mouse dispatch (tui-surfaces/v2 §5): hit regions recorded
+    /// during render route clicks to the same actions as keys.
+    fn handle_mouse(&mut self, mouse: MouseEvent) {
+        if self.task.is_some() {
+            return;
+        }
+        match mouse.kind {
+            MouseEventKind::ScrollDown | MouseEventKind::ScrollUp => {
+                let delta: isize = if mouse.kind == MouseEventKind::ScrollDown {
+                    3
+                } else {
+                    -3
+                };
+                match self.top_mut() {
+                    Screen::ProjectDetail(s) => {
+                        s.scroll = (s.scroll as isize + delta).max(0) as usize;
+                    }
+                    Screen::Scroll(s) => {
+                        s.scroll = (s.scroll as isize + delta).max(0) as usize;
+                    }
+                    _ => self.nudge_top_list(delta),
+                }
+            }
+            MouseEventKind::Down(MouseButton::Left) => {
+                if self.modal.is_some() {
+                    self.handle_modal_mouse(mouse.column, mouse.row);
+                    return;
+                }
+                let Some(id) = self.hits.hit(mouse.column, mouse.row) else {
+                    return;
+                };
+                self.dispatch_hit(id);
+            }
+            _ => {}
+        }
+    }
+
+    /// Route a console/detail hit id to the same action a key press
+    /// would produce.
+    fn dispatch_hit(&mut self, id: HitId) {
+        match id {
+            HIT_REGISTER => self.apply_key_act(KeyAct::RegisterFlow),
+            HIT_DISCOVER => self.apply_key_act(KeyAct::DiscoverFlow),
+            HIT_ARCHIVED => self.apply_key_act(KeyAct::ToggleArchived),
+            HIT_REFRESH => self.refresh_top_list(),
+            HIT_DETAIL_EDIT => self.apply_key_act(KeyAct::EditTitle),
+            HIT_DETAIL_PIN => self.apply_key_act(KeyAct::TogglePin),
+            HIT_DETAIL_ARCHIVE => self.apply_key_act(KeyAct::ToggleArchive),
+            HIT_DETAIL_ADD_REPO => self.apply_key_act(KeyAct::AddRepo),
+            HIT_DETAIL_REMOVE_REPO => self.apply_key_act(KeyAct::RemoveRepo),
+            HIT_DETAIL_SCRIPTS => self.apply_key_act(KeyAct::PushScripts),
+            HIT_DETAIL_SETTINGS => self.apply_key_act(KeyAct::PushSettings),
+            HIT_DETAIL_RELOAD => self.refresh_detail(),
+            HIT_SCRIPTS_RUN => self.apply_key_act(KeyAct::ScriptsRun),
+            HIT_SCRIPTS_RUNS => self.apply_key_act(KeyAct::ScriptsRuns),
+            id if (HIT_ITEM_BASE..HIT_ITEM_BASE + 1000).contains(&id) => {
+                let pos = (id - HIT_ITEM_BASE) as usize;
+                self.set_cursor_filtered(pos);
+            }
+            _ => {}
+        }
+    }
+
+    /// Reload the top list surface (console `refresh` chip).
+    fn refresh_top_list(&mut self) {
+        let Some(Screen::ProjectList(s)) = self.stack.last_mut() else {
+            return;
+        };
+        s.phase = Phase::Loading;
+        let args = s.list_args();
+        self.start_task(
+            TaskKind::ProjectListLoad,
+            "list",
+            TaskJob::Cli(args),
+            TaskDone::ScreenLoad,
+        );
+    }
+
+    /// Reload the project detail (detail overlay `reload` chip).
+    fn refresh_detail(&mut self) {
+        let Some(Screen::ProjectDetail(s)) = self.stack.last_mut() else {
+            return;
+        };
+        let id = s.project_id.clone();
+        s.phase = Phase::Loading;
+        s.scroll = 0;
+        self.start_task(
+            TaskKind::ProjectDetailLoad,
+            "show",
+            TaskJob::DetailLoad(id),
+            TaskDone::ScreenLoad,
+        );
+    }
+
+    /// Click routing for modal overlays: Select rows and Confirm
+    /// buttons share the keyboard accept path.
+    fn handle_modal_mouse(&mut self, col: u16, row: u16) {
+        let Some(id) = self.hits.hit(col, row) else {
+            return;
+        };
+        match id {
+            HIT_CONFIRM_YES => {
+                if let Some(Modal::Confirm(c)) = self.modal.take() {
+                    self.confirm_accepted(c.action);
+                }
+            }
+            HIT_CONFIRM_NO => {
+                if let Some(Modal::Confirm(c)) = self.modal.take() {
+                    if let Some(CancelAct::ReloadTop) = c.on_cancel {
+                        self.reload_top(TaskDone::ScreenLoad);
+                    }
+                }
+            }
+            id if (HIT_SELECT_BASE..HIT_SELECT_BASE + 1000).contains(&id) => {
+                let pos = (id - HIT_SELECT_BASE) as usize;
+                if let Some(Modal::Select(sel)) = self.modal.take() {
+                    let purpose = sel.purpose.clone();
+                    if let Some(item) = sel.list.item_at_filtered(pos) {
+                        let value = item.value.clone();
+                        self.modal = None;
+                        self.resolve_select(purpose, value);
+                    } else {
+                        self.modal = Some(Modal::Select(sel));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
     // --- key handling ----------------------------------------------------------------
 
     fn handle_key(&mut self, ev: &KeyEvent) {
@@ -2571,9 +2369,6 @@ impl App {
             if matches!(ev.code, KeyCode::Esc) {
                 self.cancel_task();
             }
-            return;
-        }
-        if self.panel_key(ev) {
             return;
         }
         self.handle_screen_key(ev);
@@ -2957,68 +2752,6 @@ fn scroll_screen_key_action(s: &mut ScrollScreen, ev: &KeyEvent) -> KeyAct {
 /// selection, scrollable via `scroll` (tui-surfaces/v1 §3). Long lines
 /// are wrapped so required info is never clipped (§7). Returns the
 /// inner content rect.
-fn render_context_panel(
-    frame: &mut ratatui::Frame,
-    area: Rect,
-    focused: bool,
-    title: String,
-    lines: Vec<String>,
-    scroll: &mut usize,
-) -> Rect {
-    let border_style = if focused {
-        Style::default().fg(Color::Cyan)
-    } else {
-        Style::default().add_modifier(Modifier::DIM)
-    };
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .border_style(border_style)
-        .title(format!(" context — {} ", title));
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-
-    let wrapped: Vec<Line> = lines
-        .iter()
-        .flat_map(|l| {
-            wrap_text(&sanitize_display(l), inner.width as usize)
-                .into_iter()
-                .map(Line::from)
-                .collect::<Vec<_>>()
-        })
-        .collect();
-    let visible = (inner.height as usize).saturating_sub(1).max(1);
-    let max_scroll = wrapped.len().saturating_sub(visible);
-    if *scroll > max_scroll {
-        *scroll = max_scroll;
-    }
-    let body_area = if max_scroll > 0 && inner.height > 1 {
-        Rect {
-            height: inner.height - 1,
-            ..inner
-        }
-    } else {
-        inner
-    };
-    frame.render_widget(
-        Paragraph::new(wrapped).scroll((*scroll as u16, 0)),
-        body_area,
-    );
-    if max_scroll > 0 {
-        let hint = format!(" {}/{} ", *scroll + 1, max_scroll + 1);
-        frame.render_widget(
-            Paragraph::new(hint).style(Style::default().add_modifier(Modifier::DIM)),
-            Rect {
-                x: inner.x,
-                y: inner.y + inner.height.saturating_sub(1),
-                width: inner.width,
-                height: 1,
-            },
-        );
-    }
-    inner
-}
-
-/// Detail body lines (port of `bodyLines()` in tui-views.ts).
 fn project_detail_body(s: &ProjectDetailScreen) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
     if let Some(p) = &s.project {

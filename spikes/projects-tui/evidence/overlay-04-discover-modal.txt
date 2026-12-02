@@ -1,0 +1,33 @@
+# scenario=overlay step=04-discover-modal size=120x32 bg_rows=[]
+
+
+
+
+
+
+                        ┌ pick repo to register ───────────────────────────────────────────────┐
+                        │❯ /Users/rebui/work/my-web-2026                                       │
+                        │  /Users/rebui/work/hoxay                                             │
+                        │  /Users/rebui/work/herdr-plugin                                      │
+                        │  /Users/rebui/work/tastile                                           │
+                        │  /Users/rebui/work/Aulymo_v04                                        │
+                        │  /Users/rebui/work/ty-plus                                           │
+                        │  /Users/rebui/work/ae-a8n                                            │
+                        │  /Users/rebui/work/ac                                                │
+                        │  /Users/rebui/work/video-editor-concept                              │
+                        │                                                                      │
+                        │                                                                      │
+                        │                                                                      │
+                        │                                                                      │
+                        │                                                                      │
+                        │                                                                      │
+                        │                                                                      │
+                        │                                                                      │
+                        └──────────────────────────────────────────────────────────────────────┘
+
+
+
+
+
+
+

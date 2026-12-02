@@ -1,0 +1,33 @@
+# scenario=mouse step=02-after-row-click size=120x32 bg_rows=[]
+ projects 2/2
+[ register ]  [ discover ]  [ archived ]  [ refresh ]
+ beta — 1 repo · unpinned · active
+  Alpha Web App (alpha) [pinned]
+❯ Beta CLI Tools (beta)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter open · / filter · j/k move · n register · d discover · a archived · r refresh · q quit
+

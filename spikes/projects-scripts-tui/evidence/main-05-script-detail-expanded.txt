@@ -1,0 +1,33 @@
+# scenario=main step=05-script-detail-expanded size=120x32 bg_rows=[]
+┌ expanded — script test ──────────────────────────────────────────────────────────────────────────────────────────────┐
+│id: test                                                                                                              │
+│command: bun test                                                                                                     │
+│source: env-default                                                                                                   │
+│                                                                                                                      │
+│target: Beta CLI Tools (beta)                                                                                         │
+│repo: /tmp/repos/beta-cli                                                                                             │
+│                                                                                                                      │
+│x — run (confirm) · R — runs/results · esc — back                                                                     │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                   1/8│
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+

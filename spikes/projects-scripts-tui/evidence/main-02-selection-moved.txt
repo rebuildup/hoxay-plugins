@@ -1,33 +1,33 @@
 # scenario=main step=02-selection-moved size=120x32 bg_rows=[]
-┌ choose target — 5 ───────────────────────────────────────────────────────────────┐┌ context — Beta CLI Tools ────────┐
-│  Alpha Web App (alpha) [pinned]                                                  ││id: beta                          │
-│❯ Beta CLI Tools (beta)                                                           ││title: Beta CLI Tools             │
-│  Gamma Data Pipeline (gamma) [archived]                                          ││repos: 1                          │
-│  repo path…                                                                      ││/tmp/repos/beta-cli               │
-│  all runs                                                                        ││pinned: false · archived: false   │
-│                                                                                  ││created: 2026-11-22T11:00:00Z     │
-│                                                                                  ││updated: 2026-11-25T08:00:00Z     │
-│                                                                                  ││                                  │
-│                                                                                  ││enter — scripts for this project ·│
-│                                                                                  ││/ — filter                        │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-└──────────────────────────────────────────────────────────────────────────────────┘└──────────────────────────────────┘
+ choose target 5/5
+[ refresh ]
+ beta — Beta CLI Tools
+  Alpha Web App (alpha) [pinned]
+❯ Beta CLI Tools (beta)
+  Gamma Data Pipeline (gamma) [archived]
+  repo path…
+  all runs
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter open · / filter · j/k move · x run · R runs · r refresh · q quit
 

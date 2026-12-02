@@ -168,35 +168,29 @@ def main():
     if sc == "main":
         s = Session("main")
         s.pump(2.5)  # `list --all` loads on a worker thread
-        s.snap("01-target-panels")
+        s.snap("01-target-console")
         s.send("j")
         s.snap("02-selection-moved")
-        # Tab → context focus; j/k now scroll the context card.
-        s.send("\t", settle=0.2)
-        s.snap("03-context-focus")
-        s.send("j", settle=0.2)
-        s.snap("04-context-scrolled")
-        s.send("\t", settle=0.2)
-        # Enter on alpha → script list (panels).
+        # Enter on alpha → script list console.
         s.send("\r", settle=1.2)
-        s.snap("05-script-list-panels")
+        s.snap("03-script-list-console")
         s.send("j")
-        s.snap("06-script-selection")
+        s.snap("04-script-selection")
         # Enter → expanded script detail (Paged).
         s.send("\r", settle=0.8)
-        s.snap("07-script-detail-expanded")
+        s.snap("05-script-detail-expanded")
         s.send("\x1b", settle=0.5)  # Esc → back to script list
         # x → run confirm overlay (never accepted).
         s.send("x", settle=0.5)
-        s.snap("08-run-confirm-overlay")
+        s.snap("06-run-confirm-overlay")
         s.send("\x1b", settle=0.4)
-        # R → runs view for this target (panels).
+        # R → runs view for this target.
         s.send("R", settle=1.2)
-        s.snap("09-runs-panels")
+        s.snap("07-runs-console")
         s.send("\r", settle=1.0)  # open first run → expanded detail
-        s.snap("10-run-detail-expanded")
+        s.snap("08-run-detail-expanded")
         s.send("l", settle=1.2)  # logs → expanded paged view
-        s.snap("11-run-logs-expanded")
+        s.snap("09-run-logs-expanded")
         s.send("\x1b", settle=0.4)
         s.send("\x1b", settle=0.4)
         s.send("\x1b", settle=0.4)
@@ -205,20 +199,20 @@ def main():
     elif sc == "allruns":
         # Target picker → 'all runs' → runs across projects.
         s = Session("allruns")
-        s.pump(6.0)  # wait out the `list --all` task (keys are swallowed while busy)
-        s.send("j", settle=0.4)  # alpha → beta
-        s.send("j", settle=0.4)  # → gamma (archived)
-        s.send("j", settle=0.4)  # → repo path…
-        s.send("j", settle=0.4)  # → all runs (cursor wraps — 4 moves, not 5)
+        s.pump(6.0)
+        s.send("j", settle=0.4)
+        s.send("j", settle=0.4)
+        s.send("j", settle=0.4)
+        s.send("j", settle=0.4)  # → all runs (cursor wraps)
         s.snap("01-allruns-selected")
         s.send("\r", settle=1.2)
-        s.snap("02-runs-panels")
+        s.snap("02-runs-console")
         s.send("j")
         s.snap("03-run-selection")
         s.quit()
 
     elif sc == "overlay":
-        # Repo-path prompt overlay over the suspended target panels.
+        # Repo-path prompt overlay over the suspended console.
         s = Session("overlay")
         s.pump(2.5)
         s.send("j", settle=0.4)
@@ -233,55 +227,50 @@ def main():
         s.quit()
 
     elif sc == "narrow":
-        # tui-surfaces/v1 §6: below the breakpoint the context panel
-        # collapses to an on-demand sheet; widening restores docking.
+        # v2: console stays single-column at narrow widths; chips
+        # clip honestly, overlays go full-width.
         s = Session("narrow")
         s.set_size(70, 14)
         s.pump(2.5)
-        s.snap("01-narrow-no-sheet")
-        s.send("\t")  # Tab → open context sheet
-        s.pump(0.3)
-        s.snap("02-narrow-sheet")
-        s.send("j", settle=0.2)  # scroll sheet content
-        s.snap("03-narrow-sheet-scrolled")
-        s.send("\x1b", settle=0.2)  # Esc → close sheet
-        s.snap("04-narrow-sheet-closed")
-        s.set_size(120, 32)  # widen → docked context returns
+        s.snap("01-narrow-console")
+        s.send("j", settle=0.2)
+        s.send("\r", settle=1.2)
+        s.snap("02-narrow-script-list")
+        s.send("\x1b", settle=0.4)
+        s.set_size(120, 32)
         s.pump(0.5)
-        s.snap("05-wide-docked-again")
+        s.snap("03-wide-console")
         s.quit()
 
     elif sc == "mouse":
-        # tui-surfaces/v1 §5: SGR mouse — click selects, wheel scrolls,
-        # click on context panel focuses it.
+        # v2 §5: click selects rows, wheel scrolls, chip/button clicks
+        # hit the same actions as keys.
         s = Session("mouse")
         s.pump(2.5)
-        s.snap("01-before-click")
-        # Click the second item row (beta) of the primary list.
-        # primary_inner starts at screen row 1 (border), items at row 2
-        # (0-based) → SGR row 3 = first item; row 4 = second item.
-        s.mouse(10, 4)
-        s.snap("02-after-click-row2")
-        # Wheel down → selection moves down.
-        s.wheel(10, 6)
+        s.snap("01-target-console")
+        # Item rows start at SGR row 4 (title=1, chips=2, summary=3).
+        s.mouse(10, 5)  # second target row
+        s.snap("02-after-row-click")
+        s.wheel(10, 8)
         s.snap("03-after-wheel")
-        # Click inside the docked context panel (right side, x≈110).
-        s.mouse(110, 8)
-        s.snap("04-context-focused")
-        s.send("\x1b", settle=0.2)  # unfocus
-        # Click the beta row (single-repo → straight to script list;
-        # alpha is multi-repo and would open the repo picker).
-        s.mouse(10, 4)
-        s.send("\r", settle=1.0)  # beta → script list
+        # Enter → beta script list (single-repo target).
+        s.send("\r", settle=1.0)
         s.pump(0.8)
-        s.snap("05-script-list")
-        s.mouse(10, 4)  # second script
+        s.snap("04-script-list")
+        s.mouse(10, 4)  # first script row
         s.send("\r", settle=0.8)
         s.pump(0.6)
-        s.snap("06-script-detail-expanded")
-        s.wheel(60, 20)  # wheel down on expanded view
-        s.snap("07-detail-scrolled")
-        s.send("\x1b", settle=0.2)
+        s.snap("05-script-detail")
+        s.wheel(60, 20)
+        s.snap("06-detail-scrolled")
+        # Still on run detail: click the [ logs ] chip (row 2,
+        # ~col 13) — same action as the `l` key.
+        s.mouse(13, 2)
+        s.pump(1.2)
+        s.snap("07-logs-via-chip")
+        s.send("\x1b", settle=0.3)
+        s.send("\x1b", settle=0.3)
+        s.send("\x1b", settle=0.3)
         s.quit()
 
     else:

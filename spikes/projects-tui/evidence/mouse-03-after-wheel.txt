@@ -1,33 +1,33 @@
 # scenario=mouse step=03-after-wheel size=120x32 bg_rows=[]
-┌ projects · active — 2 ───────────────────────────────────────────────────────────┐┌ context — Beta CLI Tools ────────┐
-│  Alpha Web App (alpha) [pinned]                                                  ││id: beta                          │
-│❯ Beta CLI Tools (beta)                                                           ││title: Beta CLI Tools             │
-│                                                                                  ││repos: 1                          │
-│                                                                                  ││/tmp/repos/beta-cli               │
-│                                                                                  ││pinned: false · archived: false   │
-│                                                                                  ││created: 2026-11-22T11:00:00Z     │
-│                                                                                  ││updated: 2026-11-25T08:00:00Z     │
-│                                                                                  ││                                  │
-│                                                                                  ││enter — open · n register · d     │
-│                                                                                  ││discover · a archived             │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-│                                                                                  ││                                  │
-└─────────────────────────────────────────────────────────────���────────────────────┘└─────────────────────────────────
+ projects 2/2
+[ register ]  [ discover ]  [ archived ]  [ refresh ]
+ beta — 1 repo · unpinned · active
+  Alpha Web App (alpha) [pinned]
+❯ Beta CLI Tools (beta)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter open · / filter · j/k move · n register · d discover · a archived · r refresh · q quit
 

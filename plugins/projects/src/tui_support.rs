@@ -28,6 +28,7 @@ use unicode_width::UnicodeWidthStr;
 
 use hoxay_herdr_client::socket;
 use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions};
+use hoxay_tui::elements::{action_chip, HitId};
 use hoxay_tui::safety::sanitize_display;
 use hoxay_tui::text::{clip, ellipsize, pad_end, pad_start, wrap_text};
 
@@ -981,6 +982,18 @@ impl<T: Clone> SelectList<T> {
         self.scroll_top
     }
 
+    /// Total (unfiltered) item count.
+    pub fn items_len(&self) -> usize {
+        self.items.len()
+    }
+
+    /// Item at a filtered-list position (mouse hit-test on picker
+    /// rows). Returns `None` when `pos` is out of range.
+    pub fn item_at_filtered(&self, pos: usize) -> Option<&SelectItem<T>> {
+        let f = self.filtered_indices();
+        f.get(pos).and_then(|&i| self.items.get(i))
+    }
+
     /// Move the cursor to a filtered-view position (mouse click).
     /// Disabled items may be highlighted but never selected.
     pub fn set_cursor_filtered(&mut self, pos: usize) {
@@ -1014,6 +1027,27 @@ impl<T: Clone> SelectList<T> {
         }
         self.cursor = f[pos as usize];
         self.clamp_cursor();
+    }
+
+    /// List-only render for the v2 console — no inline detail column.
+    /// Returns `(lines, scroll_top, chrome_rows, item_rows)` where the
+    /// last three describe the item-row hit-test geometry: `chrome`
+    /// counts non-item rows above the first item row (the `/` filter
+    /// line), and `item_rows` counts rendered item rows starting at
+    /// filtered position `scroll_top`.
+    pub fn render_panel(
+        &mut self,
+        width: usize,
+        height: usize,
+    ) -> (Vec<Line<'static>>, usize, usize, usize) {
+        let lines = self.render_impl(width, height, false);
+        let list_len = self.filtered_indices().len();
+        let chrome = usize::from(self.filter_active || !self.committed_filter.is_empty());
+        let visible = height
+            .saturating_sub(chrome + usize::from(list_len > 0) + 1)
+            .max(1);
+        let item_rows = visible.min(list_len.saturating_sub(self.scroll_top));
+        (lines, self.scroll_top, chrome, item_rows)
     }
 
     /// Render the list into styled lines for `width`×`height`.
@@ -1523,7 +1557,7 @@ pub fn render_confirm_box(
     confirm_label: &str,
     cancel_label: &str,
     focus_confirm: bool,
-) {
+) -> (Rect, Rect) {
     use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
     use ratatui::text::{Line, Span};
@@ -1614,9 +1648,9 @@ use ratatui::style::{Color, Modifier, Style};
     };
     lines.push(row(vec![
         Span::raw(" ".repeat(btn_start)),
-        Span::styled(c_label, c_style),
+        Span::styled(c_label.clone(), c_style),
         Span::raw("  "),
-        Span::styled(x_label, x_style),
+        Span::styled(x_label.clone(), x_style),
     ]));
     lines.push(centered(
         "Esc — cancel · Enter — confirm",
@@ -1640,6 +1674,16 @@ use ratatui::style::{Color, Modifier, Style};
         ratatui::widgets::Paragraph::new(all),
         Rect::new(left, top, (cw + 4) as u16, (box_h + 2) as u16),
     );
+    // Button row is the second-to-last content line inside the box;
+    // return absolute rects so callers can register mouse hits.
+    let btn_row = top + 1 + (box_h as u16).saturating_sub(2);
+    let btn_x = left + 2 + btn_start as u16;
+    let c_w = UnicodeWidthStr::width(c_label.as_str()) as u16;
+    let x_w = UnicodeWidthStr::width(x_label.as_str()) as u16;
+    (
+        Rect::new(btn_x, btn_row, c_w, 1),
+        Rect::new(btn_x + c_w + 2, btn_row, x_w, 1),
+    )
 }
 
 /// Centered bordered single-line prompt box.
@@ -1723,4 +1767,31 @@ use ratatui::style::{Color, Modifier, Style};
         ratatui::widgets::Paragraph::new(all),
         Rect::new(x, y, w as u16, (h + 2) as u16),
     );
+}
+
+/// Render a row of action chips; returns the line plus absolute
+/// hit rects for each chip (tui-surfaces/v2 §3). Shared by the
+/// console headers and expanded overlays of both projects TUIs.
+pub fn chip_row(
+    chips: &[(HitId, &str, bool)],
+    area: Rect,
+) -> (Line<'static>, Vec<(HitId, Rect)>) {
+    let mut spans: Vec<Span<'static>> = Vec::new();
+    let mut cursor = 0usize;
+    let mut rects = Vec::new();
+    for &(id, label, enabled) in chips {
+        let (chip_spans, w) = action_chip(label, enabled, false);
+        if cursor < area.width as usize {
+            let rw = w.min(area.width.saturating_sub(cursor as u16));
+            if rw > 0 {
+                rects.push((id, Rect::new(area.x + cursor as u16, area.y, rw, 1)));
+            }
+        }
+        for sp in chip_spans {
+            spans.push(sp);
+        }
+        spans.push(Span::raw("  "));
+        cursor += w as usize + 2;
+    }
+    (Line::from(spans), rects)
 }

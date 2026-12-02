@@ -1,5 +1,6 @@
 # scenario=subviews step=01-expanded-detail size=120x32 bg_rows=[]
 ┌ expanded — Alpha Web App ────────────────────────────────────────────────────────────────────────────────────────────┐
+│[ edit ]  [ pin ]  [ archive ]  [ +repo ]  [ -repo ]  [ scripts ]  [ settings ]  [ reload ]                           │
 │project Alpha Web App · pinned                                                                                        │
 │id: alpha                                                                                                             │
 │title: Alpha Web App                                                                                                  │
@@ -20,7 +21,6 @@
 │                                                                                                                      │
 │e edit title · p pin/unpin · c archive · a add repo · r remove repo · w repos+worktrees · s settings · j scripts · R  │
 │refresh                                                                                                               │
-│                                                                                                                      │
 │                                                                                                                      │
 │                                                                                                                      │
 │                                                                                                                      │
