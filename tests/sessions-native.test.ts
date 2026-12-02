@@ -605,6 +605,30 @@ describe("continue-plan / history", () => {
     expect(target.runtime).toBe("herdr");
   });
 
+  test("continue-plan surfaces portable refs at top level even with zero bindings", () => {
+    const dir = tempDir();
+    const id = sessionId(run(["create"], dir));
+    run(
+      [
+        "observe",
+        id,
+        "--expected-revision",
+        "1",
+        "--runtime",
+        "herdr",
+        "--external",
+        "handoff_record=ho-test1",
+      ],
+      dir,
+    );
+    const d = mustJson(run(["continue-plan", id], dir));
+    expect(d.resume).toEqual([]);
+    const portable = d.portable_context_refs as Record<string, unknown>[];
+    expect(portable).toHaveLength(1);
+    expect(portable[0]?.kind).toBe("handoff_record");
+    expect(portable[0]?.value).toBe("ho-test1");
+  });
+
   test("history merges bindings and executions chronologically", () => {
     const dir = tempDir();
     const id = sessionId(run(["create", "--native", "a=1"], dir));
