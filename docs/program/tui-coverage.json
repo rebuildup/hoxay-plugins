@@ -2093,18 +2093,28 @@
         }
       ],
       "tui_surface": {
-        "contract": "herdr-plugins.tui-surfaces/v1",
-        "status": "implemented:#405",
-        "panels": ["primary", "context", "expanded", "overlay"],
-        "pointer": "click+wheel",
-        "narrow": "sheet",
-        "breakpoint_cols": 92,
+        "contract": "herdr-plugins.tui-surfaces/v2",
+        "status": "implemented:#453",
         "evidence": [
           "spikes/textgen-tui/evidence/",
+          "docs/research/textgen-tui-v2-453.md",
+          "docs/research/native-performance-baseline/147-453-textgen-tui-v2-key.json",
           "docs/research/textgen-tui-panel-405.md",
           "docs/research/native-performance-baseline/117-405-textgen-tui-panel.json",
           "docs/research/native-performance-baseline/118-405-textgen-tui-key.json"
-        ]
+        ],
+        "notes": "`textgen tui` migrated to tui-surfaces/v2 (#453): tasks console mirroring TextGenSurface.tsx — header action chips ([ generate ]/[ refresh ]), task-count title, selected-task summary row (kind — description, OPT-IN marker), `/`-filterable task rows with click hit regions and AND-of-terms filtering; generate result is an expanded overlay full-width under the header with Clear-first marker-bleed guard, prompt/select/confirm are centered bordered modal overlays with clickable select rows and confirm buttons; provider select shows `N/M` overflow. All v1 panel machinery removed (Focus/PanelRects/render_panels/render_context_panel/panel_key/toggle_focus/scroll_context/context sheet); Esc-cancel of a running generate task preserved; flow dismissal still clears pending flow state.",
+        "placements": ["split", "tab"],
+        "elements": {
+          "action": "implemented",
+          "field": "implemented",
+          "menu": "implemented",
+          "state": "implemented",
+          "expanded": "implemented",
+          "overlay": "implemented"
+        },
+        "narrow_mode": "verified 70/100 cols; refresh chip drops first, generate survives, rows clip honestly, modal overlays go full-width",
+        "coexistence_evidence": "docs/research/tui-v2-coexistence/"
       }
     },
     "rebuildup.artifacts": {

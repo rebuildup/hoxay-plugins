@@ -1,0 +1,64 @@
+{
+  "label": "147-453-textgen-tui-v2-key",
+  "command": "/Users/rebui/work/herdr-plugin/target/release/textgen tui",
+  "keys": ["j", "k"],
+  "samples_per_run": 60,
+  "runs": 1,
+  "quiet_ms": 100,
+  "burst_ms": 50,
+  "key_timeout_ms": 2000,
+  "budget": {
+    "p95_ms": 16,
+    "p99_ms": 33
+  },
+  "note": "first_byte = key write -> first response byte; settled = key write -> last byte of the post-key burst (gap > burst_ms ends it; periodic UI ticks excluded). misses = keypresses with no output within key_timeout (boundary/empty-list no-ops).",
+  "first_byte_ms": {
+    "n": 60,
+    "min": 0.1,
+    "p50": 0.12,
+    "p95": 0.17,
+    "p99": 0.3,
+    "max": 0.3,
+    "mean": 0.13,
+    "stdev": 0.03
+  },
+  "settled_ms": {
+    "n": 60,
+    "min": 0.1,
+    "p50": 0.12,
+    "p95": 0.17,
+    "p99": 0.3,
+    "max": 0.3,
+    "mean": 0.13,
+    "stdev": 0.03
+  },
+  "misses": 0,
+  "samples": 60,
+  "per_run": [
+    {
+      "samples": 60,
+      "misses": 0,
+      "first_byte_ms": {
+        "n": 60,
+        "min": 0.1,
+        "p50": 0.12,
+        "p95": 0.17,
+        "p99": 0.3,
+        "max": 0.3,
+        "mean": 0.13,
+        "stdev": 0.03
+      },
+      "settled_ms": {
+        "n": 60,
+        "min": 0.1,
+        "p50": 0.12,
+        "p95": 0.17,
+        "p99": 0.3,
+        "max": 0.3,
+        "mean": 0.13,
+        "stdev": 0.03
+      },
+      "output_bytes": 25785
+    }
+  ]
+}

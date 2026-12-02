@@ -158,71 +158,63 @@ def main():
     sc = sys.argv[1] if len(sys.argv) > 1 else "main"
 
     if sc == "main":
-        # tui-surfaces/v1: docked primary+context panels, Tab focus,
-        # filter draft, generate-flow modal overlay.
+        # tui-surfaces/v2: console with header chips, selected-task
+        # summary row, /-filterable task rows; Result is an expanded
+        # overlay; Prompt/Select/Confirm are modal overlays.
         s = Session("main")
         s.pump(2.0)  # boot: capability fetch + task list load
-        s.snap("01-tasks-panels")
+        s.snap("01-console")
         s.send("j")
         s.snap("02-selection-moved")
-        s.send("\t", settle=0.3)  # Tab → context focus
-        s.snap("03-context-focus")
-        s.send("\x1b", settle=0.3)  # Esc → back to primary
-        # '/' list filter: draft row inside the primary panel.
+        # '/' list filter: committed draft row above the list.
         s.send("/", settle=0.2)
         s.send("guide", settle=0.2)
-        s.snap("04-filter-draft")
+        s.snap("03-filter-draft")
         s.send("\r", settle=0.3)
-        s.snap("05-filtered")
+        s.snap("04-filtered")
         s.send("/", settle=0.2)
-        s.send("\x1b", settle=0.2)  # Esc → end filter edit (committed stays)
-        # Enter on a task → generate flow: first modal over the panels.
+        s.send("\x1b", settle=0.2)  # Esc → clear filter
+        # Enter on a task → generate flow: first modal over console.
         s.send("\r", settle=0.5)
         s.pump(0.8)
-        s.snap("06-flow-modal")
+        s.snap("05-flow-modal")
         s.send("\x1b", settle=0.3)  # Esc → cancel flow
-        s.snap("07-flow-cancelled")
+        s.snap("06-flow-cancelled")
         s.quit()
 
     elif sc == "narrow":
-        # tui-surfaces/v1 §6: below the 92-col breakpoint the context
-        # panel collapses to an on-demand sheet toggled by Tab.
-        s = Session("narrow", cols=70, rows=10)
+        # tui-surfaces/v2 §4: at 70 cols chips drop by priority, rows
+        # clip honestly, overlays go full-width.
+        s = Session("narrow", cols=70, rows=ROWS)
         s.pump(2.0)
-        s.snap("01-narrow-primary-only")
-        s.send("\t", settle=0.3)  # Tab → context sheet opens
-        s.snap("02-narrow-sheet-open")
-        s.send("j", settle=0.2)  # scroll inside the sheet (clamped)
-        s.snap("03-sheet-scrolled")
-        s.send("\x1b", settle=0.3)  # Esc → close sheet
-        s.snap("04-sheet-closed")
-        s.set_size(COLS, ROWS)  # widen → docked context again
+        s.snap("01-narrow-console")
+        s.send("j", settle=0.2)
+        s.send("\r", settle=0.5)  # generate flow modal at narrow width
         s.pump(0.8)
-        s.snap("05-wide-docked-again")
+        s.snap("02-narrow-modal")
+        s.send("\x1b", settle=0.3)
+        s.set_size(COLS, ROWS)  # widen → full console again
+        s.pump(0.8)
+        s.snap("03-wide-again")
         s.quit()
 
     elif sc == "mouse":
-        # tui-surfaces/v1 §5: click selects rows / focuses context,
-        # wheel scrolls the focused panel.
+        # tui-surfaces/v2 §5: click selects task rows / activates
+        # chips, wheel nudges the selection.
         s = Session("mouse")
         s.pump(2.0)
         s.snap("01-before-click")
-        # primary_inner ≈ x1..62, y1..28 at 100x30; click row index 1.
-        s.mouse(0, 10, 4)
-        s.snap("02-after-click-row2")
-        # wheel down over primary → cursor nudge
+        # Task rows start at buffer row 3 (summary row at 2, SGR 3+).
+        s.mouse(0, 10, 5)
+        s.snap("02-after-click-row")
+        # wheel down over the list → cursor nudge
         s.mouse(65, 10, 10)
         s.snap("03-after-wheel")
-        # click inside the docked context panel (x≥64) → context focus
-        s.mouse(0, 90, 5)
-        s.snap("04-context-focused")
-        s.send("\x1b", settle=0.2)  # unfocus
-        # click a primary row then open its detail; wheel scrolls it.
-        s.mouse(0, 10, 4)
-        s.send("\r", settle=0.5)
+        # click the generate chip (centered ~col 82) → generate-flow modal
+        s.mouse(0, 82, 1)
         s.pump(0.8)
-        s.snap("05-flow-modal-over-panels")
-        s.send("\x1b", settle=0.2)  # cancel flow → back to panels
+        s.snap("04-after-generate-click")
+        s.send("\x1b", settle=0.3)
         s.quit()
 
     else:
