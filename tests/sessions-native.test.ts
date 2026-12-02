@@ -83,8 +83,12 @@ function runAsync(args: string[], stateDir: string): Promise<CliResult> {
     });
     let stdout = "";
     let stderr = "";
-    proc.stdout.on("data", (d) => (stdout += d));
-    proc.stderr.on("data", (d) => (stderr += d));
+    proc.stdout.on("data", (d) => {
+      stdout += d;
+    });
+    proc.stderr.on("data", (d) => {
+      stderr += d;
+    });
     proc.on("close", (status) => resolve(parseCliOutput(stdout, stderr, status ?? -1)));
   });
 }
@@ -770,7 +774,10 @@ describe("adopt --into fail-closed (#491)", () => {
     const dir = tempDir();
     const owner = sessionId(run(["create", "--native", "ns=shared"], dir));
     const target = sessionId(run(["create"], dir));
-    const r = run(["adopt", "--native", "ns=shared", "--into", target, "--expected-revision", "1"], dir);
+    const r = run(
+      ["adopt", "--native", "ns=shared", "--into", target, "--expected-revision", "1"],
+      dir,
+    );
     expect(r.status).toBe(1);
     expect(r.error?.kind).toBe("binding_conflict");
     // The target was NOT silently substituted for the owner.
@@ -783,7 +790,19 @@ describe("adopt --into fail-closed (#491)", () => {
     run(["adopt", "--from", "agent-router", "--task", "T", "--attempt", "A"], dir);
     const target = sessionId(run(["create"], dir));
     const r = run(
-      ["adopt", "--from", "agent-router", "--task", "T", "--attempt", "A", "--into", target, "--expected-revision", "1"],
+      [
+        "adopt",
+        "--from",
+        "agent-router",
+        "--task",
+        "T",
+        "--attempt",
+        "A",
+        "--into",
+        target,
+        "--expected-revision",
+        "1",
+      ],
       dir,
     );
     expect(r.error?.kind).toBe("binding_conflict");
@@ -802,7 +821,17 @@ describe("adopt --into fail-closed (#491)", () => {
     // A NEW ref alongside the owned one attaches to the same session.
     const rev2 = rev;
     const ext = run(
-      ["adopt", "--native", "ns=mine", "--native", "ns=new", "--into", id, "--expected-revision", String(rev2)],
+      [
+        "adopt",
+        "--native",
+        "ns=mine",
+        "--native",
+        "ns=new",
+        "--into",
+        id,
+        "--expected-revision",
+        String(rev2),
+      ],
       dir,
     );
     const s = sessionOf(ext);
@@ -832,7 +861,20 @@ describe("parallel adopt convergence (#491)", () => {
     const dir = tempDir();
     const results = await Promise.all(
       Array.from({ length: 8 }, () =>
-        runAsync(["adopt", "--from", "agent-router", "--task", "PT", "--attempt", "PA", "--runtime", "herdr"], dir),
+        runAsync(
+          [
+            "adopt",
+            "--from",
+            "agent-router",
+            "--task",
+            "PT",
+            "--attempt",
+            "PA",
+            "--runtime",
+            "herdr",
+          ],
+          dir,
+        ),
       ),
     );
     const ids = new Set(results.map((r) => sessionOf(r).id));
