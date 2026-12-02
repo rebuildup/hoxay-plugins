@@ -1821,18 +1821,28 @@
         }
       ],
       "tui_surface": {
-        "contract": "herdr-plugins.tui-surfaces/v1",
-        "status": "implemented:#403",
-        "panels": ["primary", "context", "expanded", "overlay"],
-        "pointer": "click+wheel",
-        "narrow": "sheet",
-        "breakpoint_cols": 92,
+        "contract": "herdr-plugins.tui-surfaces/v2",
+        "status": "implemented:#456",
         "evidence": [
           "spikes/controls-tui/evidence/",
+          "docs/research/controls-tui-v2-456.md",
+          "docs/research/native-performance-baseline/146-456-controls-tui-v2-key.json",
           "docs/research/controls-tui-panel-403.md",
           "docs/research/native-performance-baseline/113-403-controls-tui-panel.json",
           "docs/research/native-performance-baseline/114-403-controls-tui-key.json"
-        ]
+        ],
+        "notes": "`controls tui` migrated to tui-surfaces/v2 (#456): agents console mirroring ControlsSurface.tsx — header action chips ([ start ]/[ refresh ], start capability-gated via mutation_allowed fail-closed, refresh rightmost), `▸` selected-agent summary row, `/`-filterable agent rows with click hit regions; agent detail / scrollback / help are expanded overlays full-width under the header, prompt/select/confirm are centered modal overlays with clickable confirm buttons and select rows. Detail carries GUI-parity action chips ([ send ][ command ][ wait ][ interrupt ][ read ][ rename ][ focus ], mutation chips gated, hidden <72 inner cols); `__focus__` pseudo-mutation routed through accept_focus_mutation on both keyboard and pointer paths. All v1 panel machinery removed.",
+        "placements": ["split", "tab"],
+        "elements": {
+          "action": "implemented",
+          "field": "implemented",
+          "menu": "implemented",
+          "state": "implemented",
+          "expanded": "implemented",
+          "overlay": "implemented"
+        },
+        "narrow_mode": "verified 70/100 cols; detail action chips hidden below 72 inner cols (keyboard ops hint remains), console chips survive, overlays go full-width",
+        "coexistence_evidence": "docs/research/tui-v2-coexistence/"
       }
     },
     "rebuildup.handoff": {
