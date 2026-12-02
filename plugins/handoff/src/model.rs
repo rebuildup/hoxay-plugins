@@ -278,6 +278,12 @@ pub enum PayloadRef {
         plugin: String,
         id: String,
     },
+    /// Logical session id (`ses_…`) owned by rebuildup.sessions
+    /// (hoxay-plugins#477) — the harness-independent session layer.
+    LogicalSession {
+        plugin: String,
+        id: String,
+    },
     External {
         target: ExternalTarget,
         value: String,
@@ -310,6 +316,7 @@ impl PayloadRef {
             PayloadRef::ConversationSession { .. } => "conversation_session",
             PayloadRef::Checkpoint { .. } => "checkpoint",
             PayloadRef::HandoffRecord { .. } => "handoff_record",
+            PayloadRef::LogicalSession { .. } => "logical_session",
             PayloadRef::External { .. } => "external",
         }
     }
@@ -642,13 +649,13 @@ pub fn guess_external_target(value: &str) -> ExternalTarget {
     }
     // /^(issues?|gh|#)\//i or /^#\d+$/
     let lower = value.to_ascii_lowercase();
-    if ["issue/", "issues/", "gh/", "#/"].iter().any(|p| lower.starts_with(p)) {
+    if ["issue/", "issues/", "gh/", "#/"]
+        .iter()
+        .any(|p| lower.starts_with(p))
+    {
         return ExternalTarget::Issue;
     }
-    if value.starts_with('#')
-        && value.len() > 1
-        && value[1..].chars().all(|c| c.is_ascii_digit())
-    {
+    if value.starts_with('#') && value.len() > 1 && value[1..].chars().all(|c| c.is_ascii_digit()) {
         return ExternalTarget::Issue;
     }
     ExternalTarget::Path
@@ -690,10 +697,7 @@ pub fn now_iso_chrono() -> String {
 }
 
 pub fn create_record(input: CreateRecordInput) -> HandoffRecord {
-    let now = input
-        .now_ms
-        .map(iso_now_ms)
-        .unwrap_or_else(now_iso_chrono);
+    let now = input.now_ms.map(iso_now_ms).unwrap_or_else(now_iso_chrono);
     HandoffRecord {
         contract: CONTRACT.to_string(),
         id: new_handoff_id(),
@@ -769,7 +773,10 @@ pub fn check_transfer(
             };
         }
     }
-    let pane = snapshot.panes.iter().find(|p| p.pane_id == record.transfer.pane_id);
+    let pane = snapshot
+        .panes
+        .iter()
+        .find(|p| p.pane_id == record.transfer.pane_id);
     let Some(_pane) = pane else {
         return TransferCheck::Stale {
             reason: StaleReason::PaneMissing,
@@ -795,9 +802,10 @@ pub fn check_transfer(
         }
     }
 
-    if let (Some(recorded_seq), Some(live_seq)) =
-        (record.transfer.state_change_seq, agent.and_then(|a| a.state_change_seq))
-    {
+    if let (Some(recorded_seq), Some(live_seq)) = (
+        record.transfer.state_change_seq,
+        agent.and_then(|a| a.state_change_seq),
+    ) {
         if live_seq < recorded_seq {
             return TransferCheck::Stale {
                 reason: StaleReason::GenerationRegressed,
@@ -894,6 +902,15 @@ fn parse_payload_ref(v: &Value) -> Result<PayloadRef, String> {
             }
             Ok(PayloadRef::HandoffRecord {
                 plugin: "rebuildup.handoff".to_string(),
+                id: req_string(v.get("id"), "id")?,
+            })
+        }
+        "logical_session" => {
+            if v.get("plugin").and_then(|p| p.as_str()) != Some("rebuildup.sessions") {
+                return Err("invalid ref plugin".to_string());
+            }
+            Ok(PayloadRef::LogicalSession {
+                plugin: "rebuildup.sessions".to_string(),
                 id: req_string(v.get("id"), "id")?,
             })
         }
@@ -1008,8 +1025,8 @@ fn parse_relationship(v: Option<&Value>) -> Result<Option<HandoffRelationship>, 
         return Err("invalid relationship".to_string());
     }
     let kind = v.get("kind").and_then(|k| k.as_str()).unwrap_or("");
-    let kind = LineageKind::parse(kind)
-        .ok_or_else(|| format!("invalid relationship.kind: {kind}"))?;
+    let kind =
+        LineageKind::parse(kind).ok_or_else(|| format!("invalid relationship.kind: {kind}"))?;
     let mut rel = HandoffRelationship {
         kind,
         parent_id: req_string(v.get("parent_id"), "relationship.parent_id")?,
@@ -1147,10 +1164,8 @@ fn parse_execution(v: &Value) -> Result<HandoffExecution, String> {
                     .get("plugin_state_refs")
                     .and_then(|n| n.as_u64())
                     .unwrap_or(0) as usize,
-                external_refs: b
-                    .get("external_refs")
-                    .and_then(|n| n.as_u64())
-                    .unwrap_or(0) as usize,
+                external_refs: b.get("external_refs").and_then(|n| n.as_u64()).unwrap_or(0)
+                    as usize,
             });
         }
     }
@@ -1178,11 +1193,10 @@ pub fn parse_handoff_record(raw: &Value) -> Result<HandoffRecord, String> {
         return Err("invalid id".to_string());
     }
     let status = raw.get("status").and_then(|s| s.as_str()).unwrap_or("");
-    let status = HandoffStatus::parse(status)
-        .ok_or_else(|| format!("invalid status: {status}"))?;
+    let status = HandoffStatus::parse(status).ok_or_else(|| format!("invalid status: {status}"))?;
     let strategy = raw.get("strategy").and_then(|s| s.as_str()).unwrap_or("");
-    let strategy = HandoffStrategy::parse(strategy)
-        .ok_or_else(|| format!("invalid strategy: {strategy}"))?;
+    let strategy =
+        HandoffStrategy::parse(strategy).ok_or_else(|| format!("invalid strategy: {strategy}"))?;
 
     let mut record = HandoffRecord {
         contract: CONTRACT.to_string(),

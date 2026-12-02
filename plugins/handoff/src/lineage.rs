@@ -32,10 +32,10 @@ use crate::execute::{
 };
 use crate::model::{
     agent_session_ref, build_transfer_identity, can_transition_status, create_record,
-    now_iso_chrono, CreateRecordInput, ExecutionAgent, ExecutionError, ExecutionObservation,
-    ExecutionPrompt, ExecutionTarget, HandoffExecution, HandoffPayload, HandoffRecord,
-    HandoffRelationship, HandoffStatus, HandoffStrategy, LineageKind, TransferIdentityInput,
-    MAX_PAYLOAD_REFS, PayloadRef, utf16_len,
+    now_iso_chrono, utf16_len, CreateRecordInput, ExecutionAgent, ExecutionError,
+    ExecutionObservation, ExecutionPrompt, ExecutionTarget, HandoffExecution, HandoffPayload,
+    HandoffRecord, HandoffRelationship, HandoffStatus, HandoffStrategy, LineageKind, PayloadRef,
+    TransferIdentityInput, MAX_PAYLOAD_REFS,
 };
 use crate::state::{load_state, update_state, StateError};
 
@@ -65,11 +65,7 @@ pub fn agent_pane_id_of(record: &HandoffRecord) -> String {
 /// a `subagent_spawn` child (or any other linked child) via
 /// `subagent_result`. Unlinked records have no parent to report to.
 pub fn result_kind_for(child: &HandoffRecord) -> LineageKind {
-    match child
-        .relationship
-        .as_ref()
-        .map(|r| r.kind)
-    {
+    match child.relationship.as_ref().map(|r| r.kind) {
         Some(LineageKind::Fork) => LineageKind::MergeBack,
         _ => LineageKind::SubagentResult,
     }
@@ -79,10 +75,9 @@ fn require_record<'a>(
     state: &'a crate::state::HandoffsState,
     id: &str,
 ) -> Result<&'a HandoffRecord, HandoffExecError> {
-    state
-        .handoffs
-        .get(id)
-        .ok_or_else(|| HandoffExecError::new(format!("handoff not found: {id}"), "handoff_not_found"))
+    state.handoffs.get(id).ok_or_else(|| {
+        HandoffExecError::new(format!("handoff not found: {id}"), "handoff_not_found")
+    })
 }
 
 fn snapshot_or_unreachable(
@@ -398,6 +393,9 @@ fn describe_result_ref(r: &PayloadRef) -> String {
         }
         PayloadRef::Checkpoint { plugin, id } => format!("- checkpoint {plugin}: {id}"),
         PayloadRef::HandoffRecord { plugin, id } => format!("- handoff_record {plugin}: {id}"),
+        PayloadRef::LogicalSession { plugin, id } => {
+            format!("- logical_session {plugin}: {id}")
+        }
         PayloadRef::External {
             target,
             value,
@@ -442,11 +440,7 @@ pub fn merge_back_handoff(
         )
         .with_extra(json!({ "child_id": input.child_id })));
     }
-    let Some(grandparent_id) = child
-        .relationship
-        .as_ref()
-        .map(|r| r.parent_id.clone())
-    else {
+    let Some(grandparent_id) = child.relationship.as_ref().map(|r| r.parent_id.clone()) else {
         return Err(HandoffExecError::new(
             format!(
                 "handoff {} has no lineage parent; nothing to report back to",
@@ -807,11 +801,7 @@ pub fn merge_back_handoff(
                             exec.observed = Some(obs.clone());
                         }
                         if r.status == HandoffStatus::Delivered
-                            && is_done_observation(
-                                obs.agent_status.as_deref(),
-                                live_seq,
-                                baseline,
-                            )
+                            && is_done_observation(obs.agent_status.as_deref(), live_seq, baseline)
                         {
                             r.status = HandoffStatus::Done;
                         }

@@ -31,10 +31,10 @@ use serde::Serialize;
 use serde_json::{json, Map, Value};
 
 use crate::model::{
-    agent_session_ref, can_transition_status, check_transfer, now_iso_chrono, HandoffExecution,
-    HandoffRecord, HandoffStatus, HandoffStrategy, ExecutionAgent, ExecutionBundle,
-    ExecutionError, ExecutionObservation, ExecutionStrategyUsed, ExecutionTarget,
-    ExecutionWorktree, PayloadRef, RemoteExecutionInfo, utf16_len,
+    agent_session_ref, can_transition_status, check_transfer, now_iso_chrono, utf16_len,
+    ExecutionAgent, ExecutionBundle, ExecutionError, ExecutionObservation, ExecutionStrategyUsed,
+    ExecutionTarget, ExecutionWorktree, HandoffExecution, HandoffRecord, HandoffStatus,
+    HandoffStrategy, PayloadRef, RemoteExecutionInfo,
 };
 use crate::remote::{
     build_portable_bundle, bundle_file_path, remote_info_of, write_bundle, RemoteProbe,
@@ -233,7 +233,12 @@ impl HerdrTransport {
         })
     }
 
-    fn call(&self, method: &str, params: Value, timeout_ms: Option<u64>) -> Result<Value, TransportError> {
+    fn call(
+        &self,
+        method: &str,
+        params: Value,
+        timeout_ms: Option<u64>,
+    ) -> Result<Value, TransportError> {
         let socket = self.socket()?;
         let timeout = timeout_ms.unwrap_or_else(|| self.options.timeout_ms.unwrap_or(10_000));
         request(&socket, method, params, timeout).map_err(transport_err)
@@ -243,7 +248,10 @@ impl HerdrTransport {
 impl HandoffTransport for HerdrTransport {
     fn snapshot(&self) -> Result<SessionSnapshot, TransportError> {
         session_snapshot(&self.options).map_err(|e| TransportError {
-            timed_out: matches!(e, hoxay_herdr_client::commands::CommandError::Client(ClientError::Timeout(_))),
+            timed_out: matches!(
+                e,
+                hoxay_herdr_client::commands::CommandError::Client(ClientError::Timeout(_))
+            ),
             message: e.to_string(),
         })
     }
@@ -338,7 +346,10 @@ impl HandoffTransport for HerdrTransport {
     fn agent_get(&self, target: &str) -> Result<Value, TransportError> {
         let result = self.call("agent.get", json!({ "target": target }), None)?;
         let r = as_record(&result);
-        Ok(r.get("agent").filter(|v| !v.is_null()).cloned().unwrap_or(result))
+        Ok(r.get("agent")
+            .filter(|v| !v.is_null())
+            .cloned()
+            .unwrap_or(result))
     }
 
     fn agent_prompt(
@@ -448,7 +459,11 @@ pub fn resolve_provider_kind(
     if let Some(hint) = hint {
         if !hint.is_empty() {
             let stem = hint.split('.').next().unwrap_or("");
-            return if stem.is_empty() { None } else { Some(stem.to_string()) };
+            return if stem.is_empty() {
+                None
+            } else {
+                Some(stem.to_string())
+            };
         }
     }
     record.transfer.provider_kind.clone()
@@ -503,11 +518,7 @@ pub fn decide_strategy(
             && has_session_id
         {
             let sid = session_id.clone().unwrap_or_default();
-            let template: Vec<&str> = info
-                .resume_args_template
-                .as_deref()
-                .unwrap_or(&[])
-                .to_vec();
+            let template: Vec<&str> = info.resume_args_template.as_deref().unwrap_or(&[]).to_vec();
             let args = build_resume_args(&template, &sid);
             return Ok(StrategyDecision {
                 requested: record.strategy,
@@ -544,7 +555,9 @@ pub fn decide_strategy(
         requested: record.strategy,
         used: ExecutionStrategyUsed::PortableContext,
         provider_kind: provider,
-        reason: "portable_context: fresh target session + bounded payload injected as the first prompt".to_string(),
+        reason:
+            "portable_context: fresh target session + bounded payload injected as the first prompt"
+                .to_string(),
         resume_args: None,
     })
 }
@@ -573,6 +586,9 @@ fn describe_ref(r: &PayloadRef) -> String {
         }
         PayloadRef::Checkpoint { plugin, id } => format!("- checkpoint {plugin}: {id}"),
         PayloadRef::HandoffRecord { plugin, id } => format!("- handoff_record {plugin}: {id}"),
+        PayloadRef::LogicalSession { plugin, id } => {
+            format!("- logical_session {plugin}: {id}")
+        }
         PayloadRef::External {
             target,
             value,
@@ -626,7 +642,9 @@ pub fn build_handoff_prompt(
         }
     }
     lines.push(String::new());
-    lines.push("References (resolve via the owning plugin's public CLI for full detail):".to_string());
+    lines.push(
+        "References (resolve via the owning plugin's public CLI for full detail):".to_string(),
+    );
     if record.payload.refs.is_empty() {
         lines.push("- (none)".to_string());
     } else {
@@ -674,7 +692,9 @@ pub fn build_handoff_prompt(
     let len = utf16_len(&text);
     if len > MAX_PROMPT_CHARS {
         return Err(HandoffExecError::new(
-            format!("handoff prompt exceeds {MAX_PROMPT_CHARS} chars ({len}); payload budgets exceeded"),
+            format!(
+                "handoff prompt exceeds {MAX_PROMPT_CHARS} chars ({len}); payload budgets exceeded"
+            ),
             "payload_too_large",
         ));
     }
@@ -732,7 +752,10 @@ fn pane_busy(snapshot: &SessionSnapshot, pane_id: &str) -> bool {
         .unwrap_or(false)
 }
 
-fn require_usable_pane(snapshot: &SessionSnapshot, pane_id: &str) -> Result<PaneInfo, HandoffExecError> {
+fn require_usable_pane(
+    snapshot: &SessionSnapshot,
+    pane_id: &str,
+) -> Result<PaneInfo, HandoffExecError> {
     let pane = snapshot
         .panes
         .iter()
@@ -787,16 +810,13 @@ pub fn resolve_target_plan(
     }
 
     // Explicit flags fully override the recorded target hints.
-    let pane_id = flags
-        .target_pane
-        .clone()
-        .or_else(|| {
-            if explicit == 0 {
-                record.target.as_ref().and_then(|t| t.pane_id.clone())
-            } else {
-                None
-            }
-        });
+    let pane_id = flags.target_pane.clone().or_else(|| {
+        if explicit == 0 {
+            record.target.as_ref().and_then(|t| t.pane_id.clone())
+        } else {
+            None
+        }
+    });
     if let Some(pane_id) = pane_id {
         return Ok(TargetPlan::ExistingPane {
             pane: require_usable_pane(snapshot, &pane_id)?,
@@ -804,10 +824,7 @@ pub fn resolve_target_plan(
     }
     let workspace_id = flags.target_workspace.clone().or_else(|| {
         if explicit == 0 {
-            record
-                .target
-                .as_ref()
-                .and_then(|t| t.workspace_id.clone())
+            record.target.as_ref().and_then(|t| t.workspace_id.clone())
         } else {
             None
         }
@@ -1017,9 +1034,7 @@ pub fn execute_handoff(
     if transfer_check != crate::model::TransferCheck::Ok {
         let (state_str, reason_str) = match &transfer_check {
             crate::model::TransferCheck::Stale { reason } => ("stale", reason.as_str()),
-            crate::model::TransferCheck::Unchecked { reason } => {
-                ("unchecked", reason.as_str())
-            }
+            crate::model::TransferCheck::Unchecked { reason } => ("unchecked", reason.as_str()),
             crate::model::TransferCheck::Ok => unreachable!(),
         };
         return Err(HandoffExecError::new(
@@ -1039,14 +1054,16 @@ pub fn execute_handoff(
     let decision = decide_strategy(&record, flags.provider.as_deref())?;
     // The prompt may reference the bundle path before the file exists;
     // the path is deterministic, and the bundle is written before `ready`.
-    let prompt_context = remote.zip(remote_info.as_ref()).map(|(_r, info)| PromptContext {
-        remote: Some(RemotePromptInfo {
-            label: info.label.clone(),
-            target: info.target.clone(),
-            session: info.session.clone(),
-        }),
-        bundle_path: Some(bundle_file_path(id).to_string_lossy().to_string()),
-    });
+    let prompt_context = remote
+        .zip(remote_info.as_ref())
+        .map(|(_r, info)| PromptContext {
+            remote: Some(RemotePromptInfo {
+                label: info.label.clone(),
+                target: info.target.clone(),
+                session: info.session.clone(),
+            }),
+            bundle_path: Some(bundle_file_path(id).to_string_lossy().to_string()),
+        });
     let prompt_text = build_handoff_prompt(&record, &decision, prompt_context.as_ref())?;
     // Target planning reads the REMOTE snapshot for cross-machine runs —
     // pane/workspace ids live in the remote session, not the local one.
@@ -1127,9 +1144,13 @@ pub fn execute_handoff(
     let id_owned = id.to_string();
     update_state(|s| {
         let Some(r) = s.handoffs.get_mut(&id_owned) else {
-            return Err(err_exec(format!("handoff not found: {id_owned}"), "handoff_not_found"));
+            return Err(err_exec(
+                format!("handoff not found: {id_owned}"),
+                "handoff_not_found",
+            ));
         };
-        if !can_transition_status(r.status, HandoffStatus::Ready) && r.status != HandoffStatus::Ready
+        if !can_transition_status(r.status, HandoffStatus::Ready)
+            && r.status != HandoffStatus::Ready
         {
             return Err(err_exec(
                 format!(
@@ -1152,158 +1173,162 @@ pub fn execute_handoff(
     // --- surface creation --------------------------------------------------------
     macro_rules! fail {
         ($step:expr, $err:expr) => {{
-            return fail_step($step, $err, &execution, flags, exec_transport, &id_owned, now_ms);
+            return fail_step(
+                $step,
+                $err,
+                &execution,
+                flags,
+                exec_transport,
+                &id_owned,
+                now_ms,
+            );
         }};
     }
 
     if execution.target.is_none() {
-        let surface_result: Result<ExecutionTarget, TransportError> = (|| {
-            match &plan {
-                TargetPlan::ExistingPane { pane } => Ok(ExecutionTarget {
-                    pane_id: pane.pane_id.clone(),
-                    workspace_id: pane.workspace_id.clone(),
-                    tab_id: pane.tab_id.clone(),
-                    created: false,
-                }),
-                TargetPlan::Tab { workspace_id } => {
-                    let created = exec_transport.tab_create(&TabCreateParams {
-                        workspace_id: Some(workspace_id.clone()),
-                        surface: SurfaceCreateParams {
-                            cwd: record.transfer.cwd.clone(),
-                            label: Some(format!("handoff {id}")),
-                            focus: Some(false),
-                        },
-                    })?;
-                    let r = as_record(&created);
-                    let tab = as_record(r.get("tab").unwrap_or(&Value::Null));
-                    let root_pane = as_record(r.get("root_pane").unwrap_or(&Value::Null));
-                    Ok(ExecutionTarget {
-                        pane_id: root_pane
-                            .get("pane_id")
-                            .and_then(|v| v.as_str())
-                            .unwrap_or("")
-                            .to_string(),
-                        workspace_id: tab
-                            .get("workspace_id")
-                            .and_then(|v| v.as_str())
-                            .map(String::from)
-                            .or_else(|| Some(workspace_id.clone())),
-                        tab_id: tab
-                            .get("tab_id")
-                            .and_then(|v| v.as_str())
-                            .map(String::from),
-                        created: true,
-                    })
-                }
-                TargetPlan::Worktree => {
-                    if !exec_transport.worktree_supported() {
-                        return Err(TransportError {
-                            message: "worktree.create unsupported".to_string(),
-                            timed_out: false,
-                        });
-                    }
-                    let created = exec_transport.worktree_create(&WorktreeCreateParams {
+        let surface_result: Result<ExecutionTarget, TransportError> = (|| match &plan {
+            TargetPlan::ExistingPane { pane } => Ok(ExecutionTarget {
+                pane_id: pane.pane_id.clone(),
+                workspace_id: pane.workspace_id.clone(),
+                tab_id: pane.tab_id.clone(),
+                created: false,
+            }),
+            TargetPlan::Tab { workspace_id } => {
+                let created = exec_transport.tab_create(&TabCreateParams {
+                    workspace_id: Some(workspace_id.clone()),
+                    surface: SurfaceCreateParams {
                         cwd: record.transfer.cwd.clone(),
                         label: Some(format!("handoff {id}")),
                         focus: Some(false),
-                        branch: flags.worktree_branch.clone(),
-                        base: flags.worktree_base.clone(),
-                        path: None,
-                    })?;
-                    let wt = as_record(&created.worktree);
-                    let wt_path = wt.get("path").and_then(|v| v.as_str()).map(String::from);
-                    let Some(wt_path) = wt_path else {
-                        return Err(TransportError {
-                            message: "worktree.create result missing worktree.path".to_string(),
-                            timed_out: false,
-                        });
-                    };
-                    let workspace = as_record(&created.workspace);
-                    let tab = as_record(&created.tab);
-                    let root_pane = as_record(&created.root_pane);
-                    execution.worktree = Some(ExecutionWorktree {
-                        path: wt_path,
-                        branch: wt.get("branch").and_then(|v| v.as_str()).map(String::from),
-                        is_linked_worktree: wt.get("is_linked_worktree").and_then(|v| v.as_bool()) == Some(true),
-                        workspace_id: wt
-                            .get("open_workspace_id")
-                            .and_then(|v| v.as_str())
-                            .map(String::from)
-                            .or_else(|| {
-                                workspace
-                                    .get("workspace_id")
-                                    .and_then(|v| v.as_str())
-                                    .map(String::from)
-                            }),
+                    },
+                })?;
+                let r = as_record(&created);
+                let tab = as_record(r.get("tab").unwrap_or(&Value::Null));
+                let root_pane = as_record(r.get("root_pane").unwrap_or(&Value::Null));
+                Ok(ExecutionTarget {
+                    pane_id: root_pane
+                        .get("pane_id")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string(),
+                    workspace_id: tab
+                        .get("workspace_id")
+                        .and_then(|v| v.as_str())
+                        .map(String::from)
+                        .or_else(|| Some(workspace_id.clone())),
+                    tab_id: tab.get("tab_id").and_then(|v| v.as_str()).map(String::from),
+                    created: true,
+                })
+            }
+            TargetPlan::Worktree => {
+                if !exec_transport.worktree_supported() {
+                    return Err(TransportError {
+                        message: "worktree.create unsupported".to_string(),
+                        timed_out: false,
                     });
-                    Ok(ExecutionTarget {
-                        pane_id: root_pane
-                            .get("pane_id")
-                            .and_then(|v| v.as_str())
-                            .unwrap_or("")
-                            .to_string(),
-                        workspace_id: workspace
-                            .get("workspace_id")
-                            .and_then(|v| v.as_str())
-                            .map(String::from)
-                            .or_else(|| {
-                                root_pane
-                                    .get("workspace_id")
-                                    .and_then(|v| v.as_str())
-                                    .map(String::from)
-                            }),
-                        tab_id: tab
-                            .get("tab_id")
-                            .and_then(|v| v.as_str())
-                            .map(String::from)
-                            .or_else(|| {
-                                root_pane
-                                    .get("tab_id")
-                                    .and_then(|v| v.as_str())
-                                    .map(String::from)
-                            }),
-                        created: true,
-                    })
                 }
-                TargetPlan::Workspace => {
-                    let created = exec_transport.workspace_create(&SurfaceCreateParams {
-                        cwd: record.transfer.cwd.clone(),
-                        label: Some(format!("handoff {id}")),
-                        focus: Some(false),
-                    })?;
-                    let r = as_record(&created);
-                    let workspace = as_record(r.get("workspace").unwrap_or(&Value::Null));
-                    let tab = as_record(r.get("tab").unwrap_or(&Value::Null));
-                    let root_pane = as_record(r.get("root_pane").unwrap_or(&Value::Null));
-                    Ok(ExecutionTarget {
-                        pane_id: root_pane
-                            .get("pane_id")
-                            .and_then(|v| v.as_str())
-                            .unwrap_or("")
-                            .to_string(),
-                        workspace_id: workspace
-                            .get("workspace_id")
-                            .and_then(|v| v.as_str())
-                            .map(String::from)
-                            .or_else(|| {
-                                root_pane
-                                    .get("workspace_id")
-                                    .and_then(|v| v.as_str())
-                                    .map(String::from)
-                            }),
-                        tab_id: tab
-                            .get("tab_id")
-                            .and_then(|v| v.as_str())
-                            .map(String::from)
-                            .or_else(|| {
-                                root_pane
-                                    .get("tab_id")
-                                    .and_then(|v| v.as_str())
-                                    .map(String::from)
-                            }),
-                        created: true,
-                    })
-                }
+                let created = exec_transport.worktree_create(&WorktreeCreateParams {
+                    cwd: record.transfer.cwd.clone(),
+                    label: Some(format!("handoff {id}")),
+                    focus: Some(false),
+                    branch: flags.worktree_branch.clone(),
+                    base: flags.worktree_base.clone(),
+                    path: None,
+                })?;
+                let wt = as_record(&created.worktree);
+                let wt_path = wt.get("path").and_then(|v| v.as_str()).map(String::from);
+                let Some(wt_path) = wt_path else {
+                    return Err(TransportError {
+                        message: "worktree.create result missing worktree.path".to_string(),
+                        timed_out: false,
+                    });
+                };
+                let workspace = as_record(&created.workspace);
+                let tab = as_record(&created.tab);
+                let root_pane = as_record(&created.root_pane);
+                execution.worktree = Some(ExecutionWorktree {
+                    path: wt_path,
+                    branch: wt.get("branch").and_then(|v| v.as_str()).map(String::from),
+                    is_linked_worktree: wt.get("is_linked_worktree").and_then(|v| v.as_bool())
+                        == Some(true),
+                    workspace_id: wt
+                        .get("open_workspace_id")
+                        .and_then(|v| v.as_str())
+                        .map(String::from)
+                        .or_else(|| {
+                            workspace
+                                .get("workspace_id")
+                                .and_then(|v| v.as_str())
+                                .map(String::from)
+                        }),
+                });
+                Ok(ExecutionTarget {
+                    pane_id: root_pane
+                        .get("pane_id")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string(),
+                    workspace_id: workspace
+                        .get("workspace_id")
+                        .and_then(|v| v.as_str())
+                        .map(String::from)
+                        .or_else(|| {
+                            root_pane
+                                .get("workspace_id")
+                                .and_then(|v| v.as_str())
+                                .map(String::from)
+                        }),
+                    tab_id: tab
+                        .get("tab_id")
+                        .and_then(|v| v.as_str())
+                        .map(String::from)
+                        .or_else(|| {
+                            root_pane
+                                .get("tab_id")
+                                .and_then(|v| v.as_str())
+                                .map(String::from)
+                        }),
+                    created: true,
+                })
+            }
+            TargetPlan::Workspace => {
+                let created = exec_transport.workspace_create(&SurfaceCreateParams {
+                    cwd: record.transfer.cwd.clone(),
+                    label: Some(format!("handoff {id}")),
+                    focus: Some(false),
+                })?;
+                let r = as_record(&created);
+                let workspace = as_record(r.get("workspace").unwrap_or(&Value::Null));
+                let tab = as_record(r.get("tab").unwrap_or(&Value::Null));
+                let root_pane = as_record(r.get("root_pane").unwrap_or(&Value::Null));
+                Ok(ExecutionTarget {
+                    pane_id: root_pane
+                        .get("pane_id")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string(),
+                    workspace_id: workspace
+                        .get("workspace_id")
+                        .and_then(|v| v.as_str())
+                        .map(String::from)
+                        .or_else(|| {
+                            root_pane
+                                .get("workspace_id")
+                                .and_then(|v| v.as_str())
+                                .map(String::from)
+                        }),
+                    tab_id: tab
+                        .get("tab_id")
+                        .and_then(|v| v.as_str())
+                        .map(String::from)
+                        .or_else(|| {
+                            root_pane
+                                .get("tab_id")
+                                .and_then(|v| v.as_str())
+                                .map(String::from)
+                        }),
+                    created: true,
+                })
             }
         })();
 
@@ -1339,7 +1364,10 @@ pub fn execute_handoff(
         });
     }
     let Some(surface) = execution.target.clone() else {
-        return Err(HandoffExecError::new("target surface unresolved", "internal"));
+        return Err(HandoffExecError::new(
+            "target surface unresolved",
+            "internal",
+        ));
     };
 
     // --- agent.start ------------------------------------------------------------
@@ -1385,9 +1413,7 @@ pub fn execute_handoff(
                 kind: decision.provider_kind.clone(),
                 pane_id: surface.pane_id.clone(),
                 agent_session: session_ref,
-                state_change_seq: agent_value
-                    .get("state_change_seq")
-                    .and_then(|v| v.as_f64()),
+                state_change_seq: agent_value.get("state_change_seq").and_then(|v| v.as_f64()),
                 agent_status: agent_value
                     .get("agent_status")
                     .and_then(|v| v.as_str())
@@ -1594,10 +1620,7 @@ fn fail_step(
         r.updated_at = now_iso(now_ms);
         Ok::<(), StateError>(())
     });
-    let Some(fresh) = load_state()
-        .ok()
-        .and_then(|s| s.handoffs.get(id).cloned())
-    else {
+    let Some(fresh) = load_state().ok().and_then(|s| s.handoffs.get(id).cloned()) else {
         return Err(HandoffExecError::new(
             format!("handoff state lost after failure at step {step}"),
             "state_error",
@@ -1665,9 +1688,16 @@ fn observe_once(
         }
         Err(e) => {
             let msg = e.message.to_lowercase();
-            let gone = ["not_found", "no_such", "gone", "exited", "missing", "closed"]
-                .iter()
-                .any(|p| msg.contains(p));
+            let gone = [
+                "not_found",
+                "no_such",
+                "gone",
+                "exited",
+                "missing",
+                "closed",
+            ]
+            .iter()
+            .any(|p| msg.contains(p));
             ObservedSnapshot {
                 agent_status: None,
                 pane_present: if gone { Some(false) } else { None },
@@ -1694,7 +1724,10 @@ pub fn reconcile_delivered(
             return Ok(None);
         };
         if r.status != HandoffStatus::Delivered
-            || r.execution.as_ref().and_then(|e| e.target.as_ref()).is_none()
+            || r.execution
+                .as_ref()
+                .and_then(|e| e.target.as_ref())
+                .is_none()
         {
             return Ok(None);
         }
@@ -1739,7 +1772,11 @@ pub fn reconcile_remote_delivered(
         return Ok(None);
     };
     if record.status != HandoffStatus::Delivered
-        || record.execution.as_ref().and_then(|e| e.target.as_ref()).is_none()
+        || record
+            .execution
+            .as_ref()
+            .and_then(|e| e.target.as_ref())
+            .is_none()
         || record
             .execution
             .as_ref()

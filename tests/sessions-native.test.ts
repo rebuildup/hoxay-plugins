@@ -231,6 +231,36 @@ describe("create / show / list", () => {
     expect(bad.error?.kind).toBe("invalid_argument");
   });
 
+  test("list --binding NS=REF reverse-looks-up adopted native bindings (#477)", () => {
+    const dir = tempDir();
+    run(
+      ["adopt", "--from", "conversations", "--provider", "claude", "--session-id", "uuid-1"],
+      dir,
+    );
+    run(["adopt", "--from", "conversations", "--provider", "codex", "--session-id", "uuid-2"], dir);
+    // conversations:<provider> namespace + session-id ref → one session.
+    const hit = mustJson(run(["list", "--binding", "conversations:claude=uuid-1"], dir));
+    expect(hit.total).toBe(1);
+    const miss = mustJson(run(["list", "--binding", "conversations:claude=uuid-2"], dir));
+    expect(miss.total).toBe(0);
+    // AND across repeated filters; malformed spec is invalid.
+    const both = mustJson(
+      run(
+        [
+          "list",
+          "--binding",
+          "conversations:claude=uuid-1",
+          "--binding",
+          "conversations:codex=uuid-2",
+        ],
+        dir,
+      ),
+    );
+    expect(both.total).toBe(0);
+    const bad = run(["list", "--binding", "no-equals-sign"], dir);
+    expect(bad.error?.kind).toBe("invalid_argument");
+  });
+
   test("show on unknown id → not_found; malformed id → invalid_argument", () => {
     const dir = tempDir();
     const r = run(["show", "ses_01M8TR166MV67RPJ8T31XZP61J"], dir);

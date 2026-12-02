@@ -6,6 +6,7 @@
 //! table), `refs` (sibling-plugin ref resolution), `remote` (remote
 //! probe bridge), `execute`, `lineage`, `cli`, `tui`.
 
+pub mod cli;
 pub mod execute;
 pub mod lineage;
 pub mod model;
@@ -14,4 +15,3 @@ pub mod remote;
 pub mod resume;
 pub mod state;
 pub mod tui;
-pub mod cli;
