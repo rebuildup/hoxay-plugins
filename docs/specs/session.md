@@ -155,6 +155,10 @@ handoff's 500-cap.
 
 Adopting an already-bound native ref returns the existing Session
 (`origin: adopted`, `deduplicated: true`) — migration is safe to re-run.
+Bulk migration of the file-based stores is driven by
+`scripts/session-migrate.ts` (#475); herdr `agent_session` values are
+adopted per live session. Verified against the real stores in
+`docs/research/session-adopt-migration-verification.md`.
 
 ## Staleness and wrong-session prevention
 

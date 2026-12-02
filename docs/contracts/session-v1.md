@@ -258,8 +258,10 @@ ExternalRefs (never rewriting the source store):
   "herdr.agent_session:<hostname> <canonical socket path>",
   session_ref:"<A>:<K>:<V>", source:"adopted"}` with `kind` =
   `provider_session` when `K` is a session-id kind
-  (`session`, `session_id`, `sessionid`, `conversation`, `thread`),
-  else `harness_session`. The session key uses
+  (`session`, `session_id`, `sessionid`, `conversation`, `thread`,
+  `id`, `path`), else `harness_session`. `id`/`path` are the only
+  kinds herdr emits (`AgentSessionRefKind` in herdr `agent_resume.rs`)
+  and both reference the provider's own session store. The session key uses
   the shared `hostname + canonical socket path` convention
   (`docs/contracts/README.md`), resolved from `--session`/`--socket`/
   ambient herdr env exactly like inbox.

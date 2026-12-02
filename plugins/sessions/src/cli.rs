@@ -619,9 +619,13 @@ fn adopt_from_herdr(cli: &Cli) -> Result<AdoptPlan, CliFailure> {
     // fields collision-free inside the session_key-scoped namespace.
     let session_ref = format!("{agent}:{kind}:{value}");
     // Session-id-ish kinds map to provider_session; anything else is a
-    // harness-level session handle.
+    // harness-level session handle. `id`/`path` are herdr's only emitted
+    // AgentSessionRefKind values (agent_resume.rs): both are native
+    // references into the provider's own session store.
     let binding_kind = match kind.as_str() {
-        "session" | "session_id" | "sessionid" | "conversation" | "thread" => "provider_session",
+        "session" | "session_id" | "sessionid" | "conversation" | "thread" | "id" | "path" => {
+            "provider_session"
+        }
         _ => "harness_session",
     };
     let binding = new_binding(

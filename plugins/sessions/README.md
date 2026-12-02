@@ -65,3 +65,12 @@ sessions show ses_01J…
 
 Contract tests: `tests/sessions-native.test.ts` (fake state dir only —
 no herdr session is touched).
+
+## Migrating existing history (#475)
+
+`scripts/session-migrate.ts` bulk-drives `adopt` over the Agent Router
+task store (`~/.local/state/agent/tasks`) and the conversations index
+— dry-run by default, `--apply` to execute, safe to re-run
+(deduplicates). herdr `agent_session` values are adopted per session
+with `adopt --from herdr`. Evidence:
+`docs/research/session-adopt-migration-verification.md`.
