@@ -1,8 +1,10 @@
 # scenario=main step=08-help-expanded size=100x30 bg_rows=[]
-┌ expanded — help — keymap ────────────────────────────────────────────────────────────────────────┐
+ secrets — no pinned target …     [ resolve ] [ run ] [ inject ] [ capability ] [ init ] [ refresh ]
+┌ help — keymap ───────────────────────────────────────────────────────────────────────────────────┐
 │secrets — secret bindings browser (ADR-0027: values never displayed)                              │
 │                                                                                                  │
-│  ↑/k ↓/j        move                                                                             │
+│  header chips     resolve · run · inject · capability · init · refresh (clickable)               │
+│  ↑/k ↓/j        move · click row selects                                                         │
 │  /              filter                                                                           │
 │  enter          binding detail                                                                   │
 │  r              resolve preview (metadata only)                                                  │
@@ -15,8 +17,6 @@
 │  esc/q          back / close                                                                     │
 │                                                                                                  │
 │Secret values are never rendered — binding names only (ADR-0027).                                 │
-│                                                                                                  │
-│                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │

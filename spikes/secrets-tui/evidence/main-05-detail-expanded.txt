@@ -1,5 +1,6 @@
-# scenario=main step=06-detail-expanded size=100x30 bg_rows=[]
-┌ expanded — binding api-token ────────────────────────────────────────────────────────────────────┐
+# scenario=main step=05-detail-expanded size=100x30 bg_rows=[]
+ secrets — no pinned target …     [ resolve ] [ run ] [ inject ] [ capability ] [ init ] [ refresh ]
+┌ binding api-token ───────────────────────────────────────────────────────────────────────────────┐
 │binding api-token                                                                                 │
 │env name: API_TOKEN                                                                               │
 │ref: infisical:prod:/app/api:token                                                                │
@@ -25,7 +26,6 @@
 │                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │
-│                                                                                                  │
 │                                              ? — help · r resolve · n run · i inject · esc — back│
-└─────────────────────────────────────────────────��────────────────────────────────────────────────
-┘┘binding(s) — enter detail · r resolve · n run · i inject · c capability · w init config
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+8 binding(s) — enter detail · r resolve · n run · i inject · c capability · w init config
