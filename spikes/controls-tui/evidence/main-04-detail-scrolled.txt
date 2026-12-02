@@ -1,6 +1,7 @@
-# scenario=mouse step=05-detail-expanded size=100x30 bg_rows=[]
- Controls v0.6.0 — no pinned target
+# scenario=main step=04-detail-scrolled size=100x30 bg_rows=[]
+ controls v0.6.0 — no pinned target 4/4                                        [ start ] [ refresh ]
 ┌ expanded — agent w1:p2 ──────────────────────────────────────────────────────────────────────────┐
+│                         [ send ] [ command ] [ wait ] [ interrupt ] [ read ] [ rename ] [ focus ]│
 │agent w1:p2                                                                                       │
 │pane: w1:p2                                                                                       │
 │agent: claude                                                                                     │
@@ -25,7 +26,6 @@
 │                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │
-│                                                                                                  │
 │1/10                                                                                              │
-└─────────────────────────────────��────────────────────────────────────────────────────────────────
-┘┘· ? help · q quit
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+

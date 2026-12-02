@@ -152,91 +152,109 @@ def main():
     sc = sys.argv[1] if len(sys.argv) > 1 else "main"
 
     if sc == "main":
-        # tui-surfaces/v1: docked primary+context panels, Tab focus,
-        # expanded detail, modal overlays over the suspended base.
+        # tui-surfaces/v2: console with header chips, selected-agent
+        # summary row, hit-region agent rows; Detail/Scrollback are
+        # expanded overlays; Prompt/Select/Confirm/Help are modals.
         s = Session("main")
         s.pump(1.5)  # boot: capability + agent list load
-        s.snap("01-agents-panels")
+        s.snap("01-console")
         s.send("j")
         s.snap("02-selection-moved")
-        s.send("\t", settle=0.3)  # Tab → context focus
-        s.snap("03-context-focus")
-        s.send("\x1b", settle=0.3)  # Esc → back to primary
-        s.send("\r", settle=0.4)  # Enter → expanded agent detail
-        s.snap("04-detail-expanded")
+        s.send("\r", settle=0.5)  # Enter → expanded agent detail + action chips
+        s.pump(1.0)
+        s.snap("03-detail-expanded")
         s.send("j", settle=0.2)  # scroll detail body
-        s.snap("05-detail-scrolled")
+        s.snap("04-detail-scrolled")
         # 'n' rename → prompt overlay over the expanded detail.
         s.send("n", settle=0.4)
-        s.snap("06-prompt-overlay")
+        s.snap("05-prompt-overlay")
         s.send("\x1b", settle=0.3)  # Esc → cancel → back to agent list
-        s.snap("07-after-prompt-cancel")
-        # Re-open detail, 'f' focus → confirm overlay.
+        s.snap("06-after-prompt-cancel")
+        # Re-open detail, 'f' focus → confirm overlay with buttons.
         s.send("\r", settle=0.4)
         s.pump(1.0)
         s.send("f", settle=0.4)
-        s.snap("08-confirm-overlay")
+        s.snap("07-confirm-overlay")
         s.send("\x1b", settle=0.3)  # Esc → cancel → back to agent list
-        s.snap("09-back-to-agents")
-        # '/' filter draft on the primary list.
+        s.snap("08-back-to-agents")
+        # '/' filter draft on the console list.
         s.send("/", settle=0.2)
         s.send("claude", settle=0.2)
-        s.snap("10-filter-draft")
+        s.snap("09-filter-draft")
         s.send("\r", settle=0.3)
-        s.snap("11-filtered")
+        s.snap("10-filtered")
         s.send("/", settle=0.2)
         s.send("\x1b", settle=0.2)  # Esc → clear filter
         # 's' start flow → select overlay.
         s.send("s", settle=0.5)
-        s.snap("12-select-overlay")
+        s.snap("11-select-overlay")
         s.send("\x1b", settle=0.3)
         # '?' help overlay.
         s.send("?", settle=0.3)
-        s.snap("13-help-overlay")
+        s.snap("12-help-overlay")
         s.send("?", settle=0.2)  # '?' closes
         s.quit()
 
     elif sc == "narrow":
-        # tui-surfaces/v1 §6: below the 92-col breakpoint the context
-        # panel collapses to an on-demand sheet toggled by Tab.
+        # tui-surfaces/v2 §4: at 70 cols the console degrades honestly —
+        # chips drop by priority, rows clip, no two-column context panel.
         s = Session("narrow", cols=70, rows=ROWS)
         s.pump(1.5)
-        s.snap("01-narrow-primary-only")
-        s.send("\t", settle=0.3)  # Tab → context sheet opens
-        s.snap("02-narrow-sheet-open")
-        s.send("j", settle=0.2)  # scroll inside the sheet (clamped)
-        s.snap("03-sheet-scrolled")
-        s.send("\x1b", settle=0.3)  # Esc → close sheet
-        s.snap("04-sheet-closed")
-        s.set_size(COLS, ROWS)  # widen → docked context again
+        s.snap("01-narrow-console")
+        s.send("j", settle=0.2)
+        s.send("\r", settle=0.5)  # detail expanded; chips need >=72 inner
+        s.pump(1.0)
+        s.snap("02-narrow-detail")
+        s.send("v", settle=0.5)  # scrollback expanded overlay
         s.pump(0.8)
-        s.snap("05-wide-docked-again")
+        s.snap("03-narrow-scrollback")
+        s.send("\x1b", settle=0.3)
+        s.send("\x1b", settle=0.3)
+        s.set_size(COLS, ROWS)  # widen → full console again
+        s.pump(0.8)
+        s.snap("04-wide-again")
         s.quit()
 
     elif sc == "mouse":
-        # tui-surfaces/v1 §5: click selects rows / focuses context,
-        # wheel scrolls the focused panel.
+        # tui-surfaces/v2 §5: click selects rows / activates chips,
+        # wheel scrolls the expanded view or nudges the selection.
         s = Session("mouse")
         s.pump(1.5)
         s.snap("01-before-click")
-        # primary_inner ≈ x1..63, y2..27 at 100x30; click row index 1.
+        # Agent rows start at buffer row 2 (SGR row 3); click row 2.
         s.mouse(0, 10, 4)
-        s.snap("02-after-click-row2")
-        # wheel down over primary → cursor nudge
+        s.snap("02-after-click-row")
+        # wheel down over the list → cursor nudge
         s.mouse(65, 10, 10)
         s.snap("03-after-wheel")
-        # click inside the docked context panel (x≥65) → context focus
-        s.mouse(0, 90, 5)
-        s.snap("04-context-focused")
-        s.send("\x1b", settle=0.2)  # unfocus
-        # click a primary row then open its detail; wheel scrolls it.
-        s.mouse(0, 10, 4)
-        s.send("\r", settle=0.4)
+        # click the refresh chip (right edge of header row, SGR row 1)
+        s.mouse(0, 95, 1)
         s.pump(1.0)
-        s.snap("05-detail-expanded")
-        s.mouse(65, 90, 10)  # wheel down → detail scroll
-        s.snap("06-detail-scrolled")
-        s.send("\x1b", settle=0.2)  # back to agents
+        s.snap("04-after-refresh-click")
+        # click the start chip → start-flow select overlay
+        s.mouse(0, 83, 1)
+        s.pump(0.6)
+        s.snap("05-start-select")
+        s.send("\x1b", settle=0.3)
+        # open detail, click the [ wait ] action chip → status select
+        s.mouse(0, 10, 4)
+        s.send("\r", settle=0.5)
+        s.pump(1.0)
+        s.snap("06-detail-expanded")
+        s.mouse(0, 50, 3)  # [ wait ] chip on the detail chips row
+        s.pump(0.6)
+        s.snap("07-wait-select")
+        s.send("\x1b", settle=0.3)  # select cancel → Main
+        s.send("\r", settle=0.5)    # reopen detail (cursor kept)
+        s.pump(0.8)
+        # 'f' focus → confirm overlay; click the [ Focus ] button
+        s.send("f", settle=0.4)
+        s.pump(0.5)
+        s.snap("08-confirm-overlay")
+        s.mouse(0, 18, 13)  # [ Focus ] button
+        s.pump(1.0)
+        s.snap("09-after-confirm-click")
+        s.send("\x1b", settle=0.3)
         s.quit()
 
     else:

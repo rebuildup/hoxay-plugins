@@ -1,6 +1,7 @@
-# scenario=main step=05-detail-scrolled size=100x30 bg_rows=[]
- Controls v0.6.0 — no pinned target
+# scenario=main step=05-prompt-overlay size=100x30 bg_rows=[]
+ controls v0.6.0 — no pinned target 4/4                                        [ start ] [ refresh ]
 ┌ expanded — agent w1:p2 ──────────────────────────────────────────────────────────────────────────┐
+│                         [ send ] [ command ] [ wait ] [ interrupt ] [ read ] [ rename ] [ focus ]│
 │agent w1:p2                                                                                       │
 │pane: w1:p2                                                                                       │
 │agent: claude                                                                                     │
@@ -8,15 +9,14 @@
 │state_change_seq: 2                                                                               │
 │workspace: w1 · tab: w1:t2                                                                        │
 │cwd: /private/tmp                                                                                 │
-│agent_session: unknown (unknown/unknown)                                                          │
-│interactive_ready: unknown · launch_pending: unknown                                              │
-│                                                                                                  │
-│ops: s send · c command · w wait · i interrupt · v scrollback · n rename · f focus · R refresh    │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
+│agent_s┌controls──────────────────────────────────────────────────────────────────────────┐       │
+│interac│New agent name (empty = clear)                                                    │       │
+│       │> █                                                                               │       │
+│ops: s │(enter submit · esc cancel)                                                       │esh    │
+│       │                                                                                  │       │
+│       │                                                                                  │       │
+│       │                                                                                  │       │
+│       └──────────────────────────────────────────────────────────────────────────────────┘       │
 │                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │
@@ -27,5 +27,5 @@
 │                                                                                                  │
 │                                                                                                  │
 │1/10                                                                                              │
-└─────────────────────────────────��────────────────────────────────────────────────────────────────
-┘ · ? help · q quit
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+
