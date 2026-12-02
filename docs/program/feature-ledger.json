@@ -451,6 +451,20 @@
       "depends_on": ["program-tracking", "#221", "#222", "#7"],
       "acceptance": "herdr TUI を正式な plugin 利用面とし、GUI 非依存環境 (WSL2/SSH/headless) で人間向け機能を操作可能にする。公式 plugin pane entrypoint + action を第一経路とし、popup 非対応 version の fallback、対象 identity 固定、任意 launcher、名前空間 action、CLI fallback、安全契約を docs/contracts/tui-v1.md に固定。機能台帳は docs/program/tui-coverage.json でコマンド単位に管理。",
       "verification": "設計基盤 #229: ADR-0031 (herdr 0.9.5 実測 capability + TUI architecture)、ADR-0032 (packages/tui 共有 library 選定)、ADR-0033 (launcher + safety contract)。実装は #230-#233、受入 #234。"
+    },
+    {
+      "id": "session-management",
+      "title_ja": "論理セッション管理: ハーネス・Provider・実行環境非依存の Session 識別と継続/分岐/移管",
+      "upstream_refs": [
+        "docs/contracts/ (hoxay-plugins public contract home)",
+        "rebuildup/dotfiles script/agent/* (Agent Router)",
+        "rebuildup/mace docs/design/TECHNICAL-DESIGN-v1.0.md (NativeRef/Marker vocabulary)"
+      ],
+      "classification": "unimplemented",
+      "issues": [472, 473, 474, 475, 476, 477, 478, 479],
+      "depends_on": ["program-tracking", "handoff-delegation", "conversations"],
+      "acceptance": "論理 Session ID・ネイティブセッション・実行先・Task/Attempt を分離した公開契約 (herdr-plugins.session/v1) を確立し、hoxay-plugins と Agent Router の双方から herdr/特定ハーネス非依存で利用可能にする。既存履歴との互換性・明示的な継続/分岐/移管・状態所有権 (単一 writer + revision fencing) を保証し、重複ルーター/オーケストレーター/常駐基盤を作らない。",
+      "verification": "Program #472。設計は #473 (ADR-0037 + docs/specs/session.md)。契約確定・参照実装 #474、移行 #475、Agent Router 相互運用 #476、plugin 消費 #477、hoxay GUI 消費 #478、TUI coverage + RC 検証 #479。Proof: 異ハーネス/環境間識別・既存履歴移行・Router 相互運用・誤セッション防止・性能非劣化。"
     }
   ]
 }
