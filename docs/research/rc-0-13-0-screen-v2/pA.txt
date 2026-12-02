@@ -1,0 +1,40 @@
+ inbox — /tmp/herdr-rc298v/xdg-config/herdr/sessions/rc298v/herdr.sock  10/10                                     [ ⟳ ]
+ as of 2026-12-02T03:16:22.115Z  organized:0 attention:0
+ inbox  all  hidden  attention  log                                                                            filter:
+▸ w1:p1                                                             [ settle ] [ snooze ] [ restore ] [ pin ] [ actions
+w1:p2                                                             [ settle ] [ snooze ] [ restore ] [ pin ] [ actions ]
+w1:p3                                                             [ settle ] [ snooze ] [ restore ] [ pin ] [ actions ]
+w1:p4                                                             [ settle ] [ snooze ] [ restore ] [ pin ] [ actions ]
+w1:p5                                                             [ settle ] [ snooze ] [ restore ] [ pin ] [ actions ]
+w1:p6                                                             [ settle ] [ snooze ] [ restore ] [ pin ] [ actions ]
+w1:p7                                                             [ settle ] [ snooze ] [ restore ] [ pin ] [ actions ]
+w1:p8                                                             [ settle ] [ snooze ] [ restore ] [ pin ] [ actions ]
+w1:p9                                                             [ settle ] [ snooze ] [ restore ] [ pin ] [ actions ]
+w1:pA                                                             [ settle ] [ snooze ] [ restore ] [ pin ] [ actions ]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 10 inbox · 0 attention j/k move · enter detail · s settle · n snooze · r restore · p pin · a archive · m actions · / f

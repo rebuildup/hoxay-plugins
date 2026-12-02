@@ -1,0 +1,40 @@
+ usage — usage scroll 1/16                                                                                  [ reload ]
+[ usage ] quota  cost  divergence                                                             provider:   [ all time ]
+totals:
+  events=0 · sessions_with_usage=0
+  tokens: in=0 out=0 cache_read=0 cache_write=0 total=0
+  provider-reported cost: (not reported) over 0 event(s) — not a bill
+
+cache tokens:
+  claude: reported · read=0 write=0
+  codex: reported · read=0 write=0
+  opencode: reported · read=0 write=0
+
+coverage: sessions=1 ok=1 issues=0 stale=1 events_missing=0
+  providers:
+    claude: status=supported sessions=1 ok=1 issues=0 usage_events=0
+    codex: status=supported sessions=0 ok=0 issues=0 usage_events=0
+    opencode: status=supported sessions=0 ok=0 issues=0 usage_events=0
+source: rebuildup.conversations via sibling · pages=1 complete=true
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 1-4 sections · tab cycle · p provider · w window · b breakdowns · r reload · j/k move · enter detail

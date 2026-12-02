@@ -1,0 +1,39 @@
+ controls v0.6.0 — ws w1 · pane w1:p4 0/0                                                         [ start ] [ refresh ]
+ no agents reported — s start an agent on a shell pane
+  (empty)
+  no agents reported — s start an agent on a shell pane
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter detail · / filter · s start · r refresh · ? help · q quit

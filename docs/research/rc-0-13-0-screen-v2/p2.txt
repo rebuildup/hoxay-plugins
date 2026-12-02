@@ -1,0 +1,39 @@
+ artifacts — ws w1 · pane w1:p1 · cwd /private/tmp/rc298v-fi…     [ register ] [ gc ] [ verify ] [ search ] [ refresh ]
+ ▸ art-1fa5c3e4e2d333a378a85553 · file — Demo Report · /tmp/herdr-rc298v/xdg-state/herdr/plugi…
+❯ art-1fa5c3e4e2d333a378a85553 · file — Demo Report
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter detail · / filter · s search · n register · g gc · v verify · r refresh · ? help · q quit
