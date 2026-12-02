@@ -134,6 +134,42 @@ cells remain environmentally unproven, not contract-defective.
   context. Worth a contract-doc note if external callers hit it.
 - First-run harness onboarding can still write into whatever profile
   root it is given — verification isolation must cover harness config
-  dirs (section 3), which is procedural today.
+  dirs (section 3). **Resolved by #505**: `scripts/herdr-isolated.sh`
+  now pins harness config/auth roots by default (see section 3); the
+  residual is closed at the execution layer, not by procedure.
 - Provider quota is orthogonal to transfer correctness (same conclusion
   as #491's HTTP 413).
+
+## Program #503 close-out
+
+The design defects recorded by this verification are resolved:
+
+- **Session-ID loss at the archive cap** (#504, PR #506): the archive
+  tier is now two-level. `state.json` keeps the hot `MAX_ARCHIVED`
+  (5000) records; overflow spills oldest-first into `archive.d/<id>.json`
+  files that are never dropped. `max_archived` bounds only the hot
+  tier; the spill tier is unbounded and read-only — every lookup path
+  (`show`, `history`, reverse lookups, `continue-plan`, `list
+  --archived`) resolves spilled records, and `dropped` accounting no
+  longer loses IDs. Contract: `docs/contracts/session-v1.md` §Record
+  cap. Regression: `tests/sessions-native.test.ts` "archive spill
+  tier (#503)".
+- **Router cross-harness continuation** (dotfiles#291, dotfiles PR
+  #292): `agent task transfer <task-id> --harness <key>` resolves
+  `portable_context_refs` via `continue-plan`, creates a
+  `portable_context` handoff from the recorded source pane,
+  materializes the prompt via `execute --dry-run`, starts a fresh herdr
+  worker on the target kind (forwards pinned harness isolation env),
+  settles the handoff `delivered`/`failed`, then observes and binds the
+  native session under the target harness namespace. Fail-closed on
+  every prerequisite; blocked/stalled prompts settle `failed`, never a
+  fabricated `delivered`. Doc: dotfiles `docs/agent-launcher.md`.
+- **Verification isolation enforced by the runtime** (#505, PR #507):
+  `scripts/herdr-isolated.sh` pins `CODEX_HOME`, `CLAUDE_CONFIG_DIR`,
+  `PI_CODING_AGENT_DIR`, `PI_CONFIG_DIR` (the omp `--profile` root
+  override) and the opencode XDG stores under `$ROOT/harness/` by
+  default, so harnesses cannot resolve real profiles during isolated
+  runs. `--seed-auth` is the explicit opt-in for copying real
+  credentials into the isolated roots (one-way; real stores are never
+  modified); `--no-harness-iso` is the justified escape hatch.
+  Regression: `tests/herdr-isolated.test.ts` (6 cases).
