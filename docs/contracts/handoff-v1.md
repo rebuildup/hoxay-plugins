@@ -460,6 +460,13 @@ Semantics:
   to `done` only via the normal `status` observation path when a real
   herdr agent is observable on the recorded target; without one it
   stays `delivered` honestly.
+- Provider resolution applies to `settle` exactly as to `execute`:
+  `decide_strategy` must resolve a provider kind from
+  `target.provider_hint` (set via `create --provider`) or the source
+  pane's `provider_kind`. Records created from a provider-less source
+  (e.g. a plain shell pane) MUST pass `--provider` at `create` time or
+  `settle` fails `provider_unknown` — the caller's delivery already
+  happened, but the plugin still owns the decision/prompt recomputation.
 - Typical composition (Agent Router cross-harness transfer):
   `sessions continue-plan SES` → `portable_context_refs` →
   `handoff create … --session-id SES --conversation/--handoff/…` →
