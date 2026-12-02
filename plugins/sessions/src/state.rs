@@ -5,11 +5,13 @@
 //! service.
 //!
 //! State dir resolution (contract §State directory):
-//! `--state-dir` → `SESSION_STATE_DIR` → `HERDR_PLUGIN_STATE_DIR` →
-//! platform default (`$XDG_STATE_HOME/hoxay/session` or
-//! `~/.local/state/hoxay/session`; `%LOCALAPPDATA%\hoxay\session` on
-//! Windows). Deliberately NOT under herdr's plugin state dir by
-//! default — the layer must work with no herdr installation at all.
+//! `--state-dir` → `SESSION_STATE_DIR` → platform default
+//! (`$XDG_STATE_HOME/hoxay/session` or `~/.local/state/hoxay/session`;
+//! `%LOCALAPPDATA%\hoxay\session` on Windows). `HERDR_PLUGIN_STATE_DIR`
+//! is deliberately NOT honored: herdr sets it per plugin invocation,
+//! which would split the ledger between plugin-runtime callers
+//! (hoxay `plugin_call`) and direct CLI callers (Agent Router,
+//! handoff, scripts). One caller-independent store is the contract.
 
 use std::fs;
 use std::io::Write;
@@ -58,9 +60,6 @@ pub fn resolve_state_dir(flag: Option<&str>) -> PathBuf {
         return PathBuf::from(dir);
     }
     if let Some(dir) = env_nonempty("SESSION_STATE_DIR") {
-        return PathBuf::from(dir);
-    }
-    if let Some(dir) = env_nonempty("HERDR_PLUGIN_STATE_DIR") {
         return PathBuf::from(dir);
     }
     platform_default_state_dir()
