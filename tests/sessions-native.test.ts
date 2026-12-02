@@ -1,0 +1,540 @@
+import { afterAll, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { sessionsBinary } from "./helpers/sessions-bin";
+import { testEnv } from "./helpers/test-env";
+
+/**
+ * Contract tests for the NATIVE rebuildup.sessions plugin (Issue #474,
+ * ADR-0040, contract herdr-plugins.session/v1). The binary under test
+ * is resolved by {@link sessionsBinary}: committed
+ * `plugins/sessions/bin/sessions` prebuilt, then cargo
+ * `target/{debug,release}` outputs.
+ *
+ * Every invocation runs against a fresh `--state-dir` temp dir (or
+ * SESSION_STATE_DIR) — no herdr session, socket, or live state is ever
+ * touched; ambient HERDR_* is scrubbed by testEnv. Coverage: capability
+ * shape, create/adopt/bind/observe/continue-plan/fork/transfer/close,
+ * list/show/history reads, the uniqueness fence + revision CAS
+ * (wrong-session-operation prevention), adopt idempotency, and state
+ * dir resolution order.
+ */
+
+const dirs: string[] = [];
+
+function tempDir(): string {
+  const dir = mkdtempSync(path.join(tmpdir(), "sessions-native-"));
+  dirs.push(dir);
+  return dir;
+}
+
+afterAll(() => {
+  for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
+});
+
+const BIN = sessionsBinary();
+const CONTRACT = "herdr-plugins.session/v1";
+
+interface CliResult {
+  status: number;
+  stdout: string;
+  stderr: string;
+  json: Record<string, unknown> | null;
+  error: Record<string, unknown> | null;
+}
+
+function parseCliOutput(stdout: string, stderr: string, status: number): CliResult {
+  let json: Record<string, unknown> | null = null;
+  let error: Record<string, unknown> | null = null;
+  try {
+    json = JSON.parse(stdout) as Record<string, unknown>;
+  } catch {
+    /* usage output */
+  }
+  try {
+    error = (JSON.parse(stderr) as { error?: Record<string, unknown> }).error ?? null;
+  } catch {
+    /* empty stderr */
+  }
+  return { status, stdout, stderr, json, error };
+}
+
+function cli(args: string[], extraEnv?: Record<string, string>): CliResult {
+  const result = spawnSync(BIN, args, {
+    encoding: "utf8",
+    env: testEnv(extraEnv),
+    timeout: 30_000,
+  });
+  return parseCliOutput(result.stdout, result.stderr, result.status ?? -1);
+}
+
+/** Run a command against an explicit state dir. */
+function run(args: string[], stateDir: string): CliResult {
+  return cli([...args, "--state-dir", stateDir]);
+}
+
+function mustJson(result: CliResult): Record<string, unknown> {
+  expect(result.json).not.toBeNull();
+  expect(result.json?.ok).toBe(true);
+  return result.json as Record<string, unknown>;
+}
+
+function sessionOf(result: CliResult): Record<string, unknown> {
+  return mustJson(result).session as Record<string, unknown>;
+}
+
+function sessionId(result: CliResult): string {
+  return sessionOf(result).id as string;
+}
+
+describe("capability", () => {
+  test("advertises contract, commands, mutation set, limits, no herdr", () => {
+    const dir = tempDir();
+    const r = run(["capability"], dir);
+    const d = mustJson(r);
+    expect(d.contract).toBe(CONTRACT);
+    expect(d.plugin).toBe("rebuildup.sessions");
+    expect(d.herdr_required).toBe(false);
+    const commands = d.commands as string[];
+    for (const cmd of [
+      "capability",
+      "create",
+      "adopt",
+      "bind",
+      "observe",
+      "continue-plan",
+      "fork",
+      "transfer",
+      "close",
+      "list",
+      "show",
+      "history",
+    ]) {
+      expect(commands).toContain(cmd);
+    }
+    const mutations = d.mutation_commands as string[];
+    for (const cmd of ["create", "adopt", "bind", "observe", "fork", "transfer", "close"]) {
+      expect(mutations).toContain(cmd);
+    }
+    const readOnly = d.read_only_commands as string[];
+    for (const cmd of ["capability", "continue-plan", "list", "show", "history"]) {
+      expect(readOnly).toContain(cmd);
+      expect(mutations).not.toContain(cmd);
+    }
+    const limits = d.limits as Record<string, number>;
+    expect(limits.max_sessions).toBe(2000);
+    expect(limits.max_string_chars).toBe(500);
+    expect(d.state_dir).toBe(dir);
+  });
+
+  test("unknown command exits 2 with usage error", () => {
+    const dir = tempDir();
+    const r = run(["bogus"], dir);
+    expect(r.status).toBe(2);
+    expect(r.error?.code).toBe("usage");
+  });
+});
+
+describe("create / show / list", () => {
+  test("create mints ses_ id at revision 1 with origin created", () => {
+    const dir = tempDir();
+    const r = run(
+      ["create", "--native", "claude=uuid-1", "--objective-ref", "ticket://42", "--note", "hi"],
+      dir,
+    );
+    const s = sessionOf(r);
+    expect(s.id).toMatch(/^ses_[0-9A-HJKMNP-TV-Z]{26}$/);
+    expect(s.contract).toBe(CONTRACT);
+    expect(s.revision).toBe(1);
+    expect(s.status).toBe("active");
+    expect(s.origin).toBe("created");
+    const bindings = s.bindings as Record<string, unknown>[];
+    expect(bindings).toHaveLength(1);
+    expect(bindings[0]?.session_namespace).toBe("claude");
+    expect(bindings[0]?.session_ref).toBe("uuid-1");
+    expect(bindings[0]?.kind).toBe("provider_session");
+    expect(bindings[0]?.status).toBe("active");
+    expect(bindings[0]?.source).toBe("declared");
+    expect(bindings[0]?.binding_id).toMatch(/^bnb_/);
+    const objective = s.objective as Record<string, unknown>;
+    expect(objective.refs).toEqual(["ticket://42"]);
+    expect(objective.note).toBe("hi");
+  });
+
+  test("show returns full record with unchecked resolution", () => {
+    const dir = tempDir();
+    const id = sessionId(run(["create"], dir));
+    const r = run(["show", id], dir);
+    const d = mustJson(r);
+    expect((d.session as Record<string, unknown>).id).toBe(id);
+    const resolution = d.resolution as Record<string, unknown>;
+    expect(resolution.state).toBe("unchecked");
+  });
+
+  test("list orders by updated_at desc and honors --status/--limit", () => {
+    const dir = tempDir();
+    run(["create"], dir);
+    run(["create"], dir);
+    const r = run(["list"], dir);
+    const d = mustJson(r);
+    expect(d.total).toBe(2);
+    expect((d.sessions as unknown[]).length).toBe(2);
+    const filtered = run(["list", "--status", "closed"], dir);
+    expect(mustJson(filtered).total).toBe(0);
+    const limited = run(["list", "--limit", "1"], dir);
+    expect((mustJson(limited).sessions as unknown[]).length).toBe(1);
+  });
+
+  test("show on unknown id → not_found; malformed id → invalid_argument", () => {
+    const dir = tempDir();
+    const r = run(["show", "ses_01M8TR166MV67RPJ8T31XZP61J"], dir);
+    expect(r.status).toBe(1);
+    expect(r.error?.kind).toBe("not_found");
+    const bad = run(["show", "not-a-session"], dir);
+    expect(bad.error?.kind).toBe("invalid_argument");
+  });
+});
+
+describe("adopt", () => {
+  test("adopt --native mints origin adopted; re-adopt deduplicates", () => {
+    const dir = tempDir();
+    const first = run(["adopt", "--native", "conversations:claude=uuid-9"], dir);
+    const s1 = sessionOf(first);
+    expect(s1.origin).toBe("adopted");
+    expect((s1.bindings as Record<string, unknown>[])[0]?.source).toBe("adopted");
+
+    const second = run(["adopt", "--native", "conversations:claude=uuid-9"], dir);
+    const d2 = mustJson(second);
+    expect(d2.deduplicated).toBe(true);
+    expect((d2.session as Record<string, unknown>).id).toBe(s1.id);
+    // No new record was written.
+    expect(mustJson(run(["list"], dir)).total).toBe(1);
+  });
+
+  test("adopt --from conversations maps provider+session-id to fixed namespace", () => {
+    const dir = tempDir();
+    const r = run(
+      ["adopt", "--from", "conversations", "--provider", "claude", "--session-id", "sess-1"],
+      dir,
+    );
+    const binding = (sessionOf(r).bindings as Record<string, unknown>[])[0] as Record<
+      string,
+      unknown
+    >;
+    expect(binding.session_namespace).toBe("conversations:claude");
+    expect(binding.session_ref).toBe("sess-1");
+    expect(binding.source).toBe("adopted");
+  });
+
+  test("adopt --from agent-router records opaque external refs + observation", () => {
+    const dir = tempDir();
+    const r = run(
+      [
+        "adopt",
+        "--from",
+        "agent-router",
+        "--task",
+        "task-1",
+        "--attempt",
+        "claude.sonnet#mbp#1",
+        "--runtime",
+        "herdr",
+      ],
+      dir,
+    );
+    const s = sessionOf(r);
+    expect(s.bindings).toEqual([]);
+    const refs = s.external_refs as Record<string, unknown>[];
+    expect(refs.map((x) => x.kind)).toEqual(["agent_router_task", "agent_router_attempt"]);
+    const execs = s.executions as Record<string, unknown>[];
+    expect(execs).toHaveLength(1);
+    expect(execs[0]?.runtime).toBe("herdr");
+    expect((execs[0]?.surface as Record<string, unknown>).kind).toBe("agent_router");
+    // Idempotent: same task+attempt returns the same session.
+    const again = run(
+      ["adopt", "--from", "agent-router", "--task", "task-1", "--attempt", "claude.sonnet#mbp#1"],
+      dir,
+    );
+    expect(mustJson(again).deduplicated).toBe(true);
+    expect((mustJson(again).session as Record<string, unknown>).id).toBe(s.id);
+  });
+
+  test("adopt conflicting native ref → binding_conflict", () => {
+    const dir = tempDir();
+    run(["create", "--native", "ns=ref-1"], dir);
+    const r = run(["adopt", "--native", "ns=ref-1"], dir);
+    // All refs bound to the same (only) session → dedup, not conflict.
+    expect(mustJson(r).deduplicated).toBe(true);
+    // A different session claiming the pair → conflict.
+    const other = run(["create"], dir);
+    const otherId = sessionId(other);
+    const conflict = run(
+      ["bind", otherId, "--native", "ns=ref-1", "--expected-revision", "1"],
+      dir,
+    );
+    expect(conflict.status).toBe(1);
+    expect(conflict.error?.kind).toBe("binding_conflict");
+  });
+});
+
+describe("bind / observe / CAS", () => {
+  test("bind adds a second binding and bumps revision", () => {
+    const dir = tempDir();
+    const id = sessionId(run(["create", "--native", "a=1"], dir));
+    const r = run(["bind", id, "--native", "b=2", "--expected-revision", "1"], dir);
+    const s = sessionOf(r);
+    expect(s.revision).toBe(2);
+    expect((s.bindings as unknown[]).length).toBe(2);
+  });
+
+  test("stale expected revision → stale_revision, nothing written", () => {
+    const dir = tempDir();
+    const id = sessionId(run(["create"], dir));
+    const r = run(["bind", id, "--native", "x=1", "--expected-revision", "99"], dir);
+    expect(r.status).toBe(1);
+    expect(r.error?.kind).toBe("stale_revision");
+    expect(r.error?.current_revision).toBe(1);
+    expect((sessionOf(run(["show", id], dir)).bindings as unknown[]).length).toBe(0);
+  });
+
+  test("missing --expected-revision → usage error", () => {
+    const dir = tempDir();
+    const id = sessionId(run(["create"], dir));
+    const r = run(["bind", id, "--native", "x=1"], dir);
+    expect(r.status).toBe(2);
+  });
+
+  test("observe appends execution with seq, generation, externals", () => {
+    const dir = tempDir();
+    const id = sessionId(run(["create"], dir));
+    const r = run(
+      [
+        "observe",
+        id,
+        "--runtime",
+        "herdr",
+        "--host",
+        "mbp",
+        "--surface",
+        "pane",
+        "--surface-ref",
+        "pane_id=w1:p2",
+        "--agent-session",
+        "sess-9",
+        "--seq",
+        "4",
+        "--external",
+        "handoff_record=hr-1",
+        "--expected-revision",
+        "1",
+      ],
+      dir,
+    );
+    const s = sessionOf(r);
+    expect(s.revision).toBe(2);
+    const execs = s.executions as Record<string, unknown>[];
+    expect(execs).toHaveLength(1);
+    expect(execs[0]?.seq).toBe(1);
+    expect(execs[0]?.intent).toBe("observe");
+    const gen = execs[0]?.generation as Record<string, unknown>;
+    expect(gen.agent_session).toBe("sess-9");
+    expect(gen.seq).toBe(4);
+    const ext = execs[0]?.external as Record<string, unknown>[];
+    expect(ext[0]?.kind).toBe("handoff_record");
+    // Session-level external_refs also recorded for dedup queries.
+    const srefs = s.external_refs as Record<string, unknown>[];
+    expect(srefs.some((x) => x.kind === "handoff_record" && x.value === "hr-1")).toBe(true);
+  });
+});
+
+describe("fork / transfer / close", () => {
+  test("fork mints child with parent link; parent untouched", () => {
+    const dir = tempDir();
+    const parent = sessionOf(run(["create", "--native", "p=1"], dir));
+    const parentId = parent.id as string;
+    const r = run(
+      [
+        "fork",
+        parentId,
+        "--relationship",
+        "branch",
+        "--native",
+        "c=2",
+        "--objective-ref",
+        "ticket://7",
+      ],
+      dir,
+    );
+    const child = sessionOf(r);
+    expect(child.id).not.toBe(parentId);
+    expect(child.origin).toBe("forked");
+    const plink = child.parent as Record<string, unknown>;
+    expect(plink.session_id).toBe(parentId);
+    expect(plink.relationship).toBe("branch");
+    expect((child.bindings as unknown[]).length).toBe(1);
+    // Parent revision unchanged (still 1) and has no child link.
+    const parentAfter = sessionOf(run(["show", parentId], dir));
+    expect(parentAfter.revision).toBe(1);
+    expect(parentAfter.parent).toBeNull();
+  });
+
+  test("fork of closed parent → session_closed", () => {
+    const dir = tempDir();
+    const id = sessionId(run(["create"], dir));
+    run(["close", id, "--expected-revision", "1"], dir);
+    const r = run(["fork", id], dir);
+    expect(r.error?.kind).toBe("session_closed");
+  });
+
+  test("transfer records intent and supersedes released binding; pair re-bindable", () => {
+    const dir = tempDir();
+    const id = sessionId(run(["create", "--native", "old=1"], dir));
+    const bindingId = (
+      (sessionOf(run(["show", id], dir)).bindings as Record<string, unknown>[])[0] as Record<
+        string,
+        unknown
+      >
+    ).binding_id as string;
+    const r = run(
+      [
+        "transfer",
+        id,
+        "--runtime",
+        "rex",
+        "--host",
+        "remote",
+        "--release-binding",
+        bindingId,
+        "--note",
+        "move to rex",
+        "--expected-revision",
+        "1",
+      ],
+      dir,
+    );
+    const s = sessionOf(r);
+    expect(s.revision).toBe(2);
+    const execs = s.executions as Record<string, unknown>[];
+    expect(execs.at(-1)?.intent).toBe("transfer");
+    expect((s.bindings as Record<string, unknown>[])[0]?.status).toBe("superseded");
+
+    // The freed (namespace, ref) pair can now bind to a DIFFERENT session.
+    const other = sessionId(run(["create"], dir));
+    const rebind = run(["bind", other, "--native", "old=1", "--expected-revision", "1"], dir);
+    expect(mustJson(rebind).ok).toBe(true);
+  });
+
+  test("close is terminal: mutations refused, reads still work", () => {
+    const dir = tempDir();
+    const id = sessionId(run(["create"], dir));
+    const closed = sessionOf(run(["close", id, "--expected-revision", "1"], dir));
+    expect(closed.status).toBe("closed");
+    expect(closed.revision).toBe(2);
+    const bind = run(["bind", id, "--native", "x=1", "--expected-revision", "2"], dir);
+    expect(bind.error?.kind).toBe("session_closed");
+    const observe = run(["observe", id, "--runtime", "herdr", "--expected-revision", "2"], dir);
+    expect(observe.error?.kind).toBe("session_closed");
+    expect(mustJson(run(["show", id], dir)).ok).toBe(true);
+    expect(mustJson(run(["list"], dir)).ok).toBe(true);
+  });
+});
+
+describe("continue-plan / history", () => {
+  test("continue-plan returns resume hints without launching", () => {
+    const dir = tempDir();
+    const id = sessionId(
+      run(["create", "--native", "claude=uuid-1", "--native-run", "run-3"], dir),
+    );
+    run(["observe", id, "--runtime", "herdr", "--expected-revision", "1"], dir);
+    const r = run(["continue-plan", id], dir);
+    const d = mustJson(r);
+    expect(d.session_id).toBe(id);
+    const resume = d.resume as Record<string, unknown>[];
+    expect(resume).toHaveLength(1);
+    expect(resume[0]?.session_ref).toBe("uuid-1");
+    expect(resume[0]?.run_ref).toBe("run-3");
+    const hint = resume[0]?.resume_hint as Record<string, unknown>;
+    expect(hint.argv_hint).toBeNull();
+    expect(hint.strategy).toBe("native_resume");
+    const target = d.suggested_target as Record<string, unknown>;
+    expect(target.runtime).toBe("herdr");
+  });
+
+  test("history merges bindings and executions chronologically", () => {
+    const dir = tempDir();
+    const id = sessionId(run(["create", "--native", "a=1"], dir));
+    run(["observe", id, "--runtime", "herdr", "--expected-revision", "1"], dir);
+    const r = run(["history", id], dir);
+    const d = mustJson(r);
+    const events = d.events as Record<string, unknown>[];
+    const kinds = events.map((e) => e.kind);
+    expect(kinds).toContain("session_created");
+    expect(kinds).toContain("binding_added");
+    expect(kinds).toContain("execution");
+    expect(kinds).toContain("session_updated");
+  });
+});
+
+describe("state dir resolution", () => {
+  test("SESSION_STATE_DIR is honored when --state-dir absent", () => {
+    const dir = tempDir();
+    const r = cli(["create"], { SESSION_STATE_DIR: dir });
+    const id = sessionId(r);
+    // Same env on the read path resolves the same store.
+    const shown = cli(["show", id], { SESSION_STATE_DIR: dir });
+    expect(mustJson(shown).ok).toBe(true);
+    // A different dir sees nothing.
+    const other = cli(["show", id], { SESSION_STATE_DIR: tempDir() });
+    expect(other.error?.kind).toBe("not_found");
+  });
+
+  test("--state-dir beats SESSION_STATE_DIR", () => {
+    const flagDir = tempDir();
+    const envDir = tempDir();
+    const r = cli(["create", "--state-dir", flagDir], { SESSION_STATE_DIR: envDir });
+    const id = sessionId(r);
+    expect(
+      mustJson(cli(["show", id, "--state-dir", flagDir], { SESSION_STATE_DIR: envDir })).ok,
+    ).toBe(true);
+    expect(cli(["show", id], { SESSION_STATE_DIR: envDir }).error?.kind).toBe("not_found");
+  });
+});
+
+describe("wrong-session-operation prevention", () => {
+  test("same (namespace, ref) cannot be actively bound twice", () => {
+    const dir = tempDir();
+    run(["create", "--native", "prov=same"], dir);
+    const second = sessionId(run(["create"], dir));
+    const r = run(["bind", second, "--native", "prov=same", "--expected-revision", "1"], dir);
+    expect(r.error?.kind).toBe("binding_conflict");
+    // Different namespace, same ref → allowed (namespace is the scope).
+    const ok = run(
+      ["bind", second, "--native", "other-prov=same", "--expected-revision", "1"],
+      dir,
+    );
+    expect(mustJson(ok).ok).toBe(true);
+  });
+
+  test("superseded binding frees the pair but stays in history", () => {
+    const dir = tempDir();
+    const id = sessionId(run(["create", "--native", "ns=ref"], dir));
+    const bid = (
+      (sessionOf(run(["show", id], dir)).bindings as Record<string, unknown>[])[0] as Record<
+        string,
+        unknown
+      >
+    ).binding_id as string;
+    run(
+      ["transfer", id, "--runtime", "rex", "--release-binding", bid, "--expected-revision", "1"],
+      dir,
+    );
+    const s = sessionOf(run(["show", id], dir));
+    const binding = (s.bindings as Record<string, unknown>[])[0] as Record<string, unknown>;
+    expect(binding.status).toBe("superseded");
+    // continue-plan skips superseded bindings.
+    const plan = mustJson(run(["continue-plan", id], dir));
+    expect(plan.resume).toEqual([]);
+  });
+});

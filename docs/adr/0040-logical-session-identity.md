@@ -1,4 +1,4 @@
-# ADR-0037: Harness-independent logical session identity
+# ADR-0040: Harness-independent logical session identity
 
 Status: Proposed (design ticket #473 / program #472)
 

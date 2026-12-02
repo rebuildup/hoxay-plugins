@@ -1,0 +1,19 @@
+id = "rebuildup.sessions"
+name = "Sessions"
+version = "0.1.0"
+min_herdr_version = "0.9.0"
+description = "Harness/provider/execution-independent logical session identity (herdr-plugins.session/v1): durable ses_ ids with native bindings, execution observations, fork/branch lineage, transfer intent, and idempotent adopt of existing histories. CLI + file state only — no daemon, no router, no herdr requirement."
+platforms = ["macos"]
+
+# No build step for normal installs: the plugin ships a committed
+# prebuilt native binary (ADR-0035).
+# Verified platforms: macOS arm64 only — additional payloads are
+# declared honestly once their binaries exist and pass install-path
+# verification (same policy as the other native plugins, ADR-0037
+# binary layout).
+#
+# No [[events]] / [[startup]] / [[panes]] / [[actions]] in v1: the
+# surface is a pure CLI/agent contract (docs/contracts/session-v1.md).
+# Interactive TUI coverage is assessed and recorded under program
+# #472 ticket #479 (docs/program/tui-coverage.json); v1 is
+# agent/CLI-facing by design (ADR-0040).

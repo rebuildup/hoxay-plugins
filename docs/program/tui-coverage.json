@@ -2862,6 +2862,157 @@
         "narrow_mode": "verified 44/70/110 cols; doc-view chips hidden <64, kind+refresh always present, title ellipsizes before chip zone",
         "coexistence_evidence": "docs/research/tui-v2-coexistence/"
       }
+    },
+    "rebuildup.sessions": {
+      "contract": "herdr-plugins.session/v1",
+      "contract_status": "draft",
+      "implementation_ticket": "#474",
+      "commands": [
+        {
+          "command": "capability",
+          "mutating": false,
+          "class": "read",
+          "cli": "implemented",
+          "tui_action": "none",
+          "interactive_tui": "n/a",
+          "gui": "consumer:hoxay (#478)",
+          "real_machine_evidence": [],
+          "upstream_gap": null,
+          "notes": "contract self-description; agent/CLI contract surface (ADR-0040), TUI coverage assessed under #479"
+        },
+        {
+          "command": "create",
+          "mutating": true,
+          "class": "mutation",
+          "cli": "implemented",
+          "tui_action": "none",
+          "interactive_tui": "n/a",
+          "gui": "consumer:hoxay (#478)",
+          "real_machine_evidence": [],
+          "upstream_gap": null,
+          "notes": "mint ses_ logical session; agent/CLI contract surface (ADR-0040), TUI coverage assessed under #479"
+        },
+        {
+          "command": "adopt",
+          "mutating": true,
+          "class": "mutation",
+          "cli": "implemented",
+          "tui_action": "none",
+          "interactive_tui": "n/a",
+          "gui": "consumer:hoxay (#478)",
+          "real_machine_evidence": [],
+          "upstream_gap": null,
+          "notes": "idempotent import of existing native history; agent/CLI contract surface (ADR-0040), TUI coverage assessed under #479"
+        },
+        {
+          "command": "bind",
+          "mutating": true,
+          "class": "mutation",
+          "cli": "implemented",
+          "tui_action": "none",
+          "interactive_tui": "n/a",
+          "gui": "consumer:hoxay (#478)",
+          "real_machine_evidence": [],
+          "upstream_gap": null,
+          "notes": "attach NativeBinding (namespace+ref unique fence); agent/CLI contract surface (ADR-0040), TUI coverage assessed under #479"
+        },
+        {
+          "command": "observe",
+          "mutating": true,
+          "class": "mutation",
+          "cli": "implemented",
+          "tui_action": "none",
+          "interactive_tui": "n/a",
+          "gui": "consumer:hoxay (#478)",
+          "real_machine_evidence": [],
+          "upstream_gap": null,
+          "notes": "record ExecutionRef observation; agent/CLI contract surface (ADR-0040), TUI coverage assessed under #479"
+        },
+        {
+          "command": "continue-plan",
+          "mutating": false,
+          "class": "read",
+          "cli": "implemented",
+          "tui_action": "none",
+          "interactive_tui": "n/a",
+          "gui": "consumer:hoxay (#478)",
+          "real_machine_evidence": [],
+          "upstream_gap": null,
+          "notes": "read-only continuation plan for a session; agent/CLI contract surface (ADR-0040), TUI coverage assessed under #479"
+        },
+        {
+          "command": "fork",
+          "mutating": true,
+          "class": "mutation",
+          "cli": "implemented",
+          "tui_action": "none",
+          "interactive_tui": "n/a",
+          "gui": "consumer:hoxay (#478)",
+          "real_machine_evidence": [],
+          "upstream_gap": null,
+          "notes": "branch a session with lineage; agent/CLI contract surface (ADR-0040), TUI coverage assessed under #479"
+        },
+        {
+          "command": "transfer",
+          "mutating": true,
+          "class": "mutation",
+          "cli": "implemented",
+          "tui_action": "none",
+          "interactive_tui": "n/a",
+          "gui": "consumer:hoxay (#478)",
+          "real_machine_evidence": [],
+          "upstream_gap": null,
+          "notes": "record transfer intent; agent/CLI contract surface (ADR-0040), TUI coverage assessed under #479"
+        },
+        {
+          "command": "close",
+          "mutating": true,
+          "class": "mutation",
+          "cli": "implemented",
+          "tui_action": "none",
+          "interactive_tui": "n/a",
+          "gui": "consumer:hoxay (#478)",
+          "real_machine_evidence": [],
+          "upstream_gap": null,
+          "notes": "close session (idempotent); agent/CLI contract surface (ADR-0040), TUI coverage assessed under #479"
+        },
+        {
+          "command": "list",
+          "mutating": false,
+          "class": "read",
+          "cli": "implemented",
+          "tui_action": "none",
+          "interactive_tui": "n/a",
+          "gui": "consumer:hoxay (#478)",
+          "real_machine_evidence": [],
+          "upstream_gap": null,
+          "notes": "session list; agent/CLI contract surface (ADR-0040), TUI coverage assessed under #479"
+        },
+        {
+          "command": "show",
+          "mutating": false,
+          "class": "read",
+          "cli": "implemented",
+          "tui_action": "none",
+          "interactive_tui": "n/a",
+          "gui": "consumer:hoxay (#478)",
+          "real_machine_evidence": [],
+          "upstream_gap": null,
+          "notes": "session detail; agent/CLI contract surface (ADR-0040), TUI coverage assessed under #479"
+        },
+        {
+          "command": "history",
+          "mutating": false,
+          "class": "read",
+          "cli": "implemented",
+          "tui_action": "none",
+          "interactive_tui": "n/a",
+          "gui": "consumer:hoxay (#478)",
+          "real_machine_evidence": [],
+          "upstream_gap": null,
+          "notes": "session event history; agent/CLI contract surface (ADR-0040), TUI coverage assessed under #479"
+        }
+      ]
     }
   }
 }
