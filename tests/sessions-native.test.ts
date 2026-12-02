@@ -189,17 +189,9 @@ describe("create / show / list", () => {
 
   test("list --external KIND=VALUE reverse-looks-up task/attempt refs (#476)", () => {
     const dir = tempDir();
-    run(
-      ["adopt", "--from", "agent-router", "--task", "task-A", "--attempt", "key-A"],
-      dir,
-    );
-    run(
-      ["adopt", "--from", "agent-router", "--task", "task-B", "--attempt", "key-B"],
-      dir,
-    );
-    const byTask = mustJson(
-      run(["list", "--external", "agent_router_task=task-A"], dir),
-    );
+    run(["adopt", "--from", "agent-router", "--task", "task-A", "--attempt", "key-A"], dir);
+    run(["adopt", "--from", "agent-router", "--task", "task-B", "--attempt", "key-B"], dir);
+    const byTask = mustJson(run(["list", "--external", "agent_router_task=task-A"], dir));
     expect(byTask.total).toBe(1);
     const ids = (byTask.sessions as Record<string, unknown>[]).map((s) => s.id);
     const showA = mustJson(run(["show", String(ids[0])], dir));
