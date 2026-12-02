@@ -1,31 +1,31 @@
 # scenario=mouse step=03-after-wheel size=100x30 bg_rows=[]
-┌ artifacts — 5 ───────────────────────────────────────────────┐┌ context — art-3f5ded9b622f9d4c79b┐
-│  art-b9637a4963a5cce68f2e2e62 · file — artifact-5            ││kind: file · mime: text/plain · si│
-│  art-0d8c2cce2f56185942d9fe46 · file — artifact-4            ││ze: 64 B                          │
-│❯ art-3f5ded9b622f9d4c79baf4f4 · file — artifact-3            ││path: /tmp/artifacts-tui-state/art│
-│  art-72ba3d82ca39a2ec71792326 · file — artifact-2            ││ifacts/art-3f5ded9b622f9d4c79baf4f│
-│  art-2306cb35309cecbbd18c22f9 · file — artifact-1            ││4/stdin                           │
-│                                                              ││storage: state_copy · created: 202│
-│                                                              ││6-12-01T11:57:22.123Z             │
-│                                                              ││owner: pane ? · by cli            │
-│                                                              ││sha256: 9f1ad3146dcfcfccb7cf61cf82│
-│                                                              ││77617ef5ae10ea408cb4595df50c6c8309│
-│                                                              ││de77                              │
-│                                                              ││                                  │
-│                                                              ││enter — detail · / filter · n regi│
-│                                                              ││ster                              │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-└──────────────────────────────────────────────────────────────┘└──────────────────────────────────┘
+ artifacts — no pinned target 5/5              [ register ] [ gc ] [ verify ] [ search ] [ refresh ]
+ ▸ art-b9637a4963a5cce68f2e2e62 · file — artifact-5 · /tmp/artifacts-tui-state/artifacts/art-…
+❯ art-b9637a4963a5cce68f2e2e62 · file — artifact-5
+  art-0d8c2cce2f56185942d9fe46 · file — artifact-4
+  art-3f5ded9b622f9d4c79baf4f4 · file — artifact-3
+  art-72ba3d82ca39a2ec71792326 · file — artifact-2
+  art-2306cb35309cecbbd18c22f9 · file — artifact-1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter detail · / filter · s search · n register · g gc · v verify · r refresh · ? help · q quit
 

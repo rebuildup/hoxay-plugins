@@ -2251,18 +2251,28 @@
         }
       ],
       "tui_surface": {
-        "contract": "herdr-plugins.tui-surfaces/v1",
-        "status": "implemented:#406",
-        "panels": ["primary", "context", "expanded", "overlay"],
-        "pointer": "click+wheel",
-        "narrow": "sheet",
-        "breakpoint_cols": 92,
+        "contract": "herdr-plugins.tui-surfaces/v2",
+        "status": "implemented:#455",
         "evidence": [
           "spikes/artifacts-tui/evidence/",
+          "docs/research/artifacts-tui-v2-455.md",
+          "docs/research/native-performance-baseline/144-455-artifacts-tui-v2-key.json",
           "docs/research/artifacts-tui-panel-406.md",
           "docs/research/native-performance-baseline/119-406-artifacts-tui-panel.json",
           "docs/research/native-performance-baseline/120-406-artifacts-tui-key.json"
-        ]
+        ],
+        "notes": "`artifacts tui` migrated to tui-surfaces/v2 (#455): registry console mirroring ArtifactsSurface.tsx — header action chips ([ register ]/[ gc ]/[ verify ]/[ search ]/[ refresh ], capability-gated via mutation_allowed, refresh rightmost), dim index-meta lines, selected-artifact summary row, scrollable rows with HonestFlags suffixes and click hit regions; detail/verify/gc results are expanded overlays full-width under the header, prompt/select/confirm/help are centered modal overlays with clickable confirm buttons and select rows. All v1 panel machinery removed; mutation flows (stale revalidation, force-confirm delete, gc dry-run) unchanged.",
+        "placements": ["split", "tab"],
+        "elements": {
+          "action": "implemented",
+          "field": "implemented",
+          "menu": "implemented",
+          "state": "implemented",
+          "expanded": "implemented",
+          "overlay": "implemented"
+        },
+        "narrow_mode": "verified 44/70/100 cols; register+gc chips drop below their min widths, verify/search/refresh survive, overlays go full-width",
+        "coexistence_evidence": "docs/research/tui-v2-coexistence/"
       }
     },
     "rebuildup.secrets": {

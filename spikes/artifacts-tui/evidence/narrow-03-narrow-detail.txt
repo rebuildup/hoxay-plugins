@@ -1,0 +1,19 @@
+# scenario=narrow step=03-narrow-detail size=44x18 bg_rows=[]
+ artifa…   [ verify ] [ search ] [ refresh ]
+┌ artifact art-b9637a4963a5cce68f2e2e62 ───┐
+│artifact art-b9637a4963a5cce68f2e2e62 — a │
+│rtifact-5                                 │
+│kind: file · mime: text/plain · size: 64  │
+│B                                         │
+│created: 2026-12-01T11:57:22.158Z · host: │
+│ mac · session: default                   │
+│owner: pane unknown · agent_session unkno │
+│wn · created_by cli                       │
+│storage: state_copy · sha256 7500c43c8bc0 │
+│8286381e70af53a9dcd7549767202c2456fa6296a │
+│08b65de7741                               │
+│path: /tmp/artifacts-tui-state/artifacts/ │
+│art-b9637a4963a5cce68f2e2e62/stdin        │
+│                                      1/21│
+└──────────────────────────────────────────┘
+
