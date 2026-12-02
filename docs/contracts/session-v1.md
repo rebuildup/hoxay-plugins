@@ -16,6 +16,13 @@ Design record: ADR-0040 (`docs/adr/0040-logical-session-identity.md`),
 model/command spec `docs/specs/session.md`, program issue #472.
 Implementation ticket: #474.
 
+Convergence amendments (program #491, additive-only): archive-based
+retention so session ids never silently disappear (§Record cap),
+fail-closed `adopt --into` semantics (§`adopt`), `session_archived`
+error kind, `list --archived`, and archived-session resolution on
+reads. Design record: ADR-0041
+(`docs/adr/0041-session-persistence-and-resume.md`).
+
 ## Scope and non-goals
 
 The layer owns **identity, bindings, lineage, and migration records
@@ -62,6 +69,7 @@ An external client resolves the CLI as follows:
   "read_only_commands": ["capability", "continue-plan", "list", "show", "history"],
   "limits": {
     "max_sessions": 2000,
+    "max_archived": 5000,
     "max_bindings_per_session": 64,
     "max_executions_per_session": 512,
     "max_external_refs": 32,
@@ -103,6 +111,12 @@ Writes are serialized through an exclusive `state.json.lock`
 tmp-file + rename — the same single-writer discipline as
 inbox/projects/handoff/checkpoints. There is no daemon, index service,
 or background process.
+
+Retention uses a second file, `<state dir>/archive.json` (same
+envelope discipline and lock — it is written only inside the same
+critical section as `state.json`): sessions evicted from the live set
+by the record cap are moved there intact, never deleted (see
+§Record cap, archive, and retention).
 
 ## Model
 
@@ -168,7 +182,10 @@ Field semantics:
   Payloads — transcripts, diffs, prompts — travel through
   `handoff`/`conversations`/`checkpoints`, never inline.
 - `status: "dormant"` is reserved in the schema; v1 writers produce
-  only `active` and `closed`.
+  only `active` and `closed`. Session status is identity lifecycle,
+  never liveness: a vanished worker or dead native session does NOT
+  transition the record — consumers own liveness checks (the same
+  rule as `resolution.state:"unchecked"`).
 
 ## Identity rules (invariants)
 
@@ -280,12 +297,27 @@ ExternalRefs (never rewriting the source store):
   refs:{task,attempt}}, intent:"observe"}`. Attempt keys are stored
   opaque — never parsed into session identity.
 
-Adopt semantics:
+Adopt semantics — all classification happens under the single-writer
+lock, so concurrent `adopt` invocations cannot mint duplicates:
 
-- Every presented `(namespace, ref)` is checked against the uniqueness
-  fence first. If ALL presented refs are already bound to the SAME
-  session → return that session with `deduplicated: true` (idempotent
-  re-run; no write).
+- `--into` scoping: when `--into SES_ID` is given, dedup and conflict
+  checks are evaluated **against that session only**. External refs or
+  native bindings already carried by a DIFFERENT session produce
+  `binding_conflict` — the command never silently returns a session
+  other than the requested target. This is the fail-closed rule for
+  pinned-session consumers (Agent Router `sessionId`): an explicit
+  target that cannot be satisfied is an error, not a substitution.
+- Agent-router dedup: `adopt --from agent-router` deduplicates on the
+  presented `agent_router_task`/`agent_router_attempt` external refs.
+  With `--into`, the match must live on the target session (a match on
+  another session is `binding_conflict`); without `--into`, a match on
+  any session returns it with `deduplicated: true` (idempotent re-run;
+  no write). Parallel adopts of the same refs converge on one session
+  because the dedup check and the insert share the lock.
+- Native-binding dedup: if ALL presented `(namespace, ref)` pairs are
+  already `active` on the SAME session → return that session with
+  `deduplicated: true`. With `--into` the owning session must BE the
+  target, else `binding_conflict`.
 - If any ref is bound to a DIFFERENT session → `binding_conflict`
   (partial coverage is not silently completed; use `bind` or
   `adopt --into` for the remainder). `adopt --into` the owning session
@@ -293,7 +325,8 @@ Adopt semantics:
   refs — or deduplicates when nothing new remains.
 - Otherwise mint a new Session (`origin:"adopted"`) — or, with
   `--into SES_ID --expected-revision N`, attach the bindings/refs to
-  that existing session (revision +1).
+  that existing session (revision +1). `--into` on a `closed` or
+  `archived` session fails (`session_closed` / `session_archived`).
 
 ### `bind`
 
@@ -365,10 +398,19 @@ Read-only. Returns a plan document:
 
 `resume_hint.argv_hint` is `null` in v1 — the layer does not bake
 harness CLI spellings into the contract; consumers (Agent Router,
-harness adapters) own argv construction. `portable_context_refs`
-collects `handoff_record`/`conversation_session` external refs a
-caller may use for context transfer. `suggested_target` echoes the
-latest transfer/observe target when present.
+harness adapters) own argv construction. The intended composition for
+native resume (program #491): the caller reads `resume[]` bindings,
+maps `session_namespace`/`session_ref` to the provider's native
+session id, obtains the resume argv template from `handoff
+resume-info --provider P` (`native_resume=supported` providers only —
+never a guessed resume), launches the worker through its own adapter,
+then records the new execution with `observe` on the SAME session id.
+`portable_context_refs` collects
+`handoff_record`/`conversation_session` external refs a caller may use
+for cross-harness context transfer (materialization stays with
+`handoff`/the caller — the layer lists refs only).
+`suggested_target` echoes the latest transfer/observe target when
+present.
 
 ### `fork`
 
@@ -412,37 +454,64 @@ sessions close SES_ID [--note TEXT] --expected-revision N
 Sets `status:"closed"`, `updated_at`. Afterwards `bind`, `observe`,
 `transfer`, `adopt --into`, and `close` are refused with
 `session_closed`; reads still work. `closed` sessions are the first
-evicted by the record cap.
+archived when the live cap is reached.
 
 ### `list` / `show` / `history`
 
 - `list [--status S] [--external KIND=VALUE ...] [--binding NS=REF ...]
-  [--limit N]` → `{sessions:[…summaries…], dropped?, next?}` newest
-  `updated_at` first. `--external`/`--binding` (each repeatable, AND
-  semantics within and across flags) filter to sessions carrying every
-  given external ref / `(session_namespace, session_ref)` binding — the
-  task/attempt → session and adopted-native → session reverse lookups
-  for Agent Router and plugin consumers (#476/#477). Summary = id, status,
-  revision, origin, parent, updated_at, binding count, last runtime.
+  [--archived] [--limit N]` → `{sessions:[…summaries…], total,
+  archived_total?, dropped?, generated_at}` newest `updated_at` first.
+  `--external`/`--binding` (each repeatable, AND semantics within and
+  across flags) are reverse lookups that search **live and archived**
+  sessions — a pinned `sessionId` recorded before archival must still
+  resolve. Matching archived sessions appear in `sessions` with
+  `archived: true` (and count toward `total`); `--archived` instead
+  lists ONLY archived sessions (`{sessions, total}` over the archive).
+  Summary = id, status, revision, origin, parent, updated_at,
+  binding count, last runtime, `archived` (when true).
 - `show SES_ID` → the full Session record plus `resolution`:
   per-binding `{binding_id, status, conflict: bool}` where `conflict`
   is true when the same `(namespace, ref)` is claimed active by a
   different session (reported, never auto-resolved), and
   `state:"unchecked"` fields where a live check was not possible.
+  Sessions resident in the archive resolve identically and carry
+  top-level `"archived": true` — archived sessions are fully readable,
+  never silently `not_found`.
 - `history SES_ID` → `{events:[…]}` merging bindings
   (`first_seen_at`/`last_seen_at`, status changes are not tracked
   beyond current status — documented limitation) and executions
   (`seq`, `observed_at`, `intent`, `runtime`, `host`) sorted by
   timestamp then seq. History is derived, not a separate log.
+  Archived sessions return their history plus `"archived": true`.
+- `continue-plan SES_ID` resolves archived sessions the same way
+  (plan + `"archived": true`); the plan's resume hints remain valid —
+  archival is a storage tier, not a lifecycle state.
 
-## Record cap and eviction
+## Record cap, archive, and retention
 
-`max_sessions: 2000`. On mutation, if the cap would be exceeded,
-eviction order: `closed` sessions by oldest `updated_at`, then
-`active`/`dormant` by oldest `updated_at`. Reads report
-`dropped: <count>` when eviction has occurred (same honesty rule as
-handoff's 500-cap). Evicted sessions are gone — `show` returns
-`not_found`.
+`max_sessions: 2000` bounds the **live** working set. On mutation, if
+the live set would exceed the cap, the eviction order is `closed`
+sessions by oldest `updated_at`, then `active`/`dormant` by oldest
+`updated_at` — but evicted sessions are **archived, not deleted**:
+their full records move to `archive.json` in the same state dir
+(`{version:1, sessions:{…}, dropped_total}`), preserving ids,
+bindings, executions, external refs, and history. Persistent
+identifiers — Router `sessionId` pins, handoff records, GUI rows —
+therefore never dangle.
+
+`max_archived: 5000` bounds the archive itself. Beyond it, the oldest
+archived sessions are truly dropped and counted in the archive's
+`dropped_total`; `list`/`list --archived` surface this as `dropped`
+(honest reporting, same rule as the pre-archive `evicted_total` —
+sessions evicted before this change are unrecoverable and stay
+counted there).
+
+Reads report `archived_total` when the archive is non-empty. Archived
+sessions are read-only forever: every mutation command
+(`bind`/`observe`/`transfer`/`close`, and `adopt --into` /
+`fork --parent`-style extension of that record) refuses them with
+`session_archived`. `fork` treats an archived parent as
+`not_found` — lineage links are records, not resurrection.
 
 ## Error envelope
 
@@ -455,9 +524,9 @@ All failures emit a single JSON document on stderr and exit non-zero:
 
 `kind` values: `usage` (exit 2, bad args), `not_found`,
 `stale_revision`, `binding_conflict`, `session_closed`,
-`invalid_argument`, `state_error`. Exit codes: `0` success, `1`
-handled error, `2` usage. Partial-failure honesty: a command never
-reports `ok:true` for a subset of intended mutations.
+`session_archived`, `invalid_argument`, `state_error`. Exit codes:
+`0` success, `1` handled error, `2` usage. Partial-failure honesty:
+a command never reports `ok:true` for a subset of intended mutations.
 
 ## Versioning
 

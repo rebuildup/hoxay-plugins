@@ -1,8 +1,10 @@
 # Spec: Logical session layer (`herdr-plugins.session/v1`)
 
 Harness/provider/execution-environment-independent session identity —
-program #472, design ticket #473, decision record
-`docs/adr/0040-logical-session-identity.md`. This spec fixes the model,
+program #472, design ticket #473, decision records
+`docs/adr/0040-logical-session-identity.md` and (convergence,
+program #491 / #492) `docs/adr/0041-session-persistence-and-resume.md`.
+This spec fixes the model,
 command surface, state discipline, and acceptance direction; the
 normative wire contract is `docs/contracts/session-v1.md`, published by
 #474.
@@ -112,12 +114,12 @@ Field semantics:
 | --- | --- | --- |
 | `capability` | no | Discovery document: contract version, commands, `mutation_commands`, limits, state dir. |
 | `create` | yes | Mint a Session; `--native`/`--objective`/`--parent` optional. |
-| `adopt` | yes | Attach an existing native session ref → Session (idempotent; `--from conversations|herdr|agent-router` helpers resolve well-known id shapes). |
+| `adopt` | yes | Attach an existing native session ref → Session (idempotent; `--from conversations|herdr|agent-router` helpers resolve well-known id shapes; `--into` is fail-closed — refs owned elsewhere are `binding_conflict`, never a silent substitute). |
 | `bind` | yes | Attach a NativeBinding to an existing Session (continue on another harness/provider). |
 | `observe` | yes | Append an ExecutionRef observation. |
 | `continue-plan` | no | Resume/continue instructions for a caller to execute. |
 | `fork` | yes | New child Session with parent link + bounded refs. |
-| `transfer` | yes | Re-point execution target: supersedes prior ExecutionRef currency, records intent. |
+| `transfer` | yes | Record execution-transfer intent (`intent:"transfer"`) on the SAME Session; `--release-binding` explicitly supersedes bindings. |
 | `close` | yes | Terminal status; no new bindings/observations accepted afterwards. |
 | `list` / `show` / `history` | no | Reads; `show` resolves bindings/executions/refs with honest `unchecked` states. |
 
@@ -135,9 +137,15 @@ macOS/Linux, `%LOCALAPPDATA%\hoxay\session\` on Windows).
 `HERDR_PLUGIN_STATE_DIR` is deliberately not honored — herdr sets it
 per plugin invocation and honoring it would split the shared ledger
 between plugin-runtime and direct-CLI callers (RC finding, #479).
-Cap records (2000 sessions; terminal `closed` evict first, then oldest
-`updated_at`) with `dropped` reporting on reads — same honesty rule as
-handoff's 500-cap.
+Cap records (2000 live sessions; terminal `closed` evict first, then
+oldest `updated_at`) — but eviction **archives**: full records move to
+`archive.json` in the same state dir (cap 5000, oldest archived truly
+dropped beyond that with `dropped` reporting). Session ids, bindings,
+history, and external refs therefore survive the live cap; reads
+(`show`/`history`/`continue-plan`/`list` reverse lookups) resolve
+archived sessions and mark them `archived: true`, and every mutation
+on an archived record fails `session_archived`. Pre-#491 evictions
+were permanent and stay counted in `evicted_total`/`dropped`.
 
 ## Migration / compatibility
 
@@ -175,15 +183,38 @@ adopted per live session. Verified against the real stores in
   sources resolves to one Session; conflicting claims (same ref,
   different declared cwd/host without explanation) are recorded but
   flagged `conflict: true` on `show` — reported, not auto-resolved.
+- Pinned consumers (Agent Router `sessionId`): `adopt --into` scopes
+  dedup/conflict to the named session; a mismatch is an error the
+  caller must surface, never a substituted session id. All adopt
+  classification runs inside the single-writer lock, so parallel
+  adopts of identical refs converge on one Session (program #491).
+
+## Convergence operations (program #491)
+
+- **Native resume**: `continue-plan` `resume[]` bindings +
+  `handoff resume-info --provider P` argv templates → caller launches
+  the provider's native resume, then `observe`s the new execution on
+  the same `ses_` id. The layer still never launches.
+- **Cross-harness context transfer**: `portable_context_refs`
+  (`handoff_record`/`conversation_session`) are listed by
+  `continue-plan`; materialization into the target harness is owned
+  by `handoff`/the caller, not this layer.
+- **GUI/TUI**: the human surface is the hoxay GUI consumer
+  (`plugin_call`, read + safe mutations per its allowlist); the herdr
+  TUI stays `n/a` per ADR-0040 — the layer is agent/CLI-facing and
+  records that decision in `tui-coverage.json`.
 
 ## Performance
 
 Reads are O(records) over a single JSON file with an in-memory index
 rebuilt per invocation; no daemon, no background index, no transcript
-scanning. Budgets: `list` default limit 100, `history` bounded by
+scanning. `archive.json` is read only when a lookup misses the live
+set or `--archived`/reverse-lookup filters run — the live working set
+stays ≤ `max_sessions` so mutation latency is unaffected by archive
+depth. Budgets: `list` default limit 100, `history` bounded by
 record count; mutation latency target is single-file-write scale
 (<10 ms local SSD) — the proof ticket #479 measures non-regression
-against existing plugin CLI latency.
+against existing plugin CLI latency, re-measured at #495.
 
 ## Out of scope (v1)
 
