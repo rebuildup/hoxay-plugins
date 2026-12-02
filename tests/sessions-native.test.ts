@@ -1,6 +1,14 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { sessionsBinary } from "./helpers/sessions-bin";
@@ -1017,14 +1025,21 @@ describe("archive spill tier (#503)", () => {
     const live: Record<string, unknown> = {};
     for (let i = 0; i < 2000; i++) {
       const id = fakeSessionId(10000 + i);
-      live[id] = minimalSession(id, `2026-03-${String((i % 27) + 1).padStart(2, "0")}T00:00:00.000Z`, "active");
+      live[id] = minimalSession(
+        id,
+        `2026-03-${String((i % 27) + 1).padStart(2, "0")}T00:00:00.000Z`,
+        "active",
+      );
     }
     writeFileSync(path.join(dir, "state.json"), JSON.stringify({ version: 1, sessions: live }));
 
     const archived: Record<string, unknown> = {};
     for (let i = 0; i < 5001; i++) {
       const id = fakeSessionId(i);
-      const s = minimalSession(id, `2026-01-${String((i % 27) + 1).padStart(2, "0")}T00:00:${String(i % 60).padStart(2, "0")}.000Z`);
+      const s = minimalSession(
+        id,
+        `2026-01-${String((i % 27) + 1).padStart(2, "0")}T00:00:${String(i % 60).padStart(2, "0")}.000Z`,
+      );
       // ids 0 and 1 get strictly oldest timestamps → first spill victims.
       if (i === 0) {
         (s as Record<string, unknown>).updated_at = "2025-01-01T00:00:00.000Z";
@@ -1060,7 +1075,9 @@ describe("archive spill tier (#503)", () => {
     const s1 = fakeSessionId(1);
     expect(mustJson(run(["show", s0], dir)).archived).toBe(true);
     expect(mustJson(run(["history", s1], dir)).archived).toBe(true);
-    expect(run(["close", s0, "--expected-revision", "1"], dir).error?.kind).toBe("session_archived");
+    expect(run(["close", s0, "--expected-revision", "1"], dir).error?.kind).toBe(
+      "session_archived",
+    );
 
     // Reverse lookups and archived enumeration span the spill tier.
     const byTask = mustJson(run(["list", "--external", "agent_router_task=SPILLED-T"], dir));
