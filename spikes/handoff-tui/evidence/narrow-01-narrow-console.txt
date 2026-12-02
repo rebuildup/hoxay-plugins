@@ -1,0 +1,31 @@
+# scenario=narrow step=01-narrow-console size=70x30 bg_rows=[]
+handoffs                       [  create  ] [  filter  ] [  refresh  ]
+all statuses · no pinned target
+ ▸ ho-mx4lfbl1-9106f7de  [pending portable_context] — status: pending
+❯ ho-mx4lfbl1-9106f7de  [pending portable_context]
+  ho-mx4lfbkr-cf2a1031  [pending portable_context]
+  ho-mx4lfbke-223c2e6c  [pending portable_context]
+  ho-mx4lfbjt-f672539b  [pending portable_context]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+enter detail · c create · f filter · r refresh · / filter · esc/q quit
+

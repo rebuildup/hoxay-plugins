@@ -1,4 +1,4 @@
-# scenario=main step=06-scroll-expanded size=100x30 bg_rows=[]
+# scenario=main step=05-scroll-expanded size=100x30 bg_rows=[]
 ┌ expanded — resume-info — codex ──────────────────────────────────────────────────────────────────┐
 │resume-info — codex                                                                               │
 │──────────────────────────────────────────────────────────────────────────────────────────────────│

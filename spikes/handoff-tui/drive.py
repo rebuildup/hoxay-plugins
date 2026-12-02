@@ -158,84 +158,77 @@ def main():
     sc = sys.argv[1] if len(sys.argv) > 1 else "main"
 
     if sc == "main":
-        # tui-surfaces/v1: docked primary+context panels, Tab focus,
-        # expanded detail + scroll view, modal overlays.
+        # tui-surfaces/v2: console with header chips, selected-record
+        # summary row, /-filterable rows; Detail/Scroll are expanded
+        # overlays; Prompt/Select/Confirm are modal overlays.
         s = Session("main")
         s.pump(1.5)  # boot: capability + list load
-        s.snap("01-records-panels")
+        s.snap("01-console")
         s.send("j")
         s.snap("02-selection-moved")
-        s.send("\t", settle=0.3)  # Tab → context focus
-        s.snap("03-context-focus")
-        s.send("\x1b", settle=0.3)  # Esc → back to primary
         s.send("\r", settle=0.3)  # Enter → detail load task
         s.pump(1.5)
-        s.snap("04-detail-expanded")
+        s.snap("03-detail-expanded")
         s.send("j", settle=0.2)  # scroll detail body
-        s.snap("05-detail-scrolled")
+        s.snap("04-detail-scrolled")
         # 'i' resume-info → expanded scroll view.
         s.send("i", settle=0.5)
         s.pump(1.5)
-        s.snap("06-scroll-expanded")
+        s.snap("05-scroll-expanded")
         s.send("\x1b", settle=0.3)  # Esc → back to detail
         s.send("\x1b", settle=0.3)  # Esc → back to records
-        s.snap("07-back-to-records")
-        # 'c' create flow → select modal over the panels.
+        s.snap("06-back-to-console")
+        # 'c' create flow → select modal over the console.
         s.send("c", settle=0.5)
-        s.snap("08-create-modal")
+        s.snap("07-create-modal")
         s.send("\x1b", settle=0.3)
-        # '/' list filter: draft row inside the primary panel.
+        # '/' list filter: draft row above the list.
         s.send("/", settle=0.2)
         s.send("pending", settle=0.2)
-        s.snap("09-filter-draft")
+        s.snap("08-filter-draft")
         s.send("\r", settle=0.3)
-        s.snap("10-filtered")
-        s.send("/", settle=0.2)
-        s.send("\x1b", settle=0.2)  # Esc → clear filter draft
-        s.send("\x1b", settle=0.2)  # Esc → clear committed filter? (filter row Esc)
+        s.snap("09-filtered")
         s.quit()
 
     elif sc == "narrow":
-        # tui-surfaces/v1 §6: below the 92-col breakpoint the context
-        # panel collapses to an on-demand sheet toggled by Tab.
+        # tui-surfaces/v2 §4: at 70 cols chips drop by priority, rows
+        # clip honestly, overlays go full-width.
         s = Session("narrow", cols=70, rows=ROWS)
         s.pump(1.5)
-        s.snap("01-narrow-primary-only")
-        s.send("\t", settle=0.3)  # Tab → context sheet opens
-        s.snap("02-narrow-sheet-open")
-        s.send("j", settle=0.2)  # scroll inside the sheet (clamped)
-        s.snap("03-sheet-scrolled")
-        s.send("\x1b", settle=0.3)  # Esc → close sheet
-        s.snap("04-sheet-closed")
-        s.set_size(COLS, ROWS)  # widen → docked context again
+        s.snap("01-narrow-console")
+        s.send("j", settle=0.2)
+        s.send("\r", settle=0.3)  # detail overlay at narrow width
+        s.pump(1.5)
+        s.snap("02-narrow-detail")
+        s.send("\x1b", settle=0.3)
+        s.set_size(COLS, ROWS)  # widen → full console again
         s.pump(0.8)
-        s.snap("05-wide-docked-again")
+        s.snap("03-wide-again")
         s.quit()
 
     elif sc == "mouse":
-        # tui-surfaces/v1 §5: click selects rows / focuses context,
-        # wheel scrolls the focused panel.
+        # tui-surfaces/v2 §5: click selects rows / activates chips,
+        # wheel scrolls the expanded detail or nudges the selection.
         s = Session("mouse")
         s.pump(1.5)
         s.snap("01-before-click")
-        # primary_inner ≈ x1..63, y1..28 at 100x30; click row index 1.
-        s.mouse(0, 10, 4)
-        s.snap("02-after-click-row2")
-        # wheel down over primary → cursor nudge
+        # Rows start at buffer row 4 (header+meta+summary, SGR 5+).
+        s.mouse(0, 10, 6)
+        s.snap("02-after-click-row")
+        # wheel down over the list → cursor nudge
         s.mouse(65, 10, 10)
         s.snap("03-after-wheel")
-        # click inside the docked context panel (x≥65) → context focus
-        s.mouse(0, 90, 5)
-        s.snap("04-context-focused")
-        s.send("\x1b", settle=0.2)  # unfocus
-        # click a primary row then open its detail; wheel scrolls it.
-        s.mouse(0, 10, 4)
+        # open detail via Enter, then wheel-scroll it
         s.send("\r", settle=0.3)
         s.pump(1.5)
-        s.snap("05-detail-expanded")
-        s.mouse(65, 90, 10)  # wheel down → detail scroll
-        s.snap("06-detail-scrolled")
+        s.snap("04-detail-expanded")
+        s.mouse(65, 90, 10)
+        s.snap("05-detail-scrolled")
         s.send("\x1b", settle=0.2)  # back to records
+        # click the refresh chip (right edge of header)
+        s.mouse(0, 95, 1)
+        s.pump(1.0)
+        s.snap("06-after-refresh-click")
         s.quit()
 
     else:

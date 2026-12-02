@@ -1,31 +1,31 @@
 # scenario=mouse step=01-before-click size=100x30 bg_rows=[]
-┌ handoffs — 4 ────────────────────────────────────────────────┐┌ context — ho-mx4lfbl1-9106f7de  [┐
-│❯ ho-mx4lfbl1-9106f7de  [pending portable_context]            ││status: pending · strategy:       │
-│  ho-mx4lfbkr-cf2a1031  [pending portable_context]            ││portable_context                  │
-│  ho-mx4lfbke-223c2e6c  [pending portable_context]            ││source: mac / unknown pane w1:p4  │
-│  ho-mx4lfbjt-f672539b  [pending portable_context]            ││(claude)                          │
-│                                                              ││created: 2026-12-01T11:07:58.693Z │
-│                                                              ││· refs: 0                         │
-│                                                              ││target pane: unknown              │
-│                                                              ││transfer_check: ok                │
-│                                                              ││                                  │
-│                                                              ││enter — detail · / filter         │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-│                                                              ││                                  │
-└──────────────────────────────────────────────────────────────┘└──────────────────────────────────┘
+handoffs                                                     [  create  ] [  filter  ] [  refresh  ]
+all statuses · no pinned target
+ ▸ ho-mx4lfbl1-9106f7de  [pending portable_context] — status: pending · strategy: portable_context
+❯ ho-mx4lfbl1-9106f7de  [pending portable_context]
+  ho-mx4lfbkr-cf2a1031  [pending portable_context]
+  ho-mx4lfbke-223c2e6c  [pending portable_context]
+  ho-mx4lfbjt-f672539b  [pending portable_context]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+enter detail · c create · f filter · r refresh · / filter · esc/q quit
 

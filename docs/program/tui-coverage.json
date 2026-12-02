@@ -1995,18 +1995,28 @@
         }
       ],
       "tui_surface": {
-        "contract": "herdr-plugins.tui-surfaces/v1",
-        "status": "implemented:#404",
-        "panels": ["primary", "context", "expanded", "overlay"],
-        "pointer": "click+wheel",
-        "narrow": "sheet",
-        "breakpoint_cols": 92,
+        "contract": "herdr-plugins.tui-surfaces/v2",
+        "status": "implemented:#452",
         "evidence": [
           "spikes/handoff-tui/evidence/",
+          "docs/research/handoff-tui-v2-452.md",
+          "docs/research/native-performance-baseline/148-452-handoff-tui-v2-key.json",
           "docs/research/handoff-tui-panel-404.md",
           "docs/research/native-performance-baseline/115-404-handoff-tui-panel.json",
           "docs/research/native-performance-baseline/116-404-handoff-tui-key.json"
-        ]
+        ],
+        "notes": "`handoff tui` migrated to tui-surfaces/v2 (#452): records console mirroring HandoffsSurface.tsx — header action chips ([ create ]/[ filter ]/[ refresh ]), record-count + status-filter title, pinned-target meta line, selected-record summary row (id [status strategy] — first detail line), `/`-filterable record rows with click hit regions; detail is an expanded overlay with capability-gated action chips ([ execute ]/[ delegate ]/[ merge ]/[ reload ]) mirroring the GUI mutation row plus the keyboard ops (i/f/R/s), scroll/resume-info are expanded overlays, prompt/select/confirm are centered bordered modal overlays with clickable select rows and confirm/cancel buttons honoring focus_confirm and refresh_detail_on_cancel. All v1 panel machinery removed (Focus/PanelRects/render_panels/render_primary/render_context_panel/panel_key/toggle_focus/scroll_context/context sheet); revalidate-before-mutate and mutation gating unchanged.",
+        "placements": ["split", "tab"],
+        "elements": {
+          "action": "implemented",
+          "field": "implemented",
+          "menu": "implemented",
+          "state": "implemented",
+          "expanded": "implemented",
+          "overlay": "implemented"
+        },
+        "narrow_mode": "verified 70/100 cols; create/filter chips drop before refresh, rows clip honestly, overlays go full-width",
+        "coexistence_evidence": "docs/research/tui-v2-coexistence/"
       }
     },
     "rebuildup.textgen": {
