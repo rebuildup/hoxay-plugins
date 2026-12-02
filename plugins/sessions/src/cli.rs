@@ -18,11 +18,14 @@ use crate::model::{
     self, check_bounded, check_optional_bounded, external_ref, external_ref_json, is_session_id,
     new_binding, new_execution, new_session, now_iso, one_of, parse_kv, parse_native_spec,
     session_json, summary_json, ExecutionRef, NativeBinding, Objective, ParentLink, Session,
-    BINDING_KINDS, BINDING_SOURCES, EXTERNAL_REF_KINDS, MAX_BINDINGS_PER_SESSION,
+    BINDING_KINDS, BINDING_SOURCES, EXTERNAL_REF_KINDS, MAX_ARCHIVED, MAX_BINDINGS_PER_SESSION,
     MAX_EXECUTIONS_PER_SESSION, MAX_EXTERNAL_REFS, MAX_OBJECTIVE_REFS, MAX_SESSIONS,
     MAX_STRING_CHARS, PLUGIN_ID, PLUGIN_VERSION, RELATIONSHIPS, STATUSES,
 };
-use crate::state::{active_binding_owner, load_state, resolve_state_dir, update_state, StateError};
+use crate::state::{
+    active_binding_owner, archive_file_path, load_archive, load_state, resolve_state_dir,
+    update_state, ArchiveState, Mutation, SessionsState, StateError,
+};
 
 const CONTRACT: &str = model::CONTRACT;
 
@@ -381,17 +384,84 @@ fn check_binding_conflicts(
     Ok(())
 }
 
-fn get_session<'a>(
-    state: &'a crate::state::SessionsState,
+/// Live/archived/missing classification for a session id (program
+/// #491). Mutations resolve through `require_live_session` /
+/// `require_parent_session`; reads use `resolve_read`.
+enum TargetLookup<'a> {
+    Live(&'a Session),
+    Archived,
+    Missing,
+}
+
+fn lookup_session<'a>(
+    state: &'a SessionsState,
+    archive: &ArchiveState,
     id: &str,
-) -> Result<&'a Session, CliFailure> {
+) -> Result<TargetLookup<'a>, CliFailure> {
     if !is_session_id(id) {
         return Err(invalid(format!("malformed session id {id:?}")));
     }
-    state
-        .sessions
-        .get(id)
-        .ok_or_else(|| not_found(format!("session {id}")))
+    if let Some(session) = state.sessions.get(id) {
+        return Ok(TargetLookup::Live(session));
+    }
+    if archive.sessions.contains_key(id) {
+        return Ok(TargetLookup::Archived);
+    }
+    Ok(TargetLookup::Missing)
+}
+
+/// Mutation target: live sessions only. Archived records are
+/// read-only forever → `session_archived`; unknown ids → `not_found`.
+fn require_live_session<'a>(
+    state: &'a SessionsState,
+    archive: &ArchiveState,
+    id: &str,
+) -> Result<&'a Session, CliFailure> {
+    match lookup_session(state, archive, id)? {
+        TargetLookup::Live(session) => Ok(session),
+        TargetLookup::Archived => Err(fail_kind(
+            "session_archived",
+            format!(
+                "session {id} is archived; archived sessions are read-only (see `list --archived`)"
+            ),
+        )),
+        TargetLookup::Missing => Err(not_found(format!("session {id}"))),
+    }
+}
+
+/// Lineage parent (`fork`, `create --parent`): an archived parent is
+/// `not_found` — lineage links are records, not resurrection
+/// (contract §Record cap).
+fn require_parent_session<'a>(
+    state: &'a SessionsState,
+    archive: &ArchiveState,
+    id: &str,
+) -> Result<&'a Session, CliFailure> {
+    match lookup_session(state, archive, id)? {
+        TargetLookup::Live(session) => Ok(session),
+        TargetLookup::Archived | TargetLookup::Missing => Err(not_found(format!("session {id}"))),
+    }
+}
+
+/// Read-path resolution: live first, then archive. Returns the record
+/// (cloned — archive lives in a separate file) and whether it is
+/// archived. `state` must already be loaded by the caller.
+fn resolve_read(
+    state_dir: &Path,
+    state: &SessionsState,
+    id: &str,
+) -> Result<(Session, bool), CliFailure> {
+    if !is_session_id(id) {
+        return Err(invalid(format!("malformed session id {id:?}")));
+    }
+    if let Some(session) = state.sessions.get(id) {
+        return Ok((session.clone(), false));
+    }
+    let archive = load_archive(state_dir)?;
+    if let Some(session) = archive.sessions.get(id) {
+        return Ok((session.clone(), true));
+    }
+    Err(not_found(format!("session {id}")))
 }
 
 fn require_mutable(session: &Session) -> Result<(), CliFailure> {
@@ -471,6 +541,7 @@ fn cmd_capability(state_dir: &Path) -> Value {
         "herdr_required": false,
         "limits": {
             "max_sessions": MAX_SESSIONS,
+            "max_archived": MAX_ARCHIVED,
             "max_bindings_per_session": MAX_BINDINGS_PER_SESSION,
             "max_executions_per_session": MAX_EXECUTIONS_PER_SESSION,
             "max_external_refs": MAX_EXTERNAL_REFS,
@@ -479,6 +550,7 @@ fn cmd_capability(state_dir: &Path) -> Value {
         },
         "state_dir": state_dir.to_string_lossy(),
         "state_file": state_dir.join("state.json").to_string_lossy(),
+        "archive_file": archive_file_path(state_dir).to_string_lossy(),
     })
 }
 
@@ -528,10 +600,11 @@ fn cmd_create(cli: &Cli) -> Result<Value, CliFailure> {
         (None, Some(_)) => return Err(usage("--relationship requires --parent SES_ID")),
     };
 
-    let (session, _evicted) = update_state(&cli.state_dir, |state| {
-        // Parent must exist and be mutable-target (not closed).
+    let (session, _evicted) = update_state(&cli.state_dir, |state, archive| {
+        // Parent must exist live and be mutable-target (not closed);
+        // an archived parent is not_found (lineage is not resurrection).
         let parent_link = if let Some((parent_id, rel)) = &parent {
-            let parent_session = get_session(state, parent_id)?;
+            let parent_session = require_parent_session(state, archive, parent_id)?;
             require_mutable(parent_session)?;
             Some(ParentLink {
                 session_id: parent_session.id.clone(),
@@ -545,7 +618,7 @@ fn cmd_create(cli: &Cli) -> Result<Value, CliFailure> {
         let mut session = new_session(&origin, objective.clone(), parent_link);
         session.bindings = bindings.clone();
         state.sessions.insert(session.id.clone(), session.clone());
-        Ok::<Session, CliFailure>(session)
+        Ok::<Mutation<Session>, CliFailure>(Mutation::Changed(session))
     })?;
 
     Ok(json!({
@@ -766,28 +839,190 @@ fn cmd_adopt(cli: &Cli) -> Result<Value, CliFailure> {
     }
     let objective = parse_objective(args)?;
 
-    // agent-router dedup: an external_refs match on task(+attempt)
-    // identifies the already-adopted session.
+    let into_id = into.clone();
+    let (outcome, _evicted) = update_state(&cli.state_dir, |state, archive| {
+        adopt_locked(state, archive, &into_id, expected, &plan, &objective)
+    })?;
+
+    let mut payload = json!({
+        "contract": CONTRACT,
+        "command": "adopt",
+        "ok": true,
+        "session": session_json(&outcome.session),
+        "generated_at": now_iso(),
+    });
+    if outcome.deduplicated {
+        payload["deduplicated"] = json!(true);
+    }
+    if outcome.archived {
+        payload["archived"] = json!(true);
+    }
+    Ok(payload)
+}
+
+/// What adopt resolved to inside the lock.
+struct AdoptOutcome {
+    session: Session,
+    /// True when the dedup match lives in the archive (read-only).
+    archived: bool,
+    deduplicated: bool,
+}
+
+/// Adopt classification — runs entirely inside the single-writer
+/// lock (program #491): parallel adopts of identical refs converge on
+/// one session because dedup detection and insert share the critical
+/// section. `--into` is fail-closed: dedup/conflict are evaluated
+/// against the target only; refs owned by any other session are
+/// `binding_conflict`, never a silent substitute.
+fn adopt_locked(
+    state: &mut SessionsState,
+    archive: &ArchiveState,
+    into: &Option<String>,
+    expected: Option<u64>,
+    plan: &AdoptPlan,
+    objective: &Objective,
+) -> Result<Mutation<AdoptOutcome>, CliFailure> {
+    // --into: resolve the pinned target first (fail-closed).
+    let mut pinned: Option<Session> = None;
+    if let Some(id) = into {
+        let target = require_live_session(state, archive, id)?;
+        require_mutable(target)?;
+        // expected is guaranteed Some whenever --into is given.
+        check_revision(target, expected.unwrap_or(0))?;
+        pinned = Some(target.clone());
+    }
+
+    // Sessions carrying ALL presented external refs (live + archived).
+    let carries_all = |s: &Session| {
+        !plan.external_refs.is_empty()
+            && plan.external_refs.iter().all(|wanted| {
+                s.external_refs
+                    .iter()
+                    .any(|r| r.kind == wanted.kind && r.value == wanted.value)
+            })
+    };
+    let live_ext: Vec<String> = state
+        .sessions
+        .values()
+        .filter(|s| carries_all(s))
+        .map(|s| s.id.clone())
+        .collect();
+    let arch_ext: Vec<String> = archive
+        .sessions
+        .values()
+        .filter(|s| carries_all(s))
+        .map(|s| s.id.clone())
+        .collect();
+
+    if let Some(target) = &pinned {
+        let tid = target.id.clone();
+        // Fail-closed: refs carried by ANY other session → conflict.
+        if live_ext.iter().any(|id| *id != tid) || arch_ext.iter().any(|id| *id != tid) {
+            return Err(fail_kind(
+                "binding_conflict",
+                format!(
+                    "external refs already adopted by another session; cannot adopt --into {tid}"
+                ),
+            ));
+        }
+        // Bindings: each must be unowned or already active on target.
+        let mut new_bindings: Vec<NativeBinding> = Vec::new();
+        for binding in &plan.bindings {
+            match active_binding_owner(state, &binding.session_namespace, &binding.session_ref) {
+                Some((owner, _)) if owner != tid => {
+                    return Err(fail_kind(
+                        "binding_conflict",
+                        format!(
+                            "native ref {}={} is already actively bound to {owner}",
+                            binding.session_namespace, binding.session_ref
+                        ),
+                    ));
+                }
+                Some(_) => {} // already active on target → dedup, skip
+                None => new_bindings.push(binding.clone()),
+            }
+        }
+        // External refs not already carried by the target.
+        let new_ext: Vec<crate::model::ExternalRef> = plan
+            .external_refs
+            .iter()
+            .filter(|wanted| {
+                !target
+                    .external_refs
+                    .iter()
+                    .any(|r| r.kind == wanted.kind && r.value == wanted.value)
+            })
+            .cloned()
+            .collect();
+        if new_bindings.is_empty() && new_ext.is_empty() {
+            return Ok(Mutation::Unchanged(AdoptOutcome {
+                session: target.clone(),
+                archived: false,
+                deduplicated: true,
+            }));
+        }
+        if target.bindings.len() + new_bindings.len() > MAX_BINDINGS_PER_SESSION {
+            return Err(invalid(format!(
+                "bindings would exceed {MAX_BINDINGS_PER_SESSION}"
+            )));
+        }
+        if target.external_refs.len() + new_ext.len() > MAX_EXTERNAL_REFS {
+            return Err(invalid(format!(
+                "external_refs would exceed {MAX_EXTERNAL_REFS}"
+            )));
+        }
+        let mut target = target.clone();
+        target.bindings.extend(new_bindings);
+        target.external_refs.extend(new_ext);
+        for mut exec in plan.executions.clone() {
+            exec.seq = target.executions.len() as u64 + 1;
+            target.executions.push(exec);
+        }
+        if !objective.refs.is_empty() {
+            target.objective.refs.extend(objective.refs.clone());
+            target.objective.refs.dedup();
+        }
+        if objective.note.is_some() && target.objective.note.is_none() {
+            target.objective.note = objective.note.clone();
+        }
+        touch(&mut target);
+        state.sessions.insert(target.id.clone(), target.clone());
+        return Ok(Mutation::Changed(AdoptOutcome {
+            session: target,
+            archived: false,
+            deduplicated: false,
+        }));
+    }
+
+    // No --into: agent-router dedup matches anywhere (live first,
+    // then archive — a pinned id recorded before archival still
+    // resolves, honestly marked).
     if plan.bindings.is_empty() && !plan.external_refs.is_empty() {
-        let state = load_state(&cli.state_dir)?;
-        if let Some(session) = find_by_external_refs(&state, &plan.external_refs) {
-            return Ok(json!({
-                "contract": CONTRACT,
-                "command": "adopt",
-                "ok": true,
-                "deduplicated": true,
-                "session": session_json(session),
-                "generated_at": now_iso(),
+        if let Some(id) = live_ext.first() {
+            let session = state.sessions.get(id).expect("live match").clone();
+            return Ok(Mutation::Unchanged(AdoptOutcome {
+                session,
+                archived: false,
+                deduplicated: true,
+            }));
+        }
+        if let Some(id) = arch_ext.first() {
+            let session = archive.sessions.get(id).expect("archived match").clone();
+            return Ok(Mutation::Unchanged(AdoptOutcome {
+                session,
+                archived: true,
+                deduplicated: true,
             }));
         }
     }
 
-    // Binding dedup/conflict classification.
-    let state = load_state(&cli.state_dir)?;
+    // Native-binding classification: ALL presented pairs bound to the
+    // SAME live session → idempotent dedup; any pair owned elsewhere →
+    // conflict (partial coverage is never silently completed).
     let mut owners: Vec<&str> = Vec::new();
     for binding in &plan.bindings {
         if let Some((owner, _)) =
-            active_binding_owner(&state, &binding.session_namespace, &binding.session_ref)
+            active_binding_owner(state, &binding.session_namespace, &binding.session_ref)
         {
             if !owners.contains(&owner) {
                 owners.push(owner);
@@ -798,59 +1033,25 @@ fn cmd_adopt(cli: &Cli) -> Result<Value, CliFailure> {
         0 => {}
         1 => {
             let owner = owners[0];
-            if into.as_deref() == Some(owner) {
-                // Adopting into the session that already owns these
-                // refs: drop the duplicate bindings, keep the rest.
-                // If nothing new remains, this is a dedup.
-                let before = plan.bindings.len();
-                plan.bindings.retain(|b| {
-                    active_binding_owner(&state, &b.session_namespace, &b.session_ref)
-                        .map(|(o, _)| o != owner)
-                        .unwrap_or(true)
-                });
-                if plan.bindings.is_empty()
-                    && plan.external_refs.is_empty()
-                    && plan.executions.is_empty()
-                    && before > 0
-                {
-                    let session = state.sessions.get(owner).expect("owner exists");
-                    return Ok(json!({
-                        "contract": CONTRACT,
-                        "command": "adopt",
-                        "ok": true,
-                        "deduplicated": true,
-                        "session": session_json(session),
-                        "generated_at": now_iso(),
-                    }));
-                }
-            } else {
-                // All presented bindings bound to the same session AND
-                // no --into → idempotent dedup. Otherwise the refs are
-                // owned elsewhere: conflict (caller uses `bind` /
-                // `adopt --into` with --expected-revision).
-                let all_bound = plan.bindings.iter().all(|b| {
-                    active_binding_owner(&state, &b.session_namespace, &b.session_ref)
-                        .map(|(o, _)| o == owner)
-                        .unwrap_or(false)
-                });
-                if all_bound && into.is_none() {
-                    let session = state.sessions.get(owner).expect("owner exists");
-                    return Ok(json!({
-                        "contract": CONTRACT,
-                        "command": "adopt",
-                        "ok": true,
-                        "deduplicated": true,
-                        "session": session_json(session),
-                        "generated_at": now_iso(),
-                    }));
-                }
-                return Err(fail_kind(
-                    "binding_conflict",
-                    format!(
-                        "native refs already bound to {owner}; use `bind`/`adopt --into` with --expected-revision to extend that session"
-                    ),
-                ));
+            let all_bound = plan.bindings.iter().all(|b| {
+                active_binding_owner(state, &b.session_namespace, &b.session_ref)
+                    .map(|(o, _)| o == owner)
+                    .unwrap_or(false)
+            });
+            if all_bound {
+                let session = state.sessions.get(owner).expect("owner exists").clone();
+                return Ok(Mutation::Unchanged(AdoptOutcome {
+                    session,
+                    archived: false,
+                    deduplicated: true,
+                }));
             }
+            return Err(fail_kind(
+                "binding_conflict",
+                format!(
+                    "native refs already bound to {owner}; use `bind`/`adopt --into` with --expected-revision to extend that session"
+                ),
+            ));
         }
         _ => {
             return Err(fail_kind(
@@ -860,97 +1061,20 @@ fn cmd_adopt(cli: &Cli) -> Result<Value, CliFailure> {
         }
     }
 
-    match into {
-        Some(target_id) => {
-            // Extend an existing session: CAS + mutable + caps.
-            let expected = expected.expect("checked above");
-            let (session, _evicted) = update_state(&cli.state_dir, |state| {
-                let target = get_session(state, &target_id)?;
-                require_mutable(target)?;
-                check_revision(target, expected)?;
-                check_binding_conflicts(state, &plan.bindings, Some(&target_id))?;
-                if target.external_refs.len() + plan.external_refs.len() > MAX_EXTERNAL_REFS {
-                    return Err(invalid(format!(
-                        "external_refs would exceed {MAX_EXTERNAL_REFS}"
-                    )));
-                }
-                if target.bindings.len() + plan.bindings.len() > MAX_BINDINGS_PER_SESSION {
-                    return Err(invalid(format!(
-                        "bindings would exceed {MAX_BINDINGS_PER_SESSION}"
-                    )));
-                }
-                let mut target = target.clone();
-                target.bindings.extend(plan.bindings.clone());
-                target.external_refs.extend(plan.external_refs.clone());
-                for mut exec in plan.executions.clone() {
-                    exec.seq = target.executions.len() as u64 + 1;
-                    target.executions.push(exec);
-                }
-                if !objective.refs.is_empty() {
-                    target.objective.refs.extend(objective.refs.clone());
-                    target.objective.refs.dedup();
-                }
-                if objective.note.is_some() && target.objective.note.is_none() {
-                    target.objective.note = objective.note.clone();
-                }
-                touch(&mut target);
-                state.sessions.insert(target.id.clone(), target.clone());
-                Ok::<Session, CliFailure>(target)
-            })?;
-            Ok(json!({
-                "contract": CONTRACT,
-                "command": "adopt",
-                "ok": true,
-                "session": session_json(&session),
-                "generated_at": now_iso(),
-            }))
-        }
-        None => {
-            let (session, _evicted) = update_state(&cli.state_dir, |state| {
-                check_binding_conflicts(state, &plan.bindings, None)?;
-                let mut session = new_session("adopted", objective.clone(), None);
-                session.bindings = plan.bindings.clone();
-                session.external_refs = plan.external_refs.clone();
-                for mut exec in plan.executions.clone() {
-                    exec.seq = session.executions.len() as u64 + 1;
-                    session.executions.push(exec);
-                }
-                state.sessions.insert(session.id.clone(), session.clone());
-                Ok::<Session, CliFailure>(session)
-            })?;
-            Ok(json!({
-                "contract": CONTRACT,
-                "command": "adopt",
-                "ok": true,
-                "session": session_json(&session),
-                "generated_at": now_iso(),
-            }))
-        }
+    // Mint a new session.
+    let mut session = new_session("adopted", objective.clone(), None);
+    session.bindings = plan.bindings.clone();
+    session.external_refs = plan.external_refs.clone();
+    for mut exec in plan.executions.clone() {
+        exec.seq = session.executions.len() as u64 + 1;
+        session.executions.push(exec);
     }
-}
-
-/// Find a session already carrying ALL of the given external refs
-/// (kind+value pairs). Used for agent-router adopt idempotency.
-fn find_by_external_refs<'a>(
-    state: &'a crate::state::SessionsState,
-    refs: &[crate::model::ExternalRef],
-) -> Option<&'a Session> {
-    if refs.is_empty() {
-        return None;
-    }
-    'outer: for session in state.sessions.values() {
-        for wanted in refs {
-            let found = session
-                .external_refs
-                .iter()
-                .any(|r| r.kind == wanted.kind && r.value == wanted.value);
-            if !found {
-                continue 'outer;
-            }
-        }
-        return Some(session);
-    }
-    None
+    state.sessions.insert(session.id.clone(), session.clone());
+    Ok(Mutation::Changed(AdoptOutcome {
+        session,
+        archived: false,
+        deduplicated: false,
+    }))
 }
 
 // --- bind / observe ---------------------------------------------------------------
@@ -973,8 +1097,8 @@ fn cmd_bind(cli: &Cli) -> Result<Value, CliFailure> {
     }
     let binding = build_bindings(&binding_args)?.remove(0);
 
-    let (session, _evicted) = update_state(&cli.state_dir, |state| {
-        let target = get_session(state, &id)?;
+    let (session, _evicted) = update_state(&cli.state_dir, |state, archive| {
+        let target = require_live_session(state, archive, &id)?;
         require_mutable(target)?;
         check_revision(target, expected)?;
         check_binding_conflicts(state, std::slice::from_ref(&binding), Some(&id))?;
@@ -995,7 +1119,7 @@ fn cmd_bind(cli: &Cli) -> Result<Value, CliFailure> {
             }
             touch(&mut target);
             state.sessions.insert(target.id.clone(), target.clone());
-            return Ok::<Session, CliFailure>(target);
+            return Ok::<Mutation<Session>, CliFailure>(Mutation::Changed(target));
         }
         if target.bindings.len() >= MAX_BINDINGS_PER_SESSION {
             return Err(fail_kind(
@@ -1006,7 +1130,7 @@ fn cmd_bind(cli: &Cli) -> Result<Value, CliFailure> {
         target.bindings.push(binding.clone());
         touch(&mut target);
         state.sessions.insert(target.id.clone(), target.clone());
-        Ok::<Session, CliFailure>(target)
+        Ok::<Mutation<Session>, CliFailure>(Mutation::Changed(target))
     })?;
 
     Ok(json!({
@@ -1103,8 +1227,8 @@ fn cmd_observe(cli: &Cli) -> Result<Value, CliFailure> {
         extra: IndexMap::new(),
     };
 
-    let (session, _evicted) = update_state(&cli.state_dir, |state| {
-        let target = get_session(state, &id)?;
+    let (session, _evicted) = update_state(&cli.state_dir, |state, archive| {
+        let target = require_live_session(state, archive, &id)?;
         require_mutable(target)?;
         check_revision(target, expected)?;
         if target.executions.len() >= MAX_EXECUTIONS_PER_SESSION {
@@ -1140,7 +1264,7 @@ fn cmd_observe(cli: &Cli) -> Result<Value, CliFailure> {
         target.external_refs.extend(surface_args.externals.clone());
         touch(&mut target);
         state.sessions.insert(target.id.clone(), target.clone());
-        Ok::<Session, CliFailure>(target)
+        Ok::<Mutation<Session>, CliFailure>(Mutation::Changed(target))
     })?;
 
     Ok(json!({
@@ -1162,7 +1286,7 @@ fn cmd_continue_plan(cli: &Cli) -> Result<Value, CliFailure> {
     let target_host = flag_value(args, "--target-host");
 
     let state = load_state(&cli.state_dir)?;
-    let session = get_session(&state, &id)?;
+    let (session, archived) = resolve_read(&cli.state_dir, &state, &id)?;
 
     let mut resume = Vec::new();
     let mut warnings = Vec::new();
@@ -1224,7 +1348,7 @@ fn cmd_continue_plan(cli: &Cli) -> Result<Value, CliFailure> {
     });
     let _ = (target_runtime, target_host); // accepted for forward-compat; v1 ignores
 
-    Ok(json!({
+    let mut payload = json!({
         "contract": CONTRACT,
         "command": "continue-plan",
         "ok": true,
@@ -1236,7 +1360,11 @@ fn cmd_continue_plan(cli: &Cli) -> Result<Value, CliFailure> {
         "external_refs": session.external_refs.iter().map(external_ref_json).collect::<Vec<_>>(),
         "warnings": warnings,
         "generated_at": now_iso(),
-    }))
+    });
+    if archived {
+        payload["archived"] = json!(true);
+    }
+    Ok(payload)
 }
 
 // --- fork / transfer / close ---------------------------------------------------------
@@ -1271,8 +1399,8 @@ fn cmd_fork(cli: &Cli) -> Result<Value, CliFailure> {
         check_bounded(r, "--runtime").map_err(invalid)?;
     }
 
-    let (session, _evicted) = update_state(&cli.state_dir, |state| {
-        let parent = get_session(state, &parent_id)?;
+    let (session, _evicted) = update_state(&cli.state_dir, |state, archive| {
+        let parent = require_parent_session(state, archive, &parent_id)?;
         require_mutable(parent)?;
         check_binding_conflicts(state, &bindings, None)?;
         let mut child = new_session(
@@ -1307,7 +1435,7 @@ fn cmd_fork(cli: &Cli) -> Result<Value, CliFailure> {
             child.executions.push(exec);
         }
         state.sessions.insert(child.id.clone(), child.clone());
-        Ok::<Session, CliFailure>(child)
+        Ok::<Mutation<Session>, CliFailure>(Mutation::Changed(child))
     })?;
 
     Ok(json!({
@@ -1348,8 +1476,8 @@ fn cmd_transfer(cli: &Cli) -> Result<Value, CliFailure> {
     let release_ids = flag_values(args, "--release-binding");
     let surface_args = parse_surface_and_externals(args)?;
 
-    let (session, _evicted) = update_state(&cli.state_dir, |state| {
-        let target = get_session(state, &id)?;
+    let (session, _evicted) = update_state(&cli.state_dir, |state, archive| {
+        let target = require_live_session(state, archive, &id)?;
         require_mutable(target)?;
         check_revision(target, expected)?;
         if target.executions.len() >= MAX_EXECUTIONS_PER_SESSION {
@@ -1391,7 +1519,7 @@ fn cmd_transfer(cli: &Cli) -> Result<Value, CliFailure> {
         target.executions.push(exec);
         touch(&mut target);
         state.sessions.insert(target.id.clone(), target.clone());
-        Ok::<Session, CliFailure>(target)
+        Ok::<Mutation<Session>, CliFailure>(Mutation::Changed(target))
     })?;
 
     Ok(json!({
@@ -1411,13 +1539,13 @@ fn cmd_close(cli: &Cli) -> Result<Value, CliFailure> {
     let note = flag_value(args, "--note");
     check_optional_bounded(&note, "--note").map_err(invalid)?;
 
-    let (session, _evicted) = update_state(&cli.state_dir, |state| {
-        let target = get_session(state, &id)?;
+    let (session, _evicted) = update_state(&cli.state_dir, |state, archive| {
+        let target = require_live_session(state, archive, &id)?;
         if target.is_closed() {
             // Idempotent close: same revision already terminal — report
             // honestly rather than erroring on a repeated close.
             check_revision(target, expected)?;
-            return Ok::<Session, CliFailure>(target.clone());
+            return Ok::<Mutation<Session>, CliFailure>(Mutation::Unchanged(target.clone()));
         }
         check_revision(target, expected)?;
         let mut target = target.clone();
@@ -1430,7 +1558,7 @@ fn cmd_close(cli: &Cli) -> Result<Value, CliFailure> {
         }
         touch(&mut target);
         state.sessions.insert(target.id.clone(), target.clone());
-        Ok::<Session, CliFailure>(target)
+        Ok::<Mutation<Session>, CliFailure>(Mutation::Changed(target))
     })?;
 
     Ok(json!({
@@ -1475,36 +1603,65 @@ fn cmd_list(cli: &Cli) -> Result<Value, CliFailure> {
     let limit = parse_usize_flag(args, "--limit")?
         .unwrap_or(100)
         .clamp(1, 500);
+    // --archived is a boolean flag (no value); positionals already
+    // skips "--"-prefixed args.
+    let archived_only = args.iter().any(|a| a == "--archived");
 
     let state = load_state(&cli.state_dir)?;
-    let mut sessions: Vec<&Session> = state
-        .sessions
-        .values()
-        .filter(|s| {
-            status_filter
-                .as_deref()
-                .map(|f| s.status == f)
-                .unwrap_or(true)
-                && external_filters.iter().all(|(kind, value)| {
-                    s.external_refs
-                        .iter()
-                        .any(|r| r.kind == *kind && r.value == *value)
-                })
-                && binding_filters.iter().all(|(ns, value)| {
-                    s.bindings
-                        .iter()
-                        .any(|b| b.session_namespace == *ns && b.session_ref == *value)
-                })
-        })
-        .collect();
-    sessions.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
-    let total = sessions.len();
-    let page: Vec<Value> = sessions
+    // The archive is read when listing it directly or when a reverse
+    // lookup must span live + archived (pinned ids recorded before
+    // archival must still resolve — contract §list).
+    let needs_archive =
+        archived_only || !external_filters.is_empty() || !binding_filters.is_empty();
+    let archive = if needs_archive {
+        load_archive(&cli.state_dir)?
+    } else {
+        crate::state::empty_archive()
+    };
+
+    let matches = |s: &Session| {
+        status_filter
+            .as_deref()
+            .map(|f| s.status == f)
+            .unwrap_or(true)
+            && external_filters.iter().all(|(kind, value)| {
+                s.external_refs
+                    .iter()
+                    .any(|r| r.kind == *kind && r.value == *value)
+            })
+            && binding_filters.iter().all(|(ns, value)| {
+                s.bindings
+                    .iter()
+                    .any(|b| b.session_namespace == *ns && b.session_ref == *value)
+            })
+    };
+
+    // (session, archived) rows, newest updated_at first.
+    let mut rows: Vec<(&Session, bool)> = Vec::new();
+    if archived_only {
+        rows.extend(archive.sessions.values().map(|s| (s, true)));
+    } else {
+        rows.extend(state.sessions.values().map(|s| (s, false)));
+        // Reverse lookups span the archive; plain `list` stays the
+        // live working set.
+        if !external_filters.is_empty() || !binding_filters.is_empty() {
+            rows.extend(archive.sessions.values().map(|s| (s, true)));
+        }
+    }
+    rows.retain(|(s, _)| matches(s));
+    rows.sort_by(|a, b| b.0.updated_at.cmp(&a.0.updated_at));
+    let total = rows.len();
+    let page: Vec<Value> = rows
         .iter()
         .take(limit)
-        .map(|s| summary_json(s))
+        .map(|&(s, archived)| summary_json(s, archived))
         .collect();
 
+    // `dropped` = permanent losses only: pre-archive evictions
+    // (state.evicted_total, frozen) + archive overflow
+    // (archive.dropped_total). Archived-but-retained sessions are
+    // recoverable and NOT counted.
+    let dropped = state.evicted_total + archive.dropped_total;
     let mut payload = json!({
         "contract": CONTRACT,
         "command": "list",
@@ -1513,8 +1670,11 @@ fn cmd_list(cli: &Cli) -> Result<Value, CliFailure> {
         "total": total,
         "generated_at": now_iso(),
     });
-    if state.evicted_total > 0 {
-        payload["dropped"] = json!(state.evicted_total);
+    if !archive.sessions.is_empty() {
+        payload["archived_total"] = json!(archive.sessions.len());
+    }
+    if dropped > 0 {
+        payload["dropped"] = json!(dropped);
     }
     Ok(payload)
 }
@@ -1523,7 +1683,7 @@ fn cmd_show(cli: &Cli) -> Result<Value, CliFailure> {
     let args = &cli.options.args;
     let id = one_positional(args, &[], "show")?;
     let state = load_state(&cli.state_dir)?;
-    let session = get_session(&state, &id)?;
+    let (session, archived) = resolve_read(&cli.state_dir, &state, &id)?;
 
     // Per-binding resolution: conflict = same (namespace, ref) actively
     // owned by a DIFFERENT session (reported, never auto-resolved).
@@ -1545,25 +1705,29 @@ fn cmd_show(cli: &Cli) -> Result<Value, CliFailure> {
         resolved.push(Value::Object(entry));
     }
 
-    Ok(json!({
+    let mut payload = json!({
         "contract": CONTRACT,
         "command": "show",
         "ok": true,
-        "session": session_json(session),
+        "session": session_json(&session),
         "resolution": {
             "state": "unchecked",
             "note": "identity/binding resolution only; native-session liveness is not verified by this layer",
             "bindings": resolved,
         },
         "generated_at": now_iso(),
-    }))
+    });
+    if archived {
+        payload["archived"] = json!(true);
+    }
+    Ok(payload)
 }
 
 fn cmd_history(cli: &Cli) -> Result<Value, CliFailure> {
     let args = &cli.options.args;
     let id = one_positional(args, &[], "history")?;
     let state = load_state(&cli.state_dir)?;
-    let session = get_session(&state, &id)?;
+    let (session, archived) = resolve_read(&cli.state_dir, &state, &id)?;
 
     // Derived chronological view: binding sightings + execution
     // observations. Binding status transitions other than current
@@ -1623,14 +1787,18 @@ fn cmd_history(cli: &Cli) -> Result<Value, CliFailure> {
         ka.cmp(&kb)
     });
 
-    Ok(json!({
+    let mut payload = json!({
         "contract": CONTRACT,
         "command": "history",
         "ok": true,
         "session_id": session.id,
         "events": events,
         "generated_at": now_iso(),
-    }))
+    });
+    if archived {
+        payload["archived"] = json!(true);
+    }
+    Ok(payload)
 }
 
 // --- dispatch ------------------------------------------------------------------------
@@ -1641,7 +1809,7 @@ struct Cli {
 }
 
 const USAGE: &str = "rebuildup.sessions — harness-independent logical session identity (contract herdr-plugins.session/v1)\n\nUsage:\n  sessions create [--native NS=REF ...] [--binding-kind KIND]\n      [--native-run RUN] [--cwd PATH] [--objective-ref REF ...]\n      [--note TEXT] [--parent SES --relationship fork|branch|continue]\n      [--source declared|observed|adopted]\n  sessions adopt (--native NS=REF ... | --from conversations|herdr|agent-router ...)
-      [--into SES --expected-revision N] [--objective-ref REF ...]\n      [--note TEXT] [--session NAME] [--socket PATH]\n  sessions bind SES --native NS=REF [--binding-kind KIND] [--native-run RUN]\n      [--cwd PATH] [--source S] --expected-revision N\n  sessions observe SES --runtime R [--host H] [--surface KIND]\n      [--surface-ref K=V ...] [--route R] [--cwd PATH]\n      [--agent-session V] [--seq N] [--external KIND=VALUE ...]\n      [--note TEXT] --expected-revision N\n  sessions continue-plan SES [--target-runtime R] [--target-host H]\n  sessions fork PARENT [--relationship fork|branch|continue]\n      [--native NS=REF ...] [--objective-ref REF ...] [--note TEXT]\n      [--runtime R] [--host H] [--cwd PATH]\n  sessions transfer SES --runtime R [--host H] [--surface KIND]\n      [--surface-ref K=V ...] [--route R] [--cwd PATH]\n      [--release-binding BINDING_ID ...] [--note TEXT]\n      --expected-revision N\n  sessions close SES [--note TEXT] --expected-revision N\n  sessions list [--status active|dormant|closed] [--external KIND=VALUE ...]\n      [--binding NS=REF ...] [--limit N]\n  sessions show SES\n  sessions history SES\n  sessions capability\n\nState dir: --state-dir > SESSION_STATE_DIR > platform default\n(~/.local/state/hoxay/session). HERDR_PLUGIN_STATE_DIR is ignored\ndeliberately — the ledger must be caller-independent. No herdr required.\nMutations on existing sessions require --expected-revision (see `show`).\nSee docs/contracts/session-v1.md.\n";
+      [--into SES --expected-revision N] [--objective-ref REF ...]\n      [--note TEXT] [--session NAME] [--socket PATH]\n  sessions bind SES --native NS=REF [--binding-kind KIND] [--native-run RUN]\n      [--cwd PATH] [--source S] --expected-revision N\n  sessions observe SES --runtime R [--host H] [--surface KIND]\n      [--surface-ref K=V ...] [--route R] [--cwd PATH]\n      [--agent-session V] [--seq N] [--external KIND=VALUE ...]\n      [--note TEXT] --expected-revision N\n  sessions continue-plan SES [--target-runtime R] [--target-host H]\n  sessions fork PARENT [--relationship fork|branch|continue]\n      [--native NS=REF ...] [--objective-ref REF ...] [--note TEXT]\n      [--runtime R] [--host H] [--cwd PATH]\n  sessions transfer SES --runtime R [--host H] [--surface KIND]\n      [--surface-ref K=V ...] [--route R] [--cwd PATH]\n      [--release-binding BINDING_ID ...] [--note TEXT]\n      --expected-revision N\n  sessions close SES [--note TEXT] --expected-revision N\n  sessions list [--status active|dormant|closed] [--external KIND=VALUE ...]\n      [--binding NS=REF ...] [--archived] [--limit N]\n  sessions show SES\n  sessions history SES\n  sessions capability\n\nState dir: --state-dir > SESSION_STATE_DIR > platform default\n(~/.local/state/hoxay/session). HERDR_PLUGIN_STATE_DIR is ignored\ndeliberately — the ledger must be caller-independent. No herdr required.\nMutations on existing sessions require --expected-revision (see `show`).\nSee docs/contracts/session-v1.md.\n";
 
 fn run_args(args: &[String]) -> Result<Value, CliFailure> {
     let options = parse_args(args);
