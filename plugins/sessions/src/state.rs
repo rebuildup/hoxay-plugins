@@ -58,7 +58,14 @@ pub struct ArchiveState {
     #[serde(default)]
     pub sessions: IndexMap<String, Session>,
     /// Sessions truly dropped because the archive itself exceeded
-    /// `max_archived` — the only post-archive permanent loss counter.
+    /// `max_archived` — frozen legacy counter from before the spill
+    /// tier (program #503); nothing is dropped anymore, so this stays
+    /// at its historical value. Reads surface
+    /// `evicted_total + dropped_total` as `dropped`.
+    ///
+    /// Since #503 the hot tier spills to `archive.d/` instead of
+    /// dropping; spilled sessions are NOT counted here — they remain
+    /// resolvable and are included in `archived_total`.
     #[serde(default)]
     pub dropped_total: u64,
     #[serde(flatten)]
@@ -137,6 +144,89 @@ pub fn state_file_path(state_dir: &Path) -> PathBuf {
 
 pub fn archive_file_path(state_dir: &Path) -> PathBuf {
     state_dir.join("archive.json")
+}
+
+/// Spill tier (program #503): `archive.json` stays the bounded hot tier
+/// (`MAX_ARCHIVED`); sessions beyond it are written one-per-file under
+/// `archive.d/<session-id>.json` — never dropped, so persistent ids
+/// cannot be lost to a storage cap. Files are immutable (archived
+/// sessions are read-only), written atomically, and resolved on demand.
+pub fn archive_dir(state_dir: &Path) -> PathBuf {
+    state_dir.join("archive.d")
+}
+
+fn archived_file_path(state_dir: &Path, id: &str) -> PathBuf {
+    archive_dir(state_dir).join(format!("{id}.json"))
+}
+
+/// Point lookup across both archive tiers: hot map first, then the
+/// spill file. Missing/corrupt spill files resolve to `None` — the
+/// record is then honestly `not_found` rather than a parse failure
+/// bricking unrelated reads.
+pub fn load_archived_session(
+    state_dir: &Path,
+    archive: &ArchiveState,
+    id: &str,
+) -> Option<Session> {
+    if let Some(session) = archive.sessions.get(id) {
+        return Some(session.clone());
+    }
+    let path = archived_file_path(state_dir, id);
+    let body = fs::read_to_string(&path).ok()?;
+    serde_json::from_str(&body).ok()
+}
+
+/// Whether `id` names an archived session in either tier. Callers must
+/// validate `id` with `is_session_id` first — the spill path is derived
+/// from it.
+pub fn is_archived(state_dir: &Path, archive: &ArchiveState, id: &str) -> bool {
+    archive.sessions.contains_key(id) || archived_file_path(state_dir, id).exists()
+}
+
+/// Total archived sessions across hot + spill tiers.
+pub fn archived_total(state_dir: &Path, archive: &ArchiveState) -> usize {
+    let spilled = fs::read_dir(archive_dir(state_dir))
+        .map(|entries| {
+            entries
+                .filter_map(|e| e.ok())
+                .filter(|e| {
+                    e.file_name()
+                        .to_string_lossy()
+                        .strip_suffix(".json")
+                        .is_some()
+                })
+                .count()
+        })
+        .unwrap_or(0);
+    archive.sessions.len() + spilled
+}
+
+/// Every archived session (hot values + all spill files parsed), for
+/// `list --archived` and reverse lookups that must span the whole
+/// archive. Propagates spill parse errors — a corrupt spill file must
+/// not silently shrink the archived set.
+pub fn iter_archived(state_dir: &Path, archive: &ArchiveState) -> Result<Vec<Session>, StateError> {
+    let mut out: Vec<Session> = archive.sessions.values().cloned().collect();
+    let dir = archive_dir(state_dir);
+    let entries = match fs::read_dir(&dir) {
+        Ok(entries) => entries,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(out),
+        Err(err) => return Err(StateError::Other(err.to_string())),
+    };
+    for entry in entries {
+        let entry = entry.map_err(|e| StateError::Other(e.to_string()))?;
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if !name.ends_with(".json") {
+            continue;
+        }
+        let body =
+            fs::read_to_string(entry.path()).map_err(|e| StateError::Other(e.to_string()))?;
+        let session: Session =
+            serde_json::from_str(&body).map_err(|e| StateError::Other(e.to_string()))?;
+        out.push(session);
+    }
+    Ok(out)
 }
 
 fn lock_path(state_dir: &Path) -> PathBuf {
@@ -300,11 +390,16 @@ fn write_json_file<T: Serialize>(file: &Path, value: &T) -> Result<(), StateErro
 /// Evict down to MAX_SESSIONS: closed sessions by oldest `updated_at`
 /// first, then any status by oldest `updated_at`. Evicted records are
 /// MOVED to the archive — never deleted (program #491: persistent ids
-/// must not dangle). The archive itself is bounded by MAX_ARCHIVED;
-/// beyond it the oldest archived records are truly dropped and counted
-/// in `dropped_total`. Returns `(evicted_from_live, archive_dirty)`.
-/// Caller holds the lock.
-fn enforce_cap(state: &mut SessionsState, archive: &mut ArchiveState) -> (usize, bool) {
+/// must not dangle). The hot archive tier is bounded by MAX_ARCHIVED;
+/// beyond it the oldest archived records SPILL to `archive.d/<id>.json`
+/// (program #503: storage caps must never lose a persistent id — the
+/// spill tier is unbounded and read-only like the hot tier).
+/// Returns `(evicted_from_live, archive_dirty)`. Caller holds the lock.
+fn enforce_cap(
+    state_dir: &Path,
+    state: &mut SessionsState,
+    archive: &mut ArchiveState,
+) -> Result<(usize, bool), StateError> {
     let mut evicted = 0usize;
     while state.sessions.len() > MAX_SESSIONS {
         // Find the oldest updated_at among closed; fall back to oldest
@@ -328,7 +423,7 @@ fn enforce_cap(state: &mut SessionsState, archive: &mut ArchiveState) -> (usize,
             evicted += 1;
         }
     }
-    let mut dropped = 0u64;
+    let mut spilled = false;
     while archive.sessions.len() > MAX_ARCHIVED {
         let victim = archive
             .sessions
@@ -336,13 +431,12 @@ fn enforce_cap(state: &mut SessionsState, archive: &mut ArchiveState) -> (usize,
             .min_by(|a, b| a.1.updated_at.cmp(&b.1.updated_at))
             .map(|(id, _)| id.clone());
         let Some(id) = victim else { break };
-        archive.sessions.shift_remove(&id);
-        dropped += 1;
+        if let Some(session) = archive.sessions.shift_remove(&id) {
+            write_json_file(&archived_file_path(state_dir, &id), &session)?;
+            spilled = true;
+        }
     }
-    if dropped > 0 {
-        archive.dropped_total += dropped;
-    }
-    (evicted, evicted > 0 || dropped > 0)
+    Ok((evicted, evicted > 0 || spilled))
 }
 
 /// Read-modify-write under the exclusive lock. `mutate` runs while the
@@ -350,7 +444,8 @@ fn enforce_cap(state: &mut SessionsState, archive: &mut ArchiveState) -> (usize,
 /// archive (for `session_archived` checks). Returning
 /// `Mutation::Unchanged` skips the write entirely — idempotent dedup
 /// must not touch files. On `Mutation::Changed` the cap is enforced
-/// (live → archive → drop) and both files are rewritten; the archive
+/// (live → archive hot tier → archive.d spill tier) and both files are
+/// rewritten; the archive
 /// is written BEFORE state.json so a lock-free reader never observes
 /// a session that is in neither file. `E: From<StateError>` lets
 /// callers fold lock/load/write failures into their own error type.
@@ -368,7 +463,7 @@ where
             Mutation::Unchanged(value) => return Ok((value, 0)),
             Mutation::Changed(value) => value,
         };
-        let (evicted, archive_dirty) = enforce_cap(&mut state, &mut archive);
+        let (evicted, archive_dirty) = enforce_cap(state_dir, &mut state, &mut archive)?;
         if archive_dirty {
             write_archive(&archive, state_dir).map_err(E::from)?;
         }

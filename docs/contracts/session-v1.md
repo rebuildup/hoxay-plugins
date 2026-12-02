@@ -23,6 +23,14 @@ error kind, `list --archived`, and archived-session resolution on
 reads. Design record: ADR-0041
 (`docs/adr/0041-session-persistence-and-resume.md`).
 
+Spill-tier amendment (program #503, additive-only): the archive's
+hot tier (`archive.json`, `max_archived`) is now backed by an
+unbounded per-record spill tier (`archive.d/<session-id>.json`) so
+storage caps can never permanently lose a persistent session id
+(§Record cap, archive, and retention). `archived_total` counts both
+tiers; `dropped` semantics are unchanged (it reports only
+pre-#503 losses).
+
 ## Scope and non-goals
 
 The layer owns **identity, bindings, lineage, and migration records
@@ -116,7 +124,11 @@ Retention uses a second file, `<state dir>/archive.json` (same
 envelope discipline and lock — it is written only inside the same
 critical section as `state.json`): sessions evicted from the live set
 by the record cap are moved there intact, never deleted (see
-§Record cap, archive, and retention).
+§Record cap, archive, and retention). When the archive itself exceeds
+its bound, the oldest records spill to per-record files under
+`<state dir>/archive.d/<session-id>.json` — written atomically,
+read-only like the hot tier, and resolved on every read/lookup path
+(see §Record cap, archive, and retention).
 
 ## Model
 
@@ -505,15 +517,28 @@ bindings, executions, external refs, and history. Persistent
 identifiers — Router `sessionId` pins, handoff records, GUI rows —
 therefore never dangle.
 
-`max_archived: 5000` bounds the archive itself. Beyond it, the oldest
-archived sessions are truly dropped and counted in the archive's
-`dropped_total`; `list`/`list --archived` surface this as `dropped`
-(honest reporting, same rule as the pre-archive `evicted_total` —
-sessions evicted before this change are unrecoverable and stay
-counted there).
+`max_archived: 5000` bounds the archive's **hot tier**
+(`archive.json`). Beyond it, the oldest archived sessions are not
+dropped — they spill to `archive.d/<session-id>.json`, one immutable
+file per record, written atomically inside the same lock. The spill
+tier is unbounded by design: no storage cap may permanently lose a
+persistent session id. Spill records are read-only like hot-tier
+records and resolve identically on every path — `show`, `history`,
+`continue-plan`, `list`/`list --archived` (with `archived: true`),
+reverse lookups (`--external`/`--binding`), and `session_archived`
+mutation refusal. A missing or corrupt spill file resolves to
+`not_found` on point lookups; enumeration paths (`list --archived`)
+report a `state_error` rather than silently shrinking the archived
+set.
 
-Reads report `archived_total` when the archive is non-empty. Archived
-sessions are read-only forever: every mutation command
+`list`/`list --archived` report `archived_total` as the combined
+hot + spill count. `dropped` keeps its pre-#503 meaning — permanent
+losses only (`state.evicted_total` + the archive's frozen
+`dropped_total`, which stopped growing once the spill tier landed;
+sessions evicted before that change remain honestly counted there).
+Nothing archived since #503 is ever dropped.
+
+Archived sessions are read-only forever: every mutation command
 (`bind`/`observe`/`transfer`/`close`, and `adopt --into` /
 `fork --parent`-style extension of that record) refuses them with
 `session_archived`. `fork` treats an archived parent as

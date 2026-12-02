@@ -23,8 +23,9 @@ use crate::model::{
     MAX_STRING_CHARS, PLUGIN_ID, PLUGIN_VERSION, RELATIONSHIPS, STATUSES,
 };
 use crate::state::{
-    active_binding_owner, archive_file_path, load_archive, load_state, resolve_state_dir,
-    update_state, ArchiveState, Mutation, SessionsState, StateError,
+    active_binding_owner, archive_file_path, archived_total, is_archived, iter_archived,
+    load_archive, load_archived_session, load_state, resolve_state_dir, update_state, ArchiveState,
+    Mutation, SessionsState, StateError,
 };
 
 const CONTRACT: &str = model::CONTRACT;
@@ -394,6 +395,7 @@ enum TargetLookup<'a> {
 }
 
 fn lookup_session<'a>(
+    state_dir: &Path,
     state: &'a SessionsState,
     archive: &ArchiveState,
     id: &str,
@@ -404,7 +406,7 @@ fn lookup_session<'a>(
     if let Some(session) = state.sessions.get(id) {
         return Ok(TargetLookup::Live(session));
     }
-    if archive.sessions.contains_key(id) {
+    if is_archived(state_dir, archive, id) {
         return Ok(TargetLookup::Archived);
     }
     Ok(TargetLookup::Missing)
@@ -413,11 +415,12 @@ fn lookup_session<'a>(
 /// Mutation target: live sessions only. Archived records are
 /// read-only forever → `session_archived`; unknown ids → `not_found`.
 fn require_live_session<'a>(
+    state_dir: &Path,
     state: &'a SessionsState,
     archive: &ArchiveState,
     id: &str,
 ) -> Result<&'a Session, CliFailure> {
-    match lookup_session(state, archive, id)? {
+    match lookup_session(state_dir, state, archive, id)? {
         TargetLookup::Live(session) => Ok(session),
         TargetLookup::Archived => Err(fail_kind(
             "session_archived",
@@ -433,11 +436,12 @@ fn require_live_session<'a>(
 /// `not_found` — lineage links are records, not resurrection
 /// (contract §Record cap).
 fn require_parent_session<'a>(
+    state_dir: &Path,
     state: &'a SessionsState,
     archive: &ArchiveState,
     id: &str,
 ) -> Result<&'a Session, CliFailure> {
-    match lookup_session(state, archive, id)? {
+    match lookup_session(state_dir, state, archive, id)? {
         TargetLookup::Live(session) => Ok(session),
         TargetLookup::Archived | TargetLookup::Missing => Err(not_found(format!("session {id}"))),
     }
@@ -458,8 +462,8 @@ fn resolve_read(
         return Ok((session.clone(), false));
     }
     let archive = load_archive(state_dir)?;
-    if let Some(session) = archive.sessions.get(id) {
-        return Ok((session.clone(), true));
+    if let Some(session) = load_archived_session(state_dir, &archive, id) {
+        return Ok((session, true));
     }
     Err(not_found(format!("session {id}")))
 }
@@ -604,7 +608,7 @@ fn cmd_create(cli: &Cli) -> Result<Value, CliFailure> {
         // Parent must exist live and be mutable-target (not closed);
         // an archived parent is not_found (lineage is not resurrection).
         let parent_link = if let Some((parent_id, rel)) = &parent {
-            let parent_session = require_parent_session(state, archive, parent_id)?;
+            let parent_session = require_parent_session(&cli.state_dir, state, archive, parent_id)?;
             require_mutable(parent_session)?;
             Some(ParentLink {
                 session_id: parent_session.id.clone(),
@@ -841,7 +845,15 @@ fn cmd_adopt(cli: &Cli) -> Result<Value, CliFailure> {
 
     let into_id = into.clone();
     let (outcome, _evicted) = update_state(&cli.state_dir, |state, archive| {
-        adopt_locked(state, archive, &into_id, expected, &plan, &objective)
+        adopt_locked(
+            &cli.state_dir,
+            state,
+            archive,
+            &into_id,
+            expected,
+            &plan,
+            &objective,
+        )
     })?;
 
     let mut payload = json!({
@@ -875,6 +887,7 @@ struct AdoptOutcome {
 /// against the target only; refs owned by any other session are
 /// `binding_conflict`, never a silent substitute.
 fn adopt_locked(
+    state_dir: &Path,
     state: &mut SessionsState,
     archive: &ArchiveState,
     into: &Option<String>,
@@ -885,7 +898,7 @@ fn adopt_locked(
     // --into: resolve the pinned target first (fail-closed).
     let mut pinned: Option<Session> = None;
     if let Some(id) = into {
-        let target = require_live_session(state, archive, id)?;
+        let target = require_live_session(state_dir, state, archive, id)?;
         require_mutable(target)?;
         // expected is guaranteed Some whenever --into is given.
         check_revision(target, expected.unwrap_or(0))?;
@@ -907,9 +920,11 @@ fn adopt_locked(
         .filter(|s| carries_all(s))
         .map(|s| s.id.clone())
         .collect();
-    let arch_ext: Vec<String> = archive
-        .sessions
-        .values()
+    // Archived matches span the hot tier AND the spill tier
+    // (`archive.d/`); iter_archived parses spill files on demand.
+    let arch_sessions = iter_archived(state_dir, archive)?;
+    let arch_ext: Vec<String> = arch_sessions
+        .iter()
         .filter(|s| carries_all(s))
         .map(|s| s.id.clone())
         .collect();
@@ -1007,7 +1022,7 @@ fn adopt_locked(
             }));
         }
         if let Some(id) = arch_ext.first() {
-            let session = archive.sessions.get(id).expect("archived match").clone();
+            let session = load_archived_session(state_dir, archive, id).expect("archived match");
             return Ok(Mutation::Unchanged(AdoptOutcome {
                 session,
                 archived: true,
@@ -1098,7 +1113,7 @@ fn cmd_bind(cli: &Cli) -> Result<Value, CliFailure> {
     let binding = build_bindings(&binding_args)?.remove(0);
 
     let (session, _evicted) = update_state(&cli.state_dir, |state, archive| {
-        let target = require_live_session(state, archive, &id)?;
+        let target = require_live_session(&cli.state_dir, state, archive, &id)?;
         require_mutable(target)?;
         check_revision(target, expected)?;
         check_binding_conflicts(state, std::slice::from_ref(&binding), Some(&id))?;
@@ -1228,7 +1243,7 @@ fn cmd_observe(cli: &Cli) -> Result<Value, CliFailure> {
     };
 
     let (session, _evicted) = update_state(&cli.state_dir, |state, archive| {
-        let target = require_live_session(state, archive, &id)?;
+        let target = require_live_session(&cli.state_dir, state, archive, &id)?;
         require_mutable(target)?;
         check_revision(target, expected)?;
         if target.executions.len() >= MAX_EXECUTIONS_PER_SESSION {
@@ -1411,7 +1426,7 @@ fn cmd_fork(cli: &Cli) -> Result<Value, CliFailure> {
     }
 
     let (session, _evicted) = update_state(&cli.state_dir, |state, archive| {
-        let parent = require_parent_session(state, archive, &parent_id)?;
+        let parent = require_parent_session(&cli.state_dir, state, archive, &parent_id)?;
         require_mutable(parent)?;
         check_binding_conflicts(state, &bindings, None)?;
         let mut child = new_session(
@@ -1488,7 +1503,7 @@ fn cmd_transfer(cli: &Cli) -> Result<Value, CliFailure> {
     let surface_args = parse_surface_and_externals(args)?;
 
     let (session, _evicted) = update_state(&cli.state_dir, |state, archive| {
-        let target = require_live_session(state, archive, &id)?;
+        let target = require_live_session(&cli.state_dir, state, archive, &id)?;
         require_mutable(target)?;
         check_revision(target, expected)?;
         if target.executions.len() >= MAX_EXECUTIONS_PER_SESSION {
@@ -1551,7 +1566,7 @@ fn cmd_close(cli: &Cli) -> Result<Value, CliFailure> {
     check_optional_bounded(&note, "--note").map_err(invalid)?;
 
     let (session, _evicted) = update_state(&cli.state_dir, |state, archive| {
-        let target = require_live_session(state, archive, &id)?;
+        let target = require_live_session(&cli.state_dir, state, archive, &id)?;
         if target.is_closed() {
             // Idempotent close: same revision already terminal — report
             // honestly rather than erroring on a repeated close.
@@ -1647,17 +1662,16 @@ fn cmd_list(cli: &Cli) -> Result<Value, CliFailure> {
             })
     };
 
-    // (session, archived) rows, newest updated_at first.
-    let mut rows: Vec<(&Session, bool)> = Vec::new();
-    if archived_only {
-        rows.extend(archive.sessions.values().map(|s| (s, true)));
-    } else {
-        rows.extend(state.sessions.values().map(|s| (s, false)));
-        // Reverse lookups span the archive; plain `list` stays the
-        // live working set.
-        if !external_filters.is_empty() || !binding_filters.is_empty() {
-            rows.extend(archive.sessions.values().map(|s| (s, true)));
+    // (session, archived) rows, newest updated_at first. Archived rows
+    // span the hot tier and the `archive.d/` spill tier (#503).
+    let mut rows: Vec<(Session, bool)> = Vec::new();
+    if archived_only || !external_filters.is_empty() || !binding_filters.is_empty() {
+        for s in iter_archived(&cli.state_dir, &archive)? {
+            rows.push((s, true));
         }
+    }
+    if !archived_only {
+        rows.extend(state.sessions.values().cloned().map(|s| (s, false)));
     }
     rows.retain(|(s, _)| matches(s));
     rows.sort_by(|a, b| b.0.updated_at.cmp(&a.0.updated_at));
@@ -1665,13 +1679,14 @@ fn cmd_list(cli: &Cli) -> Result<Value, CliFailure> {
     let page: Vec<Value> = rows
         .iter()
         .take(limit)
-        .map(|&(s, archived)| summary_json(s, archived))
+        .map(|(s, archived)| summary_json(s, *archived))
         .collect();
 
     // `dropped` = permanent losses only: pre-archive evictions
-    // (state.evicted_total, frozen) + archive overflow
-    // (archive.dropped_total). Archived-but-retained sessions are
-    // recoverable and NOT counted.
+    // (state.evicted_total, frozen) + pre-spill archive overflow
+    // (archive.dropped_total, frozen since #503 — spill loses nothing).
+    // Archived-but-retained sessions (hot + spill) are recoverable and
+    // NOT counted.
     let dropped = state.evicted_total + archive.dropped_total;
     let mut payload = json!({
         "contract": CONTRACT,
@@ -1681,8 +1696,9 @@ fn cmd_list(cli: &Cli) -> Result<Value, CliFailure> {
         "total": total,
         "generated_at": now_iso(),
     });
-    if !archive.sessions.is_empty() {
-        payload["archived_total"] = json!(archive.sessions.len());
+    let archived_n = archived_total(&cli.state_dir, &archive);
+    if archived_n > 0 {
+        payload["archived_total"] = json!(archived_n);
     }
     if dropped > 0 {
         payload["dropped"] = json!(dropped);
