@@ -18,7 +18,8 @@ fn main() {
         println!("cargo:rerun-if-changed={head}");
     }
     if let Some(branch) = git(&["symbolic-ref", "--short", "-q", "HEAD"]) {
-        if let Some(reference) = git(&["rev-parse", "--git-path", &format!("refs/heads/{branch}")]) {
+        if let Some(reference) = git(&["rev-parse", "--git-path", &format!("refs/heads/{branch}")])
+        {
             println!("cargo:rerun-if-changed={reference}");
         }
     }

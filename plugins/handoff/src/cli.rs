@@ -17,9 +17,8 @@ use hoxay_herdr_client::target::{hostname, ResolveTargetOptions};
 use serde_json::{json, Map, Value};
 
 use crate::execute::{
-    check_target, execute_handoff, reconcile_delivered, reconcile_remote_delivered,
-    HerdrTransport, HandoffExecError, ExecuteDeps, ExecuteFlags, ExecuteOutcome, RemoteDeps,
-    MAX_PROMPT_CHARS,
+    check_target, execute_handoff, reconcile_delivered, reconcile_remote_delivered, ExecuteDeps,
+    ExecuteFlags, ExecuteOutcome, HandoffExecError, HerdrTransport, RemoteDeps, MAX_PROMPT_CHARS,
 };
 use crate::lineage::{
     delegate_handoff, merge_back_handoff, DelegateDeps, DelegateInput, MergeBackDeps,
@@ -28,17 +27,19 @@ use crate::lineage::{
 use crate::model::{
     bounded_excerpt, build_transfer_identity, check_transfer, create_record, guess_external_target,
     now_iso_chrono, record_json, utf16_len, CreateRecordInput, ExcerptSource, HandoffPayload,
-    HandoffStatus, HandoffStrategy, HandoffRelationship, LineageKind, PayloadRef, TargetSpec,
-    TransferCheck, TransferIdentityInput, HandoffRecord, CONTRACT, PLUGIN_ID, HANDOFF_STATUSES, HANDOFF_STRATEGIES,
-    LINEAGE_KINDS, MAX_EXCERPT_CHARS, MAX_EXTERNAL_VALUE_CHARS, MAX_PAYLOAD_REFS,
-    MAX_REQUIREMENT_CHARS, MAX_REQUIREMENTS,
+    HandoffRecord, HandoffRelationship, HandoffStatus, HandoffStrategy, LineageKind, PayloadRef,
+    TargetSpec, TransferCheck, TransferIdentityInput, CONTRACT, HANDOFF_STATUSES,
+    HANDOFF_STRATEGIES, LINEAGE_KINDS, MAX_EXCERPT_CHARS, MAX_EXTERNAL_VALUE_CHARS,
+    MAX_PAYLOAD_REFS, MAX_REQUIREMENTS, MAX_REQUIREMENT_CHARS, PLUGIN_ID,
 };
 use crate::refs::{missing_ref_count, resolve_payload_refs, RefDeps};
 use crate::remote::{
     list_machines, probe_remote, RemoteCliTransport, RemoteError, RemoteProbe, SpawnHerdr,
 };
 use crate::resume::{list_resume_providers, resume_info};
-use crate::state::{load_state, session_key_for_options, state_file_path, update_state, StateError};
+use crate::state::{
+    load_state, session_key_for_options, state_file_path, update_state, StateError,
+};
 
 // --- options / arg parsing -----------------------------------------------------
 
@@ -183,6 +184,7 @@ const VALUE_FLAGS: &[&str] = &[
     "--note",
     "--conversation",
     "--checkpoint",
+    "--session-id",
     "--external",
     "--handoff",
     "--requirement",
@@ -240,6 +242,12 @@ fn build_payload(args: &[String]) -> Result<HandoffPayload, CliFail> {
             id,
         });
     }
+    for id in flag_values(args, "--session-id")? {
+        refs.push(PayloadRef::LogicalSession {
+            plugin: "rebuildup.sessions".to_string(),
+            id,
+        });
+    }
     for id in flag_values(args, "--handoff")? {
         refs.push(PayloadRef::HandoffRecord {
             plugin: "rebuildup.handoff".to_string(),
@@ -259,7 +267,9 @@ fn build_payload(args: &[String]) -> Result<HandoffPayload, CliFail> {
         });
     }
     if refs.len() > MAX_PAYLOAD_REFS {
-        return Err(usage_err(format!("payload exceeds {MAX_PAYLOAD_REFS} refs")));
+        return Err(usage_err(format!(
+            "payload exceeds {MAX_PAYLOAD_REFS} refs"
+        )));
     }
 
     let mut payload = HandoffPayload {
@@ -318,8 +328,8 @@ fn cmd_create(options: &CliOptions) -> Result<Value, CliFail> {
     }
     let pane_id = pos[0].clone();
 
-    let strategy_raw = flag_value(&options.args, "--strategy")?
-        .unwrap_or_else(|| "portable_context".to_string());
+    let strategy_raw =
+        flag_value(&options.args, "--strategy")?.unwrap_or_else(|| "portable_context".to_string());
     let strategy = HandoffStrategy::parse(&strategy_raw).ok_or_else(|| {
         usage_err(format!(
             "invalid --strategy: {strategy_raw} (one of {})",
@@ -330,8 +340,8 @@ fn cmd_create(options: &CliOptions) -> Result<Value, CliFail> {
     // The source identity comes from the live snapshot — a handoff can only
     // be created against a pane herdr actually reports. Unreachable socket
     // is a hard error here (unlike `status`, which degrades honestly).
-    let snapshot = session_snapshot(&call_options(options))
-        .map_err(|e| cli_fail(1, e.to_string()))?;
+    let snapshot =
+        session_snapshot(&call_options(options)).map_err(|e| cli_fail(1, e.to_string()))?;
     let pane = snapshot
         .panes
         .iter()
@@ -453,7 +463,11 @@ fn cmd_list(options: &CliOptions) -> Result<Value, CliFail> {
     let mut limit = DEFAULT_LIST_LIMIT;
     if let Some(raw) = &limit_raw {
         let value = raw.trim().parse::<f64>().unwrap_or(f64::NAN);
-        if !(value.is_finite() && value.fract() == 0.0 && value >= 1.0 && value <= MAX_LIST_LIMIT as f64) {
+        if !(value.is_finite()
+            && value.fract() == 0.0
+            && value >= 1.0
+            && value <= MAX_LIST_LIMIT as f64)
+        {
             return Err(usage_err(format!("invalid --limit: {raw}")));
         }
         limit = value as usize;
@@ -467,8 +481,7 @@ fn cmd_list(options: &CliOptions) -> Result<Value, CliFail> {
         None
     };
 
-    let mut records: Vec<HandoffRecord> =
-        state.handoffs.values().cloned().collect();
+    let mut records: Vec<HandoffRecord> = state.handoffs.values().cloned().collect();
     records.sort_by(|a, b| b.created_at.cmp(&a.created_at));
     let total = records.len();
     if let Some(filter) = &status_filter {
@@ -532,7 +545,10 @@ fn cmd_list(options: &CliOptions) -> Result<Value, CliFail> {
                     .map(|t| t.pane_id.clone())),
             );
             item.insert("ref_count".into(), json!(record.payload.refs.len()));
-            item.insert("has_excerpt".into(), json!(record.payload.excerpt.is_some()));
+            item.insert(
+                "has_excerpt".into(),
+                json!(record.payload.excerpt.is_some()),
+            );
             item.insert(
                 "transfer_check".into(),
                 transfer_check_value(check_transfer(
@@ -677,13 +693,9 @@ fn cmd_status(options: &CliOptions) -> Result<Value, CliFail> {
                     }
                 }
             }
-        } else if let Some(updated) = reconcile_delivered(
-            &id,
-            snapshot.as_ref(),
-            current_key.as_deref(),
-            None,
-        )
-        .map_err(state_fail)?
+        } else if let Some(updated) =
+            reconcile_delivered(&id, snapshot.as_ref(), current_key.as_deref(), None)
+                .map_err(state_fail)?
         {
             record = updated;
         }
@@ -720,12 +732,9 @@ fn cmd_status(options: &CliOptions) -> Result<Value, CliFail> {
                 remote_check = Some(remote_check_ok(probe, None));
                 // The remote snapshot IS the target session; machine
                 // identity was verified above.
-                target_check = serde_json::to_value(check_target(
-                    &record,
-                    Some(&probe.snapshot),
-                    None,
-                ))
-                .unwrap_or(Value::Null);
+                target_check =
+                    serde_json::to_value(check_target(&record, Some(&probe.snapshot), None))
+                        .unwrap_or(Value::Null);
             } else {
                 remote_check = Some(remote_check_ok(
                     probe,
@@ -740,12 +749,8 @@ fn cmd_status(options: &CliOptions) -> Result<Value, CliFail> {
             }
         } else if is_remote_record {
             remote_check = Some(remote_check_ok(probe, None));
-            target_check = serde_json::to_value(check_target(
-                &record,
-                Some(&probe.snapshot),
-                None,
-            ))
-            .unwrap_or(Value::Null);
+            target_check = serde_json::to_value(check_target(&record, Some(&probe.snapshot), None))
+                .unwrap_or(Value::Null);
         } else {
             remote_check = Some(remote_check_ok(
                 probe,
@@ -771,19 +776,13 @@ fn cmd_status(options: &CliOptions) -> Result<Value, CliFail> {
     }
 
     let resolved = if resolve_refs {
-        Some(resolve_payload_refs(
-            &record.payload,
-            &RefDeps::default(),
-        ))
+        Some(resolve_payload_refs(&record.payload, &RefDeps::default()))
     } else {
         None
     };
 
     // Lineage view: the record's own link plus derived children.
-    let parent_id = record
-        .relationship
-        .as_ref()
-        .map(|r| r.parent_id.clone());
+    let parent_id = record.relationship.as_ref().map(|r| r.parent_id.clone());
     let parent_record = parent_id
         .as_ref()
         .and_then(|pid| state.handoffs.get(pid).cloned());
@@ -913,18 +912,16 @@ fn cmd_execute(options: &CliOptions) -> Result<Value, CliFail> {
     let result = execute_handoff(&id, &flags, &deps).map_err(exec_fail)?;
 
     match result.outcome {
-        ExecuteOutcome::DryRun => {
-            Ok(json!({
-                "contract": CONTRACT,
-                "command": "execute",
-                "dry_run": true,
-                "handoff": record_json(&result.record),
-                "plan": result.plan,
-                "decision": result.decision,
-                "prompt_text": result.prompt_text,
-                "generated_at": now_iso_chrono(),
-            }))
-        }
+        ExecuteOutcome::DryRun => Ok(json!({
+            "contract": CONTRACT,
+            "command": "execute",
+            "dry_run": true,
+            "handoff": record_json(&result.record),
+            "plan": result.plan,
+            "decision": result.decision,
+            "prompt_text": result.prompt_text,
+            "generated_at": now_iso_chrono(),
+        })),
         ExecuteOutcome::Failed => {
             let error = result.error.clone();
             let step = error.as_ref().map(|e| e.step.clone());
@@ -936,9 +933,7 @@ fn cmd_execute(options: &CliOptions) -> Result<Value, CliFail> {
             Err(CliFail {
                 code: 1,
                 kind: Some("execution_failed".to_string()),
-                message: format!(
-                    "handoff execution failed at step \"{step_label}\": {message}"
-                ),
+                message: format!("handoff execution failed at step \"{step_label}\": {message}"),
                 extra: Some(json!({
                     "handoff": record_json(&result.record),
                     "step": step,
@@ -949,10 +944,7 @@ fn cmd_execute(options: &CliOptions) -> Result<Value, CliFail> {
             let mut m = Map::new();
             m.insert("contract".into(), json!(CONTRACT));
             m.insert("command".into(), json!("execute"));
-            m.insert(
-                "outcome".into(),
-                json!(result.outcome),
-            );
+            m.insert("outcome".into(), json!(result.outcome));
             m.insert("handoff".into(), record_json(&result.record));
             if let Some(remote) = &result.remote {
                 m.insert(
@@ -975,7 +967,9 @@ fn cmd_execute(options: &CliOptions) -> Result<Value, CliFail> {
 fn cmd_delegate(options: &CliOptions) -> Result<Value, CliFail> {
     let pos = positional(&options.args);
     if pos.len() != 1 {
-        return Err(usage_err("delegate requires exactly one <parent-handoff-id>"));
+        return Err(usage_err(
+            "delegate requires exactly one <parent-handoff-id>",
+        ));
     }
     let parent_id = pos[0].clone();
 
@@ -1064,9 +1058,7 @@ fn cmd_delegate(options: &CliOptions) -> Result<Value, CliFail> {
             return Err(CliFail {
                 code: 1,
                 kind: Some("execution_failed".to_string()),
-                message: format!(
-                    "delegation execution failed at step \"{step_label}\": {message}"
-                ),
+                message: format!("delegation execution failed at step \"{step_label}\": {message}"),
                 extra: Some(json!({
                     "handoff": record_json(&result.record),
                     "step": step,
@@ -1091,7 +1083,9 @@ fn cmd_delegate(options: &CliOptions) -> Result<Value, CliFail> {
 fn cmd_merge_back(options: &CliOptions) -> Result<Value, CliFail> {
     let pos = positional(&options.args);
     if pos.len() != 1 {
-        return Err(usage_err("merge-back requires exactly one <child-handoff-id>"));
+        return Err(usage_err(
+            "merge-back requires exactly one <child-handoff-id>",
+        ));
     }
     let child_id = pos[0].clone();
 
@@ -1152,9 +1146,7 @@ fn cmd_merge_back(options: &CliOptions) -> Result<Value, CliFail> {
         return Err(CliFail {
             code: 1,
             kind: Some("execution_failed".to_string()),
-            message: format!(
-                "merge-back delivery failed at step \"{step_label}\": {message}"
-            ),
+            message: format!("merge-back delivery failed at step \"{step_label}\": {message}"),
             extra: Some(json!({
                 "handoff": record_json(&result.record),
                 "step": step,
@@ -1376,7 +1368,7 @@ Usage:
   handoff create <pane_id> [--strategy STRATEGY] [--provider HINT]
                  [--note TEXT] [--requirement TEXT]...
                  [--conversation KEY]... [--checkpoint ID]...
-                 [--external VALUE]... [--handoff ID]...
+                 [--session-id SES]... [--external VALUE]... [--handoff ID]...
                  [--target-pane ID] [--target-workspace ID]
                  [--parent ID --relationship KIND [--link-note TEXT]]
                  [--dry-run] [--session NAME] [--socket PATH]
@@ -1441,11 +1433,11 @@ fn dispatch(options: &CliOptions) -> Result<Value, CliFail> {
         "resume-info" => cmd_resume_info(options),
         "remote-probe" => cmd_remote_probe(options),
         "capability" => cmd_capability(options),
-        "help" | "--help" | "-h" => Err(cli_fail(
-            0,
-            "help",
-        )),
-        other => Err(usage_err(format!("unknown command: {other}\n\n{}", usage_text()))),
+        "help" | "--help" | "-h" => Err(cli_fail(0, "help")),
+        other => Err(usage_err(format!(
+            "unknown command: {other}\n\n{}",
+            usage_text()
+        ))),
     }
 }
 

@@ -25,7 +25,9 @@ use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::execute::HandoffExecError;
-use crate::model::{is_terminal_status, parse_handoff_record, HandoffRecord, PLUGIN_ID, STATE_SCHEMA_VERSION};
+use crate::model::{
+    is_terminal_status, parse_handoff_record, HandoffRecord, PLUGIN_ID, STATE_SCHEMA_VERSION,
+};
 
 const LOCK_STALE_MS: u64 = 30_000;
 const LOCK_TIMEOUT_MS: u64 = 10_000;
@@ -99,13 +101,22 @@ pub fn prune_handoffs(handoffs: &mut BTreeMap<String, HandoffRecord>, max: usize
     }
     let mut ranked: Vec<(String, bool, String)> = handoffs
         .iter()
-        .map(|(id, r)| (id.clone(), is_terminal_status(r.status), r.created_at.clone()))
+        .map(|(id, r)| {
+            (
+                id.clone(),
+                is_terminal_status(r.status),
+                r.created_at.clone(),
+            )
+        })
         .collect();
     // TS sort: terminal first (aTerm-bTerm), then created_at asc.
     ranked.sort_by(|a, b| {
         let a_term = if a.1 { 0 } else { 1 };
         let b_term = if b.1 { 0 } else { 1 };
-        a_term.cmp(&b_term).then_with(|| a.2.cmp(&b.2)).then_with(|| a.0.cmp(&b.0))
+        a_term
+            .cmp(&b_term)
+            .then_with(|| a.2.cmp(&b.2))
+            .then_with(|| a.0.cmp(&b.0))
     });
     let remove_count = handoffs.len() - max;
     let mut removed = Vec::new();
@@ -122,9 +133,7 @@ pub fn load_state() -> Result<HandoffsState, StateError> {
     let path = state_file_path();
     let raw = match fs::read_to_string(&path) {
         Ok(raw) => raw,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            return Ok(HandoffsState::default())
-        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(HandoffsState::default()),
         Err(e) => return Err(err_other(format!("failed to read {}: {e}", path.display()))),
     };
     let parsed: Value = serde_json::from_str(&raw)

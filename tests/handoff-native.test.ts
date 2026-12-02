@@ -159,6 +159,9 @@ process.stdout.write(JSON.stringify({ sessions: [{ key: "claude:sess-alpha" }] }
 const CHECKPOINTS_FIXTURE = `#!/usr/bin/env bun
 process.stdout.write(JSON.stringify({ checkpoints: [{ id: "cp-seed-1" }], total: 1 }) + "\\n");
 `;
+const SESSIONS_FIXTURE = `#!/usr/bin/env bun
+process.stdout.write(JSON.stringify({ sessions: [{ id: "ses_01ARZ3NDEKTSV4RRFFQ69G5FAV" }], total: 1 }) + "\\n");
+`;
 
 function writeFixturePlugin(pluginsDir: string, dir: string, pluginId: string, cliSource: string) {
   const root = path.join(pluginsDir, dir);
@@ -189,6 +192,7 @@ function plugrootWithFixtures(): { plugroot: string; env: Record<string, string>
     "rebuildup.checkpoints",
     CHECKPOINTS_FIXTURE,
   );
+  writeFixturePlugin(path.join(plugroot), "sessions", "rebuildup.sessions", SESSIONS_FIXTURE);
   return {
     plugroot: path.join(plugroot, "handoff"),
     env: { HERDR_PLUGIN_ROOT: path.join(plugroot, "handoff") },
@@ -479,6 +483,10 @@ describe("refs / resume-info / remote / tui", () => {
         "claude:sess-alpha",
         "--checkpoint",
         "cp-seed-1",
+        "--session-id",
+        "ses_01ARZ3NDEKTSV4RRFFQ69G5FAV",
+        "--session-id",
+        "ses_01ARZ3NDEKTSV4RRFFQ69G5FAW",
         "--external",
         "https://example.com/spec",
       ],
@@ -497,6 +505,17 @@ describe("refs / resume-info / remote / tui", () => {
     expect(byRefKind.get("conversation_session")?.state).toBe("resolved");
     expect(byRefKind.get("checkpoint")?.state).toBe("resolved");
     expect(byRefKind.get("external")?.state).toBe("external");
+    // #477: logical_session refs resolve through the sessions owner CLI —
+    // present id → resolved, absent id → missing_ref (never fabricated).
+    const logical = (resolved ?? []).filter(
+      (r) => (r.ref as Record<string, unknown>).kind === "logical_session",
+    );
+    expect(logical).toHaveLength(2);
+    const byId = new Map(
+      logical.map((r) => [String((r.ref as Record<string, unknown>).id), r.state]),
+    );
+    expect(byId.get("ses_01ARZ3NDEKTSV4RRFFQ69G5FAV")).toBe("resolved");
+    expect(byId.get("ses_01ARZ3NDEKTSV4RRFFQ69G5FAW")).toBe("missing_ref");
   });
 
   test("resume-info emits provider resume instructions", async () => {

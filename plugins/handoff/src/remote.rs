@@ -163,8 +163,12 @@ impl HerdrRunner for SpawnHerdr {
                 Err(_) => break None,
             }
         };
-        let stdout = rx_out.recv_timeout(Duration::from_secs(2)).unwrap_or_default();
-        let stderr = rx_err.recv_timeout(Duration::from_secs(2)).unwrap_or_default();
+        let stdout = rx_out
+            .recv_timeout(Duration::from_secs(2))
+            .unwrap_or_default();
+        let stderr = rx_err
+            .recv_timeout(Duration::from_secs(2))
+            .unwrap_or_default();
         RunResult {
             code: status.and_then(|s| s.code()),
             stdout: String::from_utf8_lossy(&stdout).to_string(),
@@ -239,8 +243,10 @@ fn run_remote(
             .get("message")
             .and_then(|m| m.as_str())
             .unwrap_or("remote command failed");
-        return Err(RemoteError::new(format!("{code}: {message}"), format!("remote_{code}"))
-            .with_extra(json!({ "code": code, "message": message })));
+        return Err(
+            RemoteError::new(format!("{code}: {message}"), format!("remote_{code}"))
+                .with_extra(json!({ "code": code, "message": message })),
+        );
     }
     let code = run.code;
     if code != Some(0) {
@@ -252,7 +258,11 @@ fn run_remote(
             };
             utf16_prefix(d, 400)
         };
-        let detail = if detail.is_empty() { "no output".to_string() } else { detail };
+        let detail = if detail.is_empty() {
+            "no output".to_string()
+        } else {
+            detail
+        };
         return Err(RemoteError::new(
             format!(
                 "herdr --machine {} exited {}: {}",
@@ -269,7 +279,11 @@ fn run_remote(
     }
     if envelope.get("result").is_none() {
         let shown = utf16_prefix(
-            if !run.stdout.is_empty() { &run.stdout } else { &run.stderr },
+            if !run.stdout.is_empty() {
+                &run.stdout
+            } else {
+                &run.stderr
+            },
             300,
         );
         return Err(RemoteError::new(
@@ -324,11 +338,18 @@ pub fn list_machines(runner: &dyn HerdrRunner) -> Result<Vec<SavedMachine>, Remo
             "machine_list_failed",
         ));
     }
-    let parsed: Value = serde_json::from_str(run.stdout.trim())
-        .map_err(|_| RemoteError::new("herdr machine list --json returned non-JSON output", "machine_list_failed"))?;
-    let entries = parsed
-        .as_array()
-        .ok_or_else(|| RemoteError::new("herdr machine list --json returned a non-array", "machine_list_failed"))?;
+    let parsed: Value = serde_json::from_str(run.stdout.trim()).map_err(|_| {
+        RemoteError::new(
+            "herdr machine list --json returned non-JSON output",
+            "machine_list_failed",
+        )
+    })?;
+    let entries = parsed.as_array().ok_or_else(|| {
+        RemoteError::new(
+            "herdr machine list --json returned a non-array",
+            "machine_list_failed",
+        )
+    })?;
     let mut machines = Vec::new();
     for entry in entries {
         let e = as_record(entry);
@@ -359,7 +380,10 @@ pub fn list_machines(runner: &dyn HerdrRunner) -> Result<Vec<SavedMachine>, Remo
 
 /// Resolve a `--remote` selector (machine id or label) against the saved
 /// machine list. Labels match case-insensitively; ids match exactly.
-pub fn resolve_machine(selector: &str, machines: &[SavedMachine]) -> Result<SavedMachine, RemoteError> {
+pub fn resolve_machine(
+    selector: &str,
+    machines: &[SavedMachine],
+) -> Result<SavedMachine, RemoteError> {
     if let Some(m) = machines.iter().find(|m| m.id == selector) {
         return Ok(m.clone());
     }
@@ -373,9 +397,7 @@ pub fn resolve_machine(selector: &str, machines: &[SavedMachine]) -> Result<Save
     }
     if by_label.len() > 1 {
         return Err(RemoteError::new(
-            format!(
-                "remote selector \"{selector}\" matches multiple machines; use the machine id"
-            ),
+            format!("remote selector \"{selector}\" matches multiple machines; use the machine id"),
             "machine_ambiguous",
         )
         .with_extra(json!({
@@ -427,10 +449,8 @@ fn normalize_snapshot(raw: &Value) -> SessionSnapshot {
             .map(|arr| {
                 arr.iter()
                     .filter_map(|t| {
-                        serde_json::from_value::<hoxay_herdr_client::snapshot::TabInfo>(
-                            t.clone(),
-                        )
-                        .ok()
+                        serde_json::from_value::<hoxay_herdr_client::snapshot::TabInfo>(t.clone())
+                            .ok()
                     })
                     .collect()
             })
@@ -621,11 +641,12 @@ impl<'a> RemoteCliTransport<'a> {
     }
 
     fn call(&self, cli_args: &[String], timeout_ms: u64) -> Result<Value, TransportError> {
-        run_remote(self.runner, &self.machine.id, cli_args, timeout_ms)
-            .map_err(|e| TransportError {
+        run_remote(self.runner, &self.machine.id, cli_args, timeout_ms).map_err(|e| {
+            TransportError {
                 message: e.message,
                 timed_out: e.kind == "remote_timeout",
-            })
+            }
+        })
     }
 }
 
@@ -690,9 +711,8 @@ impl HandoffTransport for RemoteCliTransport<'_> {
                 args.extend(a.iter().cloned());
             }
         }
-        let client_timeout = params.timeout_ms.unwrap_or(30_000)
-            + CLIENT_MARGIN_MS
-            + DEFAULT_CALL_TIMEOUT_MS;
+        let client_timeout =
+            params.timeout_ms.unwrap_or(30_000) + CLIENT_MARGIN_MS + DEFAULT_CALL_TIMEOUT_MS;
         let result = self.call(&args, client_timeout)?;
         // Tolerant unwrap mirrors agents.ts: `{type:"agent_started",agent,argv}`.
         let r = as_record(&result);
@@ -778,7 +798,10 @@ impl HandoffTransport for RemoteCliTransport<'_> {
         )
     }
 
-    fn worktree_create(&self, params: &WorktreeCreateParams) -> Result<WorktreeCreatedResult, TransportError> {
+    fn worktree_create(
+        &self,
+        params: &WorktreeCreateParams,
+    ) -> Result<WorktreeCreatedResult, TransportError> {
         let mut args = vec!["worktree".into(), "create".into()];
         if let Some(cwd) = &params.cwd {
             args.push("--cwd".into());
@@ -937,8 +960,7 @@ pub fn bundle_file_path(handoff_id: &str) -> PathBuf {
 pub fn write_bundle(bundle: &PortableBundle, handoff_id: &str) -> Result<String, String> {
     let file = bundle_file_path(handoff_id);
     if let Some(dir) = file.parent() {
-        fs::create_dir_all(dir)
-            .map_err(|e| format!("failed to create {}: {e}", dir.display()))?;
+        fs::create_dir_all(dir).map_err(|e| format!("failed to create {}: {e}", dir.display()))?;
     }
     let tmp = {
         let mut p = file.clone().into_os_string();

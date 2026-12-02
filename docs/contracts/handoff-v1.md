@@ -137,6 +137,10 @@ Global flags (after the command): `--session NAME`, `--socket PATH`,
 - `--conversation <key>` (repeatable, ≤ 32 refs total) — conversations
   index session key `<provider>:<session-id>`.
 - `--checkpoint <id>` (repeatable) — checkpoints plugin entry id.
+- `--session-id <ses_…>` (repeatable) — `logical_session` payload ref
+  to a rebuildup.sessions logical session id (#477). `--session`
+  remains the herdr session selector; the logical-session flag is
+  `--session-id` to avoid the collision.
 - `--external <value>` (repeatable) — uri/path/issue pointer; `target`
   is auto-classified (`scheme://` → `uri`, `#123` → `issue`, else
   `path`).
@@ -179,6 +183,7 @@ Global flags (after the command): `--session NAME`, `--socket PATH`,
       { "kind": "conversation_session", "plugin": "rebuildup.conversations",
         "session_key": "claude:<uuid>", "event_refs": ["u-1"] },
       { "kind": "checkpoint", "plugin": "rebuildup.checkpoints", "id": "m2x-…" },
+      { "kind": "logical_session", "plugin": "rebuildup.sessions", "id": "ses_…" },
       { "kind": "handoff_record", "plugin": "rebuildup.handoff", "id": "ho-…" },
       { "kind": "external", "target": "uri", "value": "https://…" }
     ],
@@ -204,6 +209,11 @@ Field semantics:
     record only — event-level checks are consumer-side via
     `conversations show`).
   - `checkpoint` → `rebuildup.checkpoints` entry id.
+  - `logical_session` → `rebuildup.sessions` logical session id
+    (`ses_…`, contract `herdr-plugins.session/v1`, #477); resolved via
+    the sessions `list` command against the shared platform-default
+    state store — `resolved` / `missing_ref` / `unchecked` (first-page
+    bound) / `error`, same honesty rules as `checkpoint`.
   - `handoff_record` → another record in this plugin's own state
     (`rebuildup.handoff`); resolved against `state.json` — `resolved` /
     `missing_ref` only, never `error` for a missing file (unreadable

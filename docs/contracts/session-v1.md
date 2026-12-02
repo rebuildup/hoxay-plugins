@@ -407,11 +407,13 @@ evicted by the record cap.
 
 ### `list` / `show` / `history`
 
-- `list [--status S] [--external KIND=VALUE ...] [--limit N]` →
-  `{sessions:[…summaries…], dropped?, next?}` newest `updated_at`
-  first. `--external` (repeatable, AND semantics) filters to sessions
-  carrying every given external ref — the task/attempt → session
-  reverse lookup for Agent Router interop (#476). Summary = id, status,
+- `list [--status S] [--external KIND=VALUE ...] [--binding NS=REF ...]
+  [--limit N]` → `{sessions:[…summaries…], dropped?, next?}` newest
+  `updated_at` first. `--external`/`--binding` (each repeatable, AND
+  semantics within and across flags) filter to sessions carrying every
+  given external ref / `(session_namespace, session_ref)` binding — the
+  task/attempt → session and adopted-native → session reverse lookups
+  for Agent Router and plugin consumers (#476/#477). Summary = id, status,
   revision, origin, parent, updated_at, binding count, last runtime.
 - `show SES_ID` → the full Session record plus `resolution`:
   per-binding `{binding_id, status, conflict: bool}` where `conflict`

@@ -66,6 +66,8 @@ struct OwnerSpec {
 enum ExtractKind {
     Sessions,
     Checkpoints,
+    /// `list --limit 500` → logical session ids + `total` completeness.
+    SessionIds,
 }
 
 /// `sessions --offline` → set of session keys; complete when the list
@@ -99,6 +101,24 @@ fn extract_checkpoints(json: &Value) -> Option<(BTreeSet<String>, bool)> {
     Some((ids, checkpoints.len() as u64 >= total))
 }
 
+/// `list --limit 500` → session record ids; `total` counts all matching
+/// sessions while `sessions` is the page — same completeness rule as
+/// checkpoints (a smaller page means absence is unproven → unchecked).
+fn extract_session_ids(json: &Value) -> Option<(BTreeSet<String>, bool)> {
+    let sessions = json.get("sessions")?.as_array()?;
+    let mut ids = BTreeSet::new();
+    for entry in sessions {
+        if let Some(id) = entry.get("id").and_then(|k| k.as_str()) {
+            ids.insert(id.to_string());
+        }
+    }
+    let total = json
+        .get("total")
+        .and_then(|t| t.as_u64())
+        .unwrap_or(sessions.len() as u64);
+    Some((ids, sessions.len() as u64 >= total))
+}
+
 fn owner_spec(plugin_id: &str) -> Option<&'static OwnerSpec> {
     const OWNERS: &[OwnerSpec] = &[
         OwnerSpec {
@@ -112,6 +132,14 @@ fn owner_spec(plugin_id: &str) -> Option<&'static OwnerSpec> {
             plugin_id: "rebuildup.checkpoints",
             list_args: &["list", "--limit", "1000"],
             extract: ExtractKind::Checkpoints,
+        },
+        OwnerSpec {
+            dir: "sessions",
+            plugin_id: "rebuildup.sessions",
+            // 500 is the sessions CLI's max --limit; a larger store yields
+            // `unchecked`, never a false `missing_ref`.
+            list_args: &["list", "--limit", "500"],
+            extract: ExtractKind::SessionIds,
         },
     ];
     OWNERS.iter().find(|o| o.plugin_id == plugin_id)
@@ -156,6 +184,9 @@ const SCRUBBED_ENV_VARS: &[&str] = &[
     "HERDR_PLUGIN_ROOT",
     "HERDR_PLUGIN_CONTEXT_JSON",
     "HERDR_PANE_ID",
+    // sessions CLI state-dir resolution: an ambient override belongs to the
+    // caller's session store, never to the owner plugin's resolution.
+    "SESSION_STATE_DIR",
 ];
 
 /// Run an owner plugin's public CLI. The child env pins
@@ -177,21 +208,35 @@ fn run_owner_cli(root: &Path, plugin_id: &str, args: &[&str]) -> CliJson {
         command.arg(arg);
     }
     command.current_dir(root);
-    command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
 
     for key in SCRUBBED_ENV_VARS {
         command.env_remove(key);
     }
-    let component = plugin_path_component(plugin_id);
-    command.env(
-        "HERDR_PLUGIN_STATE_DIR",
-        herdr_state_dir().join("plugins").join(&component),
-    );
-    command.env(
-        "HERDR_PLUGIN_CONFIG_DIR",
-        herdr_config_dir().join("plugins").join("config").join(&component),
-    );
-    command.env("HERDR_PLUGIN_ID", plugin_id);
+    // rebuildup.sessions is the shared logical-session layer: its canonical
+    // store for cross-plugin consumers is the platform default
+    // (~/.local/state/hoxay/session — the same store the Agent Router
+    // writes), NOT a per-plugin HERDR_PLUGIN_STATE_DIR. Pinning the owner
+    // dirs here would query an empty plugin-local store and report every
+    // logical_session ref missing.
+    if plugin_id != "rebuildup.sessions" {
+        let component = plugin_path_component(plugin_id);
+        command.env(
+            "HERDR_PLUGIN_STATE_DIR",
+            herdr_state_dir().join("plugins").join(&component),
+        );
+        command.env(
+            "HERDR_PLUGIN_CONFIG_DIR",
+            herdr_config_dir()
+                .join("plugins")
+                .join("config")
+                .join(&component),
+        );
+        command.env("HERDR_PLUGIN_ID", plugin_id);
+    }
 
     let mut child = match command.spawn() {
         Ok(c) => c,
@@ -265,7 +310,10 @@ fn run_owner_cli(root: &Path, plugin_id: &str, args: &[&str]) -> CliJson {
             } else {
                 stderr_text.clone()
             };
-            Some(format!("exit {}: {shown}", code.map(|c| c.to_string()).unwrap_or_else(|| "?".into())))
+            Some(format!(
+                "exit {}: {shown}",
+                code.map(|c| c.to_string()).unwrap_or_else(|| "?".into())
+            ))
         },
     }
 }
@@ -283,16 +331,20 @@ pub struct RefDeps {
     pub conversation_keys: Option<IdSetFn>,
     /// Checkpoint ids + listing completeness; None = unavailable.
     pub checkpoint_ids: Option<CheckpointIdsFn>,
+    /// Logical session ids + listing completeness; None = unavailable.
+    pub session_ids: Option<CheckpointIdsFn>,
     /// Handoff record ids in this plugin's own state (#106
     /// `handoff_record` refs); None = state unreadable.
     pub handoff_ids: Option<IdSetFn>,
 }
 
-
 /// Result of asking an owner plugin for its addressable id set.
 enum OwnerSet {
     /// ids + whether the listing is provably complete.
-    Set { ids: BTreeSet<String>, complete: bool },
+    Set {
+        ids: BTreeSet<String>,
+        complete: bool,
+    },
     /// Owner reachable but the answer cannot prove the id set.
     Error(String),
 }
@@ -303,13 +355,16 @@ fn owner_id_set(plugin_id: &str, args: &[&str]) -> Option<OwnerSet> {
     let result = run_owner_cli(&root, plugin_id, args);
     if !result.ok {
         return Some(OwnerSet::Error(
-            result.error.unwrap_or_else(|| "owner CLI returned no JSON".to_string()),
+            result
+                .error
+                .unwrap_or_else(|| "owner CLI returned no JSON".to_string()),
         ));
     }
     let json = result.json?;
     let (ids, complete) = match spec.extract {
         ExtractKind::Sessions => extract_sessions(&json),
         ExtractKind::Checkpoints => extract_checkpoints(&json),
+        ExtractKind::SessionIds => extract_session_ids(&json),
     }?;
     Some(OwnerSet::Set { ids, complete })
 }
@@ -369,6 +424,15 @@ fn default_checkpoint_ids(cache: &OwnerCache) -> Option<(BTreeSet<String>, bool)
     }
 }
 
+fn default_session_ids(cache: &OwnerCache) -> Option<(BTreeSet<String>, bool)> {
+    let spec = owner_spec("rebuildup.sessions");
+    let args: &[&'static str] = spec.map(|s| s.list_args).unwrap_or(&[]);
+    match cache.get("rebuildup.sessions", args) {
+        Some(OwnerSet::Set { ids, complete }) => Some((ids, complete)),
+        _ => None,
+    }
+}
+
 fn default_handoff_ids() -> Option<BTreeSet<String>> {
     load_state()
         .ok()
@@ -403,16 +467,12 @@ pub fn resolve_payload_refs(payload: &HandoffPayload, deps: &RefDeps) -> Vec<Res
                     Some(keys) if keys.contains(session_key) => out.push(ResolvedRef {
                         ref_: payload_ref.clone(),
                         state: RefResolutionState::Resolved,
-                        detail: format!(
-                            "session {session_key} present in conversations index"
-                        ),
+                        detail: format!("session {session_key} present in conversations index"),
                     }),
                     Some(_) => out.push(ResolvedRef {
                         ref_: payload_ref.clone(),
                         state: RefResolutionState::MissingRef,
-                        detail: format!(
-                            "session {session_key} absent from conversations index"
-                        ),
+                        detail: format!("session {session_key} absent from conversations index"),
                     }),
                 }
             }
@@ -442,6 +502,40 @@ pub fn resolve_payload_refs(payload: &HandoffPayload, deps: &RefDeps) -> Vec<Res
                     }),
                 }
             }
+            PayloadRef::LogicalSession { id, .. } => {
+                // rebuildup.sessions owner (#477): resolved against the
+                // shared platform-default store via the public `list`
+                // command — never by reading state.json directly.
+                let listing = deps
+                    .session_ids
+                    .as_ref()
+                    .map(|f| f())
+                    .unwrap_or_else(|| default_session_ids(&cache));
+                match listing {
+                    None => out.push(ResolvedRef {
+                        ref_: payload_ref.clone(),
+                        state: RefResolutionState::Error,
+                        detail: "rebuildup.sessions listing unavailable".to_string(),
+                    }),
+                    Some((ids, _)) if ids.contains(id) => out.push(ResolvedRef {
+                        ref_: payload_ref.clone(),
+                        state: RefResolutionState::Resolved,
+                        detail: format!("logical session {id} present"),
+                    }),
+                    Some((_, false)) => out.push(ResolvedRef {
+                        ref_: payload_ref.clone(),
+                        state: RefResolutionState::Unchecked,
+                        detail: format!(
+                            "logical session {id} not in first page; listing truncated"
+                        ),
+                    }),
+                    Some(_) => out.push(ResolvedRef {
+                        ref_: payload_ref.clone(),
+                        state: RefResolutionState::MissingRef,
+                        detail: format!("logical session {id} absent from sessions state"),
+                    }),
+                }
+            }
             PayloadRef::Checkpoint { id, .. } => {
                 let listing = deps
                     .checkpoint_ids
@@ -462,9 +556,7 @@ pub fn resolve_payload_refs(payload: &HandoffPayload, deps: &RefDeps) -> Vec<Res
                     Some((_, false)) => out.push(ResolvedRef {
                         ref_: payload_ref.clone(),
                         state: RefResolutionState::Unchecked,
-                        detail: format!(
-                            "checkpoint {id} not in first page; listing truncated"
-                        ),
+                        detail: format!("checkpoint {id} not in first page; listing truncated"),
                     }),
                     Some(_) => out.push(ResolvedRef {
                         ref_: payload_ref.clone(),

@@ -118,8 +118,8 @@ fn resolve_pinned_target() -> PinnedTarget {
         .cloned()
         .unwrap_or_default();
 
-    let workspace_id = env_str("HERDR_TUI_WORKSPACE_ID")
-        .or_else(|| jstr(context.get("workspace_id")));
+    let workspace_id =
+        env_str("HERDR_TUI_WORKSPACE_ID").or_else(|| jstr(context.get("workspace_id")));
     let tab_id = env_str("HERDR_TUI_TAB_ID").or_else(|| jstr(context.get("tab_id")));
     let origin_pane_id = env_str("HERDR_TUI_PANE_ID")
         .or_else(|| jstr(context.get("focused_pane_id")))
@@ -239,11 +239,7 @@ fn run_open() -> i32 {
 
 /// Plain-text fallback for non-TTY stdin (pipes/CI): honest, read-only.
 fn render_plain_list() -> i32 {
-    match cli::run_args(&[
-        "list".to_string(),
-        "--limit".to_string(),
-        "200".to_string(),
-    ]) {
+    match cli::run_args(&["list".to_string(), "--limit".to_string(), "200".to_string()]) {
         Ok(payload) => {
             let items = payload
                 .get("items")
@@ -346,9 +342,7 @@ fn record_select_item(item: &Map<String, Value>) -> SelectItem<PickValue> {
             fmt_value(transfer.and_then(|t| t.get("host"))),
             fmt_value(transfer.and_then(|t| t.get("herdr_session"))),
             pane_id.clone().unwrap_or_else(|| "?".into()),
-            provider
-                .map(|p| format!(" ({p})"))
-                .unwrap_or_default()
+            provider.map(|p| format!(" ({p})")).unwrap_or_default()
         ),
         format!(
             "created: {} · refs: {}",
@@ -384,7 +378,9 @@ fn format_status_lines(payload: &Value) -> Vec<String> {
     let id = jstr(record.get("id")).unwrap_or_else(|| "?".into());
     let status = jstr(record.get("status")).unwrap_or_else(|| "?".into());
     let strategy = jstr(record.get("strategy")).unwrap_or_else(|| "?".into());
-    lines.push(format!("id: {id} · status: {status} · strategy: {strategy}"));
+    lines.push(format!(
+        "id: {id} · status: {status} · strategy: {strategy}"
+    ));
     let t = record.get("transfer").and_then(Value::as_object);
     let tj = |k: &str| t.and_then(|m| jstr(m.get(k)));
     lines.push(format!(
@@ -482,10 +478,7 @@ fn format_status_lines(payload: &Value) -> Vec<String> {
                 jstr(r.get("parent_id")).unwrap_or_else(|| "?".into()),
                 parent
                     .map(|p| {
-                        format!(
-                            " ({})",
-                            jstr(p.get("status")).unwrap_or_else(|| "?".into())
-                        )
+                        format!(" ({})", jstr(p.get("status")).unwrap_or_else(|| "?".into()))
                     })
                     .unwrap_or_default(),
                 if lineage.get("parent_missing") == Some(&Value::Bool(true)) {
@@ -528,9 +521,8 @@ fn format_status_lines(payload: &Value) -> Vec<String> {
         fmt_value(rc.and_then(|m| m.get("state"))),
     ));
     match payload.get("payload_resolution") {
-        None | Some(Value::Null) => lines.push(
-            "payload refs: unresolved (--no-resolve-refs; press R to resolve)".to_string(),
-        ),
+        None | Some(Value::Null) => lines
+            .push("payload refs: unresolved (--no-resolve-refs; press R to resolve)".to_string()),
         Some(Value::Array(res)) => {
             let mut by_state: BTreeMap<String, usize> = BTreeMap::new();
             for r in res {
@@ -540,10 +532,7 @@ fn format_status_lines(payload: &Value) -> Vec<String> {
                     .unwrap_or_else(|| "unknown".into());
                 *by_state.entry(s).or_default() += 1;
             }
-            let summary: Vec<String> = by_state
-                .iter()
-                .map(|(s, n)| format!("{s}:{n}"))
-                .collect();
+            let summary: Vec<String> = by_state.iter().map(|(s, n)| format!("{s}:{n}")).collect();
             lines.push(format!(
                 "payload refs: {} — {} · missing: {}",
                 res.len(),
@@ -591,12 +580,18 @@ fn mutation_target_lines(record: &Map<String, Value>, extra: &[String]) -> Vec<S
             fmt_value(t.and_then(|m| m.get("state_change_seq"))),
         ),
     ];
-    if let Some(et) = exec.and_then(|e| e.get("target")).and_then(Value::as_object) {
+    if let Some(et) = exec
+        .and_then(|e| e.get("target"))
+        .and_then(Value::as_object)
+    {
         if let Some(p) = jstr(et.get("pane_id")) {
             lines.push(format!("executed target pane: {p}"));
         }
     }
-    if let Some(remote) = exec.and_then(|e| e.get("remote")).and_then(Value::as_object) {
+    if let Some(remote) = exec
+        .and_then(|e| e.get("remote"))
+        .and_then(Value::as_object)
+    {
         lines.push(format!(
             "remote machine: {} ({}) → {} session {}",
             jstr(remote.get("label")).unwrap_or_else(|| "?".into()),
@@ -605,7 +600,10 @@ fn mutation_target_lines(record: &Map<String, Value>, extra: &[String]) -> Vec<S
             jstr(remote.get("session")).unwrap_or_else(|| "?".into()),
         ));
     }
-    if let Some(wt) = exec.and_then(|e| e.get("worktree")).and_then(Value::as_object) {
+    if let Some(wt) = exec
+        .and_then(|e| e.get("worktree"))
+        .and_then(Value::as_object)
+    {
         lines.push(format!(
             "worktree: {}",
             jstr(wt.get("path")).unwrap_or_else(|| "?".into()),
@@ -657,15 +655,18 @@ fn format_resume_info_lines(payload: &Value) -> Vec<String> {
         let kind = jstr(p.get("kind")).unwrap_or_else(|| "?".into());
         let status = jstr(p.get("native_resume")).unwrap_or_else(|| "unknown".into());
         let src = jstr(p.get("session_id_source"));
-        let tpl = p.get("resume_args_template").and_then(Value::as_array).map(|a| {
-            a.iter()
-                .map(|v| match v {
-                    Value::String(s) => s.clone(),
-                    other => other.to_string(),
-                })
-                .collect::<Vec<_>>()
-                .join(" ")
-        });
+        let tpl = p
+            .get("resume_args_template")
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .map(|v| match v {
+                        Value::String(s) => s.clone(),
+                        other => other.to_string(),
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            });
         lines.push(format!(
             "{kind}: native_resume={status}{}{}",
             src.map(|s| format!(" · session id from {s}"))
@@ -827,12 +828,11 @@ struct SessionSurfaces {
 }
 
 fn read_session_surfaces() -> Result<SessionSurfaces, String> {
-    let snapshot: SessionSnapshot =
-        session_snapshot(&CallOptions {
-            timeout_ms: Some(15_000),
-            ..Default::default()
-        })
-        .map_err(|e| e.to_string())?;
+    let snapshot: SessionSnapshot = session_snapshot(&CallOptions {
+        timeout_ms: Some(15_000),
+        ..Default::default()
+    })
+    .map_err(|e| e.to_string())?;
     let session_name = snapshot
         .session
         .as_ref()
@@ -913,10 +913,7 @@ fn hostname_fallback() -> String {
 #[cfg(unix)]
 fn hostname_via_uname() -> String {
     // `uname -n` is universally available on unix; bounded, no shell.
-    match std::process::Command::new("uname")
-        .arg("-n")
-        .output()
-    {
+    match std::process::Command::new("uname").arg("-n").output() {
         Ok(out) if out.status.success() => {
             let s = String::from_utf8_lossy(&out.stdout).trim().to_string();
             if s.is_empty() {
@@ -1011,11 +1008,7 @@ impl<T: Clone> SelectList<T> {
             .iter()
             .enumerate()
             .filter(|(_, c)| {
-                let hay = format!(
-                    "{} {}",
-                    c.label.to_lowercase(),
-                    c.detail.to_lowercase()
-                );
+                let hay = format!("{} {}", c.label.to_lowercase(), c.detail.to_lowercase());
                 terms.iter().all(|t| hay.contains(t))
             })
             .map(|(i, _)| i)
@@ -1728,7 +1721,10 @@ enum PendingFlow {
 #[derive(Clone)]
 enum PromptKind {
     /// createFlow: note → requirement → external ref chain.
-    CreateNote { pane: Value, strategy: String },
+    CreateNote {
+        pane: Value,
+        strategy: String,
+    },
     CreateReq {
         pane: Value,
         strategy: String,
@@ -1741,15 +1737,28 @@ enum PromptKind {
         req: String,
     },
     /// executeFlow: provider hint then model.
-    ExecProvider { ctx: ExecCtx },
-    ExecModel { ctx: ExecCtx },
+    ExecProvider {
+        ctx: ExecCtx,
+    },
+    ExecModel {
+        ctx: ExecCtx,
+    },
     /// executeFlow worktree mode: branch then base prompts.
-    ExecWorktreeBranch { record_id: String },
-    ExecWorktreeBase { record_id: String, branch: String },
+    ExecWorktreeBranch {
+        record_id: String,
+    },
+    ExecWorktreeBase {
+        record_id: String,
+        branch: String,
+    },
     /// delegateFlow: delegated task text.
-    DelegateTask { record_id: String },
+    DelegateTask {
+        record_id: String,
+    },
     /// mergeBackFlow: result note for the parent agent.
-    MergeTask { record_id: String },
+    MergeTask {
+        record_id: String,
+    },
 }
 
 #[derive(Clone)]
@@ -1909,8 +1918,7 @@ impl App {
         let (tx, rx) = mpsc::channel();
         let argv = args;
         std::thread::spawn(move || {
-            let result = cli::run_args(&argv)
-                .map_err(|e| cli_error_line(&e));
+            let result = cli::run_args(&argv).map_err(|e| cli_error_line(&e));
             let _ = tx.send(result);
         });
         self.task = Some(Task {
@@ -1972,7 +1980,8 @@ impl App {
                 if let Screen::Detail(s) = self.top_mut() {
                     // handoff_not_found / "not found" → missing phase
                     // (stale honesty), matching the TS view.
-                    if err.contains("handoff_not_found") || err.to_lowercase().contains("not found") {
+                    if err.contains("handoff_not_found") || err.to_lowercase().contains("not found")
+                    {
                         s.phase = Phase::Missing;
                     } else {
                         s.phase = Phase::Error;
@@ -2016,8 +2025,7 @@ impl App {
                         }
                         _ => {
                             s.phase = Phase::Error;
-                            s.error_text =
-                                "status returned no handoff record".to_string();
+                            s.error_text = "status returned no handoff record".to_string();
                         }
                     }
                 }
@@ -2166,7 +2174,12 @@ impl App {
         });
     }
 
-    fn open_select(&mut self, purpose: SelectPurpose, items: Vec<SelectItem<PickValue>>, title: &str) {
+    fn open_select(
+        &mut self,
+        purpose: SelectPurpose,
+        items: Vec<SelectItem<PickValue>>,
+        title: &str,
+    ) {
         let mut list = SelectList::new("");
         list.set_items(items);
         self.modal = Some(Modal::Select(SelectModal {
@@ -2179,11 +2192,7 @@ impl App {
     fn confirm_accepted(&mut self, action: ConfirmAction) {
         self.modal = None;
         match action {
-            ConfirmAction::Run {
-                args,
-                label,
-                done,
-            } => {
+            ConfirmAction::Run { args, label, done } => {
                 self.start_task(TaskKind::Op, &label, args, done);
             }
             ConfirmAction::FocusPane { pane_id } => self.do_focus_pane(&pane_id),
@@ -2239,12 +2248,7 @@ impl App {
             }
             PromptKind::ExecProvider { mut ctx } => {
                 ctx.provider = draft.trim().to_string();
-                self.open_prompt(
-                    PromptKind::ExecModel { ctx },
-                    "Model (optional)",
-                    "",
-                    "",
-                );
+                self.open_prompt(PromptKind::ExecModel { ctx }, "Model (optional)", "", "");
             }
             PromptKind::ExecModel { mut ctx } => {
                 ctx.model = draft.trim().to_string();
@@ -2296,7 +2300,10 @@ impl App {
                 if let Some(bv) = base_v {
                     desc.push_str(&format!(" base {bv}"));
                 }
-                let ctx = ExecCtx { description: desc, ..ctx };
+                let ctx = ExecCtx {
+                    description: desc,
+                    ..ctx
+                };
                 self.open_exec_provider_prompt(&ctx);
             }
             PromptKind::DelegateTask { record_id } => {
@@ -2322,10 +2329,7 @@ impl App {
                         args.extend(flags.clone());
                         args
                     },
-                    TaskDone::MergeDryRun(MergeCtx {
-                        record_id,
-                        flags,
-                    }),
+                    TaskDone::MergeDryRun(MergeCtx { record_id, flags }),
                 );
             }
         }
@@ -2377,11 +2381,11 @@ impl App {
                     _ => return,
                 };
                 let ctx = ExecCtx {
-                    record_id: self.detail().map(|d| d.record_id.clone()).unwrap_or_default(),
-                    target_flags: vec![
-                        "--target-pane".to_string(),
-                        pane.pane_id.clone(),
-                    ],
+                    record_id: self
+                        .detail()
+                        .map(|d| d.record_id.clone())
+                        .unwrap_or_default(),
+                    target_flags: vec!["--target-pane".to_string(), pane.pane_id.clone()],
                     description: format!(
                         "existing pane {} (ws {})",
                         pane.pane_id,
@@ -2399,11 +2403,11 @@ impl App {
                     _ => return,
                 };
                 let ctx = ExecCtx {
-                    record_id: self.detail().map(|d| d.record_id.clone()).unwrap_or_default(),
-                    target_flags: vec![
-                        "--target-workspace".to_string(),
-                        ws.workspace_id.clone(),
-                    ],
+                    record_id: self
+                        .detail()
+                        .map(|d| d.record_id.clone())
+                        .unwrap_or_default(),
+                    target_flags: vec!["--target-workspace".to_string(), ws.workspace_id.clone()],
                     description: format!("workspace {}", ws.workspace_id),
                     is_remote: false,
                     provider: String::new(),
@@ -2421,7 +2425,10 @@ impl App {
                 let target_host = jstr(machine.get("target")).unwrap_or_else(|| "?".into());
                 let session = jstr(machine.get("session")).unwrap_or_else(|| "default".into());
                 let ctx = ExecCtx {
-                    record_id: self.detail().map(|d| d.record_id.clone()).unwrap_or_default(),
+                    record_id: self
+                        .detail()
+                        .map(|d| d.record_id.clone())
+                        .unwrap_or_default(),
                     target_flags: vec!["--remote".to_string(), id.clone()],
                     description: format!(
                         "REMOTE machine {label} ({id}) → {target_host} session {session}"
@@ -2539,9 +2546,7 @@ impl App {
             .iter()
             .map(|s| {
                 let detail = match *s {
-                    "native_resume" => {
-                        "resume the source agent session on the target provider"
-                    }
+                    "native_resume" => "resume the source agent session on the target provider",
                     "portable_context" => "fresh target session + bounded payload",
                     "checkpoint_ref" => "payload centers on a checkpoints ref/diff",
                     _ => "user-driven transfer; plugin records intent only",
@@ -2562,14 +2567,7 @@ impl App {
         );
     }
 
-    fn confirm_create(
-        &mut self,
-        pane: &Value,
-        strategy: &str,
-        note: &str,
-        req: &str,
-        ext: &str,
-    ) {
+    fn confirm_create(&mut self, pane: &Value, strategy: &str, note: &str, req: &str, ext: &str) {
         let pane_id = pane
             .get("pane_id")
             .and_then(Value::as_str)
@@ -2593,10 +2591,7 @@ impl App {
         if !ext.is_empty() {
             target_lines.push(format!("external: {ext}"));
         }
-        target_lines.push(format!(
-            "target: {}",
-            format_target_label(&self.target)
-        ));
+        target_lines.push(format!("target: {}", format_target_label(&self.target)));
         let mut args = vec![
             "create".to_string(),
             pane_id.clone(),
@@ -2618,8 +2613,8 @@ impl App {
         self.open_confirm(ConfirmModal {
             title: "Create handoff record?".to_string(),
             target_lines,
-            consequence:
-                "writes a handoff record to plugin state (no agent is launched)".to_string(),
+            consequence: "writes a handoff record to plugin state (no agent is launched)"
+                .to_string(),
             danger: false,
             confirm_label: "Create".to_string(),
             focus_confirm: true,
@@ -2720,8 +2715,12 @@ impl App {
         let host = local_host();
         if !can_focus_source(record, &host, session_name.as_deref()) {
             let t = record.get("transfer").and_then(Value::as_object);
-            let pane = t.and_then(|m| jstr(m.get("pane_id"))).unwrap_or_else(|| "?".into());
-            let rec_host = t.and_then(|m| jstr(m.get("host"))).unwrap_or_else(|| "?".into());
+            let pane = t
+                .and_then(|m| jstr(m.get("pane_id")))
+                .unwrap_or_else(|| "?".into());
+            let rec_host = t
+                .and_then(|m| jstr(m.get("host")))
+                .unwrap_or_else(|| "?".into());
             let rec_session = t
                 .and_then(|m| jstr(m.get("herdr_session")))
                 .unwrap_or_else(|| "default".into());
@@ -2738,8 +2737,7 @@ impl App {
             format!(
                 "host: {} · session: {}",
                 jstr(t.and_then(|m| m.get("host"))).unwrap_or_else(|| "?".into()),
-                jstr(t.and_then(|m| m.get("herdr_session")))
-                    .unwrap_or_else(|| "default".into()),
+                jstr(t.and_then(|m| m.get("herdr_session"))).unwrap_or_else(|| "default".into()),
             ),
             format!(
                 "workspace: {} · tab: {}",
@@ -2966,9 +2964,7 @@ impl App {
                         );
                     }
                     None => {
-                        self.set_status(
-                            "merge-back needs a child record (relationship.parent_id)",
-                        );
+                        self.set_status("merge-back needs a child record (relationship.parent_id)");
                     }
                 }
             }
@@ -3136,16 +3132,12 @@ impl App {
         let surfaces = match read_session_surfaces() {
             Ok(s) => s,
             Err(_) => {
-                self.set_status(
-                    "cannot enumerate workspaces — session snapshot unavailable",
-                );
+                self.set_status("cannot enumerate workspaces — session snapshot unavailable");
                 return;
             }
         };
         if surfaces.workspaces.is_empty() {
-            self.set_status(
-                "cannot enumerate workspaces — session snapshot unavailable",
-            );
+            self.set_status("cannot enumerate workspaces — session snapshot unavailable");
             return;
         }
         let items: Vec<SelectItem<PickValue>> = surfaces
@@ -3183,7 +3175,11 @@ impl App {
             self.set_status("no saved machines — configure via `herdr machine`");
             return;
         }
-        self.open_select(SelectPurpose::ExecMachine, items, "execute — pick remote machine");
+        self.open_select(
+            SelectPurpose::ExecMachine,
+            items,
+            "execute — pick remote machine",
+        );
     }
 
     fn open_exec_provider_prompt(&mut self, ctx: &ExecCtx) {
@@ -3192,9 +3188,7 @@ impl App {
             .and_then(|d| d.provider_hint())
             .unwrap_or_default();
         self.open_prompt(
-            PromptKind::ExecProvider {
-                ctx: ctx.clone(),
-            },
+            PromptKind::ExecProvider { ctx: ctx.clone() },
             "Provider hint (optional — default: record/transfer)",
             "",
             &default,
@@ -3267,11 +3261,7 @@ impl App {
 
     fn open_delegate_mode_select(&mut self, record_id: &str, task: &str) {
         let items: Vec<SelectItem<PickValue>> = [
-            (
-                "exec",
-                "delegate + execute (child agent launched)",
-                "",
-            ),
+            ("exec", "delegate + execute (child agent launched)", ""),
             ("record", "record intent only (--no-execute)", ""),
             ("worktree", "delegate + execute in a git worktree", ""),
         ]
@@ -3693,7 +3683,10 @@ impl App {
                 let title = if s.status_filter.is_empty() {
                     format!("handoffs — {count}")
                 } else {
-                    format!("handoffs · status:{} — {count}", sanitize_display(&s.status_filter))
+                    format!(
+                        "handoffs · status:{} — {count}",
+                        sanitize_display(&s.status_filter)
+                    )
                 };
                 let meta = format!(
                     "{} · {}",
@@ -3763,10 +3756,8 @@ impl App {
             let summary = match self.top() {
                 Screen::List(s) if s.phase == Phase::Ready => match s.list.selected() {
                     Some(item) => {
-                        let mut text = format!(
-                            " ▸ {}",
-                            sanitize_display(&ellipsize(&item.label, 48))
-                        );
+                        let mut text =
+                            format!(" ▸ {}", sanitize_display(&ellipsize(&item.label, 48)));
                         let first = item.detail.lines().next().unwrap_or("");
                         if !first.is_empty() {
                             text.push_str(&format!(
@@ -3807,8 +3798,7 @@ impl App {
         let body = Rect::new(area.x, y, area.width, body_h as u16);
         if let Screen::List(s) = self.top_mut() {
             if s.phase == Phase::Ready {
-                let (list_lines, top, chrome, rows) =
-                    s.list.render_panel(width, body_h);
+                let (list_lines, top, chrome, rows) = s.list.render_panel(width, body_h);
                 let mut lines = list_lines;
                 lines.truncate(body_h);
                 while lines.len() < body_h {
@@ -3860,12 +3850,15 @@ impl App {
         if width == 0 {
             return;
         }
-        let gate = |cmd: &str| {
-            mutation_allowed(self.capability.as_ref(), cmd).allowed
-        };
+        let gate = |cmd: &str| mutation_allowed(self.capability.as_ref(), cmd).allowed;
         let chips: Vec<(HitId, String, bool, u16)> = vec![
             (HIT_DETAIL_EXECUTE, " execute ".into(), gate("execute"), 72),
-            (HIT_DETAIL_DELEGATE, " delegate ".into(), gate("delegate"), 72),
+            (
+                HIT_DETAIL_DELEGATE,
+                " delegate ".into(),
+                gate("delegate"),
+                72,
+            ),
             (HIT_DETAIL_MERGE, " merge ".into(), gate("merge-back"), 64),
             (HIT_DETAIL_RELOAD, " reload ".into(), true, 52),
         ];
@@ -4107,7 +4100,8 @@ impl App {
                 let h = 7usize;
                 let x = area.x + (area.width.saturating_sub(w as u16)) / 2;
                 let y = area.y + (area.height.saturating_sub(h as u16)) / 2;
-                let lines = [Line::from(Span::styled(
+                let lines = [
+                    Line::from(Span::styled(
                         format!(" {label}"),
                         Style::default().add_modifier(Modifier::BOLD),
                     )),
@@ -4124,18 +4118,16 @@ impl App {
                     Line::from(Span::styled(
                         "Enter — submit · Esc — cancel",
                         Style::default().add_modifier(Modifier::DIM),
-                    ))];
-                let mut all: Vec<Line> =
-                    vec![Line::from(Span::raw("┌".to_string() + &"─".repeat(w - 2) + "┐"))];
+                    )),
+                ];
+                let mut all: Vec<Line> = vec![Line::from(Span::raw(
+                    "┌".to_string() + &"─".repeat(w - 2) + "┐",
+                ))];
                 for l in lines.iter() {
                     let text: String = l.spans.iter().map(|s| s.content.clone()).collect();
                     all.push(Line::from(vec![
                         Span::raw("│".to_string()),
-                        Span::raw(format!(
-                            " {:<width$} ",
-                            clip(&text, w - 4),
-                            width = w - 4
-                        )),
+                        Span::raw(format!(" {:<width$} ", clip(&text, w - 4), width = w - 4)),
                         Span::raw("│".to_string()),
                     ]));
                 }
@@ -4146,7 +4138,9 @@ impl App {
                         Span::raw("│".to_string()),
                     ]));
                 }
-                all.push(Line::from(Span::raw("└".to_string() + &"─".repeat(w - 2) + "┘")));
+                all.push(Line::from(Span::raw(
+                    "└".to_string() + &"─".repeat(w - 2) + "┘",
+                )));
                 let rect = Rect::new(x, y, w as u16, (h + 2) as u16);
                 frame.render_widget(Clear, rect);
                 frame.render_widget(Paragraph::new(all), rect);
@@ -4187,12 +4181,10 @@ impl App {
         while lines.len() < inner_h {
             lines.push(Line::from(""));
         }
-        let block = Block::default()
-            .borders(Borders::ALL)
-            .title(Span::styled(
-                format!(" {} ", sel.title),
-                Style::default().add_modifier(Modifier::BOLD),
-            ));
+        let block = Block::default().borders(Borders::ALL).title(Span::styled(
+            format!(" {} ", sel.title),
+            Style::default().add_modifier(Modifier::BOLD),
+        ));
         frame.render_widget(Paragraph::new(lines).block(block), rect);
         // Item rows start one line below the top border; `chrome`
         // non-item rows (filter line) precede them.
@@ -4208,12 +4200,7 @@ impl App {
         self.modal = Some(Modal::Select(sel));
     }
 
-    fn render_confirm_modal(
-        &mut self,
-        frame: &mut ratatui::Frame,
-        area: Rect,
-        c: ConfirmModal,
-    ) {
+    fn render_confirm_modal(&mut self, frame: &mut ratatui::Frame, area: Rect, c: ConfirmModal) {
         let w = (area.width as usize * 3 / 5).clamp(30, 76);
         let content_h = 3 + c.target_lines.len() + 2 + c.consequence.lines().count() + 2;
         let h = (content_h + 2).min(area.height as usize).max(6);
@@ -4226,10 +4213,7 @@ impl App {
         )));
         lines.push(Line::from(""));
         for t in &c.target_lines {
-            lines.push(Line::from(Span::styled(
-                format!("  {t}"),
-                Style::default(),
-            )));
+            lines.push(Line::from(Span::styled(format!("  {t}"), Style::default())));
         }
         lines.push(Line::from(""));
         for cl in c.consequence.lines() {
@@ -4241,13 +4225,17 @@ impl App {
         lines.push(Line::from(""));
         let (yes_style, no_style) = if c.focus_confirm {
             (
-                Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
                 Style::default().add_modifier(Modifier::DIM),
             )
         } else {
             (
                 Style::default().add_modifier(Modifier::DIM),
-                Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
             )
         };
         let danger_mark = if c.danger { " ⚠" } else { "" };
@@ -4266,11 +4254,7 @@ impl App {
             Style::default().add_modifier(Modifier::DIM),
         ))];
         for l in &lines {
-            let text: String = l
-                .spans
-                .iter()
-                .map(|s| s.content.clone())
-                .collect();
+            let text: String = l.spans.iter().map(|s| s.content.clone()).collect();
             all.push(Line::from(vec![
                 Span::styled("│", Style::default().add_modifier(Modifier::DIM)),
                 Span::raw(format!(
@@ -4292,9 +4276,7 @@ impl App {
         // top border; the button line index derives from the builder
         // layout (title + blank + targets + blank + consequence +
         // blank + buttons).
-        let btn_idx = 4usize
-            + c.target_lines.len()
-            + c.consequence.lines().count();
+        let btn_idx = 4usize + c.target_lines.len() + c.consequence.lines().count();
         let btn_y = y + 1 + btn_idx as u16;
         let yes_w = (c.confirm_label.len() + 2 + if c.danger { 2 } else { 0 }) as u16;
         let text_x = x + 2;
@@ -4512,9 +4494,7 @@ fn loading_error_lines(
     } else {
         lines.push(Line::from(Span::styled(
             error_title.to_string(),
-            Style::default()
-                .fg(Color::Red)
-                .add_modifier(Modifier::BOLD),
+            Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
         )));
         for l in error_text.lines() {
             lines.push(Line::from(Span::styled(
@@ -4534,7 +4514,6 @@ fn loading_error_lines(
     lines
 }
 
-
 /// Shared scrollable-body renderer (ScrollableTextView port): title,
 /// dim rule, wrapped source lines, position footer.
 fn render_scroll_body(
@@ -4545,16 +4524,13 @@ fn render_scroll_body(
     height: usize,
     footer_hint: &str,
 ) -> Vec<Line<'static>> {
-    let body_h = height.saturating_sub(if title.is_empty() { 1 } else { 3 }).max(1);
+    let body_h = height
+        .saturating_sub(if title.is_empty() { 1 } else { 3 })
+        .max(1);
     let wrapped = wrap_all(source_lines, width.saturating_sub(2).max(1));
     let max_scroll = wrapped.len().saturating_sub(body_h);
     *scroll = (*scroll).min(max_scroll);
-    let view: Vec<String> = wrapped
-        .iter()
-        .skip(*scroll)
-        .take(body_h)
-        .cloned()
-        .collect();
+    let view: Vec<String> = wrapped.iter().skip(*scroll).take(body_h).cloned().collect();
     let mut lines: Vec<Line> = Vec::new();
     if !title.is_empty() {
         lines.push(Line::from(Span::styled(
@@ -4575,7 +4551,11 @@ fn render_scroll_body(
     let pos = if wrapped.is_empty() {
         "0/0".to_string()
     } else {
-        format!("{}/{}", (*scroll).min(wrapped.len().saturating_sub(1)) + 1, wrapped.len())
+        format!(
+            "{}/{}",
+            (*scroll).min(wrapped.len().saturating_sub(1)) + 1,
+            wrapped.len()
+        )
     };
     lines.push(Line::from(Span::styled(
         clip(&format!("{pos} · {footer_hint}"), width),
@@ -4623,9 +4603,7 @@ fn tui_main(_args: &[String]) -> i32 {
     }
     let _ = crossterm::execute!(io::stdout(), crossterm::terminal::EnterAlternateScreen);
 
-    let mut terminal = match Terminal::new(ratatui::backend::CrosstermBackend::new(
-        io::stdout(),
-    )) {
+    let mut terminal = match Terminal::new(ratatui::backend::CrosstermBackend::new(io::stdout())) {
         Ok(t) => t,
         Err(e) => {
             let _ = crossterm::execute!(io::stdout(), crossterm::terminal::LeaveAlternateScreen);
@@ -4634,10 +4612,7 @@ fn tui_main(_args: &[String]) -> i32 {
             return 1;
         }
     };
-    let _ = crossterm::execute!(
-        io::stdout(),
-        crossterm::event::EnableMouseCapture
-    );
+    let _ = crossterm::execute!(io::stdout(), crossterm::event::EnableMouseCapture);
 
     let result = (|| -> io::Result<()> {
         loop {
@@ -4657,10 +4632,7 @@ fn tui_main(_args: &[String]) -> i32 {
         Ok(())
     })();
 
-    let _ = crossterm::execute!(
-        io::stdout(),
-        crossterm::event::DisableMouseCapture
-    );
+    let _ = crossterm::execute!(io::stdout(), crossterm::event::DisableMouseCapture);
     let _ = crossterm::execute!(io::stdout(), crossterm::terminal::LeaveAlternateScreen);
     crossterm::terminal::disable_raw_mode().ok();
     let _ = writeln!(io::stdout(), "{title}");
