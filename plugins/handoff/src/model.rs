@@ -463,6 +463,11 @@ pub struct HandoffExecution {
     /// Present when the target surface is a herdr-managed git worktree.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub worktree: Option<ExecutionWorktree>,
+    /// Who delivered the payload: `"external"` when an outside executor
+    /// settled the record via `handoff settle` (program #491/#494);
+    /// absent = plugin-driven `execute` delivery.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub delivery: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -1090,6 +1095,7 @@ fn parse_execution(v: &Value) -> Result<HandoffExecution, String> {
         remote: None,
         bundle: None,
         worktree: None,
+        delivery: opt_nullable_string(v.get("delivery")),
     };
     if let Some(t) = v.get("target") {
         if is_obj(t) {

@@ -41,8 +41,8 @@ An external client resolves the CLI as follows:
   "contract": "herdr-plugins.handoff/v1",
   "plugin": "rebuildup.handoff",
   "version": "0.7.0",
-  "commands": ["create", "list", "status", "execute", "resume-info", "remote-probe", "delegate", "merge-back", "capability"],
-  "mutation_commands": ["create", "status", "execute", "delegate", "merge-back"],
+  "commands": ["create", "list", "status", "execute", "settle", "resume-info", "remote-probe", "delegate", "merge-back", "capability"],
+  "mutation_commands": ["create", "status", "execute", "settle", "delegate", "merge-back"],
   "actions": [],
   "events": [],
   "startup": [],
@@ -114,6 +114,7 @@ machine handoff is T3 (#105) and will extend `transfer.host` semantics.
 | `list` | `--status S --limit N` | Enumerate records, newest first. |
 | `status` | `handoff_id` | Full record + staleness + target check + per-ref resolution. |
 | `execute` | `handoff_id` + flags | Run the same-host handoff (see below). |
+| `settle` | `handoff_id --outcome delivered\|failed` + flags | Record delivery by an external executor (see "External delivery"). |
 | `delegate` | `parent_id` + flags | subagent_spawn: child record + execute (see "Delegation lineage"). |
 | `merge-back` | `child_id` + flags | subagent_result/merge_back: result record + `agent.prompt` delivery. |
 | `resume-info` | `--provider KIND` | Provider native-resume capability table. |
@@ -418,6 +419,54 @@ Outcome semantics:
 Provider kind resolution: `--provider` flag > `target.provider_hint` >
 `transfer.provider_kind`; a `harness.provider` hint contributes its
 first `.`-segment as the `agent.start` kind.
+
+### External delivery (`settle`, program #491/#494)
+
+`execute` owns plugin-driven delivery: it creates the surface, runs
+`agent.start`, and injects the prompt itself. Some callers — the Agent
+Router, Mace, the hoxay GUI — must deliver through THEIR OWN managed
+worker (router argv hardening, credential policy, task fencing) and
+only need the materialized payload. `settle` is the honest settlement
+path for that split:
+
+```
+handoff settle <handoff-id> --outcome delivered|failed
+    [--note TEXT] [--target-pane ID]
+```
+
+Semantics:
+
+- Same source-identity gate as `execute`: live snapshot +
+  `check_transfer`; stale/unreachable → structured error, record
+  untouched.
+- Recomputes the strategy decision and prompt exactly like `execute`
+  (never trusts caller-supplied prompt text); if the record is not yet
+  `ready`, the `ready` transition (execution bundle: `strategy_used`,
+  `provider_kind`, `decision`, `resume_args`) is persisted first —
+  identical fields to `execute`.
+- `--outcome delivered` → `ready → delivered` with
+  `execution.prompt{delivered_at, chars, waited:false}`;
+  `execution.delivery` is set to `"external"` (absent/`"plugin"` is
+  the `execute` path). `--target-pane` optionally records
+  `execution.target{pane_id, created:false}` — the plugin never
+  verifies or creates that pane. Sibling `pending`/`ready` records for
+  the same source identity are superseded in the same write, same as
+  `execute`.
+- `--outcome failed` → `ready|pending → failed` with
+  `execution.error{step:"external", message:<note|default>, at}` and
+  `execution.delivery:"external"`.
+- `settle` NEVER creates surfaces, starts agents, or sends prompts —
+  those remain `execute`-only. A record settled `delivered` reconciles
+  to `done` only via the normal `status` observation path when a real
+  herdr agent is observable on the recorded target; without one it
+  stays `delivered` honestly.
+- Typical composition (Agent Router cross-harness transfer):
+  `sessions continue-plan SES` → `portable_context_refs` →
+  `handoff create … --session-id SES --conversation/--handoff/…` →
+  `handoff execute ID --dry-run` (yields `prompt_text`) → caller
+  launches its own worker with `prompt_text` as first prompt →
+  `handoff settle ID --outcome delivered` → `sessions observe`/
+  `transfer` on the SAME `ses_` id.
 
 ### `resume-info`
 

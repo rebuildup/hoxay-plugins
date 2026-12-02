@@ -17,8 +17,9 @@ use hoxay_herdr_client::target::{hostname, ResolveTargetOptions};
 use serde_json::{json, Map, Value};
 
 use crate::execute::{
-    check_target, execute_handoff, reconcile_delivered, reconcile_remote_delivered, ExecuteDeps,
-    ExecuteFlags, ExecuteOutcome, HandoffExecError, HerdrTransport, RemoteDeps, MAX_PROMPT_CHARS,
+    check_target, execute_handoff, reconcile_delivered, reconcile_remote_delivered, settle_handoff,
+    ExecuteDeps, ExecuteFlags, ExecuteOutcome, HandoffExecError, HerdrTransport, RemoteDeps,
+    SettleOutcome, MAX_PROMPT_CHARS,
 };
 use crate::lineage::{
     delegate_handoff, merge_back_handoff, DelegateDeps, DelegateInput, MergeBackDeps,
@@ -200,6 +201,7 @@ const VALUE_FLAGS: &[&str] = &[
     "--task",
     "--worktree-branch",
     "--worktree-base",
+    "--outcome",
 ];
 
 fn positional(args: &[String]) -> Vec<String> {
@@ -962,6 +964,57 @@ fn cmd_execute(options: &CliOptions) -> Result<Value, CliFail> {
     }
 }
 
+// --- settle (external delivery, program #491/#494) -------------------------------
+
+fn cmd_settle(options: &CliOptions) -> Result<Value, CliFail> {
+    let pos = positional(&options.args);
+    if pos.len() != 1 {
+        return Err(usage_err("settle requires exactly one <handoff-id>"));
+    }
+    let id = pos[0].clone();
+
+    let outcome_raw = flag_value(&options.args, "--outcome")?
+        .ok_or_else(|| usage_err("settle requires --outcome delivered|failed"))?;
+    let outcome = match outcome_raw.as_str() {
+        "delivered" => SettleOutcome::Delivered,
+        "failed" => SettleOutcome::Failed,
+        other => {
+            return Err(usage_err(format!(
+                "invalid --outcome '{other}'; expected delivered|failed"
+            )))
+        }
+    };
+    let note = flag_value(&options.args, "--note")?;
+    if let Some(n) = &note {
+        if utf16_len(n) > MAX_PROMPT_CHARS {
+            return Err(usage_err(format!(
+                "--note exceeds {MAX_PROMPT_CHARS} chars"
+            )));
+        }
+    }
+    let target_pane = flag_value(&options.args, "--target-pane")?;
+
+    let transport = HerdrTransport::new(call_options(options));
+    let session_key = session_key_for_options(&resolve_options(options)).map_err(state_fail)?;
+    let deps = ExecuteDeps {
+        transport: &transport,
+        session_key: Some(session_key),
+        now_ms: None,
+        remote: None,
+    };
+    let result = settle_handoff(&id, outcome, note.as_deref(), target_pane.as_deref(), &deps)
+        .map_err(exec_fail)?;
+
+    let mut m = Map::new();
+    m.insert("contract".into(), json!(CONTRACT));
+    m.insert("command".into(), json!("settle"));
+    m.insert("outcome".into(), json!(result.outcome));
+    m.insert("handoff".into(), record_json(&result.record));
+    m.insert("prompt_text".into(), json!(result.prompt_text));
+    m.insert("generated_at".into(), json!(now_iso_chrono()));
+    Ok(Value::Object(m))
+}
+
 // --- delegate / merge-back -------------------------------------------------------
 
 fn cmd_delegate(options: &CliOptions) -> Result<Value, CliFail> {
@@ -1286,10 +1339,10 @@ fn cmd_capability(options: &CliOptions) -> Result<Value, CliFail> {
         "version": "0.7.0",
         "build": hoxay_herdr_client::plugin_build_info!(),
         "commands": [
-            "create", "list", "status", "execute", "resume-info",
+            "create", "list", "status", "execute", "settle", "resume-info",
             "remote-probe", "delegate", "merge-back", "capability",
         ],
-        "mutation_commands": ["create", "status", "execute", "delegate", "merge-back"],
+        "mutation_commands": ["create", "status", "execute", "settle", "delegate", "merge-back"],
         // Additive per-command metadata (#263 shared policy,
         // docs/contracts/README.md). `status` reconciles delivered
         // records (declared mutation, convergent → idempotent);
@@ -1305,6 +1358,7 @@ fn cmd_capability(options: &CliOptions) -> Result<Value, CliFail> {
             "create": {"kind": "mutation"},
             "status": {"kind": "mutation", "idempotent": true},
             "execute": {"kind": "mutation", "idempotent": false},
+            "settle": {"kind": "mutation", "idempotent": true},
             "delegate": {"kind": "mutation", "idempotent": false},
             "merge-back": {"kind": "mutation", "idempotent": false},
         },
@@ -1378,6 +1432,8 @@ Usage:
                  [--worktree-base R]] [--provider HINT] [--model M]
                  [--wait-ms MS] [--cleanup-on-failure] [--dry-run]
                  [--remote MACHINE] [--session NAME] [--socket PATH]
+  handoff settle <handoff-id> --outcome delivered|failed [--note TEXT]
+                 [--target-pane ID] [--session NAME] [--socket PATH]
   handoff status <handoff-id> [--no-resolve-refs] [--no-reconcile]
                  [--remote MACHINE] [--session NAME]
   handoff delegate <parent-handoff-id> [--task TEXT] [--strategy STRATEGY]
@@ -1428,6 +1484,7 @@ fn dispatch(options: &CliOptions) -> Result<Value, CliFail> {
         "list" => cmd_list(options),
         "status" => cmd_status(options),
         "execute" => cmd_execute(options),
+        "settle" => cmd_settle(options),
         "delegate" => cmd_delegate(options),
         "merge-back" => cmd_merge_back(options),
         "resume-info" => cmd_resume_info(options),

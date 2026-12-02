@@ -214,6 +214,7 @@ describe("capability / usage", () => {
       "list",
       "status",
       "execute",
+      "settle",
       "resume-info",
       "remote-probe",
       "delegate",
@@ -225,6 +226,7 @@ describe("capability / usage", () => {
       "create",
       "status",
       "execute",
+      "settle",
       "delegate",
       "merge-back",
     ]);
@@ -402,6 +404,77 @@ describe("execute", () => {
     const statusValue =
       (status.json?.handoff as Record<string, unknown> | undefined)?.status ?? status.json?.status;
     expect(["delivered", "done", "ready"]).toContain(String(statusValue));
+  });
+});
+
+describe("settle (external delivery, #494)", () => {
+  test("delivered settles pending→delivered with external marker and prompt text", async () => {
+    const f = await fake();
+    const { stateDir } = dirs2();
+    const e = envFor(f, stateDir);
+    const created = await runCli(["create", "pane-1", "--note", "ctx"], e);
+    const id = recordId(created);
+
+    const res = await runCli(
+      ["settle", id, "--outcome", "delivered", "--target-pane", "pane-2"],
+      e,
+    );
+    expect(res.status).toBe(0);
+    expect(res.json?.outcome).toBe("delivered");
+    expect(String(res.json?.prompt_text)).toContain(`[herdr handoff ${id}]`);
+    const handoff = res.json?.handoff as Record<string, unknown>;
+    expect(handoff.status).toBe("delivered");
+    const exec = handoff.execution as Record<string, unknown>;
+    expect(exec.delivery).toBe("external");
+    expect((exec.prompt as Record<string, unknown>).waited).toBe(false);
+    expect((exec.target as Record<string, unknown>).pane_id).toBe("pane-2");
+    // settle never touches herdr: no agent.start / agent.prompt calls.
+    expect(f.calls.find((c) => c.method === "agent.start")).toBeUndefined();
+    expect(f.calls.find((c) => c.method === "agent.prompt")).toBeUndefined();
+
+    // Second settle on a delivered record is refused.
+    const again = await runCli(["settle", id, "--outcome", "failed"], e);
+    expect(again.status).toBe(1);
+    expect(again.error?.kind).toBe("invalid_state");
+  });
+
+  test("failed settles with structured external error", async () => {
+    const f = await fake();
+    const { stateDir } = dirs2();
+    const e = envFor(f, stateDir);
+    const created = await runCli(["create", "pane-1"], e);
+    const id = recordId(created);
+
+    const res = await runCli(
+      ["settle", id, "--outcome", "failed", "--note", "worker spawn refused"],
+      e,
+    );
+    expect(res.status).toBe(0);
+    expect(res.json?.outcome).toBe("failed");
+    const exec = (res.json?.handoff as Record<string, unknown>).execution as Record<
+      string,
+      unknown
+    >;
+    expect(exec.delivery).toBe("external");
+    const err = exec.error as Record<string, unknown>;
+    expect(err.step).toBe("external");
+    expect(err.message).toBe("worker spawn refused");
+  });
+
+  test("settle requires outcome and refuses unknown records", async () => {
+    const f = await fake();
+    const { stateDir } = dirs2();
+    const e = envFor(f, stateDir);
+    const missing = await runCli(["settle", "ho-nope", "--outcome", "delivered"], e);
+    expect(missing.status).toBe(1);
+    expect(missing.error?.kind).toBe("handoff_not_found");
+
+    const created = await runCli(["create", "pane-1"], e);
+    const id = recordId(created);
+    const noOutcome = await runCli(["settle", id], e);
+    expect(noOutcome.status).toBe(2); // usage error
+    const badOutcome = await runCli(["settle", id, "--outcome", "maybe"], e);
+    expect(badOutcome.status).toBe(2);
   });
 });
 

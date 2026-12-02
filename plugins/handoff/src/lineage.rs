@@ -661,6 +661,7 @@ pub fn merge_back_handoff(
         remote: None,
         bundle: None,
         worktree: None,
+        delivery: None,
     };
 
     macro_rules! fail {
