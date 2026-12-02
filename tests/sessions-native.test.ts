@@ -187,6 +187,58 @@ describe("create / show / list", () => {
     expect((mustJson(limited).sessions as unknown[]).length).toBe(1);
   });
 
+  test("list --external KIND=VALUE reverse-looks-up task/attempt refs (#476)", () => {
+    const dir = tempDir();
+    run(
+      ["adopt", "--from", "agent-router", "--task", "task-A", "--attempt", "key-A"],
+      dir,
+    );
+    run(
+      ["adopt", "--from", "agent-router", "--task", "task-B", "--attempt", "key-B"],
+      dir,
+    );
+    const byTask = mustJson(
+      run(["list", "--external", "agent_router_task=task-A"], dir),
+    );
+    expect(byTask.total).toBe(1);
+    const ids = (byTask.sessions as Record<string, unknown>[]).map((s) => s.id);
+    const showA = mustJson(run(["show", String(ids[0])], dir));
+    const refs = (showA.session as Record<string, unknown>).external_refs as Record<
+      string,
+      unknown
+    >[];
+    expect(refs.map((r) => r.value)).toContain("task-A");
+    // AND semantics across repeated filters; unknown kind is invalid.
+    const both = mustJson(
+      run(
+        [
+          "list",
+          "--external",
+          "agent_router_task=task-A",
+          "--external",
+          "agent_router_attempt=key-A",
+        ],
+        dir,
+      ),
+    );
+    expect(both.total).toBe(1);
+    const none = mustJson(
+      run(
+        [
+          "list",
+          "--external",
+          "agent_router_task=task-A",
+          "--external",
+          "agent_router_attempt=key-B",
+        ],
+        dir,
+      ),
+    );
+    expect(none.total).toBe(0);
+    const bad = run(["list", "--external", "bogus_kind=x"], dir);
+    expect(bad.error?.kind).toBe("invalid_argument");
+  });
+
   test("show on unknown id → not_found; malformed id → invalid_argument", () => {
     const dir = tempDir();
     const r = run(["show", "ses_01M8TR166MV67RPJ8T31XZP61J"], dir);

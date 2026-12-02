@@ -1428,7 +1428,7 @@ fn cmd_close(cli: &Cli) -> Result<Value, CliFailure> {
 
 fn cmd_list(cli: &Cli) -> Result<Value, CliFailure> {
     let args = &cli.options.args;
-    let value_flags: &[&str] = &["--status", "--limit"];
+    let value_flags: &[&str] = &["--status", "--limit", "--external"];
     let _pos = positionals(args, value_flags);
     if !_pos.is_empty() {
         return Err(usage("list takes no positional arguments".to_string()));
@@ -1436,6 +1436,15 @@ fn cmd_list(cli: &Cli) -> Result<Value, CliFailure> {
     let status_filter = flag_value(args, "--status");
     if let Some(s) = &status_filter {
         one_of(s, &STATUSES, "--status").map_err(invalid)?;
+    }
+    // Reverse lookup (#476): --external KIND=VALUE filters to sessions
+    // carrying every given external ref — the task/attempt → session
+    // direction for Agent Router interop.
+    let mut external_filters: Vec<(String, String)> = Vec::new();
+    for spec in flag_values(args, "--external") {
+        let (kind, value) = parse_kv(&spec, "--external").map_err(invalid)?;
+        one_of(&kind, &EXTERNAL_REF_KINDS, "--external kind").map_err(invalid)?;
+        external_filters.push((kind, value));
     }
     let limit = parse_usize_flag(args, "--limit")?
         .unwrap_or(100)
@@ -1450,6 +1459,11 @@ fn cmd_list(cli: &Cli) -> Result<Value, CliFailure> {
                 .as_deref()
                 .map(|f| s.status == f)
                 .unwrap_or(true)
+                && external_filters.iter().all(|(kind, value)| {
+                    s.external_refs
+                        .iter()
+                        .any(|r| r.kind == *kind && r.value == *value)
+                })
         })
         .collect();
     sessions.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
@@ -1596,7 +1610,7 @@ struct Cli {
 }
 
 const USAGE: &str = "rebuildup.sessions — harness-independent logical session identity (contract herdr-plugins.session/v1)\n\nUsage:\n  sessions create [--native NS=REF ...] [--binding-kind KIND]\n      [--native-run RUN] [--cwd PATH] [--objective-ref REF ...]\n      [--note TEXT] [--parent SES --relationship fork|branch|continue]\n      [--source declared|observed|adopted]\n  sessions adopt (--native NS=REF ... | --from conversations|herdr|agent-router ...)
-      [--into SES --expected-revision N] [--objective-ref REF ...]\n      [--note TEXT] [--session NAME] [--socket PATH]\n  sessions bind SES --native NS=REF [--binding-kind KIND] [--native-run RUN]\n      [--cwd PATH] [--source S] --expected-revision N\n  sessions observe SES --runtime R [--host H] [--surface KIND]\n      [--surface-ref K=V ...] [--route R] [--cwd PATH]\n      [--agent-session V] [--seq N] [--external KIND=VALUE ...]\n      [--note TEXT] --expected-revision N\n  sessions continue-plan SES [--target-runtime R] [--target-host H]\n  sessions fork PARENT [--relationship fork|branch|continue]\n      [--native NS=REF ...] [--objective-ref REF ...] [--note TEXT]\n      [--runtime R] [--host H] [--cwd PATH]\n  sessions transfer SES --runtime R [--host H] [--surface KIND]\n      [--surface-ref K=V ...] [--route R] [--cwd PATH]\n      [--release-binding BINDING_ID ...] [--note TEXT]\n      --expected-revision N\n  sessions close SES [--note TEXT] --expected-revision N\n  sessions list [--status active|dormant|closed] [--limit N]\n  sessions show SES\n  sessions history SES\n  sessions capability\n\nState dir: --state-dir > SESSION_STATE_DIR > HERDR_PLUGIN_STATE_DIR >\nplatform default (~/.local/state/hoxay/session). No herdr required.\nMutations on existing sessions require --expected-revision (see `show`).\nSee docs/contracts/session-v1.md.\n";
+      [--into SES --expected-revision N] [--objective-ref REF ...]\n      [--note TEXT] [--session NAME] [--socket PATH]\n  sessions bind SES --native NS=REF [--binding-kind KIND] [--native-run RUN]\n      [--cwd PATH] [--source S] --expected-revision N\n  sessions observe SES --runtime R [--host H] [--surface KIND]\n      [--surface-ref K=V ...] [--route R] [--cwd PATH]\n      [--agent-session V] [--seq N] [--external KIND=VALUE ...]\n      [--note TEXT] --expected-revision N\n  sessions continue-plan SES [--target-runtime R] [--target-host H]\n  sessions fork PARENT [--relationship fork|branch|continue]\n      [--native NS=REF ...] [--objective-ref REF ...] [--note TEXT]\n      [--runtime R] [--host H] [--cwd PATH]\n  sessions transfer SES --runtime R [--host H] [--surface KIND]\n      [--surface-ref K=V ...] [--route R] [--cwd PATH]\n      [--release-binding BINDING_ID ...] [--note TEXT]\n      --expected-revision N\n  sessions close SES [--note TEXT] --expected-revision N\n  sessions list [--status active|dormant|closed] [--external KIND=VALUE ...]\n      [--limit N]\n  sessions show SES\n  sessions history SES\n  sessions capability\n\nState dir: --state-dir > SESSION_STATE_DIR > HERDR_PLUGIN_STATE_DIR >\nplatform default (~/.local/state/hoxay/session). No herdr required.\nMutations on existing sessions require --expected-revision (see `show`).\nSee docs/contracts/session-v1.md.\n";
 
 fn run_args(args: &[String]) -> Result<Value, CliFailure> {
     let options = parse_args(args);
