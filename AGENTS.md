@@ -75,10 +75,17 @@ upstream initialization prompt here.
   against `docs/contracts/tui-v1.md` (ADRs 0031–0033). CLI or GUI
   completion alone never counts as TUI coverage.
 - Real-herdr verification uses an isolated named session only; never touch
-  the user's live session, agents, or worktrees. Use
-  `scripts/herdr-isolated.sh <session> -- <cmd>` for every real-herdr
-  invocation; it strips ambient `HERDR_*` and pins the socket under a
-  dedicated root.
+  the user's live session, agents, worktrees, or harness config/auth
+  stores. Use `scripts/herdr-isolated.sh <session> -- <cmd>` for every
+  real-herdr invocation; it strips ambient `HERDR_*`, pins the socket
+  under a dedicated root, AND pins harness config/auth roots
+  (`CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`,
+  `PI_CONFIG_DIR` — the omp `--profile` root override — plus the XDG
+  stores opencode uses) under `$ROOT/harness/` so harnesses cannot
+  resolve real profiles. Credential seeding into the isolated roots is
+  explicit opt-in only (`--seed-auth`); the real stores are never
+  modified. `--no-harness-iso` exists for the rare case that needs real
+  harness config and must be justified in the evidence.
 
 ## 5. Bootstrap and validation
 
