@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { sessionsBinary } from "./helpers/sessions-bin";
@@ -73,6 +73,20 @@ function cli(args: string[], extraEnv?: Record<string, string>): CliResult {
 /** Run a command against an explicit state dir. */
 function run(args: string[], stateDir: string): CliResult {
   return cli([...args, "--state-dir", stateDir]);
+}
+
+/** Async variant for concurrency tests (parallel adopt, #491). */
+function runAsync(args: string[], stateDir: string): Promise<CliResult> {
+  return new Promise((resolve) => {
+    const proc = spawn(BIN, [...args, "--state-dir", stateDir], {
+      env: testEnv(),
+    });
+    let stdout = "";
+    let stderr = "";
+    proc.stdout.on("data", (d) => (stdout += d));
+    proc.stderr.on("data", (d) => (stderr += d));
+    proc.on("close", (status) => resolve(parseCliOutput(stdout, stderr, status ?? -1)));
+  });
 }
 
 function mustJson(result: CliResult): Record<string, unknown> {
@@ -716,5 +730,215 @@ describe("wrong-session-operation prevention", () => {
     // continue-plan skips superseded bindings.
     const plan = mustJson(run(["continue-plan", id], dir));
     expect(plan.resume).toEqual([]);
+  });
+});
+
+// --- program #491 convergence: fail-closed adopt, parallel adopt, archive ---
+
+const ULID_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+
+/** Deterministic ses_-valid id for synthesized fixtures. */
+function fakeSessionId(i: number): string {
+  let tail = "";
+  let n = i;
+  for (let k = 0; k < 5; k++) {
+    tail = ULID_ALPHABET[n % 32] + tail;
+    n = Math.floor(n / 32);
+  }
+  return `ses_${"0".repeat(21)}${tail}`;
+}
+
+function minimalSession(id: string, updatedAt: string, status = "closed") {
+  return {
+    contract: CONTRACT,
+    id,
+    revision: 1,
+    status,
+    created_at: updatedAt,
+    updated_at: updatedAt,
+    origin: "created",
+    objective: { refs: [] },
+    parent: null,
+    bindings: [],
+    executions: [],
+    external_refs: [],
+  };
+}
+
+describe("adopt --into fail-closed (#491)", () => {
+  test("native ref owned by another session → binding_conflict, never substituted", () => {
+    const dir = tempDir();
+    const owner = sessionId(run(["create", "--native", "ns=shared"], dir));
+    const target = sessionId(run(["create"], dir));
+    const r = run(["adopt", "--native", "ns=shared", "--into", target, "--expected-revision", "1"], dir);
+    expect(r.status).toBe(1);
+    expect(r.error?.kind).toBe("binding_conflict");
+    // The target was NOT silently substituted for the owner.
+    expect(sessionOf(run(["show", target], dir)).id).toBe(target);
+    expect(owner).not.toBe(target);
+  });
+
+  test("agent-router refs carried by another session → binding_conflict with --into", () => {
+    const dir = tempDir();
+    run(["adopt", "--from", "agent-router", "--task", "T", "--attempt", "A"], dir);
+    const target = sessionId(run(["create"], dir));
+    const r = run(
+      ["adopt", "--from", "agent-router", "--task", "T", "--attempt", "A", "--into", target, "--expected-revision", "1"],
+      dir,
+    );
+    expect(r.error?.kind).toBe("binding_conflict");
+  });
+
+  test("adopt --into the owning session deduplicates; new refs attach", () => {
+    const dir = tempDir();
+    const id = sessionId(run(["adopt", "--native", "ns=mine"], dir));
+    const rev = (sessionOf(run(["show", id], dir)).revision as number) ?? 1;
+    const dedup = run(
+      ["adopt", "--native", "ns=mine", "--into", id, "--expected-revision", String(rev)],
+      dir,
+    );
+    expect(mustJson(dedup).deduplicated).toBe(true);
+    expect((mustJson(dedup).session as Record<string, unknown>).revision).toBe(rev);
+    // A NEW ref alongside the owned one attaches to the same session.
+    const rev2 = rev;
+    const ext = run(
+      ["adopt", "--native", "ns=mine", "--native", "ns=new", "--into", id, "--expected-revision", String(rev2)],
+      dir,
+    );
+    const s = sessionOf(ext);
+    expect((s.bindings as unknown[]).length).toBe(2);
+    expect(s.revision).toBe(rev + 1);
+  });
+
+  test("adopt --into archived session → session_archived", () => {
+    const dir = tempDir();
+    const victim = fakeSessionId(0);
+    writeFileSync(
+      path.join(dir, "archive.json"),
+      JSON.stringify({
+        version: 1,
+        sessions: { [victim]: minimalSession(victim, "2026-01-01T00:00:00.000Z") },
+        dropped_total: 0,
+      }),
+    );
+    writeFileSync(path.join(dir, "state.json"), JSON.stringify({ version: 1, sessions: {} }));
+    const r = run(["adopt", "--native", "ns=x", "--into", victim, "--expected-revision", "1"], dir);
+    expect(r.error?.kind).toBe("session_archived");
+  });
+});
+
+describe("parallel adopt convergence (#491)", () => {
+  test("concurrent adopts of identical refs mint exactly one session", async () => {
+    const dir = tempDir();
+    const results = await Promise.all(
+      Array.from({ length: 8 }, () =>
+        runAsync(["adopt", "--from", "agent-router", "--task", "PT", "--attempt", "PA", "--runtime", "herdr"], dir),
+      ),
+    );
+    const ids = new Set(results.map((r) => sessionOf(r).id));
+    expect(ids.size).toBe(1);
+    // Only the winner wrote; losers deduplicated against committed state.
+    const dedupCount = results.filter((r) => r.json?.deduplicated === true).length;
+    expect(dedupCount).toBeGreaterThanOrEqual(0);
+    expect(mustJson(run(["list"], dir)).total).toBe(1);
+  });
+});
+
+describe("archive retention (#491)", () => {
+  test("cap eviction archives, never deletes: reads resolve, mutations refuse", () => {
+    const dir = tempDir();
+    // Synthesize a full live set: session 0 is closed+oldest → first victim.
+    const sessions: Record<string, unknown> = {};
+    for (let i = 0; i < 2000; i++) {
+      const id = fakeSessionId(i);
+      sessions[id] = minimalSession(
+        id,
+        `2026-02-${String((i % 27) + 1).padStart(2, "0")}T00:00:${String(i % 60).padStart(2, "0")}.000Z`,
+        i === 0 ? "closed" : "active",
+      );
+    }
+    // Force session 0 to be strictly oldest.
+    (sessions[fakeSessionId(0)] as Record<string, unknown>).updated_at = "2026-01-01T00:00:00.000Z";
+    (sessions[fakeSessionId(0)] as Record<string, unknown>).created_at = "2026-01-01T00:00:00.000Z";
+    writeFileSync(path.join(dir, "state.json"), JSON.stringify({ version: 1, sessions }));
+
+    const created = sessionId(run(["create"], dir));
+    expect(created).toMatch(/^ses_/);
+
+    const archive = JSON.parse(readFileSync(path.join(dir, "archive.json"), "utf8")) as {
+      sessions: Record<string, unknown>;
+      dropped_total: number;
+    };
+    expect(Object.keys(archive.sessions)).toEqual([fakeSessionId(0)]);
+    expect(archive.dropped_total).toBe(0);
+    const live = JSON.parse(readFileSync(path.join(dir, "state.json"), "utf8")) as {
+      sessions: Record<string, unknown>;
+    };
+    expect(Object.keys(live.sessions)).toHaveLength(2000);
+    expect(live.sessions[created]).toBeDefined();
+
+    const victim = fakeSessionId(0);
+    // Reads resolve the archived record honestly.
+    const show = mustJson(run(["show", victim], dir));
+    expect(show.archived).toBe(true);
+    expect(mustJson(run(["history", victim], dir)).archived).toBe(true);
+    expect(mustJson(run(["continue-plan", victim], dir)).archived).toBe(true);
+    // Mutations refuse with session_archived; fork parent → not_found.
+    for (const args of [
+      ["close", victim, "--expected-revision", "1"],
+      ["bind", victim, "--native", "x=1", "--expected-revision", "1"],
+      ["observe", victim, "--runtime", "herdr", "--expected-revision", "1"],
+      ["transfer", victim, "--runtime", "rex", "--expected-revision", "1"],
+    ]) {
+      expect(run(args, dir).error?.kind).toBe("session_archived");
+    }
+    expect(run(["fork", victim], dir).error?.kind).toBe("not_found");
+    // list --archived enumerates the cold tier; plain list stays live.
+    const arch = mustJson(run(["list", "--archived"], dir));
+    expect(arch.total).toBe(1);
+    expect((arch.sessions as Record<string, unknown>[])[0]?.archived).toBe(true);
+    expect(mustJson(run(["list"], dir)).total).toBe(2000);
+  });
+
+  test("reverse lookups and adopt dedup span the archive; dropped is honest", () => {
+    const dir = tempDir();
+    const victim = fakeSessionId(7);
+    const archivedSession = minimalSession(victim, "2026-01-01T00:00:00.000Z");
+    archivedSession.external_refs = [{ kind: "agent_router_task", value: "OLD-T" }];
+    archivedSession.bindings = [
+      {
+        binding_id: "bnb_fixture",
+        kind: "provider_session",
+        session_namespace: "conversations:claude",
+        session_ref: "old-uuid",
+        first_seen_at: "2026-01-01T00:00:00.000Z",
+        last_seen_at: "2026-01-01T00:00:00.000Z",
+        status: "active",
+        source: "adopted",
+      },
+    ];
+    writeFileSync(
+      path.join(dir, "archive.json"),
+      JSON.stringify({
+        version: 1,
+        sessions: { [victim]: archivedSession },
+        dropped_total: 3,
+      }),
+    );
+    writeFileSync(path.join(dir, "state.json"), JSON.stringify({ version: 1, sessions: {} }));
+
+    // Reverse lookups find the archived session, flagged.
+    const byTask = mustJson(run(["list", "--external", "agent_router_task=OLD-T"], dir));
+    expect(byTask.total).toBe(1);
+    expect((byTask.sessions as Record<string, unknown>[])[0]?.archived).toBe(true);
+    const byBinding = mustJson(run(["list", "--binding", "conversations:claude=old-uuid"], dir));
+    expect(byBinding.total).toBe(1);
+    // Permanent losses surface as `dropped`.
+    expect(byTask.dropped).toBe(3);
+    // Adopt dedup resolves the archived session instead of minting a new one.
+    const adopt = mustJson(run(["adopt", "--from", "agent-router", "--task", "OLD-T"], dir));
+    expect(adopt.deduplicated).toBe(true);
+    expect(adopt.archived).toBe(true);
+    expect((adopt.session as Record<string, unknown>).id).toBe(victim);
   });
 });

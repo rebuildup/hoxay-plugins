@@ -21,6 +21,7 @@ pub const SESSION_ID_PREFIX: &str = "ses_";
 pub const BINDING_ID_PREFIX: &str = "bnb_";
 
 pub const MAX_SESSIONS: usize = 2000;
+pub const MAX_ARCHIVED: usize = 5000;
 pub const MAX_BINDINGS_PER_SESSION: usize = 64;
 pub const MAX_EXECUTIONS_PER_SESSION: usize = 512;
 pub const MAX_EXTERNAL_REFS: usize = 32;
@@ -498,8 +499,9 @@ pub fn session_json(session: &Session) -> Value {
     Value::Object(map)
 }
 
-/// Compact row for `list` (contract §list).
-pub fn summary_json(session: &Session) -> Value {
+/// Compact row for `list` (contract §list). `archived` is emitted
+/// only when true — live summaries stay byte-identical to v1.
+pub fn summary_json(session: &Session, archived: bool) -> Value {
     let last_runtime = session.executions.last().map(|e| e.runtime.clone());
     let mut map = serde_json::Map::new();
     map.insert("id".into(), json_str(&session.id));
@@ -528,5 +530,8 @@ pub fn summary_json(session: &Session) -> Value {
         "last_runtime".into(),
         last_runtime.map(Value::String).unwrap_or(Value::Null),
     );
+    if archived {
+        map.insert("archived".into(), Value::Bool(true));
+    }
     Value::Object(map)
 }

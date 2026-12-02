@@ -23,9 +23,10 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::model::{now_iso, Session, MAX_SESSIONS, PLUGIN_ID};
+use crate::model::{now_iso, Session, MAX_ARCHIVED, MAX_SESSIONS, PLUGIN_ID};
 
 pub const STATE_SCHEMA_VERSION: u64 = 1;
+pub const ARCHIVE_SCHEMA_VERSION: u64 = 1;
 
 const LOCK_STALE_MS: u64 = 30_000;
 const LOCK_TIMEOUT_MS: u64 = 10_000;
@@ -36,13 +37,40 @@ pub struct SessionsState {
     pub version: u64,
     #[serde(default)]
     pub sessions: IndexMap<String, Session>,
-    /// Cumulative count of sessions evicted by the record cap. Reads
-    /// surface it as `dropped` so eviction is never silent (same
-    /// honesty rule as handoff's 500-cap).
+    /// Cumulative count of sessions permanently lost BEFORE the
+    /// archive tier existed (program #491). New live-cap evictions
+    /// move to `archive.json` instead of incrementing this; permanent
+    /// losses after that count in `ArchiveState::dropped_total`.
+    /// Reads surface `evicted_total + dropped_total` as `dropped`.
     #[serde(default)]
     pub evicted_total: u64,
     #[serde(flatten)]
     pub extra: IndexMap<String, Value>,
+}
+
+/// Cold tier for sessions evicted from the live set by the record
+/// cap (contract §Record cap, archive, and retention). Same envelope
+/// discipline as `state.json`; written only inside the same
+/// critical section. Archived records are read-only forever.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ArchiveState {
+    pub version: u64,
+    #[serde(default)]
+    pub sessions: IndexMap<String, Session>,
+    /// Sessions truly dropped because the archive itself exceeded
+    /// `max_archived` — the only post-archive permanent loss counter.
+    #[serde(default)]
+    pub dropped_total: u64,
+    #[serde(flatten)]
+    pub extra: IndexMap<String, Value>,
+}
+
+/// Outcome of a locked mutation. `Changed` commits state (and the
+/// archive when the cap moved records); `Unchanged` returns the value
+/// without writing — the idempotent-dedup path must not touch files.
+pub enum Mutation<T> {
+    Changed(T),
+    Unchanged(T),
 }
 
 pub fn empty_state() -> SessionsState {
@@ -50,6 +78,15 @@ pub fn empty_state() -> SessionsState {
         version: STATE_SCHEMA_VERSION,
         sessions: IndexMap::new(),
         evicted_total: 0,
+        extra: IndexMap::new(),
+    }
+}
+
+pub fn empty_archive() -> ArchiveState {
+    ArchiveState {
+        version: ARCHIVE_SCHEMA_VERSION,
+        sessions: IndexMap::new(),
+        dropped_total: 0,
         extra: IndexMap::new(),
     }
 }
@@ -96,6 +133,10 @@ fn platform_default_state_dir() -> PathBuf {
 
 pub fn state_file_path(state_dir: &Path) -> PathBuf {
     state_dir.join("state.json")
+}
+
+pub fn archive_file_path(state_dir: &Path) -> PathBuf {
+    state_dir.join("archive.json")
 }
 
 fn lock_path(state_dir: &Path) -> PathBuf {
@@ -145,6 +186,41 @@ pub fn load_state(state_dir: &Path) -> Result<SessionsState, StateError> {
             Ok(state)
         }
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(empty_state()),
+        Err(err) => Err(StateError::Other(err.to_string())),
+    }
+}
+
+/// Load the archive tier. Missing file or a foreign/missing-version
+/// envelope resolves to an empty archive — same tolerance rule as
+/// `load_state` (a corrupt archive must not brick the live ledger;
+/// sessions simply read as not-found until repaired).
+pub fn load_archive(state_dir: &Path) -> Result<ArchiveState, StateError> {
+    match fs::read_to_string(archive_file_path(state_dir)) {
+        Ok(raw) => {
+            let parsed: Value = serde_json::from_str(&raw)
+                .map_err(|e| StateError::Other(format!("archive.json parse: {e}")))?;
+            let version_ok =
+                parsed.get("version").and_then(Value::as_u64) == Some(ARCHIVE_SCHEMA_VERSION);
+            let sessions_ok = parsed
+                .get("sessions")
+                .map(|s| s.is_object())
+                .unwrap_or(false);
+            if !version_ok || !sessions_ok {
+                return Ok(empty_archive());
+            }
+            let mut archive = empty_archive();
+            if let Ok(map) = serde_json::from_value::<IndexMap<String, Session>>(
+                parsed.get("sessions").cloned().unwrap_or(Value::Null),
+            ) {
+                archive.sessions = map;
+            }
+            archive.dropped_total = parsed
+                .get("dropped_total")
+                .and_then(Value::as_u64)
+                .unwrap_or(0);
+            Ok(archive)
+        }
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(empty_archive()),
         Err(err) => Err(StateError::Other(err.to_string())),
     }
 }
@@ -200,24 +276,35 @@ fn release_lock(file: &Path) {
 }
 
 fn write_state(state: &SessionsState, state_dir: &Path) -> Result<(), StateError> {
-    let file = state_file_path(state_dir);
+    write_json_file(&state_file_path(state_dir), state)
+}
+
+fn write_archive(archive: &ArchiveState, state_dir: &Path) -> Result<(), StateError> {
+    write_json_file(&archive_file_path(state_dir), archive)
+}
+
+fn write_json_file<T: Serialize>(file: &Path, value: &T) -> Result<(), StateError> {
     if let Some(parent) = file.parent() {
         fs::create_dir_all(parent).map_err(|e| StateError::Other(e.to_string()))?;
     }
     let body = format!(
         "{}\n",
-        serde_json::to_string_pretty(state).map_err(|e| StateError::Other(e.to_string()))?
+        serde_json::to_string_pretty(value).map_err(|e| StateError::Other(e.to_string()))?
     );
     let tmp = format!("{}.tmp-{}", file.to_string_lossy(), std::process::id());
     fs::write(&tmp, body).map_err(|e| StateError::Other(e.to_string()))?;
-    fs::rename(&tmp, &file).map_err(|e| StateError::Other(e.to_string()))?;
+    fs::rename(&tmp, file).map_err(|e| StateError::Other(e.to_string()))?;
     Ok(())
 }
 
 /// Evict down to MAX_SESSIONS: closed sessions by oldest `updated_at`
-/// first, then any status by oldest `updated_at`. Returns the number
-/// evicted. Caller holds the lock.
-fn enforce_cap(state: &mut SessionsState) -> usize {
+/// first, then any status by oldest `updated_at`. Evicted records are
+/// MOVED to the archive — never deleted (program #491: persistent ids
+/// must not dangle). The archive itself is bounded by MAX_ARCHIVED;
+/// beyond it the oldest archived records are truly dropped and counted
+/// in `dropped_total`. Returns `(evicted_from_live, archive_dirty)`.
+/// Caller holds the lock.
+fn enforce_cap(state: &mut SessionsState, archive: &mut ArchiveState) -> (usize, bool) {
     let mut evicted = 0usize;
     while state.sessions.len() > MAX_SESSIONS {
         // Find the oldest updated_at among closed; fall back to oldest
@@ -236,33 +323,57 @@ fn enforce_cap(state: &mut SessionsState) -> usize {
                     .map(|(id, _)| id.clone())
             });
         let Some(id) = victim else { break };
-        state.sessions.shift_remove(&id);
-        evicted += 1;
+        if let Some(session) = state.sessions.shift_remove(&id) {
+            archive.sessions.insert(id, session);
+            evicted += 1;
+        }
     }
-    if evicted > 0 {
-        state.evicted_total += evicted as u64;
+    let mut dropped = 0u64;
+    while archive.sessions.len() > MAX_ARCHIVED {
+        let victim = archive
+            .sessions
+            .iter()
+            .min_by(|a, b| a.1.updated_at.cmp(&b.1.updated_at))
+            .map(|(id, _)| id.clone());
+        let Some(id) = victim else { break };
+        archive.sessions.shift_remove(&id);
+        dropped += 1;
     }
-    evicted
+    if dropped > 0 {
+        archive.dropped_total += dropped;
+    }
+    (evicted, evicted > 0 || dropped > 0)
 }
 
 /// Read-modify-write under the exclusive lock. `mutate` runs while the
-/// lock is held; on `Ok` the cap is enforced and the file rewritten,
-/// on `Err` nothing is written. Returns `(value, evicted_count)`.
-/// `E: From<StateError>` lets callers fold lock/load/write failures
-/// into their own error type.
+/// lock is held and receives the live state plus a read view of the
+/// archive (for `session_archived` checks). Returning
+/// `Mutation::Unchanged` skips the write entirely — idempotent dedup
+/// must not touch files. On `Mutation::Changed` the cap is enforced
+/// (live → archive → drop) and both files are rewritten; the archive
+/// is written BEFORE state.json so a lock-free reader never observes
+/// a session that is in neither file. `E: From<StateError>` lets
+/// callers fold lock/load/write failures into their own error type.
 pub fn update_state<T, E, F>(state_dir: &Path, mutate: F) -> Result<(T, usize), E>
 where
-    F: FnOnce(&mut SessionsState) -> Result<T, E>,
+    F: FnOnce(&mut SessionsState, &ArchiveState) -> Result<Mutation<T>, E>,
     E: From<StateError>,
 {
     let lock = lock_path(state_dir);
     acquire_lock(&lock).map_err(E::from)?;
     let result = (|| -> Result<(T, usize), E> {
         let mut state = load_state(state_dir).map_err(E::from)?;
-        let result = mutate(&mut state)?;
-        let evicted = enforce_cap(&mut state);
+        let mut archive = load_archive(state_dir).map_err(E::from)?;
+        let value = match mutate(&mut state, &archive)? {
+            Mutation::Unchanged(value) => return Ok((value, 0)),
+            Mutation::Changed(value) => value,
+        };
+        let (evicted, archive_dirty) = enforce_cap(&mut state, &mut archive);
+        if archive_dirty {
+            write_archive(&archive, state_dir).map_err(E::from)?;
+        }
         write_state(&state, state_dir).map_err(E::from)?;
-        Ok((result, evicted))
+        Ok((value, evicted))
     })();
     release_lock(&lock);
     result
@@ -270,6 +381,8 @@ where
 
 /// Locate the session that actively owns a `(namespace, ref)` pair.
 /// Superseded bindings do not own the pair (contract invariant 1).
+/// Scans the LIVE set only — archived sessions are read-only history
+/// and their frozen bindings must not block re-binding (program #491).
 pub fn active_binding_owner<'a>(
     state: &'a SessionsState,
     session_namespace: &str,
