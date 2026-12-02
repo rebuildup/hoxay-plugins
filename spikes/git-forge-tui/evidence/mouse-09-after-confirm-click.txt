@@ -1,0 +1,33 @@
+# scenario=mouse step=09-after-confirm-click size=110x32 bg_rows=[]
+Git Forge v0.7.0 — pane w1:p5
+┌ expanded — issue #5 ───────────────────────────────────────────────────────────────────────────────────────┐
+│                                                 [ comment ] [ edit ] [ close ] [ url ] [ refresh ] [ back ]│
+│#5 Forge TUI shows stale pane id                                                                            │
+│state: open                                                                                                 │
+│author: octo                                                                                                │
+│labels: bug                                                                                                 │
+│assignees: none                                                                                             │
+│milestone: unknown                                                                                          │
+│created: 2025-01-01T00:00:00Z · updated: 2025-01-02T00:00:00Z                                               │
+│url: https://github.com/octo/repo/issues/5                                                                  │
+│--- body ---                                                                                                │
+│Issue body for the evidence run.                                                                            │
+│                                                                                                            │
+│comments (1):                                                                                               │
+│#unknown c1 @ 2025-01-02T03:00:00Z                                                                          │
+│reproduced on np292                                                                                         │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│c comment · e edit · x close/reopen · u url · R refresh                                                 1/14│
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ usage: issue comment requires --body or --body-file

@@ -167,38 +167,34 @@ def main():
     sc = sys.argv[1] if len(sys.argv) > 1 else "main"
 
     if sc == "main":
-        # tui-surfaces/v1: Home picker + docked context panels, PR
-        # list panels, expanded PR detail, comments list, and a
-        # confirm-gated mutation flow rendered as overlays.
+        # tui-surfaces/v2: Home console + action chips, list consoles,
+        # expanded PR detail with chips, comments console, and the
+        # confirm-gated comment flow as bordered modals.
         s = Session("main")
         s.pump(2.0)  # capability + pane resolve
-        s.snap("01-home-panels")
+        s.snap("01-home-console")
         s.send("\r", settle=1.0)  # Enter "Pull requests" → pr list
-        s.snap("02-pr-list-panels")
+        s.snap("02-pr-list-console")
         s.send("j", settle=0.3)
         s.snap("03-selection-moved")
-        s.send("\t", settle=0.3)  # Tab → context focus
-        s.snap("04-context-focus")
-        s.send("\x1b", settle=0.3)  # Esc → back to primary
-        # '/' filter inside the primary panel.
+        # '/' filter on the console.
         s.send("/", settle=0.2)
         s.send("rust", settle=0.2)
-        s.snap("05-filter-draft")
+        s.snap("04-filter-draft")
         s.send("\r", settle=0.5)
-        s.snap("06-filtered")
-        # Clear the committed filter: '/' reopens the draft seeded with
-        # the committed value; backspace it away and commit empty.
+        s.snap("05-filtered")
+        # Clear the committed filter.
         s.send("/", settle=0.2)
         s.send("\x7f\x7f\x7f\x7f", settle=0.2)
         s.send("\r", settle=0.8)
-        s.snap("07-filter-cleared")
-        # Enter → expanded PR detail view.
+        s.snap("06-filter-cleared")
+        # Enter → expanded PR detail with action chips.
         s.send("\r", settle=0.8)
         s.pump(0.8)
-        s.snap("08-pr-detail-expanded")
-        # 'c' → comments list panels (pushed over detail).
+        s.snap("07-pr-detail-chips")
+        # 'c' → comments console pushed over the detail.
         s.send("c", settle=1.0)
-        s.snap("09-comments-panels")
+        s.snap("08-comments-console")
         s.send("\x1b", settle=0.4)  # back to PR detail
         s.send("\x1b", settle=0.4)  # back to PR list
         # Re-open the detail and start the comment flow → prompt and
@@ -206,63 +202,77 @@ def main():
         s.send("\r", settle=0.8)
         s.pump(0.8)
         s.send("m", settle=0.5)
-        s.send("hello from panel tui", settle=0.3)
-        s.snap("10-comment-prompt-overlay")
+        s.send("hello from v2 tui", settle=0.3)
+        s.snap("09-comment-prompt-overlay")
         s.send("\r", settle=0.6)  # submit → confirm overlay
-        s.snap("11-comment-confirm-overlay")
+        s.snap("10-comment-confirm-overlay")
         s.send("\x1b", settle=0.4)  # cancel — nothing mutates
         s.send("\x1b", settle=0.3)
         s.send("\x1b", settle=0.3)
         s.quit()
 
     elif sc == "narrow":
-        # tui-surfaces/v1 §6: below the 92-col breakpoint the context
-        # panel collapses to an on-demand sheet toggled by Tab.
-        s = Session("narrow", cols=70, rows=16)
+        # tui-surfaces/v2 §6: at 56 cols the chip rows degrade by
+        # width tiers — no clipped controls, no context sheet.
+        s = Session("narrow", cols=56, rows=20)
         s.pump(2.0)
         s.snap("01-narrow-home")
         s.send("\r", settle=1.0)  # open PR list
         s.pump(0.8)
         s.snap("02-narrow-pr-list")
-        s.send("\t", settle=0.3)  # Tab → context sheet opens
-        s.snap("03-sheet-open")
-        s.send("j", settle=0.2)  # scroll inside the sheet
         s.send("j", settle=0.2)
-        s.snap("04-sheet-scrolled")
-        s.send("\x1b", settle=0.3)  # Esc → close sheet
-        s.snap("05-sheet-closed")
-        s.set_size(COLS, ROWS)  # widen → docked context again
+        s.send("\r", settle=0.8)
         s.pump(0.8)
-        s.snap("06-wide-docked-again")
+        s.snap("03-narrow-detail")
+        s.send("\x1b", settle=0.3)
         s.quit()
 
     elif sc == "mouse":
-        # tui-surfaces/v1 §5: click selects rows / focuses context,
-        # wheel scrolls the focused panel or expanded view.
+        # tui-surfaces/v2 §5: clicks dispatch through hit regions —
+        # home rows, console chips, list rows, detail chips, and the
+        # confirm modal buttons. SGR coords are 1-based; the console
+        # header/chip row is screen row 2.
         s = Session("mouse")
         s.pump(2.0)
-        s.send("\r", settle=1.0)  # open PR list
+        s.snap("01-home-console")
+        # Click the "Issues" home row (screen row 9) → issues console.
+        s.mouse(10, 9)
+        s.snap("02-issues-console")
+        # Click the [ state ] chip (chip row, ~col 83) → cycles state.
+        s.mouse(71, 2)
         s.pump(0.8)
-        s.snap("01-pr-list")
-        # primary_inner ≈ x2..71, y3..29 at 110x32 (1-based SGR rows);
-        # click the second item row → selects #8.
-        s.mouse(10, 4)
-        s.snap("02-after-click-row2")
-        # wheel up over primary → cursor nudge back to #7
-        s.wheel(10, 6, down=False)
-        s.snap("03-after-wheel")
-        # click inside the docked context panel (x>=74) → context focus
-        s.mouse(95, 10)
-        s.snap("04-context-focused")
-        s.send("\x1b", settle=0.2)  # unfocus
-        # click a valid primary row then open its detail; wheel scrolls.
-        s.mouse(10, 3)
+        s.snap("03-after-state-chip")
+        # Click a list item row → selects it (cursor moves to #6).
+        s.mouse(10, 6)
+        s.snap("04-after-row-click")
+        # Click [ filter ] chip (~col 93) → filter draft activates.
+        s.mouse(93, 2)
+        s.send("stale", settle=0.2)
+        s.send("\r", settle=0.6)
+        s.snap("05-after-filter-chip")
+        # Clear the filter, then open the selected issue's detail.
+        s.send("/", settle=0.2)
+        s.send("\x7f\x7f\x7f\x7f\x7f", settle=0.2)
+        s.send("\r", settle=0.6)
+        s.mouse(10, 5)  # first item row
         s.send("\r", settle=0.8)
         s.pump(0.8)
-        s.snap("05-detail-expanded")
-        s.wheel(60, 25)  # wheel down → detail scroll
-        s.snap("06-detail-scrolled")
-        s.send("\x1b", settle=0.2)
+        s.snap("06-issue-detail-chips")
+        # Click the [ comment ] chip on the issue detail (chip row is
+        # screen row 3 inside the expanded border).
+        s.mouse(52, 3)
+        s.pump(0.6)
+        s.snap("07-comment-prompt-via-chip")
+        s.send("clicked chip comment", settle=0.2)
+        s.send("\r", settle=0.6)
+        s.snap("08-comment-confirm")
+        # Click the confirm button (~col 90 on the modal's last row).
+        s.mouse(90, 21)
+        s.pump(1.0)
+        s.snap("09-after-confirm-click")
+        s.send("\x1b", settle=0.3)
+        s.send("\x1b", settle=0.3)
+        s.send("\x1b", settle=0.3)
         s.quit()
 
     else:

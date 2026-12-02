@@ -1,0 +1,33 @@
+# scenario=main step=01-home-console size=110x32 bg_rows=[]
+Git Forge v0.7.0 — pane w1:p5
+ forge — pick a surface                                                                      [ pane ] [ repo ]
+target: pane w1:p5
+pane: w1:p5
+repo override: (none)
+capability: herdr-plugins.git/v1
+
+❯ Pull requests  list / view / review / comment / merge (gh-backed)
+  Issues  list / view / create / edit / comment / close (gh-backed)
+  PR for current branch  open PR of the pinned pane's current branch, or honest none
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter open · j/k move · p pane · o repo · q quit
+ Git Forge
