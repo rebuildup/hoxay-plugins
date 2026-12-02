@@ -1,0 +1,31 @@
+# scenario=main step=04-filtered size=100x30 bg_rows=[]
+ artifacts — no pinned target 1/5              [ register ] [ gc ] [ verify ] [ search ] [ refresh ]
+ ▸ art-3f5ded9b622f9d4c79baf4f4 · file — artifact-3 · /tmp/artifacts-tui-state/artifacts/art-…
+filter: artifact-3
+❯ art-3f5ded9b622f9d4c79baf4f4 · file — artifact-3
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter detail · / filter · s search · n register · g gc · v verify · r refresh · ? help · q quit
+
