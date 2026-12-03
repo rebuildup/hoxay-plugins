@@ -2977,13 +2977,13 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:hoxay (#981)",
+          "gui": "consumer:hoxay (#981, #990)",
           "real_machine_evidence": [
             "docs/research/session-v1-rc-verification.md",
             "docs/research/session-adopt-migration-verification.md"
           ],
           "upstream_gap": null,
-          "notes": "branch a session with lineage; #479 assessment: n/a — agent-facing ledger (ADR-0040), human reads via CLI + hoxay GUI"
+          "notes": "branch a session with lineage; #479 assessment: n/a — agent-facing ledger (ADR-0040), human reads via CLI + hoxay GUI; hoxay#990 GUI mutation consumer (no CAS — create-class); ADR-0041 §6: human surface = hoxay GUI, TUI stays n/a"
         },
         {
           "command": "transfer",
@@ -3007,13 +3007,13 @@
           "cli": "implemented",
           "tui_action": "none",
           "interactive_tui": "n/a",
-          "gui": "consumer:hoxay (#981)",
+          "gui": "consumer:hoxay (#981, #990)",
           "real_machine_evidence": [
             "docs/research/session-v1-rc-verification.md",
             "docs/research/session-adopt-migration-verification.md"
           ],
           "upstream_gap": null,
-          "notes": "close session (idempotent); #479 assessment: n/a — agent-facing ledger (ADR-0040), human reads via CLI + hoxay GUI"
+          "notes": "close session (idempotent); #479 assessment: n/a — agent-facing ledger (ADR-0040), human reads via CLI + hoxay GUI; hoxay#990 GUI mutation consumer — CAS --expected-revision + stale_revision/session_closed conflict reload; ADR-0041 §6: human surface = hoxay GUI, TUI stays n/a"
         },
         {
           "command": "list",
