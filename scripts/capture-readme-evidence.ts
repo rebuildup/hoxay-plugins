@@ -16,7 +16,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const ROOT = path.resolve(import.meta.dir, "..");
@@ -114,7 +114,7 @@ function readmeInputs(readmePath: string): Record<string, string> {
     const href = m[1];
     if (!href || /^(https?:|mailto:|#)/.test(href)) continue;
     const abs = path.resolve(dir, href.split("#")[0]);
-    if (!existsSync(abs)) continue;
+    if (!existsSync(abs) || !statSync(abs).isFile()) continue;
     const rel = path.relative(ROOT, abs);
     if (rel.startsWith("..")) continue;
     inputs[rel] = sha256(abs);
