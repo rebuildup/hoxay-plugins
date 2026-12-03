@@ -15,7 +15,7 @@ trap 'rm -rf "$SESSION_STATE_DIR"' EXIT
 TASK=task-2026-12-03T09-12-44-101Z-a1b2c3d4
 ATTEMPT="omp.groq#openai/gpt-oss-120b##${TASK}"
 TATTEMPT="${TASK}:transfer:claude"
-REPO=/Users/rebui/work/example-repo
+REPO=/Users/dev/work/example-repo
 HO=ho-mx6f6dvo-057b2543
 
 # shot <file> <command> — echoes the exact command line (binary shown as

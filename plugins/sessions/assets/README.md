@@ -19,6 +19,7 @@ invocation run.
 | `cli-04-transfer-bind.png` | transfer `observe` + `bind` second harness on same `ses_` |
 | `cli-05-settle.png` | `fork` lineage + `close` + `list` |
 | `cli-06-fail-closed.png` | `session_closed` and `stale_revision` refusals |
+| `cli-07-history.png` | `history` — the append-only event log for a `ses_` id |
 
 Regenerate:
 

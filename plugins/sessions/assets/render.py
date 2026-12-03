@@ -20,6 +20,7 @@ GROUPS = {
     "cli-04-transfer-bind": ["03-transfer-observe.txt", "03-bind.txt"],
     "cli-05-settle": ["04-fork.txt", "04-close.txt", "04-list.txt"],
     "cli-06-fail-closed": ["04-closed-guard.txt", "04-stale.txt"],
+    "cli-07-history": ["04-history.txt"],
 }
 
 FONT = 13
@@ -42,7 +43,7 @@ pre.out {{ white-space:pre-wrap; word-break:break-all; color:#c9d1d9; }}
 """
 
 def highlight_json(line: str) -> str:
-    esc = html.escape(line)
+    esc = html.escape(line, quote=False)
     esc = re.sub(r'"((?:[^"\\]|\\.)*)"(\s*:)?',
                  lambda m: f'<span class="j-str">"{m.group(1)}"</span>' + (f'<span class="j-key">{m.group(2)}</span>' if m.group(2) else ''), esc)
     esc = re.sub(r'\b(true|false)\b', r'<span class="j-bool">\1</span>', esc)

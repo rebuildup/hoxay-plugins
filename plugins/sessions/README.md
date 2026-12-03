@@ -77,7 +77,7 @@ and runs no daemon — a single `state.json` plus CLI calls.
 
 ```mermaid
 flowchart TB
-  SES["Session<br/>ses_01M8WSP1Y3BFK0D3ZZRZGZZ2X5<br/>durable logical identity — minted once, never reused"]
+  SES["Session<br/>ses_01M8WT1M1YTSJ4YKNCT3ANJW9P<br/>durable logical identity — minted once, never reused"]
   SES --> B1["NativeBinding<br/>kind=provider_session<br/>namespace=omp<br/>ref=omp-sess-9f2c1d4e7a"]
   SES --> B2["NativeBinding<br/>kind=provider_session<br/>namespace=claude<br/>ref=4f8a2c1e-…"]
   SES --> E["ExecutionRef ×4<br/>append-only observations:<br/>runtime · host · surface · route · generation"]
@@ -170,13 +170,20 @@ flowchart LR
   C --> G["reads still resolve;<br/>mutations → session_closed"]
 ```
 
-![fork + close + list](assets/cli-05-settle.png)
+![fork + close + list + history](assets/cli-05-settle.png)
 ![session_closed and stale_revision refusals](assets/cli-06-fail-closed.png)
 
 State preservation: the live store caps at 2000 sessions, but cap
-eviction **archives** full records to `archive.json` (cap 5000) rather
-than deleting them — ids pinned by the Router, handoff records, or the
-GUI keep resolving (`archived: true`) instead of dangling.
+eviction **archives** full records rather than deleting them.
+`archive.json` holds up to 5000; beyond that, records spill to
+unbounded `archive.d/<id>.json` files, so nothing archived is ever
+dropped. Ids pinned by the Router, handoff records, or the GUI keep
+resolving (`archived: true`) instead of dangling.
+
+Every mutation also lands in an append-only event log — `sessions
+history` reconstructs the full lineage of a `ses_` id:
+
+![append-only event history](assets/cli-07-history.png)
 
 ## See it in hoxay
 
@@ -219,18 +226,22 @@ Normal install paths that already work:
 
 - `herdr plugin install` / `herdr plugin link` — the plugin root's
   `bin/sessions` is directly callable.
-- `pc-setup` `components/hoxay/plugin-set.sh` installs the pinned
-  plugin set on managed machines.
+- `pc-setup` `components/hoxay/plugin-set.sh` installs a pinned plugin
+  set on managed machines; `sessions` joins that pin set through the
+  pc-setup release flow.
 - The Agent Router resolves the CLI automatically
   (`AGENT_SESSIONS_CLI` → PATH → plugin root `bin/`, `.exe` preferred
   on Windows) — session recording starts working on `agent task run`
-  with no extra configuration, and degrades honestly when absent.
+  with no extra configuration. When the CLI is absent, unpinned
+  dispatch proceeds without a session record; pinned `sessionId`
+  dispatch still fails closed.
 - hoxay discovers the plugin through `plugin_list`/`plugin_call`.
 
-State lives in `<state dir>/state.json` + `archive.json`, resolution
-`--state-dir` → `SESSION_STATE_DIR` → platform default
-(`~/.local/state/hoxay/session`, `%LOCALAPPDATA%\hoxay\session` on
-Windows). `HERDR_PLUGIN_STATE_DIR` is deliberately not honored — the
+State lives in `<state dir>/state.json` + `archive.json` (+ `archive.d/`
+spill files), resolution `--state-dir` → `SESSION_STATE_DIR` →
+`$XDG_STATE_HOME/hoxay/session` → `~/.local/state/hoxay/session`
+(`%LOCALAPPDATA%\hoxay\session` on Windows). `HERDR_PLUGIN_STATE_DIR` is
+deliberately not honored — the
 ledger must resolve identically for plugin-runtime and direct-CLI
 callers. No daemon, no background index, no transcript scanning.
 
