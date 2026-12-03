@@ -102,6 +102,41 @@ class Session:
         os.write(self.master, s.encode())
         self.pump(settle)
 
+    def find_text(self, needle, row=None):
+        """(x, y) of the first cell whose row text contains `needle`.
+        `row` restricts the search to one screen row."""
+        rows = [row] if row is not None else range(self.screen.lines)
+        for y in rows:
+            text = "".join(
+                self.screen.buffer[y][x].data or " " for x in range(self.screen.columns)
+            )
+            idx = text.find(needle)
+            if idx >= 0:
+                return idx, y
+        return None
+
+    def find_text_last(self, needle):
+        """(x, y) of the LAST row containing `needle` (bottom-up)."""
+        for y in range(self.screen.lines - 1, -1, -1):
+            pos = self.find_text(needle, row=y)
+            if pos:
+                return pos
+        return None
+
+    def mouse(self, button, col, row, settle=0.2):
+        self.send(f"\x1b[<{button};{col};{row}M", settle)
+        if button == 0:
+            self.send(f"\x1b[<{button};{col};{row}m", settle)
+
+    def click_text(self, needle, row=None, settle=0.3):
+        """Left-click the center of the first `needle` occurrence.
+        SGR mouse coords are 1-based; pyte buffer cells are 0-based."""
+        pos = self.find_text(needle, row)
+        if pos is None:
+            raise RuntimeError(f"click_text: {needle!r} not found")
+        x, y = pos
+        self.mouse(0, x + max(1, len(needle) // 2) + 1, y + 1, settle=settle)
+
     def display_lines(self):
         # pyte's Screen.display crashes on wide-char trailing cells; build
         # lines from buffer cells directly.
@@ -167,7 +202,7 @@ def main():
         s.snap("02-selection-moved")
         # Enter → expanded checkpoint detail overlay over the console.
         s.send("\r", settle=1.2)
-        s.snap("03-detail-overlay")
+        s.snap("03-detail-canvas")
         s.send("\x1b", settle=0.5)  # Esc → back to console
         s.snap("04-back-to-console")
         # 'f' focuses the repo field; type + Enter commits + reloads.
@@ -182,9 +217,9 @@ def main():
         s.send("\x1b", settle=0.3)
         # 'g' → groups expanded overlay.
         s.send("g", settle=1.2)
-        s.snap("08-groups-overlay")
+        s.snap("08-groups-canvas")
         s.send("\r", settle=1.2)  # open group detail
-        s.snap("09-group-detail-overlay")
+        s.snap("09-group-detail")
         s.send("\x1b", settle=0.5)
         s.send("\x1b", settle=0.5)
         s.quit()
@@ -201,7 +236,7 @@ def main():
         s.snap("02-maintenance-menu")
         s.send("\x1b", settle=0.3)
         s.send("G", settle=1.5)  # gc dry-run → retention overlay
-        s.snap("03-retention-overlay")
+        s.snap("03-retention-canvas")
         s.send("\x1b", settle=0.5)
         s.quit()
 
@@ -218,46 +253,76 @@ def main():
         s.quit()
 
     elif sc == "narrow":
-        # v2 narrow modes: secondary chips/fields hide by width while
-        # keys stay live; no clipped controls.
+        # tui-visual-v1 §5.8: the console degrades across the contract
+        # width matrix (40/60/80/120); header buttons drop
+        # right-to-left, secondary fields hide, rows clip honestly.
         s = Session("narrow")
-        s.set_size(70, 30)
+        s.set_size(120, 30)
         s.pump(1.5)
-        s.snap("01-w70-console")
-        s.set_size(48, 24)
+        s.snap("01-w120")
+        s.set_size(80, 26)
         s.pump(0.6)
-        s.snap("02-w48-console")
-        s.set_size(40, 20)
+        s.snap("02-w80")
+        s.set_size(60, 22)
         s.pump(0.6)
-        s.snap("03-w40-console")
+        s.snap("03-w60")
+        s.send("\r", settle=1.2)  # checkpoint detail canvas at 60 cols
+        s.snap("04-w60-detail")
+        s.send("\x1b", settle=0.5)
+        s.set_size(40, 18)
+        s.pump(0.6)
+        s.snap("05-w40")
+        s.send("g", settle=1.0)  # groups canvas clamped at 40 cols
+        s.snap("06-w40-groups")
+        s.send("\x1b", settle=0.5)
         s.set_size(120, 30)
         s.pump(0.6)
-        s.snap("04-wide-again")
+        s.snap("07-wide-again")
         s.quit()
 
     elif sc == "mouse":
-        # v2 §5: click row selects, wheel scrolls, chip clicks open
-        # menus, field click focuses, confirm buttons are clickable.
+        # tui-surfaces/v2 §5 + tui-visual-v1: click selects rows, wheel
+        # scrolls, header buttons/fields/limit chip are clickable, and
+        # modal rows/buttons take clicks. Clicks are text-driven — the
+        # layout carries no fixed row offsets.
         s = Session("mouse")
         s.pump(1.5)
         s.snap("01-console")
-        # Click the 2nd checkpoint row (row index 1 → screen row 5:
-        # header=1, controls=2, list filter/rows start ~row 4-5).
-        s.send("\x1b[<0;10;6M\x1b[<0;10;6m", settle=0.4)
+        # Click the "second checkpoint" row → moves the cursor.
+        pos = s.find_text_last("second checkpoint")
+        assert pos, "second checkpoint row missing"
+        s.mouse(0, pos[0] + 5, pos[1] + 1, settle=0.4)
         s.snap("02-after-row-click")
-        # Wheel down moves the selection.
-        s.send("\x1b[<65;10;8M", settle=0.2)
-        s.send("\x1b[<65;10;8M", settle=0.2)
+        # Wheel down over the list → cursor nudge.
+        s.mouse(65, 10, 8)
+        s.mouse(65, 10, 8)
         s.snap("03-after-wheel")
-        # Click the repo field (controls row = screen row 1 → SGR 2).
-        s.send("\x1b[<0;8;2M\x1b[<0;8;2m", settle=0.3)
+        # Click the repo field on the controls row → focuses it.
+        pos = s.find_text(" repo: ", row=1)
+        assert pos, "repo field missing"
+        s.mouse(0, pos[0] + 4, pos[1] + 1, settle=0.3)
         s.snap("04-field-focused")
-        s.send("x", settle=0.2)   # types into the focused field
+        s.send("x", settle=0.2)    # types into the focused field
         s.send("\x1b", settle=0.2)  # Esc blurs the field (text kept)
-        # Click the limit chip on the controls row (~col 36).
-        s.send("\x1b[<0;36;2M\x1b[<0;36;2m", settle=0.4)
+        # Click the limit chip on the controls row.
+        pos = s.find_text(" limit ", row=1)
+        assert pos, "limit chip missing"
+        s.mouse(0, pos[0] + 4, pos[1] + 1, settle=0.4)
         s.snap("05-limit-menu-click")
         s.send("\x1b", settle=0.3)
+        # Click a header button → groups canvas; then Enter opens the
+        # group detail canvas and wheel scrolls it.
+        s.click_text(" groups ", row=0, settle=1.0)
+        s.snap("06-groups-canvas")
+        pos = s.find_text_last("checkpoint(s)")
+        assert pos, "group row missing"
+        s.mouse(0, pos[0] + 5, pos[1] + 1, settle=0.3)
+        s.send("\r", settle=1.2)
+        s.snap("07-group-detail")
+        s.mouse(65, 40, 20)
+        s.mouse(65, 40, 21)
+        s.send("\x1b", settle=0.4)
+        s.send("\x1b", settle=0.4)
         s.quit()
 
     else:
