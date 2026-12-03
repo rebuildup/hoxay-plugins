@@ -96,7 +96,7 @@ a right-panel **Sessions** surface lists logical sessions per machine,
 expands bindings/executions/external refs, and jumps to the live pane
 when a `herdr.agent_session:` binding still resolves. Mutations stay
 gated behind an empty allowlist today (`SESSIONS_MUTATION_COMMANDS =
-[]`; hoxay#990 tracks enabling them) — the GUI browses and navigates;
+[]` today) — the GUI browses and navigates;
 agents and the CLI own changes.
 
 ![hoxay Sessions surface](../../docs/readme-assets/sessions/gui-sessions-surface.png)
@@ -179,7 +179,7 @@ transcripts or payloads.
   `session-residual-rc-verification.md`,
   `session-platform-verification.md`
 
-## Migrating existing history (#475)
+## Migrating existing history
 
 `scripts/session-migrate.ts` bulk-drives `adopt` over the Agent Router
 task store (`~/.local/state/agent/tasks`) and the conversations index

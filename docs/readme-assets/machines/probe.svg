@@ -37,6 +37,6 @@
   <!-- boundary strip -->
   <rect x="28" y="228" width="704" height="76" rx="10" fill="#161b22" stroke="#30363d"/>
   <text x="44" y="250" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" font-weight="700" fill="#8b949e">SCOPE (ADR-0028)</text>
-  <text x="44" y="270" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#e6edf3">no machine lifecycle — add/remove/enable stays with `herdr machine …` · no credentials — SSH auth is OpenSSH-owned, targets go to argv only</text>
+  <text x="44" y="270" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#e6edf3">lifecycle stays with herdr machine · SSH auth is OpenSSH-owned · targets go to argv only</text>
   <text x="44" y="288" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#e6edf3">one versioned contract for hoxay, the MCP server, and automations — nobody re-implements probe logic</text>
 </svg>

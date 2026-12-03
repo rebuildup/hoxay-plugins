@@ -8,9 +8,17 @@ honestly-reported path.
 - Plugin ID: `rebuildup.automations` · contract
   `herdr-plugins.automations/v1` (stable; ADR-0022/0023/0026)
 - Install: `herdr plugin install rebuildup/hoxay-plugins/plugins/automations`
-  (pre-release: append `--ref release-0-7-0`)
+  (pre-release until merged to the default branch: append `--ref release-0-7-0`)
 - Runtime: committed prebuilt native binary (`bin/automations`, Rust);
   macOS arm64 verified.
+
+## Try it
+
+```bash
+<plugin_root>/bin/automations list
+<plugin_root>/bin/automations schedule status   # launchd/systemd/schtasks state
+<plugin_root>/bin/automations runs              # run records
+```
 
 ## No daemon — clocks and hooks call in
 

@@ -11,7 +11,7 @@ status lifecycle.
 - Plugin ID: `rebuildup.handoff` · contract
   `herdr-plugins.handoff/v1` (stable, v0.6.0)
 - Install: `herdr plugin install rebuildup/hoxay-plugins/plugins/handoff`
-  (pre-release: append `--ref release-0-13-0`)
+  (pre-release until merged to the default branch: append `--ref release-0-13-0`)
 - Runtime: committed prebuilt native binary (`bin/handoff`, Rust).
   Verified platform: macOS arm64.
 

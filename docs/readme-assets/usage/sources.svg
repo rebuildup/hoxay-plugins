@@ -29,7 +29,7 @@
 
   <!-- surfaces -->
   <g font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#e6edf3">
-    <rect x="512" y="64" width="220" height="44" rx="8" fill="#161b22" stroke="#58a6ff"/><text x="524" y="82" font-weight="700" font-family="-apple-system,'Segoe UI',sans-serif" fill="#58a6ff">usage</text><text x="524" y="98">token sums + cache_tokens + coverage</text>
+    <rect x="512" y="64" width="220" height="44" rx="8" fill="#161b22" stroke="#58a6ff"/><text x="524" y="82" font-weight="700" font-family="-apple-system,'Segoe UI',sans-serif" fill="#58a6ff">usage</text><text x="524" y="98">token sums + cache + coverage</text>
     <rect x="512" y="122" width="220" height="44" rx="8" fill="#161b22" stroke="#58a6ff"/><text x="524" y="140" font-weight="700" font-family="-apple-system,'Segoe UI',sans-serif" fill="#58a6ff">quota</text><text x="524" y="156">subscription windows · cred-safe</text>
     <rect x="512" y="180" width="220" height="44" rx="8" fill="#161b22" stroke="#58a6ff"/><text x="524" y="198" font-weight="700" font-family="-apple-system,'Segoe UI',sans-serif" fill="#58a6ff">cost</text><text x="524" y="214">estimate:true · LiteLLM rate table</text>
     <rect x="512" y="238" width="220" height="44" rx="8" fill="#161b22" stroke="#58a6ff"/><text x="524" y="256" font-weight="700" font-family="-apple-system,'Segoe UI',sans-serif" fill="#58a6ff">divergence</text><text x="524" y="272">quota windows vs measured sums</text>

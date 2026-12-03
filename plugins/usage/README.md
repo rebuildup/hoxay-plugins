@@ -12,7 +12,7 @@ measured usage even agree.
 - Runtime: committed prebuilt native binary (`bin/usage`, Rust).
   No Bun required. Verified platform: macOS arm64.
 - Prereqs: herdr ≥ 0.9.0 + `rebuildup.conversations` installed and
-  indexed. `usage`, `quota`, `divergence`, `cost` work offline.
+  indexed. `usage`, `quota`, `divergence`, `cost` read indexed/local state — no live agent session needed.
 
 ## Four surfaces, each labeled for what it is
 

@@ -12,6 +12,14 @@ honestly-reported completion.
 - Prereqs: herdr ≥ 0.9.0, `git` on PATH; `discover` needs a reachable
   session.
 
+## Try it
+
+```bash
+<plugin_root>/bin/projects discover                  # repos in this session
+<plugin_root>/bin/projects register <repo-path> --title MyApp
+<plugin_root>/bin/projects scripts list <project>
+```
+
 ## Repos → project → scripts → honest runs
 
 ![Projects model](../../docs/readme-assets/projects/grouping.svg)

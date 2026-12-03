@@ -13,6 +13,14 @@ renders, or proxies content: that stays with hoxay (ADR-0024).
   macOS arm64 verified. Session-bound commands need a reachable herdr
   session; `gc` runs offline.
 
+## Try it
+
+```bash
+<plugin_root>/bin/artifacts register --path ./report.pdf --title "Q3 report"
+<plugin_root>/bin/artifacts list
+<plugin_root>/bin/artifacts verify art-…   # re-check stored integrity
+```
+
 ## Register → index → deliver path (never content)
 
 ![Artifacts model](../../docs/readme-assets/artifacts/register.svg)

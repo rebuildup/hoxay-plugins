@@ -12,6 +12,14 @@ shared-worktree isolation checks.
 - Runtime: committed prebuilt native binary (`bin/checkpoints`, Rust);
   macOS arm64 verified. Needs `git` on PATH.
 
+## Try it
+
+```bash
+<plugin_root>/bin/checkpoints create --repo . --label "before-refactor"
+<plugin_root>/bin/checkpoints list
+<plugin_root>/bin/checkpoints plan <checkpoint-id>   # preview a restore
+```
+
 ## Capture never touches your index
 
 ![Checkpoints model](../../docs/readme-assets/checkpoints/refs.svg)
