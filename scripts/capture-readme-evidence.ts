@@ -125,10 +125,12 @@ for (const { slug, file } of scopedReadmes()) {
     `file://${page}`,
   ]);
   if (WANT_NARROW) {
+    const cropped = `${png}.crop.png`;
     execFileSync("ffmpeg", [
       "-y", "-loglevel", "error", "-i", png,
-      "-vf", `crop=${width}:ih:0:0`, png,
+      "-vf", `crop=${width}:ih:0:0`, cropped,
     ]);
+    execFileSync("mv", [cropped, png]);
   }
   console.log(`${slug}-${suffix}.png  (${width}x${h})`);
 }
