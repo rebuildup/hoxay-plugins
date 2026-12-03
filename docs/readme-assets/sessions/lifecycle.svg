@@ -1,78 +1,44 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 380" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 585" width="380" height="585" role="img" aria-labelledby="t d">
   <title id="t">Logical session lifecycle — dispatch to close</title>
   <desc id="d">A ses_ id is minted when the Agent Router adopts a task at dispatch. While active, bindings and execution observations accumulate. continue-plan produces advisory resume hints; a portable-context transfer rejoins the same ses_ id on another harness. Handoff settle records a delivery verdict, and close ends the identity lifecycle — three distinct events that are easy to conflate.</desc>
   <defs>
     <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/>
     </marker>
-    <marker id="arrG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#3fb950"/>
-    </marker>
   </defs>
-  <rect x="0.5" y="0.5" width="819" height="379" rx="12" fill="#0d1117" stroke="#30363d"/>
-
-  <!-- spine nodes -->
-  <g font-family="-apple-system,'Segoe UI',sans-serif">
-    <rect x="20" y="60" width="112" height="78" rx="8" fill="#161b22" stroke="#58a6ff" stroke-width="1.3"/>
-    <text x="76" y="86" text-anchor="middle" font-size="11.5" font-weight="700" fill="#79c0ff">dispatch</text>
-    <text x="76" y="104" text-anchor="middle" font-size="9.5" fill="#8b949e">agent task run</text>
-    <text x="76" y="120" text-anchor="middle" font-size="9.5" fill="#8b949e">adopt → mints ses_</text>
-
-    <rect x="152" y="60" width="112" height="78" rx="8" fill="#161b22" stroke="#d29922" stroke-width="1.3"/>
-    <text x="208" y="86" text-anchor="middle" font-size="11.5" font-weight="700" fill="#e6edf3">active</text>
-    <text x="208" y="104" text-anchor="middle" font-size="9.5" fill="#8b949e">bind + observe</text>
-    <text x="208" y="120" text-anchor="middle" font-size="9.5" fill="#8b949e">bindings · executions</text>
-
-    <rect x="284" y="60" width="112" height="78" rx="8" fill="#161b22" stroke="#3fb950" stroke-width="1.3"/>
-    <text x="340" y="86" text-anchor="middle" font-size="11.5" font-weight="700" fill="#3fb950">continue</text>
-    <text x="340" y="104" text-anchor="middle" font-size="9.5" fill="#8b949e">continue-plan</text>
-    <text x="340" y="120" text-anchor="middle" font-size="9.5" fill="#8b949e">advisory resume hints</text>
-
-    <rect x="416" y="60" width="112" height="78" rx="8" fill="#161b22" stroke="#bc8cff" stroke-width="1.3" stroke-dasharray="5 4"/>
-    <text x="472" y="86" text-anchor="middle" font-size="11.5" font-weight="700" fill="#bc8cff">transfer</text>
-    <text x="472" y="104" text-anchor="middle" font-size="9.5" fill="#8b949e">handoff</text>
-    <text x="472" y="120" text-anchor="middle" font-size="9.5" fill="#8b949e">portable_context</text>
-
-    <rect x="548" y="60" width="112" height="78" rx="8" fill="#161b22" stroke="#f85149" stroke-width="1.3"/>
-    <text x="604" y="86" text-anchor="middle" font-size="11.5" font-weight="700" fill="#f85149">settle</text>
-    <text x="604" y="104" text-anchor="middle" font-size="9.5" fill="#8b949e">delivered | failed</text>
-    <text x="604" y="120" text-anchor="middle" font-size="9.5" fill="#8b949e">delivery verdict</text>
-
-    <rect x="680" y="60" width="112" height="78" rx="8" fill="#161b22" stroke="#6e7681" stroke-width="1.3"/>
-    <text x="736" y="86" text-anchor="middle" font-size="11.5" font-weight="700" fill="#e6edf3">close</text>
-    <text x="736" y="104" text-anchor="middle" font-size="9.5" fill="#8b949e">session_closed</text>
-    <text x="736" y="120" text-anchor="middle" font-size="9.5" fill="#8b949e">reads still resolve</text>
-  </g>
-
-  <!-- spine arrows -->
-  <g stroke="#8b949e" stroke-width="1.5" fill="none">
-    <line x1="132" y1="99" x2="150" y2="99" marker-end="url(#arr)"/>
-    <line x1="264" y1="99" x2="282" y2="99" marker-end="url(#arr)"/>
-    <line x1="396" y1="99" x2="414" y2="99" marker-end="url(#arr)"/>
-    <line x1="528" y1="99" x2="546" y2="99" marker-end="url(#arr)"/>
-    <line x1="660" y1="99" x2="678" y2="99" marker-end="url(#arr)"/>
-  </g>
-
-  <!-- transfer rejoins the same ses_ id -->
-  <path d="M 472 142 C 472 190, 380 200, 330 190 C 280 180, 240 160, 208 146" fill="none" stroke="#bc8cff" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#arr)"/>
-  <text x="330" y="196" text-anchor="middle" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10" fill="#bc8cff">same ses_ id — new harness binding added</text>
-
-  <!-- settle vs close distinction callout -->
-  <rect x="20" y="230" width="720" height="118" rx="10" fill="#161b22" stroke="#30363d"/>
-  <text x="40" y="256" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" letter-spacing="1" fill="#8b949e">THREE EVENTS THAT ARE EASY TO CONFLATE</text>
-
-  <rect x="40" y="272" width="216" height="62" rx="8" fill="#0d1117" stroke="#30363d"/>
-  <text x="56" y="294" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="600" fill="#e6edf3">model turn ends</text>
-  <text x="56" y="312" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10" fill="#8b949e">agent finishes responding —</text>
-  <text x="56" y="326" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10" fill="#8b949e">sessions is not notified, id stays active</text>
-
-  <rect x="272" y="272" width="216" height="62" rx="8" fill="#0d1117" stroke="#f85149" stroke-width="1.1"/>
-  <text x="288" y="294" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="600" fill="#f85149">handoff settles</text>
-  <text x="288" y="312" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10" fill="#8b949e">delivery verdict delivered|failed —</text>
-  <text x="288" y="326" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10" fill="#8b949e">a rebuildup.handoff record, not a close</text>
-
-  <rect x="504" y="272" width="216" height="62" rx="8" fill="#0d1117" stroke="#6e7681" stroke-width="1.1"/>
-  <text x="520" y="294" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="600" fill="#e6edf3">session closes</text>
-  <text x="520" y="312" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10" fill="#8b949e">sessions close ends the identity —</text>
-  <text x="520" y="326" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10" fill="#8b949e">reads resolve archived, mutations refuse</text>
+  <rect x="0.5" y="0.5" width="379" height="584" rx="12" fill="#0d1117" stroke="#30363d"/>
+  <text x="28" y="50" font-size="16" fill="#e6edf3" font-weight="700">Logical session lifecycle —</text>
+  <text x="28" y="70" font-size="16" fill="#e6edf3" font-weight="700">dispatch to close</text>
+  <text x="28" y="86" font-size="12" fill="#8b949e">three events that are easy to conflate stay</text>
+  <text x="28" y="102" font-size="12" fill="#8b949e">distinct</text>
+  <line x1="344" y1="167" x2="344" y2="173" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="344" y1="272" x2="344" y2="278" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="344" y1="377" x2="344" y2="383" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <rect x="28" y="102" width="324" height="63" rx="8" fill="#161b22" stroke="#58a6ff"/>
+  <text x="40" y="132" font-size="13.5" fill="#e6edf3" font-weight="700">dispatch — agent task run</text>
+  <text x="40" y="140" font-size="12" fill="#e6edf3">Router adopts the task → mints ses_ once</text>
+  <rect x="28" y="177" width="324" height="93" rx="8" fill="#161b22" stroke="#3fb950"/>
+  <text x="40" y="207" font-size="13.5" fill="#e6edf3" font-weight="700">active — bind + observe</text>
+  <text x="40" y="215" font-size="12" fill="#e6edf3">bindings and execution observations</text>
+  <text x="40" y="230" font-size="12" fill="#e6edf3">accumulate;</text>
+  <text x="40" y="245" font-size="12" fill="#e6edf3">continue-plan gives advisory resume hints</text>
+  <rect x="28" y="282" width="156" height="93" rx="8" fill="#161b22" stroke="#d29922"/>
+  <text x="40" y="312" font-size="13.5" fill="#e6edf3" font-weight="700">transfer</text>
+  <text x="40" y="320" font-size="12" fill="#e6edf3">handoff payload as</text>
+  <text x="40" y="335" font-size="12" fill="#e6edf3">external ref → new</text>
+  <text x="40" y="350" font-size="12" fill="#e6edf3">harness binding</text>
+  <rect x="196" y="282" width="156" height="93" rx="8" fill="#161b22" stroke="#d29922"/>
+  <text x="208" y="312" font-size="13.5" fill="#e6edf3" font-weight="700">settle</text>
+  <text x="208" y="320" font-size="12" fill="#e6edf3">handoff delivery</text>
+  <text x="208" y="335" font-size="12" fill="#e6edf3">verdict:</text>
+  <text x="208" y="350" font-size="12" fill="#e6edf3">delivered | failed</text>
+  <rect x="28" y="387" width="324" height="78" rx="8" fill="#161b22" stroke="#f85149"/>
+  <text x="40" y="417" font-size="13.5" fill="#e6edf3" font-weight="700">close — session_closed</text>
+  <text x="40" y="425" font-size="12" fill="#e6edf3">ends the identity lifecycle; reads still</text>
+  <text x="40" y="440" font-size="12" fill="#e6edf3">resolve</text>
+  <rect x="28" y="477" width="324" height="84" rx="8" fill="#161b22" stroke="#8b949e"/>
+  <text x="40" y="497" font-size="11" fill="#8b949e">model turn ends ≠ settle ≠ close — only close</text>
+  <text x="40" y="512" font-size="11" fill="#8b949e">emits session_closed</text>
+  <text x="40" y="527" font-size="11" fill="#8b949e">same ses_ id across the whole chain; new</text>
+  <text x="40" y="542" font-size="11" fill="#8b949e">harness = new binding</text>
 </svg>

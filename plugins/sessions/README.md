@@ -42,11 +42,12 @@ never dereferences; lineage keeps fork parents intact.*
 model turn, and `close` (end of the session identity) are three
 distinct events; only `close` produces `session_closed`.*
 
-## A real session, end to end
+## The ledger in practice (CLI)
 
 Captured against an isolated `SESSION_STATE_DIR` with the committed
-`bin/sessions` binary (fixture task/ids; full transcripts and the
-regeneration scripts live in
+`bin/sessions` binary — direct CLI operations demonstrating the
+contract, not an Agent-Router-orchestrated run (fixture task/ids;
+full transcripts and the regeneration scripts live in
 [`docs/readme-assets/sessions/`](../../docs/readme-assets/sessions/README.md)).
 
 ```bash
@@ -91,13 +92,15 @@ revision):
 
 *Actual CLI output — real `bin/sessions` run, fixture state.*
 
-The hoxay GUI consumes the same contract read-only via `plugin_call`:
-a right-panel **Sessions** surface lists logical sessions per machine,
+The hoxay GUI consumes the same contract via `plugin_call`: a
+right-panel **Sessions** surface lists logical sessions per machine,
 expands bindings/executions/external refs, and jumps to the live pane
-when a `herdr.agent_session:` binding still resolves. Mutations stay
-gated behind an empty allowlist today (`SESSIONS_MUTATION_COMMANDS =
-[]` today) — the GUI browses and navigates;
-agents and the CLI own changes.
+when a `herdr.agent_session:` binding still resolves. GUI mutations
+are limited to a local allowlist — `close` and `fork` — each gated by
+the plugin's advertised `mutation_commands` ∩ `commands`, confirmed
+in-dialog, and CAS-guarded where the contract requires it (`close`
+carries `--expected-revision`; `fork` is create-class). Everything
+else stays read-only: agents and the CLI own the rest.
 
 ![hoxay Sessions surface](../../docs/readme-assets/sessions/gui-sessions-surface.png)
 
@@ -163,7 +166,7 @@ transcripts or payloads.
 | **Agent Router** (dotfiles) | route selection, task/attempt records, dispatch, resume/transfer orchestration, pinned `sessionId` | session identity itself — it *consumes* `ses_` ids |
 | **handoff** | context payload references, transfer records, delivery settle (`delivered`/`failed`) | session identity |
 | **conversations** | provider transcript indexing/search | session identity (its keys are adoptable refs) |
-| **hoxay** | GUI consumption of the contract (list/show, pane navigation) | sessions, providers, orchestration |
+| **hoxay** | GUI consumption of the contract (list/show, pane navigation, allowlisted `close`/`fork` mutations) | sessions, providers, orchestration |
 | **Mace** (optional, future) | marker-grade governance: ownership epochs, terms/leases, mailbox | nothing yet — pre-M0; sessions vocabulary is aligned so a later mapping needs no v1 break |
 
 ## Contract, spec, and evidence

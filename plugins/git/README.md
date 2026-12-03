@@ -49,6 +49,22 @@ applying.*
 Full command reference: `docs/contracts/git-v1.md`,
 `docs/specs/git.md`.
 
+## See it running
+
+Real TUI captures from the plugin's own interactive surfaces
+(isolated herdr session, spike harness transcripts —
+`spikes/git-tui`, `spikes/git-forge-tui`):
+
+![git TUI — changes view](../../docs/readme-assets/git/tui-changes.png)
+
+*Repo lane — staged/unstaged/untracked with per-file stage/unstage/diff
+actions.*
+
+![git-forge TUI — PR detail](../../docs/readme-assets/git/tui-forge-pr.png)
+
+*Forge lane — PR state, mergeable/reviewDecision, and the guarded
+action chips (`--expect-head` is required for every mutation).*
+
 ## Surfaces
 
 - **Interactive TUI**: two tab-placed UIs — `rebuildup.git.open`

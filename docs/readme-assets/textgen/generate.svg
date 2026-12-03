@@ -1,44 +1,53 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 360" role="img" aria-labelledby="t d">
-  <title id="t">rebuildup.textgen — candidate text for six tasks, never applied</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 647" width="380" height="647" role="img" aria-labelledby="t d">
+  <title id="t">rebuildup.textgen — candidate text for six tasks</title>
   <desc id="d">Six tasks (thread_title, branch_name, commit_message, pr_content, review_guide, next_prompt) generate candidate text over two paths: agent (a dedicated herdr pane runs the provider agent — visible and interruptible) or api (opt-in HTTPS with a strict credential boundary). Input is a per-task JSON allowlist with credential-pattern guard; output is validated before return. The plugin never runs git/forge operations and never applies results — callers adopt explicitly; watch-next-prompt emits predicted prompts as JSONL events.</desc>
   <defs>
     <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/>
     </marker>
   </defs>
-  <rect x="0.5" y="0.5" width="759" height="359" rx="12" fill="#0d1117" stroke="#30363d"/>
-  <text x="28" y="36" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.2" fill="#8b949e">TASK + ALLOWLISTED INPUT → GENERATE → VALIDATED CANDIDATE (never applied)</text>
-
-  <!-- tasks -->
-  <text x="28" y="64" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#58a6ff">SIX TASKS</text>
-  <g font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">
-    <rect x="28" y="78" width="110" height="30" rx="6" fill="#161b22" stroke="#58a6ff"/><text x="40" y="98">thread_title</text>
-    <rect x="146" y="78" width="110" height="30" rx="6" fill="#161b22" stroke="#58a6ff"/><text x="158" y="98">branch_name</text>
-    <rect x="264" y="78" width="120" height="30" rx="6" fill="#161b22" stroke="#58a6ff"/><text x="276" y="98">commit_message</text>
-    <rect x="392" y="78" width="100" height="30" rx="6" fill="#161b22" stroke="#58a6ff"/><text x="404" y="98">pr_content</text>
-    <rect x="500" y="78" width="120" height="30" rx="6" fill="#161b22" stroke="#d29922"/><text x="512" y="98">review_guide*</text>
-    <rect x="628" y="78" width="104" height="30" rx="6" fill="#161b22" stroke="#58a6ff"/><text x="640" y="98">next_prompt</text>
-  </g>
-  <text x="28" y="126" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9" fill="#d29922">* requires --allow-expensive opt-in (multi-step read-only investigation)</text>
-
-  <!-- paths -->
-  <line x1="380" y1="136" x2="380" y2="164" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <rect x="140" y="172" width="220" height="110" rx="10" fill="#161b22" stroke="#3fb950"/>
-  <text x="156" y="196" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#3fb950">agent path (default)</text>
-  <text x="156" y="216" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">dedicated herdr pane: agent.start →</text>
-  <text x="156" y="231" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">prompt → read → cleanup</text>
-  <text x="156" y="251" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#8b949e">visible · interruptible · herdr PTY</text>
-  <text x="156" y="266" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9" fill="#8b949e">quota guard may probe rebuildup.usage</text>
-  <rect x="400" y="172" width="220" height="110" rx="10" fill="#161b22" stroke="#d29922"/>
-  <text x="416" y="196" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#d29922">api path (opt-in)</text>
-  <text x="416" y="216" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">OpenAI / Anthropic / compatible</text>
-  <text x="416" y="231" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">keys: env var or keys/&lt;id&gt;.key</text>
-  <text x="416" y="251" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#8b949e">never logged or persisted by plugin</text>
-  <text x="416" y="266" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9" fill="#8b949e">ADR-0018 credential boundary</text>
-
-  <!-- context + output -->
-  <line x1="380" y1="282" x2="380" y2="304" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <rect x="210" y="312" width="340" height="34" rx="6" fill="#161b22" stroke="#3fb950"/>
-  <text x="380" y="334" text-anchor="middle" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#e6edf3">validated candidate → returned to caller; never applied or retained</text>
-  <text x="28" y="300" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#6e7681">git tasks: context via rebuildup.git read-only (--git-pane); --input wins · validated → candidate; never applied or retained</text>
+  <rect x="0.5" y="0.5" width="379" height="646" rx="12" fill="#0d1117" stroke="#30363d"/>
+  <text x="28" y="50" font-size="16" fill="#e6edf3" font-weight="700">rebuildup.textgen — candidate text</text>
+  <text x="28" y="70" font-size="16" fill="#e6edf3" font-weight="700">for six tasks</text>
+  <text x="28" y="86" font-size="12" fill="#8b949e">generated, validated, returned — never</text>
+  <text x="28" y="102" font-size="12" fill="#8b949e">applied</text>
+  <line x1="344" y1="212" x2="344" y2="218" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="344" y1="393" x2="344" y2="399" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <rect x="28" y="102" width="324" height="108" rx="8" fill="#161b22" stroke="#58a6ff"/>
+  <text x="40" y="132" font-size="13.5" fill="#e6edf3" font-weight="700">six tasks</text>
+  <text x="40" y="140" font-size="12" fill="#e6edf3">thread_title · branch_name · commit_message</text>
+  <text x="40" y="155" font-size="12" fill="#e6edf3">· pr_content</text>
+  <text x="40" y="170" font-size="12" fill="#e6edf3">review_guide* · next_prompt (* =</text>
+  <text x="40" y="185" font-size="12" fill="#e6edf3">--allow-expensive opt-in)</text>
+  <rect x="28" y="222" width="156" height="169" rx="8" fill="#161b22" stroke="#3fb950"/>
+  <text x="40" y="252" font-size="13.5" fill="#e6edf3" font-weight="700">agent path</text>
+  <text x="40" y="268" font-size="13.5" fill="#e6edf3" font-weight="700">(default)</text>
+  <text x="40" y="276" font-size="12" fill="#e6edf3">dedicated herdr</text>
+  <text x="40" y="291" font-size="12" fill="#e6edf3">pane: agent.start →</text>
+  <text x="40" y="306" font-size="12" fill="#e6edf3">prompt → read →</text>
+  <text x="40" y="321" font-size="12" fill="#e6edf3">cleanup</text>
+  <text x="40" y="336" font-size="12" fill="#e6edf3">visible ·</text>
+  <text x="40" y="351" font-size="12" fill="#e6edf3">interruptible ·</text>
+  <text x="40" y="366" font-size="12" fill="#e6edf3">herdr PTY</text>
+  <rect x="196" y="222" width="156" height="153" rx="8" fill="#161b22" stroke="#d29922"/>
+  <text x="208" y="252" font-size="13.5" fill="#e6edf3" font-weight="700">api path (opt-in)</text>
+  <text x="208" y="260" font-size="12" fill="#e6edf3">OpenAI / Anthropic</text>
+  <text x="208" y="275" font-size="12" fill="#e6edf3">/ compatible</text>
+  <text x="208" y="290" font-size="12" fill="#e6edf3">keys: env var or</text>
+  <text x="208" y="305" font-size="12" fill="#e6edf3">keys/&lt;id&gt;.key</text>
+  <text x="208" y="320" font-size="12" fill="#e6edf3">never logged or</text>
+  <text x="208" y="335" font-size="12" fill="#e6edf3">persisted</text>
+  <text x="208" y="350" font-size="12" fill="#e6edf3">(ADR-0018)</text>
+  <rect x="28" y="403" width="324" height="124" rx="8" fill="#161b22" stroke="#3fb950"/>
+  <text x="40" y="433" font-size="13.5" fill="#e6edf3" font-weight="700">validated candidate → returned to</text>
+  <text x="40" y="449" font-size="13.5" fill="#e6edf3" font-weight="700">caller</text>
+  <text x="40" y="457" font-size="12" fill="#e6edf3">strict per-task input allowlist +</text>
+  <text x="40" y="472" font-size="12" fill="#e6edf3">credential-pattern guard</text>
+  <text x="40" y="487" font-size="12" fill="#e6edf3">git tasks read context via rebuildup.git</text>
+  <text x="40" y="502" font-size="12" fill="#e6edf3">(--git-pane); --input wins</text>
+  <rect x="28" y="539" width="324" height="84" rx="8" fill="#161b22" stroke="#8b949e"/>
+  <text x="40" y="559" font-size="11" fill="#8b949e">the plugin never runs git/forge ops and never</text>
+  <text x="40" y="574" font-size="11" fill="#8b949e">applies results — callers adopt explicitly</text>
+  <text x="40" y="589" font-size="11" fill="#8b949e">watch-next-prompt emits predicted prompts as</text>
+  <text x="40" y="604" font-size="11" fill="#8b949e">JSONL events</text>
 </svg>

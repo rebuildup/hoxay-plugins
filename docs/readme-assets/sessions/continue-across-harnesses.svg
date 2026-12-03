@@ -1,77 +1,47 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 470" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 700" width="380" height="700" role="img" aria-labelledby="t d">
   <title id="t">Continuing the same work across harnesses</title>
-  <desc id="d">Two bands. Top: without a shared session id, a task's context lives inside one harness-native session and is lost when the harness changes. Bottom: rebuildup.sessions mints one durable ses_ id; native harness sessions become replaceable bindings, so the same work continues via native resume or portable-context transfer.</desc>
+  <desc id="d">Before: without a shared session id, a task's context lives inside one harness-native session and is lost when that harness is replaced. After: rebuildup.sessions mints one durable ses_ id; native harness sessions become replaceable bindings, so the same work continues via native resume or portable-context transfer.</desc>
   <defs>
     <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/>
     </marker>
-    <marker id="arrB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#58a6ff"/>
-    </marker>
-    <marker id="arrR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#f85149"/>
-    </marker>
   </defs>
-  <rect x="0.5" y="0.5" width="759" height="469" rx="12" fill="#0d1117" stroke="#30363d"/>
-
-  <!-- ============ BEFORE band ============ -->
-  <text x="28" y="40" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="600" letter-spacing="1.5" fill="#8b949e">BEFORE — IDENTITY LIVES INSIDE ONE HARNESS SESSION</text>
-
-  <rect x="28" y="58" width="176" height="58" rx="8" fill="#161b22" stroke="#30363d"/>
-  <text x="116" y="83" text-anchor="middle" font-family="-apple-system,'Segoe UI',sans-serif" font-size="12.5" font-weight="600" fill="#e6edf3">one task's context</text>
-  <text x="116" y="101" text-anchor="middle" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" fill="#8b949e">decisions · files · progress</text>
-
-  <line x1="204" y1="76" x2="262" y2="76" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <text x="233" y="68" text-anchor="middle" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10" fill="#8b949e">lives in</text>
-
-  <rect x="266" y="52" width="212" height="48" rx="8" fill="#161b22" stroke="#d29922" stroke-width="1.2"/>
-  <text x="372" y="73" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="12" fill="#e6edf3">omp-sess-9f2c1d4e7a</text>
-  <text x="372" y="90" text-anchor="middle" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" fill="#8b949e">native session · harness omp</text>
-
-  <rect x="266" y="196" width="212" height="48" rx="8" fill="#161b22" stroke="#30363d"/>
-  <text x="372" y="217" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="12" fill="#8b949e">claude · new session</text>
-  <text x="372" y="234" text-anchor="middle" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" fill="#8b949e">context must be re-explained</text>
-
-  <path d="M 372 104 C 372 150, 372 158, 372 192" fill="none" stroke="#f85149" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrR)"/>
-  <text x="392" y="158" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" fill="#f85149">harness switch / worker replaced</text>
-
-  <text x="500" y="100" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" fill="#6e7681">the task's history does not follow —</text>
-  <text x="500" y="116" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" fill="#6e7681">each harness session is a different world.</text>
-
-  <!-- ============ AFTER band ============ -->
-  <line x1="28" y1="268" x2="732" y2="268" stroke="#30363d" stroke-dasharray="3 5"/>
-  <text x="28" y="292" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="600" letter-spacing="1.5" fill="#3fb950">AFTER — A DURABLE ses_ ID + REPLACEABLE BINDINGS</text>
-
-  <rect x="28" y="308" width="176" height="58" rx="8" fill="#161b22" stroke="#30363d"/>
-  <text x="116" y="333" text-anchor="middle" font-family="-apple-system,'Segoe UI',sans-serif" font-size="12.5" font-weight="600" fill="#e6edf3">same task</text>
-  <text x="116" y="351" text-anchor="middle" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" fill="#8b949e">context keeps accumulating</text>
-
-  <line x1="204" y1="326" x2="262" y2="326" stroke="#58a6ff" stroke-width="1.5" marker-end="url(#arrB)"/>
-  <text x="233" y="318" text-anchor="middle" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10" fill="#8b949e">recorded as</text>
-
-  <ellipse cx="380" cy="322" rx="86" ry="40" fill="#161b22" stroke="#58a6ff" stroke-width="1.5"/>
-  <text x="380" y="314" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="13" font-weight="600" fill="#79c0ff">ses_01M8WT1M…</text>
-  <text x="380" y="334" text-anchor="middle" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" fill="#8b949e">minted once · never reused</text>
-
-  <line x1="466" y1="308" x2="540" y2="296" stroke="#8b949e" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arr)"/>
-  <line x1="466" y1="336" x2="540" y2="348" stroke="#8b949e" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arr)"/>
-  <text x="500" y="288" text-anchor="middle" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10" fill="#8b949e">bindings</text>
-
-  <rect x="546" y="272" width="186" height="42" rx="8" fill="#161b22" stroke="#d29922" stroke-width="1.2"/>
-  <text x="639" y="289" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="11.5" fill="#e6edf3">omp = omp-sess-…</text>
-  <text x="639" y="305" text-anchor="middle" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10" fill="#8b949e">native binding</text>
-
-  <rect x="546" y="326" width="186" height="42" rx="8" fill="#161b22" stroke="#d29922" stroke-width="1.2"/>
-  <text x="639" y="343" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="11.5" fill="#e6edf3">claude = 4f8a2c1e-…</text>
-  <text x="639" y="359" text-anchor="middle" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10" fill="#8b949e">added on transfer</text>
-
-  <path d="M 380 364 C 380 396, 300 396, 240 396 L 240 428" fill="none" stroke="#3fb950" stroke-width="1.5" marker-end="url(#arrB)" transform="translate(0,-14)"/>
-  <rect x="120" y="392" width="240" height="40" rx="8" fill="#161b22" stroke="#3fb950" stroke-width="1.2"/>
-  <text x="240" y="409" text-anchor="middle" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11.5" font-weight="600" fill="#3fb950">continue → native resume</text>
-  <text x="240" y="424" text-anchor="middle" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10" fill="#8b949e">same harness: pick up where it left off</text>
-
-  <path d="M 430 364 C 500 396, 560 396, 600 396 L 620 428" fill="none" stroke="#bc8cff" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arr)" transform="translate(0,-14)"/>
-  <rect x="430" y="392" width="252" height="40" rx="8" fill="#161b22" stroke="#bc8cff" stroke-width="1.2" stroke-dasharray="5 4"/>
-  <text x="556" y="409" text-anchor="middle" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11.5" font-weight="600" fill="#bc8cff">transfer → portable context</text>
-  <text x="556" y="424" text-anchor="middle" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10" fill="#8b949e">handoff payload + new harness binding</text>
+  <rect x="0.5" y="0.5" width="379" height="699" rx="12" fill="#0d1117" stroke="#30363d"/>
+  <text x="28" y="50" font-size="16" fill="#e6edf3" font-weight="700">Continuing the same work across</text>
+  <text x="28" y="70" font-size="16" fill="#e6edf3" font-weight="700">harnesses</text>
+  <text x="28" y="86" font-size="12" fill="#8b949e">one durable ses_ id survives a harness,</text>
+  <text x="28" y="102" font-size="12" fill="#8b949e">worker, or machine change</text>
+  <line x1="344" y1="239" x2="344" y2="245" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="344" y1="329" x2="344" y2="377" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="344" y1="492" x2="344" y2="498" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <text x="28" y="130" font-size="11.5" fill="#f85149" font-weight="700" letter-spacing="1.5">BEFORE — context trapped in one harness session</text>
+  <rect x="28" y="144" width="324" height="93" rx="8" fill="#161b22" stroke="#8b949e"/>
+  <text x="40" y="174" font-size="13.5" fill="#e6edf3" font-weight="700">omp-sess-9f2c1d4e7a</text>
+  <text x="40" y="182" font-size="12" fill="#e6edf3">decisions · files · progress live inside</text>
+  <text x="40" y="197" font-size="12" fill="#e6edf3">the native session — harness switch or</text>
+  <text x="40" y="212" font-size="12" fill="#e6edf3">worker replacement loses the thread</text>
+  <rect x="28" y="249" width="324" height="78" rx="8" fill="#161b22" stroke="#f85149"/>
+  <text x="40" y="279" font-size="13.5" fill="#e6edf3" font-weight="700">claude starts fresh</text>
+  <text x="40" y="287" font-size="12" fill="#e6edf3">the same task must be re-explained; each</text>
+  <text x="40" y="302" font-size="12" fill="#e6edf3">harness session is a different world</text>
+  <text x="28" y="367" font-size="11.5" fill="#3fb950" font-weight="700" letter-spacing="1.5">AFTER — ses_ id + replaceable bindings</text>
+  <rect x="28" y="381" width="324" height="109" rx="8" fill="#161b22" stroke="#3fb950"/>
+  <text x="40" y="411" font-size="13.5" fill="#e6edf3" font-weight="700">ses_01M8WT1M… — minted once, never</text>
+  <text x="40" y="427" font-size="13.5" fill="#e6edf3" font-weight="700">reused</text>
+  <text x="40" y="435" font-size="12" fill="#e6edf3">bindings: omp = omp-sess-… · claude = 4f8a…</text>
+  <text x="40" y="450" font-size="12" fill="#e6edf3">added on observed resume; parent forks stay</text>
+  <text x="40" y="465" font-size="12" fill="#e6edf3">linked</text>
+  <rect x="28" y="502" width="156" height="78" rx="8" fill="#161b22" stroke="#3fb950"/>
+  <text x="40" y="532" font-size="13.5" fill="#e6edf3" font-weight="700">continue</text>
+  <text x="40" y="540" font-size="12" fill="#e6edf3">same harness →</text>
+  <text x="40" y="555" font-size="12" fill="#e6edf3">native_resume</text>
+  <rect x="196" y="502" width="156" height="78" rx="8" fill="#161b22" stroke="#58a6ff"/>
+  <text x="208" y="532" font-size="13.5" fill="#e6edf3" font-weight="700">transfer</text>
+  <text x="208" y="540" font-size="12" fill="#e6edf3">other harness →</text>
+  <text x="208" y="555" font-size="12" fill="#e6edf3">portable_context</text>
+  <rect x="28" y="592" width="324" height="84" rx="8" fill="#161b22" stroke="#e6edf3"/>
+  <text x="40" y="612" font-size="11" fill="#e6edf3">the Router / handoff / GUI / you all reference</text>
+  <text x="40" y="627" font-size="11" fill="#e6edf3">the same ses_ id</text>
+  <text x="40" y="642" font-size="11" fill="#8b949e">sessions records identity — it never launches</text>
+  <text x="40" y="657" font-size="11" fill="#8b949e">or verifies liveness</text>
 </svg>

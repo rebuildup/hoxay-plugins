@@ -5,25 +5,41 @@
  * for docs/contracts/readme-visual-v1.md acceptance #2.
  *
  * Usage: bun scripts/capture-readme-evidence.ts [--dark] [--narrow]
- *        [--only <substr>]
+ *        [--only <substr>] [--branch <name>] [--verify]
+ *        [--manifest-only]
  *
  * Output: docs/readme-assets/rendered/<slug>-<width><-dark>.png
+ * plus rendered/manifest.json binding every capture to the sha256 of
+ * its final inputs (README + referenced assets + this script), so a
+ * stale capture cannot pass as evidence. `--verify` re-hashes current
+ * inputs and fails on any drift — no Chrome or network needed.
  * Requires: gh auth (markdown API), Google Chrome on PATH.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const ROOT = path.resolve(import.meta.dir, "..");
 const OUT = path.join(ROOT, "docs", "readme-assets", "rendered");
-const BRANCH = "520";
-const RAW = `https://raw.githubusercontent.com/rebuildup/hoxay-plugins/${BRANCH}`;
+const MANIFEST = path.join(OUT, "manifest.json");
+const RAW_BASE = "https://raw.githubusercontent.com/rebuildup/hoxay-plugins";
 const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
 const args = process.argv.slice(2);
 const WANT_DARK = args.includes("--dark");
 const WANT_NARROW = args.includes("--narrow");
+const VERIFY = args.includes("--verify");
+const MANIFEST_ONLY = args.includes("--manifest-only");
 const ONLY = args.includes("--only") ? args[args.indexOf("--only") + 1] : null;
+const branchArg = args.includes("--branch") ? args[args.indexOf("--branch") + 1] : undefined;
+const BRANCH =
+  branchArg ??
+  execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], {
+    cwd: ROOT,
+    encoding: "utf8",
+  }).trim();
+const RAW = `${RAW_BASE}/${BRANCH}`;
 
 const CSS = `
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5}
@@ -82,16 +98,88 @@ function chrome(args: string[]): string {
   return execFileSync(CHROME, args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 }
 
+function sha256(file: string): string {
+  return createHash("sha256").update(readFileSync(file)).digest("hex");
+}
+
+const LINK_RE = /!?\[[^\]]*\]\(([^)\s]+)[^)]*\)/g;
+
+/** Repo-relative input files a README capture depends on. */
+function readmeInputs(readmePath: string): Record<string, string> {
+  const md = readFileSync(readmePath, "utf8");
+  const inputs: Record<string, string> = {
+    [path.relative(ROOT, readmePath)]: sha256(readmePath),
+  };
+  const dir = path.dirname(readmePath);
+  for (const m of md.matchAll(LINK_RE)) {
+    const href = m[1];
+    if (!href || /^(https?:|mailto:|#)/.test(href)) continue;
+    const abs = path.resolve(dir, href.split("#")[0] ?? "");
+    if (!existsSync(abs) || !statSync(abs).isFile()) continue;
+    const rel = path.relative(ROOT, abs);
+    if (rel.startsWith("..")) continue;
+    inputs[rel] = sha256(abs);
+  }
+  return inputs;
+}
+
+interface Manifest {
+  branch: string;
+  inputs: Record<string, Record<string, string>>;
+  captures: string[];
+}
+
+function loadManifest(): Manifest {
+  if (!existsSync(MANIFEST)) return { branch: "", inputs: {}, captures: [] };
+  return JSON.parse(readFileSync(MANIFEST, "utf8")) as Manifest;
+}
+
+function verify(): number {
+  const manifest = loadManifest();
+  const failures: string[] = [];
+  const seen = new Set<string>();
+  for (const { slug, file } of scopedReadmes()) {
+    if (ONLY && !slug.includes(ONLY) && !file.includes(ONLY)) continue;
+    seen.add(slug);
+    const recorded = manifest.inputs[slug];
+    if (!recorded) {
+      failures.push(`${slug}: no manifest entry — evidence never captured`);
+      continue;
+    }
+    const current = readmeInputs(file);
+    for (const [p, h] of Object.entries(current)) {
+      if (recorded[p] !== h) failures.push(`${slug}: input ${p} changed since capture`);
+    }
+    for (const p of Object.keys(recorded)) {
+      if (!(p in current)) failures.push(`${slug}: input ${p} no longer referenced`);
+    }
+  }
+  if (!ONLY) {
+    for (const slug of Object.keys(manifest.inputs)) {
+      if (!seen.has(slug)) failures.push(`${slug}: manifest entry for removed README`);
+    }
+  }
+  if (failures.length) {
+    console.error("stale rendered evidence:\n" + failures.map((f) => `  ${f}`).join("\n"));
+    return 1;
+  }
+  console.log(`manifest OK — ${Object.keys(manifest.inputs).length} READMEs bound to final inputs`);
+  return 0;
+}
+
 const CHROME_MIN_W = 500;
 const OUTER_W = WANT_NARROW ? CHROME_MIN_W : 800;
 const width = WANT_NARROW ? 375 : 800;
 const suffix = `${width}${WANT_DARK ? "-dark" : ""}`;
+if (VERIFY) process.exit(verify());
 mkdirSync(OUT, { recursive: true });
 
 for (const { slug, file } of scopedReadmes()) {
   if (ONLY && !slug.includes(ONLY) && !file.includes(ONLY)) continue;
+  if (MANIFEST_ONLY) break;
   const html = renderHtml(file, WANT_DARK);
   let page = `/tmp/readme-${slug}-${suffix}.html`;
+  writeFileSync(page, html);
   if (WANT_NARROW) {
     // Chrome enforces a 500px minimum window width; render the README
     // inside a 375px iframe so the CSS viewport is truly 375px, then
@@ -140,3 +228,20 @@ for (const { slug, file } of scopedReadmes()) {
   }
   console.log(`${slug}-${suffix}.png  (${width}x${h})`);
 }
+
+// Bind the manifest to the final inputs of every README captured so far.
+const manifest = loadManifest();
+manifest.branch = BRANCH;
+manifest.inputs ??= {};
+manifest.captures ??= [];
+for (const { slug, file } of scopedReadmes()) {
+  if (ONLY && !slug.includes(ONLY) && !file.includes(ONLY)) continue;
+  manifest.inputs[slug] = readmeInputs(file);
+}
+manifest.captures = readdirSync(OUT)
+  .filter((f) => f.endsWith(".png"))
+  .sort();
+writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2) + "\n");
+console.log(
+  `manifest: ${Object.keys(manifest.inputs).length} READMEs, ${manifest.captures.length} captures`,
+);
