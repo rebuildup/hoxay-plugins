@@ -1,0 +1,15 @@
+[
+  {
+    "number": 3,
+    "title": "Spike: ratatui forge panel",
+    "state": "CLOSED",
+    "isDraft": false,
+    "author": {
+      "login": "octo"
+    },
+    "headRefName": "spike/forge-panel",
+    "baseRefName": "main",
+    "updatedAt": "2025-01-01T00:00:00Z",
+    "url": "https://github.com/octo/repo/pull/3"
+  }
+]

@@ -25,6 +25,8 @@ struct ForgeTui {
     /// Clickable regions recorded during the last rendered frame
     /// (tui-surfaces/v2).
     hits: HitMap,
+    /// Semantic theme resolved once at startup (tui-visual-v1).
+    theme: Theme,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -164,6 +166,7 @@ impl ForgeTui {
             global_prompt: None,
             pending_label_prompt: false,
             hits: HitMap::new(),
+            theme: Theme::for_terminal(),
         }
     }
 
@@ -425,6 +428,7 @@ impl ForgeTui {
                     id,
                     title,
                     lines,
+                    body_start: 0,
                     phase: DetailPhase::Ready,
                     error: None,
                     scroll: 0,
@@ -456,6 +460,7 @@ impl ForgeTui {
                     id,
                     title,
                     lines,
+                    body_start: 0,
                     phase: DetailPhase::Error,
                     error: Some((Some(err.kind), err.message)),
                     scroll: 0,
@@ -701,7 +706,7 @@ impl ForgeTui {
             committed_filter: String::new(),
             phase: LoadPhase::Loading,
             error: None,
-            state: "open".to_string(),
+            state: "all".to_string(),
             label_filter: String::new(),
             log_mode: LogMode::Runs,
             current_run_id: None,
@@ -742,6 +747,7 @@ impl ForgeTui {
             id,
             title: "pr status".to_string(),
             lines: vec!["loading…".to_string()],
+            body_start: 0,
             phase: DetailPhase::Loading,
             error: None,
             scroll: 0,
@@ -763,6 +769,7 @@ impl ForgeTui {
             id,
             title: format!("pr #{number}"),
             lines: vec!["loading…".to_string()],
+            body_start: 0,
             phase: DetailPhase::Loading,
             error: None,
             scroll: 0,
@@ -791,6 +798,7 @@ impl ForgeTui {
             id,
             title: format!("issue #{number}"),
             lines: vec!["loading…".to_string()],
+            body_start: 0,
             phase: DetailPhase::Loading,
             error: None,
             scroll: 0,
@@ -2210,6 +2218,7 @@ impl ForgeTui {
             id: screen_id,
             title: format!("comment #{id} — {head}"),
             lines,
+            body_start: 0,
             phase: DetailPhase::Ready,
             error: None,
             scroll: 0,
@@ -2366,19 +2375,26 @@ fn apply_list_payload(list: &mut FListScreen, kind: LoadKind, payload: &Value) {
     match kind {
         LoadKind::PrList => {
             let prs = as_records(payload.get("prs"));
-            list.set_items(
-                prs.iter()
-                    .map(|pr| {
-                        let v = Value::Object((*pr).clone());
-                        let (label, detail) = pr_select_item(&v);
-                        FItem {
-                            label,
-                            detail,
-                            value: v,
-                        }
-                    })
-                    .collect(),
-            );
+            let mut items: Vec<FItem> = prs
+                .iter()
+                .map(|pr| {
+                    let v = Value::Object((*pr).clone());
+                    let (label, detail) = pr_select_item(&v);
+                    FItem {
+                        label,
+                        detail,
+                        value: v,
+                    }
+                })
+                .collect();
+            // tui-visual-v1 §5.5: the `all` view groups rows under
+            // open/merged/closed headers; stable sort keeps gh's
+            // recency order inside each group. Single-state fetches
+            // share one rank and are unaffected.
+            if list.state == "all" {
+                items.sort_by_key(|it| pr_group_rank(&it.value));
+            }
+            list.set_items(items);
         }
         LoadKind::IssueList => {
             let issues = as_records(payload.get("issues"));
@@ -2467,6 +2483,7 @@ fn apply_detail_payload(detail: &mut FDetailScreen, kind: LoadKind, payload: &Va
             if let Some(pr) = payload.get("pr").and_then(|p| p.as_object()) {
                 let pr_v = Value::Object(pr.clone());
                 detail.lines = format_pr_view(&pr_v);
+                detail.body_start = 2;
                 detail.pr_snapshot = Some(pr_v.clone());
                 detail.opened_updated_at =
                     jstr(pr_v.get("updatedAt").or_else(|| pr_v.get("updated_at")));
@@ -2490,6 +2507,7 @@ fn apply_detail_payload(detail: &mut FDetailScreen, kind: LoadKind, payload: &Va
             if let Some(pr) = payload.get("pr").and_then(|p| p.as_object()) {
                 let pr_v = Value::Object(pr.clone());
                 let mut lines = format_pr_view(&pr_v);
+                detail.body_start = 2;
                 detail.opened_updated_at =
                     jstr(pr_v.get("updatedAt").or_else(|| pr_v.get("updated_at")));
                 detail.pr_snapshot = Some(pr_v);
@@ -2512,6 +2530,7 @@ fn apply_detail_payload(detail: &mut FDetailScreen, kind: LoadKind, payload: &Va
             if let Some(issue) = payload.get("issue").and_then(|p| p.as_object()) {
                 let issue_v = Value::Object(issue.clone());
                 detail.lines = format_issue_view(&issue_v);
+                detail.body_start = 2;
                 detail.opened_updated_at = jstr(
                     issue_v
                         .get("updated_at")
@@ -2653,6 +2672,25 @@ fn wrap_text(text: &str, width: usize) -> Vec<String> {
     out
 }
 
+/// Truncate a `a · b · c` hint string at group boundaries so narrow
+/// widths drop whole hints instead of clipping mid-label
+/// (tui-visual-v1 §7).
+fn truncate_hint(s: &str, max_w: usize) -> String {
+    if UnicodeWidthStr::width(s) <= max_w {
+        return s.to_string();
+    }
+    let mut cur = s;
+    loop {
+        match cur.rfind(" · ") {
+            Some(i) if UnicodeWidthStr::width(&cur[..i]) <= max_w => {
+                return cur[..i].to_string();
+            }
+            Some(i) => cur = &cur[..i],
+            None => return clip_text(s, max_w),
+        }
+    }
+}
+
 fn render_scrollable(
     title: &str,
     source: &[String],
@@ -2660,6 +2698,7 @@ fn render_scrollable(
     width: usize,
     height: usize,
     footer: &str,
+    theme: &Theme,
 ) -> Vec<Line<'static>> {
     let has_title = !title.is_empty();
     let body_h = height.saturating_sub(if has_title { 3 } else { 1 }).max(1);
@@ -2675,15 +2714,18 @@ fn render_scrollable(
     if has_title {
         lines.push(Line::from(Span::styled(
             clip_text(&sanitize_display(title), width),
-            Style::default().add_modifier(Modifier::BOLD),
+            theme.foreground.add_modifier(Modifier::BOLD),
         )));
         lines.push(Line::from(Span::styled(
             "─".repeat(width),
-            Style::default().add_modifier(Modifier::DIM),
+            theme.border,
         )));
     }
     for v in view {
-        lines.push(Line::from(clip_text(&sanitize_display(v), width)));
+        lines.push(Line::from(Span::styled(
+            clip_text(&sanitize_display(v), width),
+            theme.foreground,
+        )));
     }
     while lines.len() < height.saturating_sub(1) {
         lines.push(Line::from(""));
@@ -2693,7 +2735,7 @@ fn render_scrollable(
     } else {
         format!("{}/{}", (*scroll + 1).min(wrapped.len()), wrapped.len())
     };
-    let footer_clip = clip_text(
+    let footer_clip = truncate_hint(
         &sanitize_display(footer),
         width.saturating_sub(UnicodeWidthStr::width(pos.as_str()) + 2),
     );
@@ -2701,9 +2743,9 @@ fn render_scrollable(
         UnicodeWidthStr::width(footer_clip.as_str()) + UnicodeWidthStr::width(pos.as_str()),
     );
     lines.push(Line::from(vec![
-        Span::styled(footer_clip, Style::default().add_modifier(Modifier::DIM)),
+        Span::styled(footer_clip, theme.muted),
         Span::raw(" ".repeat(pad)),
-        Span::styled(pos, Style::default().add_modifier(Modifier::DIM)),
+        Span::styled(pos, theme.muted),
     ]));
     lines.truncate(height);
     lines
@@ -2722,11 +2764,17 @@ fn render_forge(app: &mut ForgeTui, frame: &mut ratatui::Frame) {
         .split(area);
 
     frame.render_widget(
-        Paragraph::new(sanitize_display(&format!(
-            "Git Forge v{PLUGIN_VERSION} — {}",
-            app.target_label
-        )))
-        .style(Style::default().add_modifier(Modifier::BOLD)),
+        Paragraph::new(Line::from(vec![
+            Span::styled(" forge ", app.theme.primary),
+            Span::styled(
+                sanitize_display(&app.target_label),
+                app.theme.foreground,
+            ),
+            Span::styled(
+                format!("  v{PLUGIN_VERSION}"),
+                app.theme.muted,
+            ),
+        ])),
         chunks[0],
     );
 
@@ -2740,12 +2788,12 @@ fn render_forge(app: &mut ForgeTui, frame: &mut ratatui::Frame) {
         .map(|l| format!(" … {l}"))
         .unwrap_or_default();
     frame.render_widget(
-        Paragraph::new(format!(
-            " {}{}",
-            sanitize_display(&app.status_left),
-            sanitize_display(&busy)
-        ))
-        .style(Style::default().add_modifier(Modifier::DIM)),
+        Paragraph::new(Line::from(vec![
+            Span::styled(
+                format!(" {}{}", sanitize_display(&app.status_left), sanitize_display(&busy)),
+                app.theme.muted,
+            ),
+        ])),
         chunks[2],
     );
 }
@@ -2763,12 +2811,13 @@ fn render_chip_row(
     area: Rect,
     left: &str,
     chips: &[(ForgeHit, &str, bool, u16)],
+    theme: &Theme,
 ) {
     // First pass: find the leftmost chip x (right-aligned pack).
     let mut cx = area.x + area.width;
     let mut chip_zone = area.x + area.width;
     for (_, label, enabled, min_w) in chips.iter().rev() {
-        let (_, w) = action_chip(label, *enabled, false);
+        let (_, w) = button(label, ButtonKind::Secondary, *enabled, false, theme);
         if area.width < *min_w {
             continue;
         }
@@ -2782,13 +2831,13 @@ fn render_chip_row(
     frame.render_widget(
         Paragraph::new(Line::from(Span::styled(
             clip_text(&sanitize_display(left), left_max.max(8)),
-            Style::default().add_modifier(Modifier::BOLD),
+            theme.foreground.add_modifier(Modifier::BOLD),
         ))),
         Rect::new(area.x, area.y, area.width, 1),
     );
     let mut cx = area.x + area.width;
     for (id, label, enabled, min_w) in chips.iter().rev() {
-        let (spans, w) = action_chip(label, *enabled, false);
+        let (spans, w) = button(label, ButtonKind::Secondary, *enabled, false, theme);
         if area.width < *min_w {
             continue;
         }
@@ -2861,15 +2910,10 @@ fn render_home_console(
     hits: &mut HitMap,
     frame: &mut ratatui::Frame,
     body: Rect,
+    theme: &Theme,
 ) {
     let header = Rect::new(body.x, body.y, body.width, 1);
-    render_chip_row(
-        hits,
-        frame,
-        header,
-        " forge — pick a surface ",
-        &home_chips(),
-    );
+    render_chip_row(hits, frame, header, " pick a surface ", &home_chips(), theme);
     let mut y = body.y + 1;
     for l in home_info_lines(target_label, forge, capability) {
         if y >= body.y + body.height {
@@ -2878,7 +2922,7 @@ fn render_home_console(
         frame.render_widget(
             Paragraph::new(Line::from(Span::styled(
                 clip_text(&sanitize_display(&l), body.width as usize),
-                Style::default().add_modifier(Modifier::DIM),
+                theme.muted,
             ))),
             Rect::new(body.x, y, body.width, 1),
         );
@@ -2890,19 +2934,20 @@ fn render_home_console(
             return;
         }
         let sel = i == *cursor;
-        let style = if sel {
-            Style::default().add_modifier(Modifier::BOLD)
-        } else {
-            Style::default()
-        };
+        let label_style = if sel { theme.primary } else { theme.foreground };
         let line = Line::from(vec![
-            Span::styled(if sel { "❯ " } else { "  " }, style),
-            Span::styled(sanitize_display(label), style),
+            Span::styled(if sel { "▌ " } else { "  " }, theme.muted),
+            Span::styled(sanitize_display(label), label_style),
             Span::styled(
                 format!("  {}", sanitize_display(detail)),
-                Style::default().add_modifier(Modifier::DIM),
+                theme.muted,
             ),
         ]);
+        let line = if sel {
+            selected_row(line, body.width, theme)
+        } else {
+            line
+        };
         frame.render_widget(Paragraph::new(line), Rect::new(body.x, y, body.width, 1));
         hits.push(
             ForgeHit::HomeRow(i).id(),
@@ -2912,46 +2957,17 @@ fn render_home_console(
     }
     // Hint row (last body row).
     let hint_y = body.y + body.height.saturating_sub(1);
+    let hint = truncate_hint(
+        "enter open · j/k move · p pane · o repo · q quit",
+        body.width.saturating_sub(2) as usize,
+    );
     frame.render_widget(
         Paragraph::new(Line::from(Span::styled(
-            " enter open · j/k move · p pane · o repo · q quit ",
-            Style::default().add_modifier(Modifier::DIM),
+            format!(" {hint} "),
+            theme.muted,
         ))),
         Rect::new(body.x, hint_y, body.width, 1),
     );
-}
-
-/// Compact filter/state line for a list console (replaces the v1
-/// context card's inspector content).
-fn list_info_line(list: &FListScreen) -> String {
-    let mut parts: Vec<String> = Vec::new();
-    match list.kind {
-        ListKind::Prs => parts.push(format!("state: {}", list.state)),
-        ListKind::Issues => {
-            parts.push(format!("state: {}", list.state));
-            if !list.label_filter.is_empty() {
-                parts.push(format!("labels: {}", list.label_filter));
-            }
-        }
-        ListKind::Comments => {
-            if let Some(n) = list.pr_number {
-                parts.push(format!("pr: #{n}"));
-            }
-        }
-        ListKind::Logs => {
-            if let Some(n) = list.pr_number {
-                parts.push(format!("pr: #{n}"));
-            }
-            match list.log_mode {
-                LogMode::Runs => parts.push("view: workflow runs".to_string()),
-                LogMode::Jobs => parts.push(format!(
-                    "view: jobs for run {}",
-                    list.current_run_id.clone().unwrap_or_else(|| "?".into())
-                )),
-            }
-        }
-    }
-    parts.join("  ·  ")
 }
 
 /// Action chips for a list console, ordered so the most resilient
@@ -2986,10 +3002,161 @@ fn list_chips(
     chips
 }
 
-/// `List` console (tui-surfaces/v2): chip row, filter/state info,
-/// selected-item summary, filter draft chrome, hit-region item rows,
-/// position + hint footer. Loading/error phases render honestly in
-/// the same body area.
+/// Group label for a list console header (`open (4)` in tui-visual-v1
+/// §5.5). Derived only from real filter state — never invented.
+fn list_group_label(list: &FListScreen) -> String {
+    match list.kind {
+        ListKind::Prs | ListKind::Issues => list.state.clone(),
+        ListKind::Comments => "comments".to_string(),
+        ListKind::Logs => match list.log_mode {
+            LogMode::Runs => "runs".to_string(),
+            LogMode::Jobs => "jobs".to_string(),
+        },
+    }
+}
+
+/// Right-side status badges for a PR/issue row: glyph+label pairs,
+/// never color-only (tui-visual-v1 §3). Fields absent from the list
+/// payload (e.g. `mergeable` on `pr list`) degrade to nothing rather
+/// than a fabricated value.
+fn item_badges(v: &Value, kind: ListKind, theme: &Theme) -> Vec<(String, Style)> {
+    let mut out: Vec<(String, Style)> = Vec::new();
+    let state = fmt(v.get("state")).to_lowercase();
+    let (glyph, state_style) = match state.as_str() {
+        "open" => ("●", theme.info),
+        "merged" => ("◆", theme.success),
+        "closed" => ("○", theme.muted),
+        _ => ("·", theme.muted),
+    };
+    if !state.is_empty() && state != "unknown" {
+        out.push((format!("{glyph} {state}"), state_style));
+    }
+    match kind {
+        ListKind::Prs => {
+            if bool_at(v, "isDraft") || bool_at(v, "is_draft") {
+                out.push(("draft".to_string(), theme.warning));
+            }
+            match fmt(v.get("mergeable")).to_lowercase().as_str() {
+                "mergeable" => out.push(("mergeable".to_string(), theme.success)),
+                "conflicting" => out.push(("conflicts".to_string(), theme.error)),
+                _ => {}
+            }
+        }
+        ListKind::Issues => {
+            for label in label_names(v.get("labels")).into_iter().take(2) {
+                out.push((label, theme.muted));
+            }
+        }
+        _ => {}
+    }
+    out
+}
+
+/// Group order for the `all` PR list (tui-visual-v1 §5.5):
+/// open → merged → closed → anything else, preserving payload order
+/// inside each group.
+fn pr_group_rank(v: &Value) -> u8 {
+    match fmt(v.get("state")).to_lowercase().as_str() {
+        "open" => 0,
+        "merged" => 1,
+        "closed" => 2,
+        _ => 3,
+    }
+}
+
+/// Group key for a PR list row header: the lowercased forge state.
+fn pr_group_key(v: &Value) -> String {
+    fmt(v.get("state")).to_lowercase()
+}
+
+/// Primary row text for a PR/issue item: `#n` muted + title
+/// foreground (tui-visual-v1 §5.5 — title first, IDs muted). Other
+/// kinds keep their preformatted `label`.
+fn item_primary_spans(
+    item: &FItem,
+    kind: ListKind,
+    max_w: usize,
+    theme: &Theme,
+) -> Vec<Span<'static>> {
+    match kind {
+        ListKind::Prs | ListKind::Issues => {
+            let num = fmt(item.value.get("number"));
+            let title = fmt(item.value.get("title"));
+            let prefix = format!("#{num} ");
+            let prefix_w = UnicodeWidthStr::width(prefix.as_str());
+            let title_budget = max_w.saturating_sub(prefix_w);
+            vec![
+                Span::styled(prefix, theme.muted),
+                Span::styled(
+                    clip_text(&sanitize_display(&title), title_budget),
+                    theme.foreground,
+                ),
+            ]
+        }
+        _ => vec![Span::styled(
+            clip_text(&sanitize_display(&item.label), max_w),
+            theme.foreground,
+        )],
+    }
+}
+
+/// One selectable list row: `▌` selection marker + primary spans +
+/// right-aligned glyph/label badges on a full-row selected surface.
+/// `ord` is the position inside the filtered list (hit-region id).
+#[allow(clippy::too_many_arguments)]
+fn render_list_item_row(
+    frame: &mut ratatui::Frame,
+    hits: &mut HitMap,
+    rect: Rect,
+    w: usize,
+    item: &FItem,
+    kind: ListKind,
+    ord: usize,
+    is_sel: bool,
+    theme: &Theme,
+) {
+    // Right-side badges; the title budget shrinks to fit them
+    // (badges clip, never the row).
+    let badges = item_badges(&item.value, kind, theme);
+    let badge_w: usize = badges
+        .iter()
+        .map(|(t, _)| UnicodeWidthStr::width(t.as_str()))
+        .sum::<usize>()
+        + badges.len().saturating_sub(1) * 2;
+    let primary_budget = (w as u16).saturating_sub(2 + badge_w as u16 + 2).max(8) as usize;
+    let mut spans = vec![Span::styled(
+        if is_sel { "▌ " } else { "  " },
+        theme.muted,
+    )];
+    spans.extend(item_primary_spans(item, kind, primary_budget, theme));
+    if badge_w > 0 {
+        let used: usize = spans
+            .iter()
+            .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
+            .sum();
+        let gap = w.saturating_sub(used + badge_w);
+        spans.push(Span::raw(" ".repeat(gap)));
+        for (j, (text, style)) in badges.iter().enumerate() {
+            if j > 0 {
+                spans.push(Span::raw("  "));
+            }
+            spans.push(Span::styled(text.clone(), *style));
+        }
+    }
+    let line = Line::from(spans);
+    let line = if is_sel {
+        selected_row(line, rect.width, theme)
+    } else {
+        line
+    };
+    frame.render_widget(Paragraph::new(line), rect);
+    hits.push(ForgeHit::ListRow(ord).id(), rect);
+}
+
+/// `List` console (tui-visual-v1 §5.5): chip row, `state (n)` group
+/// header, filter draft chrome, full-row selected item rows with
+/// right-side status badges, position + hint footer. Loading/error
+/// phases render honestly in the same body area.
 fn render_list_console(
     list: &mut FListScreen,
     target_label: &str,
@@ -2997,13 +3164,14 @@ fn render_list_console(
     hits: &mut HitMap,
     frame: &mut ratatui::Frame,
     body: Rect,
+    theme: &Theme,
 ) {
     let filtered = list.filtered_indices();
     let n = filtered.len();
     let ready = list.phase == LoadPhase::Ready;
     let w = body.width as usize;
 
-    // Header: panel title + count left, action chips right.
+    // Header: panel title + count left, action buttons right.
     let panel_title = forge_panel_title(list);
     let title = if ready {
         format!(" {} — {n} ", sanitize_display(&panel_title))
@@ -3011,7 +3179,7 @@ fn render_list_console(
         format!(" {} ", sanitize_display(&panel_title))
     };
     let header = Rect::new(body.x, body.y, body.width, 1);
-    render_chip_row(hits, frame, header, &title, &list_chips(list, capability));
+    render_chip_row(hits, frame, header, &title, &list_chips(list, capability), theme);
     let _ = target_label;
 
     let mut y = body.y + 1;
@@ -3019,64 +3187,37 @@ fn render_list_console(
     let pos_y = bottom.saturating_sub(2);
     let hint_y = bottom.saturating_sub(1);
 
-    // Info row: active filters / view context.
-    if y < pos_y {
-        let info = list_info_line(list);
+    // `all` PR lists render per-state group headers in the row plan
+    // below; every other list gets one `state (n)` header here.
+    let grouped_prs = list.kind == ListKind::Prs && list.state == "all";
+
+    // Group header: `state (n)` — derived from the real filter only.
+    if !grouped_prs && y < pos_y {
+        let group = list_group_label(list);
+        let count = if ready { format!(" ({n})") } else { String::new() };
         frame.render_widget(
-            Paragraph::new(Line::from(Span::styled(
-                clip_text(&sanitize_display(&info), w),
-                Style::default().add_modifier(Modifier::DIM),
-            ))),
+            Paragraph::new(Line::from(vec![
+                Span::styled(format!(" {group}"), theme.foreground.add_modifier(Modifier::BOLD)),
+                Span::styled(count, theme.muted),
+            ])),
             Rect::new(body.x, y, body.width, 1),
         );
         y += 1;
     }
-    // Selected-item summary row.
-    if ready && y < pos_y {
-        match list.current() {
-            Some(item) => {
-                let det = item.detail.lines().next().unwrap_or("");
-                let text = if det.is_empty() {
-                    sanitize_display(&item.label)
-                } else {
-                    format!(
-                        "{} — {}",
-                        sanitize_display(&item.label),
-                        sanitize_display(det)
-                    )
-                };
-                frame.render_widget(
-                    Paragraph::new(Line::from(Span::styled(
-                        clip_text(&text, w),
-                        Style::default(),
-                    ))),
-                    Rect::new(body.x, y, body.width, 1),
-                );
-            }
-            None => {
-                frame.render_widget(
-                    Paragraph::new(Line::from(Span::styled(
-                        " (no selection)",
-                        Style::default().add_modifier(Modifier::DIM),
-                    ))),
-                    Rect::new(body.x, y, body.width, 1),
-                );
-            }
-        }
-        y += 1;
-    }
-    // Filter chrome row.
+    // Filter chrome row: `/query` with a visible cursor while drafting.
     if ready && (list.filter_active || !list.committed_filter.is_empty()) && y < pos_y {
         let q = if list.filter_active {
             list.filter_draft.clone()
         } else {
             list.committed_filter.clone()
         };
+        let cursor = if list.filter_active { "▏" } else { "" };
         frame.render_widget(
-            Paragraph::new(Line::from(Span::styled(
-                format!(" /{}", sanitize_display(&q)),
-                Style::default().add_modifier(Modifier::DIM),
-            ))),
+            Paragraph::new(Line::from(vec![
+                Span::styled(" /", theme.muted),
+                Span::styled(sanitize_display(&q), theme.foreground),
+                Span::styled(cursor.to_string(), theme.primary),
+            ])),
             Rect::new(body.x, y, body.width, 1),
         );
         y += 1;
@@ -3104,10 +3245,7 @@ fn render_list_console(
             };
             if y < pos_y {
                 frame.render_widget(
-                    Paragraph::new(Line::from(Span::styled(
-                        label,
-                        Style::default().add_modifier(Modifier::DIM),
-                    ))),
+                    Paragraph::new(Line::from(Span::styled(label, theme.muted))),
                     Rect::new(body.x, y, body.width, 1),
                 );
             }
@@ -3134,16 +3272,16 @@ fn render_list_console(
                 frame,
                 &mut ey,
                 "failed to load".to_string(),
-                Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
+                theme.error.add_modifier(Modifier::BOLD),
             );
             for l in forge_error_lines(kind.as_deref(), &msg) {
-                push(frame, &mut ey, l, Style::default().fg(Color::Red));
+                push(frame, &mut ey, l, theme.error);
             }
             push(
                 frame,
                 &mut ey,
                 "R — retry · p — set pane · esc — back".to_string(),
-                Style::default().add_modifier(Modifier::DIM),
+                theme.muted,
             );
         }
         LoadPhase::Ready => {
@@ -3157,14 +3295,82 @@ fn render_list_console(
                     };
                     frame.render_widget(
                         Paragraph::new(vec![
-                            Line::from(Span::styled(
-                                "  (empty)",
-                                Style::default().add_modifier(Modifier::DIM),
-                            )),
-                            Line::from(empty),
+                            Line::from(Span::styled("  (empty)", theme.muted)),
+                            Line::from(Span::styled(empty, theme.foreground)),
                         ]),
                         Rect::new(body.x, y, body.width, pos_y - y),
                     );
+                }
+            } else if grouped_prs {
+                // Row plan interleaves `state (n)` group headers with
+                // item rows; `scroll_top` indexes plan rows here.
+                enum PlanRow {
+                    Group { label: String, count: usize },
+                    Item(usize),
+                }
+                let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+                for &ord in &filtered {
+                    let key = pr_group_key(&list.items[filtered[ord]].value);
+                    *counts.entry(key).or_default() += 1;
+                }
+                let mut plan: Vec<PlanRow> = Vec::new();
+                let mut last_key: Option<String> = None;
+                for pos in 0..filtered.len() {
+                    let key = pr_group_key(&list.items[filtered[pos]].value);
+                    if last_key.as_deref() != Some(key.as_str()) {
+                        plan.push(PlanRow::Group {
+                            label: key.clone(),
+                            count: counts[&key],
+                        });
+                        last_key = Some(key);
+                    }
+                    plan.push(PlanRow::Item(pos));
+                }
+                let visible = pos_y.saturating_sub(y).max(1) as usize;
+                let cursor_plan = plan
+                    .iter()
+                    .position(|r| matches!(r, PlanRow::Item(p) if *p == list.cursor))
+                    .unwrap_or(0);
+                if cursor_plan < list.scroll_top {
+                    list.scroll_top = cursor_plan;
+                }
+                if cursor_plan >= list.scroll_top + visible {
+                    list.scroll_top = cursor_plan + 1 - visible;
+                }
+                list.scroll_top = list.scroll_top.min(plan.len().saturating_sub(visible));
+                for i in 0..visible.min(plan.len().saturating_sub(list.scroll_top)) {
+                    let row_y = y + i as u16;
+                    if row_y >= pos_y {
+                        break;
+                    }
+                    match &plan[list.scroll_top + i] {
+                        PlanRow::Group { label, count } => {
+                            frame.render_widget(
+                                Paragraph::new(Line::from(vec![
+                                    Span::styled(
+                                        format!(" {label}"),
+                                        theme.foreground.add_modifier(Modifier::BOLD),
+                                    ),
+                                    Span::styled(format!(" ({count})"), theme.muted),
+                                ])),
+                                Rect::new(body.x, row_y, body.width, 1),
+                            );
+                        }
+                        PlanRow::Item(ord) => {
+                            let idx = filtered[*ord];
+                            render_list_item_row(
+                                frame,
+                                hits,
+                                Rect::new(body.x, row_y, body.width, 1),
+                                w,
+                                &list.items[idx],
+                                list.kind,
+                                *ord,
+                                *ord == list.cursor,
+                                theme,
+                            );
+                        }
+                    }
                 }
             } else {
                 let visible = pos_y.saturating_sub(y).max(1) as usize;
@@ -3182,27 +3388,16 @@ fn render_list_console(
                     }
                     let ord = list.scroll_top + i;
                     let idx = filtered[ord];
-                    let item = &list.items[idx];
-                    let is_sel = ord == list.cursor;
-                    let style = if is_sel {
-                        Style::default().add_modifier(Modifier::BOLD)
-                    } else {
-                        Style::default()
-                    };
-                    let line = Line::from(vec![
-                        Span::styled(if is_sel { "❯ " } else { "  " }, style),
-                        Span::styled(
-                            clip_text(&sanitize_display(&item.label), w.saturating_sub(2)),
-                            style,
-                        ),
-                    ]);
-                    frame.render_widget(
-                        Paragraph::new(line),
+                    render_list_item_row(
+                        frame,
+                        hits,
                         Rect::new(body.x, row_y, body.width, 1),
-                    );
-                    hits.push(
-                        ForgeHit::ListRow(ord).id(),
-                        Rect::new(body.x, row_y, body.width, 1),
+                        w,
+                        &list.items[idx],
+                        list.kind,
+                        ord,
+                        ord == list.cursor,
+                        theme,
                     );
                 }
             }
@@ -3214,18 +3409,16 @@ fn render_list_console(
         let pos = format!(" {}/{} ", list.cursor + 1, n);
         let pw = UnicodeWidthStr::width(pos.as_str()) as u16;
         frame.render_widget(
-            Paragraph::new(Line::from(Span::styled(
-                pos,
-                Style::default().add_modifier(Modifier::DIM),
-            ))),
+            Paragraph::new(Line::from(Span::styled(pos, theme.muted))),
             Rect::new(body.x + body.width.saturating_sub(pw + 1), pos_y, pw + 1, 1),
         );
     }
     let hint = forge_list_hint(list.kind);
+    let hint = truncate_hint(hint, body.width.saturating_sub(2) as usize);
     frame.render_widget(
         Paragraph::new(Line::from(Span::styled(
-            format!(" {} ", hint),
-            Style::default().add_modifier(Modifier::DIM),
+            format!(" {hint} "),
+            theme.muted,
         ))),
         Rect::new(body.x, hint_y, body.width, 1),
     );
@@ -3236,6 +3429,7 @@ fn render_list_console(
 /// select) floats on top of whichever base is showing.
 fn render_forge_body(app: &mut ForgeTui, frame: &mut ratatui::Frame, body: Rect) {
     let base = app.base_pos();
+    let theme = app.theme.clone();
     match &mut app.stack[base] {
         FScreen::Home { cursor } => render_home_console(
             cursor,
@@ -3245,6 +3439,7 @@ fn render_forge_body(app: &mut ForgeTui, frame: &mut ratatui::Frame, body: Rect)
             &mut app.hits,
             frame,
             body,
+            &theme,
         ),
         FScreen::List(list) => render_list_console(
             list,
@@ -3253,15 +3448,16 @@ fn render_forge_body(app: &mut ForgeTui, frame: &mut ratatui::Frame, body: Rect)
             &mut app.hits,
             frame,
             body,
+            &theme,
         ),
         FScreen::Detail(d) => {
-            render_forge_detail(d, app.capability.as_ref(), &mut app.hits, frame, body)
+            render_forge_detail(d, app.capability.as_ref(), &mut app.hits, frame, body, &theme)
         }
         _ => {}
     }
     if ForgeTui::is_overlay(app.current()) {
         if let Some(s) = app.stack.last_mut() {
-            render_forge_overlay(s, &mut app.hits, frame, body);
+            render_forge_overlay(s, &mut app.hits, frame, body, &theme);
         }
     }
 }
@@ -3299,27 +3495,54 @@ fn issue_detail_chips(issue_ok: bool) -> Vec<(ForgeHit, &'static str, bool, u16)
     ]
 }
 
-/// `expanded` view (tui-surfaces/v2 §3): bordered full-body frame
-/// around the scrollable payload viewer; actionable PR/issue details
-/// carry an action-chip row inside the border, and every detail gets
-/// a `[ back ]` chip. Chip hit regions are recorded for clicks.
+/// Detail meta line for a PR/issue snapshot (tui-visual-v1 §5.6):
+/// `by @author · head → base · +adds −dels · updated X`, muted.
+fn detail_meta_line(v: &Value, is_issue: bool) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    parts.push(format!("by @{}", author_of(v.get("author"))));
+    if is_issue {
+        let labels = label_names(v.get("labels"));
+        if !labels.is_empty() {
+            parts.push(labels.join(", "));
+        }
+    } else {
+        parts.push(format!(
+            "{} → {}",
+            pr_ref(v, "headRefName", "head_ref_name"),
+            pr_ref(v, "baseRefName", "base_ref_name")
+        ));
+        let adds = fmt(v.get("additions"));
+        let dels = fmt(v.get("deletions"));
+        let files = fmt(v.get("changedFiles").or_else(|| v.get("changed_files")));
+        if adds != "unknown" || dels != "unknown" {
+            parts.push(format!("+{adds} −{dels}"));
+        }
+        if files != "unknown" {
+            parts.push(format!("{files} files"));
+        }
+    }
+    let updated = jstr(v.get("updatedAt").or_else(|| v.get("updated_at")))
+        .or_else(|| jstr(v.get("updated_at")))
+        .unwrap_or_else(|| fmt(v.get("updatedAt").or_else(|| v.get("updated_at"))));
+    if updated != "unknown" && !updated.is_empty() {
+        parts.push(format!("updated {updated}"));
+    }
+    parts.join(" · ")
+}
+
+/// `expanded` detail (tui-visual-v1 §5.6): title + status badges header,
+/// muted meta line, divider, scrollable body (`lines[body_start..]` —
+/// formatter header metadata is replaced by the themed header), and a
+/// footer band of composed action buttons. Payload viewers / loading /
+/// error states keep the title row + `back` button only.
 fn render_forge_detail(
     d: &mut FDetailScreen,
     capability: Option<&Value>,
     hits: &mut HitMap,
     frame: &mut ratatui::Frame,
     area: Rect,
+    theme: &Theme,
 ) {
-    let title = clip_text(
-        &sanitize_display(&d.title),
-        area.width.saturating_sub(14) as usize,
-    );
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .title(format!(" expanded — {title} "));
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-
     let actionable = matches!(
         d.load_kind,
         Some(LoadKind::PrDetail) | Some(LoadKind::IssueDetail)
@@ -3332,16 +3555,121 @@ fn render_forge_detail(
             pr_detail_chips(mutation_allowed(capability, "pr").0)
         }
     } else {
-        // Payload viewers / loading / error: navigation chip only.
+        // Payload viewers / loading / error: navigation button only.
         vec![(ForgeHit::DetailBack, "back", true, 0u16)]
     };
-    let chip_area = Rect::new(inner.x, inner.y, inner.width, 1);
-    render_chip_row(hits, frame, chip_area, "", &chips);
-    let content = Rect {
-        y: inner.y + 1,
-        height: inner.height.saturating_sub(1),
-        ..inner
+
+    let snapshot = if d.is_issue {
+        d.issue_snapshot.as_ref()
+    } else {
+        d.pr_snapshot.as_ref()
     };
+    let show_header = phase_ready && snapshot.is_some();
+
+    let mut y = area.y;
+    let bottom = area.y + area.height;
+    // Header: `#n Title` + right badges; meta line; divider.
+    let mut header_rows = 0u16;
+    if show_header {
+        let v = snapshot.expect("checked above");
+        let kind = if d.is_issue { ListKind::Issues } else { ListKind::Prs };
+        let badges = item_badges(v, kind, theme);
+        let badge_text: String = badges
+            .iter()
+            .map(|(t, _)| t.clone())
+            .collect::<Vec<_>>()
+            .join("  ");
+        let badge_w = UnicodeWidthStr::width(badge_text.as_str()) as u16;
+        let num = fmt(v.get("number"));
+        let title_text = fmt(v.get("title"));
+        let prefix = format!("#{num}  ");
+        let prefix_w = UnicodeWidthStr::width(prefix.as_str()) as u16;
+        let title_budget = (area.width as usize)
+            .saturating_sub(prefix_w as usize + badge_w as usize + 4)
+            .max(8);
+        let mut spans = vec![
+            Span::styled(prefix, theme.muted),
+            Span::styled(
+                clip_text(&sanitize_display(&title_text), title_budget),
+                theme.foreground.add_modifier(Modifier::BOLD),
+            ),
+        ];
+        if badge_w > 0 {
+            let used: usize = spans
+                .iter()
+                .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
+                .sum();
+            let gap = (area.width as usize).saturating_sub(used + badge_w as usize);
+            spans.push(Span::raw(" ".repeat(gap)));
+            for (j, (text, style)) in badges.iter().enumerate() {
+                if j > 0 {
+                    spans.push(Span::raw("  "));
+                }
+                spans.push(Span::styled(text.clone(), *style));
+            }
+        }
+        frame.render_widget(
+            Paragraph::new(Line::from(spans)),
+            Rect::new(area.x, y, area.width, 1),
+        );
+        y += 1;
+        header_rows += 1;
+        // Meta line.
+        if y < bottom {
+            frame.render_widget(
+                Paragraph::new(Line::from(Span::styled(
+                    clip_text(&sanitize_display(&detail_meta_line(v, d.is_issue)), area.width as usize),
+                    theme.muted,
+                ))),
+                Rect::new(area.x, y, area.width, 1),
+            );
+            y += 1;
+            header_rows += 1;
+        }
+        // Divider.
+        if y < bottom {
+            frame.render_widget(
+                Paragraph::new(Line::from(Span::styled(
+                    "─".repeat(area.width as usize),
+                    theme.border,
+                ))),
+                Rect::new(area.x, y, area.width, 1),
+            );
+            y += 1;
+            header_rows += 1;
+        }
+    } else {
+        // Plain title row for payload viewers / loading / error.
+        let title = clip_text(
+            &sanitize_display(&d.title),
+            area.width.saturating_sub(10) as usize,
+        );
+        frame.render_widget(
+            Paragraph::new(Line::from(Span::styled(
+                title,
+                theme.foreground.add_modifier(Modifier::BOLD),
+            ))),
+            Rect::new(area.x, y, area.width, 1),
+        );
+        y += 1;
+        header_rows += 1;
+    }
+    let _ = header_rows;
+
+    // Footer band: composed action buttons, right-aligned group.
+    let footer_y = bottom.saturating_sub(1);
+    render_chip_row(hits, frame, Rect::new(area.x, footer_y, area.width, 1), "", &chips, theme);
+
+    // Scrollable body between header and footer.
+    let content = Rect {
+        x: area.x,
+        y,
+        width: area.width,
+        height: footer_y.saturating_sub(y),
+    };
+    if content.height == 0 {
+        return;
+    }
 
     let source: Vec<String> = match d.phase {
         DetailPhase::Loading => vec!["loading…".to_string()],
@@ -3352,7 +3680,10 @@ fn render_forge_detail(
                 .unwrap_or((None, "unknown error".to_string()));
             forge_error_lines(kind.as_deref(), &msg)
         }
-        DetailPhase::Ready => d.lines.clone(),
+        DetailPhase::Ready => {
+            let start = d.body_start.min(d.lines.len());
+            d.lines[start..].to_vec()
+        }
     };
     let footer = if d.phase == DetailPhase::Error {
         "R — retry · esc — back".to_string()
@@ -3366,6 +3697,7 @@ fn render_forge_detail(
         content.width as usize,
         content.height as usize,
         &footer,
+        theme,
     );
     frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), content);
 }
@@ -3404,74 +3736,111 @@ fn forge_list_hint(kind: ListKind) -> &'static str {
     }
 }
 
-/// Centered modal chrome shared by the prompt overlay: Clear +
-/// bordered block + content-sized paragraph.
-fn forge_overlay_box(
+/// Raised modal surface (tui-visual-v1 §4.3): Clear + `theme.raised`
+/// fill + `theme.border` boundary + `dialog_header` title row. Returns
+/// `(area, inner)`; the caller renders body/footer content.
+fn forge_dialog_open(
     frame: &mut ratatui::Frame,
     body: Rect,
-    width: u16,
+    width: shell::DialogWidth,
+    height: u16,
     title: &str,
-    text: Vec<Line>,
-) {
-    let height = (text.len() as u16 + 2).clamp(4, body.height);
-    let rect = shell::overlay_rect(body, width, height);
+    theme: &Theme,
+) -> (Rect, Rect) {
+    let inner_w = width.cols().saturating_sub(2);
+    let area = shell::dialog_rect(body, width, height);
     let block = Block::default()
         .borders(Borders::ALL)
-        .title(sanitize_display(title));
-    let inner = block.inner(rect);
-    frame.render_widget(Clear, rect);
-    frame.render_widget(block, rect);
-    frame.render_widget(Paragraph::new(text), inner);
+        .border_style(theme.border)
+        .style(theme.raised);
+    let inner = block.inner(area);
+    frame.render_widget(Clear, area);
+    frame.render_widget(block, area);
+    frame.render_widget(
+        Paragraph::new(dialog_header(title, "esc", theme, inner_w)),
+        Rect::new(inner.x, inner.y, inner.width, 1),
+    );
+    (area, inner)
 }
 
-/// Modal overlays (tui-surfaces/v2 §3): prompt / confirm / select,
-/// floated over the base console. Confirm buttons and select rows
-/// carry click hit regions; the prompt stays keyboard-driven (text
-/// entry has no meaningful pointer op).
+/// Modal overlays (tui-visual-v1 §4.3): prompt / confirm / select on a
+/// raised dialog surface. Confirm buttons and select rows carry click
+/// hit regions; the prompt stays keyboard-driven (text entry has no
+/// meaningful pointer op).
 fn render_forge_overlay(
     screen: &mut FScreen,
     hits: &mut HitMap,
     frame: &mut ratatui::Frame,
     body: Rect,
+    theme: &Theme,
 ) {
     match screen {
         FScreen::Prompt(p) => {
-            let text = vec![
+            let inner_w = shell::DialogWidth::Medium.cols().saturating_sub(2);
+            let lines = vec![
+                Line::from(""),
                 Line::from(Span::styled(
                     sanitize_display(&p.label),
-                    Style::default().add_modifier(Modifier::BOLD),
+                    theme.foreground.add_modifier(Modifier::BOLD),
                 )),
-                Line::from(format!("> {}█", sanitize_display(&p.draft))),
-                Line::from(Span::styled(
-                    "enter submit · esc cancel",
-                    Style::default().add_modifier(Modifier::DIM),
-                )),
+                Line::from(vec![
+                    Span::styled("> ", theme.muted),
+                    Span::styled(sanitize_display(&p.draft), theme.foreground),
+                    Span::styled("▏", theme.primary),
+                ]),
+                Line::from(""),
+                dialog_footer(&[("enter", "submit"), ("esc", "cancel")], &[], theme, inner_w),
             ];
-            forge_overlay_box(frame, body, 72, "git forge", text);
+            let h = (lines.len() as u16 + 3).clamp(6, body.height);
+            let (_area, inner) = forge_dialog_open(
+                frame,
+                body,
+                shell::DialogWidth::Medium,
+                h,
+                "git forge",
+                theme,
+            );
+            frame.render_widget(
+                Paragraph::new(lines),
+                Rect {
+                    y: inner.y + 1,
+                    height: inner.height.saturating_sub(1),
+                    ..inner
+                },
+            );
         }
         FScreen::Confirm(c) => {
-            let mut text = vec![
+            let inner_w = shell::DialogWidth::Large.cols().saturating_sub(2);
+            let mut text: Vec<Line> = vec![
+                Line::from(""),
                 Line::from(Span::styled(
                     sanitize_display(&c.title),
-                    Style::default().add_modifier(Modifier::BOLD),
+                    theme.foreground.add_modifier(Modifier::BOLD),
                 )),
                 Line::from(""),
             ];
             for l in &c.target {
-                text.push(Line::from(sanitize_display(l)));
+                text.push(Line::from(Span::styled(
+                    sanitize_display(l),
+                    theme.foreground,
+                )));
             }
             text.push(Line::from(""));
-            for l in wrap_text(&sanitize_display(&c.consequence), 74) {
-                text.push(Line::from(l));
+            for l in wrap_text(&sanitize_display(&c.consequence), inner_w as usize) {
+                text.push(Line::from(Span::styled(l, theme.muted)));
             }
-            // +1 row for the button chips.
-            let height = (text.len() as u16 + 3).clamp(5, body.height);
-            let rect = shell::overlay_rect(body, 78, height);
-            let block = Block::default().borders(Borders::ALL).title("confirm");
-            let inner = block.inner(rect);
-            frame.render_widget(Clear, rect);
-            frame.render_widget(block, rect);
-            let body_h = inner.height.saturating_sub(1);
+            text.push(Line::from(""));
+            // +1 row for the footer buttons.
+            let h = (text.len() as u16 + 4).clamp(6, body.height);
+            let (_area, inner) = forge_dialog_open(
+                frame,
+                body,
+                shell::DialogWidth::Large,
+                h,
+                "confirm",
+                theme,
+            );
+            let body_h = inner.height.saturating_sub(2);
             frame.render_widget(
                 Paragraph::new(text),
                 Rect {
@@ -3479,18 +3848,38 @@ fn render_forge_overlay(
                     ..inner
                 },
             );
-            // Button chips, right-aligned on the last inner row:
-            // `[ cancel ]  [ confirm ]`.
+            // Footer: `enter confirm · esc cancel` hints left, real
+            // buttons right — `[ cancel ]  [ confirm ]`.
             let btn_y = inner.y + inner.height.saturating_sub(1);
+            let hint = dialog_footer(
+                &[("enter", "confirm"), ("esc", "cancel")],
+                &[],
+                theme,
+                inner.width,
+            );
+            frame.render_widget(
+                Paragraph::new(hint),
+                Rect::new(inner.x, btn_y, inner.width.saturating_sub(24), 1),
+            );
             let mut cx = inner.x + inner.width;
-            for (id, label, danger) in [
-                (ForgeHit::ConfirmYes, c.confirm_label.as_str(), c.danger),
-                (ForgeHit::ConfirmNo, c.cancel_label.as_str(), false),
+            for (id, label, danger, kind) in [
+                (
+                    ForgeHit::ConfirmYes,
+                    c.confirm_label.as_str(),
+                    c.danger,
+                    ButtonKind::Primary,
+                ),
+                (
+                    ForgeHit::ConfirmNo,
+                    c.cancel_label.as_str(),
+                    false,
+                    ButtonKind::Secondary,
+                ),
             ] {
-                let (mut spans, w) = action_chip(label, true, !danger);
+                let (mut spans, w) = button(label, kind, true, false, theme);
                 if danger {
                     for sp in spans.iter_mut() {
-                        sp.style = sp.style.fg(Color::Red);
+                        sp.style = theme.error.add_modifier(Modifier::BOLD);
                     }
                 }
                 cx = cx.saturating_sub(w);
@@ -3504,17 +3893,22 @@ fn render_forge_overlay(
         }
         FScreen::Select(s) => {
             let n = s.items.len();
-            let height = (n as u16 + 5).clamp(6, body.height);
-            let rect = shell::overlay_rect(body, 64, height);
-            let block = Block::default()
-                .borders(Borders::ALL)
-                .title(sanitize_display(&s.title));
-            let inner = block.inner(rect);
-            frame.render_widget(Clear, rect);
-            frame.render_widget(block, rect);
-
-            let mut lines: Vec<Line> = Vec::new();
-            let visible = (inner.height as usize).saturating_sub(3).max(1);
+            let inner_w = shell::DialogWidth::Medium.cols().saturating_sub(2);
+            let height = (n as u16 + 6).clamp(7, body.height);
+            let (_area, inner) = forge_dialog_open(
+                frame,
+                body,
+                shell::DialogWidth::Medium,
+                height,
+                &s.title,
+                theme,
+            );
+            let list_area = Rect {
+                y: inner.y + 1,
+                height: inner.height.saturating_sub(3),
+                ..inner
+            };
+            let visible = (list_area.height as usize).max(1);
             // Cursor-anchored window (`FSelectScreen` keeps no scroll
             // state; flow selects are small enough for this).
             let start = if n <= visible {
@@ -3524,41 +3918,49 @@ fn render_forge_overlay(
                     .saturating_sub(visible - 1)
                     .min(n.saturating_sub(visible))
             };
+            let mut row = list_area.y;
             for i in start..(start + visible).min(n) {
                 let item = &s.items[i];
                 let is_sel = i == s.cursor;
-                let style = if is_sel {
-                    Style::default().add_modifier(Modifier::BOLD)
-                } else {
-                    Style::default()
-                };
-                lines.push(Line::from(vec![
-                    Span::styled(if is_sel { "❯ " } else { "  " }, style),
-                    Span::styled(sanitize_display(&item.label), style),
+                let line = Line::from(vec![
+                    Span::styled(if is_sel { "▌ " } else { "  " }, theme.muted),
+                    Span::styled(sanitize_display(&item.label), theme.foreground),
                     Span::styled(
                         format!("  {}", sanitize_display(&item.detail)),
-                        Style::default().add_modifier(Modifier::DIM),
+                        theme.muted,
                     ),
-                ]));
-                let row = inner.y + (i - start) as u16;
-                if row < inner.y + inner.height.saturating_sub(2) {
-                    hits.push(
-                        ForgeHit::SelectItem(i).id(),
-                        Rect::new(inner.x, row, inner.width, 1),
-                    );
-                }
+                ]);
+                let line = if is_sel {
+                    selected_row(line, inner.width, theme)
+                } else {
+                    line
+                };
+                frame.render_widget(Paragraph::new(line), Rect::new(list_area.x, row, list_area.width, 1));
+                hits.push(
+                    ForgeHit::SelectItem(i).id(),
+                    Rect::new(list_area.x, row, list_area.width, 1),
+                );
+                row += 1;
             }
             if n > visible {
-                lines.push(Line::from(Span::styled(
-                    format!("  {}/{}", s.cursor + 1, n),
-                    Style::default().add_modifier(Modifier::DIM),
-                )));
+                frame.render_widget(
+                    Paragraph::new(Line::from(Span::styled(
+                        format!("  {}/{}", s.cursor + 1, n),
+                        theme.muted,
+                    ))),
+                    Rect::new(list_area.x, row, list_area.width, 1),
+                );
             }
-            lines.push(Line::from(Span::styled(
-                "j/k move · enter choose · esc cancel",
-                Style::default().add_modifier(Modifier::DIM),
-            )));
-            frame.render_widget(Paragraph::new(lines), inner);
+            let _ = inner_w;
+            let foot_y = inner.y + inner.height.saturating_sub(1);
+            frame.render_widget(
+                Paragraph::new(pad_row(
+                    dialog_footer(&[("j/k", "move"), ("enter", "choose"), ("esc", "cancel")], &[], theme, inner.width),
+                    inner.width,
+                    theme.raised_high,
+                )),
+                Rect::new(inner.x, foot_y, inner.width, 1),
+            );
         }
         _ => {}
     }
