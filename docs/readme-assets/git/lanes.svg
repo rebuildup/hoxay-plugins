@@ -10,12 +10,12 @@
   <text x="28" y="36" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.2" fill="#8b949e">ONE PANE → ITS REPOSITORY</text>
 
   <!-- lane headers -->
-  <text x="60" y="66" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#3fb950">READ</text>
-  <text x="60" y="80" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#6e7681">structured, byte-capped, never fabricated</text>
-  <text x="310" y="66" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#d29922">LOCAL MUTATIONS</text>
-  <text x="310" y="80" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#6e7681">allow-listed git ops only</text>
-  <text x="580" y="66" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#58a6ff">FORGE (gh)</text>
-  <text x="580" y="80" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#6e7681">PRs &amp; issues, guarded</text>
+  <text x="40" y="66" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#3fb950">READ</text>
+  <text x="40" y="80" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#6e7681">structured, byte-capped, never fabricated</text>
+  <text x="264" y="66" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#d29922">LOCAL MUTATIONS</text>
+  <text x="264" y="80" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#6e7681">allow-listed git ops only</text>
+  <text x="512" y="66" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#58a6ff">FORGE (gh)</text>
+  <text x="512" y="80" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#6e7681">PRs &amp; issues, guarded</text>
 
   <!-- read lane -->
   <g font-family="ui-monospace,Menlo,monospace" font-size="10.5" fill="#e6edf3">

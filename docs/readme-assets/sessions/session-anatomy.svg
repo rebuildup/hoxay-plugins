@@ -51,10 +51,10 @@
   <text x="422" y="344" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10" fill="#8b949e">origin: adopted · created · forked — log via `sessions history`</text>
 
   <!-- connectors: ellipse to panels (dashed = contains/reference) -->
-  <line x1="330" y1="180" x2="210" y2="120" stroke="#8b949e" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arr)"/>
-  <line x1="430" y1="180" x2="550" y2="120" stroke="#8b949e" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arr)"/>
-  <line x1="330" y1="222" x2="210" y2="290" stroke="#8b949e" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arr)"/>
-  <line x1="430" y1="222" x2="550" y2="290" stroke="#8b949e" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arr)"/>
+  <line x1="345" y1="186" x2="350" y2="168" stroke="#8b949e" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arr)"/>
+  <line x1="415" y1="186" x2="410" y2="168" stroke="#8b949e" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arr)"/>
+  <line x1="345" y1="216" x2="350" y2="234" stroke="#8b949e" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arr)"/>
+  <line x1="415" y1="216" x2="410" y2="234" stroke="#8b949e" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arr)"/>
 
   <!-- footer guarantee strip -->
   <rect x="24" y="372" width="712" height="16" rx="0" fill="none"/>

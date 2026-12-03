@@ -40,7 +40,12 @@
   <text x="572" y="216" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9" fill="#8b949e">append-only event log</text>
 
   <!-- read surfaces -->
-  <line x1="644" y1="234" x2="644" y2="252" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="644" y1="234" x2="644" y2="244" stroke="#8b949e" stroke-width="1.5"/>
+  <line x1="113" y1="244" x2="653" y2="244" stroke="#8b949e" stroke-width="1.5"/>
+  <line x1="113" y1="244" x2="113" y2="254" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="295" y1="244" x2="295" y2="254" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="477" y1="244" x2="477" y2="254" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="653" y1="244" x2="653" y2="254" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
   <g font-family="ui-monospace,Menlo,monospace" font-size="10.5" fill="#e6edf3">
     <rect x="28" y="258" width="170" height="34" rx="6" fill="#161b22" stroke="#8b949e"/><text x="40" y="279">history · paged</text>
     <rect x="210" y="258" width="170" height="34" rx="6" fill="#161b22" stroke="#8b949e"/><text x="222" y="279">search · substring</text>
