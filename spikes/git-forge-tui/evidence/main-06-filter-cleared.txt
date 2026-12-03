@@ -1,10 +1,13 @@
-# scenario=main step=06-filter-cleared size=110x32 bg_rows=[]
-Git Forge v0.7.0 — pane w1:p5
- prs (open) — 2                                     [ pane ] [ repo ] [ new ] [ state ] [ filter ] [ refresh ]
-state: open
-#7 Add forge TUI parity fixes (open) — number: 7
-❯ #7 Add forge TUI parity fixes (open)
-  #8 Port git plugin CLI to Rust (open,draft)
+# scenario=main step=06-filter-cleared size=110x32 bg_rows=[3]
+ forge pane w1:p1  v0.7.0
+ prs (all) — 4                                                   pane   repo   new   state   filter   refresh
+ open (2)
+▌ #8 Port git plugin CLI to Rust                                                                 ● open  draft
+  #7 Add forge TUI parity fixes                                                                         ● open
+ merged (1)
+  #5 Ship forge TUI parity fixes                                                                      ◆ merged
+ closed (1)
+  #3 Spike: ratatui forge panel                                                                       ○ closed
 
 
 
@@ -25,9 +28,6 @@ state: open
 
 
 
-
-
-
-                                                                                                         1/2
+                                                                                                         1/4
  enter open · s state · n create · / filter · R refresh · esc back
  Git Forge

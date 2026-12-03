@@ -41,7 +41,7 @@ GH_STUB = os.path.join(REPO_ROOT, "spikes", "git-tui", "gh-stub")
 EV = os.path.join(HERE, "evidence")
 COLS, ROWS = 110, 32
 SOCKET = "/tmp/herdr-iso-tui394/xdg-config/herdr/sessions/tui394/herdr.sock"
-PANE = "w1:p5"  # tab created with cwd=/Users/rebui/work/herdr-plugin
+PANE = "w1:p1"  # tab created with cwd=/Users/rebui/work/herdr-plugin
 HERDR_BIN = "/Users/rebui/.local/share/mise/installs/herdr/0.9.5/herdr"
 
 
@@ -212,20 +212,23 @@ def main():
         s.quit()
 
     elif sc == "narrow":
-        # tui-surfaces/v2 §6: at 56 cols the chip rows degrade by
-        # width tiers — no clipped controls, no context sheet.
-        s = Session("narrow", cols=56, rows=20)
-        s.pump(2.0)
-        s.snap("01-narrow-home")
-        s.send("\r", settle=1.0)  # open PR list
-        s.pump(0.8)
-        s.snap("02-narrow-pr-list")
-        s.send("j", settle=0.2)
-        s.send("\r", settle=0.8)
-        s.pump(0.8)
-        s.snap("03-narrow-detail")
-        s.send("\x1b", settle=0.3)
-        s.quit()
+        # tui-visual-v1 §widths: 40/60/80 split + 92–120 wide. Chip rows
+        # degrade by width tiers — no clipped controls; selection stays
+        # a full-row surface at every width.
+        for cols in (40, 60, 80, 120):
+            s = Session(f"w{cols}", cols=cols, rows=24)
+            s.pump(2.0)
+            s.snap("01-home")
+            s.send("\r", settle=1.0)  # open PR list
+            s.pump(0.8)
+            s.snap("02-pr-list")
+            s.send("j", settle=0.2)
+            s.send("\r", settle=0.8)
+            s.pump(0.8)
+            s.snap("03-detail")
+            s.send("\x1b", settle=0.3)
+            s.send("\x1b", settle=0.3)
+            s.quit()
 
     elif sc == "mouse":
         # tui-surfaces/v2 §5: clicks dispatch through hit regions —
@@ -238,15 +241,15 @@ def main():
         # Click the "Issues" home row (screen row 9) → issues console.
         s.mouse(10, 9)
         s.snap("02-issues-console")
-        # Click the [ state ] chip (chip row, ~col 83) → cycles state.
-        s.mouse(71, 2)
+        # Click the state button (~col 79 on the chip row) → cycles state.
+        s.mouse(79, 2)
         s.pump(0.8)
         s.snap("03-after-state-chip")
-        # Click a list item row → selects it (cursor moves to #6).
-        s.mouse(10, 6)
+        # Click the second list item row (SGR row 5) → selects #6.
+        s.mouse(10, 5)
         s.snap("04-after-row-click")
-        # Click [ filter ] chip (~col 93) → filter draft activates.
-        s.mouse(93, 2)
+        # Click the filter button (~col 96) → filter draft activates.
+        s.mouse(96, 2)
         s.send("stale", settle=0.2)
         s.send("\r", settle=0.6)
         s.snap("05-after-filter-chip")
@@ -254,20 +257,20 @@ def main():
         s.send("/", settle=0.2)
         s.send("\x7f\x7f\x7f\x7f\x7f", settle=0.2)
         s.send("\r", settle=0.6)
-        s.mouse(10, 5)  # first item row
+        s.mouse(10, 4)  # first item row
         s.send("\r", settle=0.8)
         s.pump(0.8)
         s.snap("06-issue-detail-chips")
-        # Click the [ comment ] chip on the issue detail (chip row is
-        # screen row 3 inside the expanded border).
-        s.mouse(52, 3)
+        # Click the comment button on the issue detail footer band
+        # (last body row, ~col 68).
+        s.mouse(68, 31)
         s.pump(0.6)
-        s.snap("07-comment-prompt-via-chip")
         s.send("clicked chip comment", settle=0.2)
+        s.snap("07-comment-prompt-via-chip")
         s.send("\r", settle=0.6)
         s.snap("08-comment-confirm")
-        # Click the confirm button (~col 90 on the modal's last row).
-        s.mouse(90, 21)
+        # Click the confirm button on the modal's footer row.
+        s.mouse(95, 22)
         s.pump(1.0)
         s.snap("09-after-confirm-click")
         s.send("\x1b", settle=0.3)

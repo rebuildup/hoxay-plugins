@@ -44,7 +44,7 @@ use crossterm::event::{
     self, Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use ratatui::layout::{Constraint, Direction, Layout, Rect};
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph, Wrap};
 use ratatui::Terminal;
@@ -53,9 +53,12 @@ use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use hoxay_herdr_client::socket;
 use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions};
-use hoxay_tui::elements::{action_chip, HitId, HitMap};
+use hoxay_tui::elements::{
+    button, ButtonKind, dialog_footer, dialog_header, pad_row, selected_row, HitId, HitMap,
+};
 use hoxay_tui::safety::sanitize_display;
 use hoxay_tui::shell;
+use hoxay_tui::theme::Theme;
 
 mod app;
 pub use app::run_forge_tui;
@@ -998,6 +1001,10 @@ struct FDetailScreen {
     title: String,
     /// Source lines (unwrapped); rendered with word wrap + scroll.
     lines: Vec<String>,
+    /// Index of the first `lines` element that is scrollable body
+    /// content — elements before it are formatter header metadata the
+    /// themed detail header replaces (tui-visual-v1 §5.6).
+    body_start: usize,
     phase: DetailPhase,
     error: Option<(Option<String>, String)>,
     scroll: usize,
@@ -2214,9 +2221,19 @@ fn issue_edit_steps(_current_title: &str, current_state: &str) -> Vec<InputStep>
 fn resolve_issue_spec(f: &mut IssueMutFlow) -> Result<IssueMutSpec, String> {
     // The spec kind is determined by which starter built the flow; we
     // stored a marker in `spec` already for Comment/Close/Reopen, while
-    // Edit leaves `spec = None`. Distinguish via steps content.
-    if f.spec.is_some() {
-        return Ok(f.spec.clone().expect("spec"));
+    // Edit leaves `spec = None`. Starters only mark the kind — the
+    // payload fields (comment body, close reason) are resolved from
+    // `inputs` here. Distinguish Edit via `spec = None`.
+    if let Some(spec) = &f.spec {
+        return Ok(match spec {
+            IssueMutSpec::Comment { .. } => IssueMutSpec::Comment {
+                body: f.inputs.get("body").cloned().unwrap_or_default(),
+            },
+            IssueMutSpec::Close { .. } => IssueMutSpec::Close {
+                reason: f.inputs.get("reason").cloned().unwrap_or_default(),
+            },
+            other => other.clone(),
+        });
     }
     // Edit flow: build flags from inputs.
     let title = f.inputs.get("title").cloned().unwrap_or_default();
