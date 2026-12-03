@@ -89,6 +89,8 @@ upstream initialization prompt here.
 
 - Public README visual explanations MUST conform to [`docs/contracts/readme-visual-v1.md`](docs/contracts/readme-visual-v1.md). Use deliberately composed standalone SVG diagrams and honest product captures; do not substitute Mermaid/code or raw JSON images for structural explanation. Review actual rendered presentation, not only source.
 
+- Interactive TUI visual and interaction design MUST satisfy [`docs/contracts/tui-visual-v1.md`](docs/contracts/tui-visual-v1.md) in addition to the placement, safety and domain contracts. Shared primitives are not a shared screen template; actual task-level visual proof is required.
+
 ## 5. Bootstrap and validation
 
 ```bash
