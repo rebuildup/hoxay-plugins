@@ -1,6 +1,12 @@
 ---
 name: skill-selection
 description: projectの初期化や再整備で、どのAgent Skillを導入するかを決める時に使用する。必要な能力を判定し、aude-skillsの能力一覧と候補記録、さらに外部の探索から候補を評価して、能力ごとに担当を決め、project-localに導入してlockと採否を記録する。
+keywords:
+  - install skills
+  - add skill
+  - agent skills
+  - skill setup
+  - which skills
 metadata:
   requires-skills: system-quality
 ---

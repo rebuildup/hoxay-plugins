@@ -87,6 +87,8 @@ upstream initialization prompt here.
   modified. `--no-harness-iso` exists for the rare case that needs real
   harness config and must be justified in the evidence.
 
+- Public README visual explanations MUST conform to [`docs/contracts/readme-visual-v1.md`](docs/contracts/readme-visual-v1.md). Use deliberately composed standalone SVG diagrams and honest product captures; do not substitute Mermaid/code or raw JSON images for structural explanation. Review actual rendered presentation, not only source.
+
 ## 5. Bootstrap and validation
 
 ```bash

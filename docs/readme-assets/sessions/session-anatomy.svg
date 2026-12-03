@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 400" role="img" aria-labelledby="t d">
+  <title id="t">What a logical session id contains</title>
+  <desc id="d">A ses_ id is a durable envelope: native bindings record how to resume each harness, execution observations append runtime/route/surface history, external refs are pointers to Router tasks, handoff records and conversations, and lineage links forks to parents. Archived records still resolve; mutations require the current revision.</desc>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/>
+    </marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="759" height="399" rx="12" fill="#0d1117" stroke="#30363d"/>
+
+  <!-- center identity -->
+  <ellipse cx="380" cy="200" rx="92" ry="46" fill="#161b22" stroke="#58a6ff" stroke-width="1.6"/>
+  <text x="380" y="192" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="14" font-weight="700" fill="#79c0ff">ses_01M8WT1M…</text>
+  <text x="380" y="212" text-anchor="middle" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" fill="#8b949e">logical session · minted once, never reused</text>
+
+  <!-- native bindings (top-left) -->
+  <rect x="24" y="36" width="330" height="128" rx="10" fill="#161b22" stroke="#d29922" stroke-width="1.2"/>
+  <text x="40" y="58" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" font-weight="700" letter-spacing="1" fill="#d29922">NATIVE BINDINGS</text>
+  <text x="40" y="76" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10" fill="#8b949e">how each harness can be resumed</text>
+  <rect x="40" y="86" width="150" height="30" rx="6" fill="#0d1117" stroke="#30363d"/>
+  <text x="50" y="105" font-family="ui-monospace,Menlo,monospace" font-size="10.5" fill="#e6edf3">omp = omp-sess-…</text>
+  <rect x="200" y="86" width="138" height="30" rx="6" fill="#0d1117" stroke="#30363d"/>
+  <text x="210" y="105" font-family="ui-monospace,Menlo,monospace" font-size="10.5" fill="#e6edf3">claude = 4f8a…</text>
+  <text x="40" y="140" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10" fill="#8b949e">kind · namespace · ref · status — added on observed resume</text>
+
+  <!-- executions (top-right) -->
+  <rect x="406" y="36" width="330" height="128" rx="10" fill="#161b22" stroke="#3fb950" stroke-width="1.2"/>
+  <text x="422" y="58" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" font-weight="700" letter-spacing="1" fill="#3fb950">EXECUTION OBSERVATIONS</text>
+  <text x="422" y="76" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10" fill="#8b949e">append-only — what ran, where, on which route</text>
+  <text x="422" y="98" font-family="ui-monospace,Menlo,monospace" font-size="10.5" fill="#e6edf3">#1 observe · herdr · omp.groq</text>
+  <text x="422" y="116" font-family="ui-monospace,Menlo,monospace" font-size="10.5" fill="#e6edf3">#2 observe · herdr · omp.groq · resume</text>
+  <text x="422" y="134" font-family="ui-monospace,Menlo,monospace" font-size="10.5" fill="#e6edf3">#3 observe · herdr · claude · transfer</text>
+  <text x="422" y="150" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10" fill="#8b949e">runtime · host · surface · route · generation</text>
+
+  <!-- external refs (bottom-left) -->
+  <rect x="24" y="236" width="330" height="128" rx="10" fill="#161b22" stroke="#8b949e" stroke-width="1.2" stroke-dasharray="6 4"/>
+  <text x="40" y="258" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" font-weight="700" letter-spacing="1" fill="#8b949e">EXTERNAL REFS — POINTERS ONLY</text>
+  <text x="40" y="276" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10" fill="#8b949e">never owned, never resolved into payloads</text>
+  <text x="40" y="298" font-family="ui-monospace,Menlo,monospace" font-size="10.5" fill="#e6edf3">agent_router_task · agent_router_attempt</text>
+  <text x="40" y="316" font-family="ui-monospace,Menlo,monospace" font-size="10.5" fill="#e6edf3">handoff_record · conversation_session</text>
+  <text x="40" y="338" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10" fill="#8b949e">sessions records the link; the owning plugin keeps the data</text>
+
+  <!-- lineage (bottom-right) -->
+  <rect x="406" y="236" width="330" height="128" rx="10" fill="#161b22" stroke="#bc8cff" stroke-width="1.2" stroke-dasharray="6 4"/>
+  <text x="422" y="258" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" font-weight="700" letter-spacing="1" fill="#bc8cff">LINEAGE</text>
+  <text x="422" y="276" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10" fill="#8b949e">forks branch; parents stay untouched</text>
+  <rect x="422" y="288" width="140" height="30" rx="6" fill="#0d1117" stroke="#30363d"/>
+  <text x="432" y="307" font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#8b949e">parent → ses_… branch</text>
+  <rect x="574" y="288" width="146" height="30" rx="6" fill="#0d1117" stroke="#bc8cff"/>
+  <text x="584" y="307" font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#e6edf3">child ses_… forked</text>
+  <text x="422" y="344" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10" fill="#8b949e">origin: adopted · created · forked — log via `sessions history`</text>
+
+  <!-- connectors: ellipse to panels (dashed = contains/reference) -->
+  <line x1="345" y1="186" x2="350" y2="168" stroke="#8b949e" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arr)"/>
+  <line x1="415" y1="186" x2="410" y2="168" stroke="#8b949e" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arr)"/>
+  <line x1="345" y1="216" x2="350" y2="234" stroke="#8b949e" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arr)"/>
+  <line x1="415" y1="216" x2="410" y2="234" stroke="#8b949e" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arr)"/>
+
+  <!-- footer guarantee strip -->
+  <rect x="24" y="372" width="712" height="16" rx="0" fill="none"/>
+  <text x="380" y="384" text-anchor="middle" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" fill="#6e7681">cap 2000 live → archived records spill to archive.d/ and still resolve (archived: true) · every mutation requires --expected-revision</text>
+</svg>

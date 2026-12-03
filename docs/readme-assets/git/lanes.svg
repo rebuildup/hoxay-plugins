@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 370" role="img" aria-labelledby="t d">
+  <title id="t">rebuildup.git — repo truth for agent panes, with guarded mutations</title>
+  <desc id="d">Three lanes over a pane's repository: read commands return structured status, files, diff, log and compare; local mutations are an allow-listed set (stage, unstage, commit, branch, upstream, fetch, push); forge operations go through the host gh CLI and every PR/issue mutation requires --expect-head so a moved head fails stale_head, and release-train branches are refused.</desc>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/>
+    </marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="759" height="369" rx="12" fill="#0d1117" stroke="#30363d"/>
+  <text x="28" y="36" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.2" fill="#8b949e">ONE PANE → ITS REPOSITORY</text>
+
+  <!-- lane headers -->
+  <text x="40" y="66" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#3fb950">READ</text>
+  <text x="40" y="80" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#6e7681">structured, byte-capped, never fabricated</text>
+  <text x="264" y="66" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#d29922">LOCAL MUTATIONS</text>
+  <text x="264" y="80" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#6e7681">allow-listed git ops only</text>
+  <text x="512" y="66" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#58a6ff">FORGE (gh)</text>
+  <text x="512" y="80" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#6e7681">PRs &amp; issues, guarded</text>
+
+  <!-- read lane -->
+  <g font-family="ui-monospace,Menlo,monospace" font-size="10.5" fill="#e6edf3">
+    <rect x="28" y="94" width="176" height="30" rx="6" fill="#161b22" stroke="#3fb950"/><text x="40" y="113">status · files</text>
+    <rect x="28" y="132" width="176" height="30" rx="6" fill="#161b22" stroke="#3fb950"/><text x="40" y="151">diff · compare</text>
+    <rect x="28" y="170" width="176" height="30" rx="6" fill="#161b22" stroke="#3fb950"/><text x="40" y="189">log · project · remote</text>
+  </g>
+  <text x="28" y="226" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#6e7681">repo identity · branch · ahead/behind</text>
+  <text x="28" y="240" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#6e7681">+ git_branch · git_changes · git_ahead_behind tokens</text>
+
+  <!-- mutate lane -->
+  <g font-family="ui-monospace,Menlo,monospace" font-size="10.5" fill="#e6edf3">
+    <rect x="252" y="94" width="196" height="30" rx="6" fill="#161b22" stroke="#d29922"/><text x="264" y="113">stage · unstage · commit</text>
+    <rect x="252" y="132" width="196" height="30" rx="6" fill="#161b22" stroke="#d29922"/><text x="264" y="151">branch · upstream</text>
+    <rect x="252" y="170" width="196" height="30" rx="6" fill="#161b22" stroke="#d29922"/><text x="264" y="189" font-size="9.5">fetch · push --force-with-lease</text>
+  </g>
+  <text x="252" y="262" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#6e7681">allow-listed ops · no destructive ops</text>
+
+  <!-- forge lane -->
+  <g font-family="ui-monospace,Menlo,monospace" font-size="10.5" fill="#e6edf3">
+    <rect x="500" y="94" width="232" height="30" rx="6" fill="#161b22" stroke="#58a6ff"/><text x="512" y="113">pr list · view · create</text>
+    <rect x="500" y="132" width="232" height="30" rx="6" fill="#161b22" stroke="#58a6ff"/><text x="512" y="151">pr review · comment · merge</text>
+    <rect x="500" y="170" width="232" height="30" rx="6" fill="#161b22" stroke="#58a6ff"/><text x="512" y="189">issue list · create · close</text>
+    <rect x="500" y="208" width="232" height="30" rx="6" fill="#161b22" stroke="#f85149"/><text x="512" y="227">--expect-head &lt;sha&gt; required</text>
+  </g>
+  <text x="500" y="258" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#6e7681">head moved → stale_head</text>
+  <text x="500" y="272" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#6e7681">unmergeable → merge_blocked</text>
+  <text x="500" y="286" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#f85149">release-x-y-z heads → release_boundary</text>
+
+  <!-- pane identity strip -->
+    <line x1="116" y1="248" x2="116" y2="306" stroke="#8b949e" stroke-width="1.2" marker-end="url(#arr)"/>
+  <line x1="350" y1="270" x2="350" y2="306" stroke="#8b949e" stroke-width="1.2" marker-end="url(#arr)"/>
+  <line x1="616" y1="292" x2="616" y2="306" stroke="#8b949e" stroke-width="1.2" marker-end="url(#arr)"/>
+<rect x="28" y="312" width="704" height="34" rx="8" fill="#161b22" stroke="#30363d"/>
+  <text x="44" y="333" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" fill="#8b949e">resolves &lt;pane_id&gt; via herdr · echoes host/session/pane identity + agent_session + state_change_seq</text>
+</svg>

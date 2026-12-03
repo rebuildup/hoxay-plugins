@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 380" role="img" aria-labelledby="t d">
+  <title id="t">hoxay-plugins — fifteen plugins grouped by the question they answer</title>
+  <desc id="d">One installable plugin per capability herdr core does not cover. Grouped by daily question: see what agents did (conversations, usage), act on panes and repos safely (controls, git, inbox, sessions, handoff, projects, checkpoints), generate and schedule (textgen, automations), reach beyond the local session (machines, secrets, mcp, artifacts). Every plugin speaks one versioned contract and never reimplements herdr's authority over PTYs and agents.</desc>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/>
+    </marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="759" height="379" rx="12" fill="#0d1117" stroke="#30363d"/>
+  <text x="28" y="36" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.2" fill="#8b949e">ONE PLUGIN PER CAPABILITY — GROUPED BY THE QUESTION THEY ANSWER</text>
+
+  <!-- group 1: see -->
+  <rect x="28" y="58" width="170" height="180" rx="10" fill="#161b22" stroke="#3fb950"/>
+  <text x="44" y="82" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#3fb950">SEE what happened</text>
+  <g font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#e6edf3">
+    <rect x="40" y="96" width="146" height="30" rx="6" fill="#0d1117" stroke="#3fb950"/><text x="52" y="116">conversations</text>
+    <rect x="40" y="134" width="146" height="30" rx="6" fill="#0d1117" stroke="#3fb950"/><text x="52" y="154">usage</text>
+    <rect x="40" y="172" width="146" height="30" rx="6" fill="#0d1117" stroke="#3fb950"/><text x="52" y="192">sessions</text>
+  </g>
+  <text x="44" y="224" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9" fill="#8b949e">transcripts · tokens · ids</text>
+
+  <!-- group 2: act -->
+  <rect x="212" y="58" width="190" height="180" rx="10" fill="#161b22" stroke="#58a6ff"/>
+  <text x="228" y="82" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#58a6ff">ACT on panes &amp; repos</text>
+  <g font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#e6edf3">
+    <rect x="224" y="96" width="166" height="24" rx="6" fill="#0d1117" stroke="#58a6ff"/><text x="236" y="113">controls · git</text>
+    <rect x="224" y="126" width="166" height="24" rx="6" fill="#0d1117" stroke="#58a6ff"/><text x="236" y="143">inbox · handoff</text>
+    <rect x="224" y="156" width="166" height="24" rx="6" fill="#0d1117" stroke="#58a6ff"/><text x="236" y="173">projects · checkpoints</text>
+  </g>
+  <text x="228" y="212" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9" fill="#8b949e">guarded ops · organize · transfer</text>
+
+  <!-- group 3: generate/schedule -->
+  <rect x="416" y="58" width="160" height="180" rx="10" fill="#161b22" stroke="#d29922"/>
+  <text x="432" y="82" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10" font-weight="700" fill="#d29922">GENERATE &amp; SCHEDULE</text>
+  <g font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#e6edf3">
+    <rect x="428" y="96" width="136" height="30" rx="6" fill="#0d1117" stroke="#d29922"/><text x="440" y="116">textgen</text>
+    <rect x="428" y="134" width="136" height="30" rx="6" fill="#0d1117" stroke="#d29922"/><text x="440" y="154">automations</text>
+  </g>
+  <text x="432" y="190" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9" fill="#8b949e">candidates · timed runs</text>
+
+  <!-- group 4: reach -->
+  <rect x="590" y="58" width="142" height="180" rx="10" fill="#161b22" stroke="#f778ba"/>
+  <text x="606" y="82" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#f778ba">REACH beyond</text>
+  <g font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#e6edf3">
+    <rect x="602" y="96" width="118" height="24" rx="6" fill="#0d1117" stroke="#f778ba"/><text x="614" y="113">machines</text>
+    <rect x="602" y="126" width="118" height="24" rx="6" fill="#0d1117" stroke="#f778ba"/><text x="614" y="143">secrets</text>
+    <rect x="602" y="156" width="118" height="24" rx="6" fill="#0d1117" stroke="#f778ba"/><text x="614" y="173">mcp · artifacts</text>
+  </g>
+  <text x="606" y="212" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9" fill="#8b949e">fleet · creds · agents</text>
+
+  <!-- herdr hub -->
+  <line x1="380" y1="240" x2="380" y2="272" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <rect x="230" y="280" width="300" height="64" rx="10" fill="#161b22" stroke="#e6edf3"/>
+  <text x="246" y="303" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#e6edf3">herdr stays sole authority</text>
+  <text x="246" y="321" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#8b949e">PTYs·workspaces·tabs·panes·agents·worktrees</text>
+  <text x="246" y="335" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9" fill="#8b949e">plugins own feature state + ops · one contract each</text>
+</svg>

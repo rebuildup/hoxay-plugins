@@ -1,134 +1,65 @@
-# rebuildup.inbox
+# inbox
 
-Work inbox for herdr agent panes — the standalone-plugin port of T3 Code's
-settle / snooze / pin / archive / manual-ordering / restore organize model.
+Keep the agent-pane list focused on what needs you — without closing,
+stopping, or losing anything. `rebuildup.inbox` is the work-inbox
+organize layer for herdr panes: settle, snooze, archive, pin, order,
+and restore are **user-side UI state** that never touches agent
+execution.
 
-- Plugin ID: `rebuildup.inbox`
+- Plugin ID: `rebuildup.inbox` · contract `herdr-plugins.inbox/v1`
 - Install: `herdr plugin install rebuildup/hoxay-plugins/plugins/inbox`
-  (pre-release: append `--ref release-0-9-0` or a commit SHA)
-- Runtime: a committed prebuilt native binary (`bin/inbox`, Rust — Issue
-  #291, ADR-0035). No Bun or toolchain required to install or run.
-  Verified platform: macOS arm64 (`platforms = ["macos"]` — honest until
-  Linux/Windows binaries exist and are verified).
+- Runtime: committed prebuilt native binary (`bin/inbox`, Rust,
+  macOS arm64 verified). No Bun required.
 
-## What it does
+## What organizing actually does
 
-- `settle` hides a pane's organize state until its `state_change_seq`
-  advances or its agent session identity changes.
-- `snooze` hides a pane until a wall-clock deadline (`--until`), waking early
-  on the same generation signals.
-- `archive` hides a pane as "filed away" — it never closes the pane, stops
-  the agent, or touches the PTY; `unarchive` (or attention/a generation
-  change) brings it back.
-- `pin` sorts a pane to the top of the inbox without hiding it.
-- `order` sets a manual rank within the pane's display group
-  (`--first`/`--last`/`--before <pane>`/`--after <pane>`).
-- `list` filters: `--attention`, `--organize settled|snoozed|archived|none`,
-  `--search <text>` (title/cwd/pane_id), `--workspace <id>` — read-side
-  only, never mutate state.
-- `link`/`unlink`/`links` manage user-declared PR/Issue references
-  (`<repo>#<n>`) per pane — explicit associations only, no forge-event
-  auto-linking; stale links never attach to a new agent generation.
-- `watch-pr` is an opt-in PR-update watcher: it polls declared `pr` links
-  through the `rebuildup.git` plugin's public CLI (`pr view`/`comments`/
-  `checks`) and restores attention — clears settle/snooze/archive marks —
-  on qualifying transitions (merge/close, new failing check, merge
-  conflict, new non-self review/comment). No daemon, no webhook; freshness,
-  backoff, and stop conditions are part of the v1 contract
-  (`docs/contracts/inbox-v1.md` → `watch-pr`).
-- `restore` returns a pane to the inbox and clears all organize state
-  (declared links are preserved).
-- `list` emits the versioned JSON contract (`herdr-plugins.inbox/v1`) for TUI,
-  CLI, agents, and external clients such as hoxay — formerly herdr-t3 — see
-  `docs/contracts/inbox-v1.md`.
-- Event hooks (`pane.agent_status_changed`, `pane.closed`) and a startup
-  reconcile keep organize state consistent and refresh pane metadata tokens
-  (`inbox_state`, `inbox_snoozed_until`, `inbox_pinned`).
+![Organizing agent panes](../../docs/readme-assets/inbox/organize.svg)
 
-Organize state is user-side UI state only: it never modifies herdr agent
-execution state, and attention statuses (e.g. `blocked`) are never hidden.
+*Model diagram — organize marks hide panes from the inbox view only.
+Attention states such as `blocked` are never hidden, and every mark
+has a contract-defined wake condition.*
 
-## Commands
+- `settle` hides a pane until its `state_change_seq` advances or its
+  agent session identity changes — it resurfaces exactly when the
+  agent makes progress again.
+- `snooze` hides a pane until `--until` (ISO-8601 or `+30m`/`+2h`/`+1d`),
+  waking early on the same generation signals.
+- `archive` files a pane away — it never closes the pane, stops the
+  agent, or touches the PTY.
+- `pin` floats a pane to the top; `order` sets manual rank
+  (`--first`/`--last`/`--before`/`--after`).
+- `restore` returns a pane and clears all organize state.
+- `link`/`unlink`/`links` manage declared PR/Issue references per
+  pane; `watch-pr` (opt-in) polls them through `rebuildup.git` and
+  restores attention on merge/close, failing checks, conflicts, or
+  new review comments.
 
-From a plugin checkout, the binary is `./bin/inbox` (installed plugins get
-the same relative argv through the manifest):
+## Try it
 
 ```bash
-./bin/inbox list [--session NAME] [--socket PATH]
+./bin/inbox list --attention --organize settled
 ./bin/inbox settle <pane_id>
-./bin/inbox snooze <pane_id> --until <iso8601|+30m|+2h|+1d>
-./bin/inbox restore <pane_id>
-./bin/inbox pin <pane_id>
-./bin/inbox unpin <pane_id>
-./bin/inbox archive <pane_id>
-./bin/inbox unarchive <pane_id>
-./bin/inbox order <pane_id> --first|--last|--before <pane>|--after <pane>
-./bin/inbox list --attention --organize settled --search <text> --workspace <id>
-./bin/inbox link <pane_id> --pr <owner>/<repo>#<n> [--verify]
-./bin/inbox unlink <pane_id> --issue <owner>/<repo>#<n>
-./bin/inbox links <pane_id>
-./bin/inbox reconcile
-./bin/inbox transitions [--after <seq>] [--limit <n>]
-./bin/inbox watch [--interval SECONDS]
-./bin/inbox watch-pr [pane_id] [--interval SECONDS] [--once] [--git-root PATH]
-./bin/inbox capability
+./bin/inbox snooze <pane_id> --until +2h
+./bin/inbox archive <pane_id> && ./bin/inbox restore <pane_id>
 ```
 
-Inside a manifest action or event hook, `<pane_id>` may be omitted; the
-plugin resolves it from `HERDR_PANE_ID` / `HERDR_PLUGIN_CONTEXT_JSON`.
+Full command reference: `docs/contracts/inbox-v1.md`,
+`docs/specs/inbox.md`.
 
-## Interactive TUI
+## Surfaces
 
-The plugin ships an interactive terminal surface (`herdr-plugins.tui/v1`,
-ADR-0031/0032/0033) inside the same binary:
+- **Interactive TUI**: `rebuildup.inbox.open` opens an inbox browser
+  (filters, pin/order/archive, link management, transition log,
+  explicit `reconcile`) as a herdr tab. Opening is read-only; every
+  mutation is confirm-gated and revalidates agent generation first.
+- **hoxay**: the sidebar consumes `list` (the `herdr-plugins.inbox/v1`
+  JSON contract) for organize badges and ordering.
 
-- Pane entrypoint `main` (`[[panes]]`, placement `tab`) runs
-  `./bin/inbox tui` — an inbox browser with attention states,
-  `/`-filter, scope cycling, pin/order/archive, settle/snooze/restore,
-  PR/Issue link management, the transition log, and explicit `reconcile`.
-- Action `open` (`rebuildup.inbox.open`) opens that pane via
-  `plugin.pane.open` and returns immediately — bind it yourself, e.g.:
+## State and guarantees
 
-  ```toml
-  [[keys.command]]
-  key = "prefix+o"
-  type = "plugin_action"
-  command = "rebuildup.inbox.open"
-  description = "open inbox TUI"
-  ```
-
-The TUI is a view over the same CLI contract: opening is read-only
-(`reconcile` never runs implicitly), the origin context is pinned at
-launch, agent generation is revalidated before every mutation, and every
-mutation goes through a confirmation dialog. Non-TTY invocations print a
-plain-text list instead of faking a UI.
-
-`watch` is an opt-in long-running reconciler (subscription + periodic
-expiry). Without it or an event, snooze expiry materializes lazily on the
-next command invocation — see `docs/specs/inbox.md` for the constraint.
-
-`transitions` is a read-only page over the per-session organize-transition
-log (ADR-0029): every settle/snooze/restore/clear is recorded with a
-monotonic `seq`, and consumers drain it via `--after <seq>` —
-`rebuildup.projects` uses it for `runOnSettle`/`stopOnSettle` triggers.
-
-`watch-pr` is likewise opt-in: run it (or `watch-pr --once` per
-invocation) only while you want forge polling. It reads PR state solely
-via the installed `rebuildup.git` plugin's CLI — install that plugin (or
-point `--git-root`/`config.json gitPluginRoot` at it) for watching to
-work; without it every poll reports an explicit error with backoff.
-
-## State
-
-Durable state lives only under herdr's plugin state dir
-(`HERDR_PLUGIN_STATE_DIR` at runtime; `~/.local/state/herdr/plugins/rebuildup.inbox/state.json`
-for external clients). Entries are namespaced per session (hostname +
-socket path) so organize state never leaks across sessions or hosts.
-Config (`config.json`, e.g. `defaultSnooze`) lives under the plugin config
-dir. `snooze` also detaches a one-shot wake process that restores the pane
-at its deadline without a resident daemon (ADR-0005). Nothing is written
-inside the installed source tree.
-
-State files written by the previous TypeScript implementation (schema v2)
-are read verbatim by the Rust port — settle/snooze/pin/archive marks,
-tracker links, watch baselines, and the transition log all carry over.
+Organize state lives only under herdr's plugin state dir,
+namespaced per session (hostname + socket path) so it never leaks
+across sessions or hosts. `transitions` exposes an append-only
+organize log that `rebuildup.projects` drains for `runOnSettle` /
+`stopOnSettle` triggers. Schema-v2 state written by the previous
+TypeScript implementation carries over unchanged.
