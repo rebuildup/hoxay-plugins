@@ -1,31 +1,31 @@
 # scenario=main step=05-detail-overlay size=100x30 bg_rows=[]
- artifacts — no pinned target 1/5              [ register ] [ gc ] [ verify ] [ search ] [ refresh ]
-┌ artifact art-3f5ded9b622f9d4c79baf4f4 ───────────────────────────────────────────────────────────┐
-│artifact art-3f5ded9b622f9d4c79baf4f4 — artifact-3                                                │
-│kind: file · mime: text/plain · size: 64 B                                                        │
-│created: 2026-12-01T11:57:22.123Z · host: mac · session: default                                  │
-│owner: pane unknown · agent_session unknown · created_by cli                                      │
-│storage: state_copy · sha256 9f1ad3146dcfcfccb7cf61cf8277617ef5ae10ea408cb4595df50c6c8309de77     │
-│path: /tmp/artifacts-tui-state/artifacts/art-3f5ded9b622f9d4c79baf4f4/stdin                       │
-│                                                                                                  │
-│preview: metadata only — the plugin never renders payload bytes (ADR-0024).                       │
-│open externally (o) for the file content in the OS handler.                                       │
-│                                                                                                  │
-│d delete · l deliver · v verify · o open externally · R refresh                                   │
-│                                                                                              1/11│
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+ artifacts — no pinned target 1/7                     register    gc    verify    search    refresh
+ artifact art-125d3315348203868fa7ab44 — artifact-3
+ file  10 B text/plain
+
+ created 2026-12-03T18:09:55.147Z · mac · default
+ owner pane unknown · by cli
+ storage state_copy
+ sha256 3868216ac417fb91ead9be33c9c84307e0a1319bf6c53cab87b77f2e94b4f129
+ path /tmp/artifacts-tui-state-537/artifacts/art-125d3315348203868fa7ab44/stdin
+
+ metadata only — the plugin never renders payload bytes (ADR-0024).
+ open externally (o) for the file content in the OS handler.
+
+ d delete · l deliver · v verify · o open externally · R refresh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ open    verify    deliver    delete    refresh                                                1/13
 

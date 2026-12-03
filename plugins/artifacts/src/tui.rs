@@ -51,25 +51,28 @@ use crossterm::event::{
     MouseEventKind,
 };
 use ratatui::layout::Rect;
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use ratatui::Terminal;
 use serde_json::{json, Value};
 use unicode_width::UnicodeWidthStr;
 
-use hoxay_tui::elements::{action_chip, HitId, HitMap};
+use hoxay_tui::elements::{
+    button, dialog_footer, dialog_header, pad_row, selected_row, ButtonKind, HitId, HitMap,
+};
 use hoxay_tui::safety::sanitize_display;
 use hoxay_tui::shell;
-use hoxay_tui::text::{ellipsize, pad_end};
+use hoxay_tui::text::ellipsize;
+use hoxay_tui::theme::Theme;
 
 use crate::model::js_date_parse_ms;
 use crate::tui_model::{
-    self, artifact_header_lines, artifact_select_item, as_artifact, as_artifacts,
-    build_pane_open_params, error_line, format_deliver_result, format_gc_payload,
-    format_index_meta, format_target_label, format_verify_payload, mutation_allowed,
-    open_artifacts_pane, resolve_pinned_target, run_artifacts_cli, ArtifactView, CliError,
-    PinnedTarget, KIND_CHOICES, STORAGE_CHOICES,
+    self, artifact_select_item, as_artifact, as_artifacts, build_pane_open_params, error_line,
+    format_deliver_result, format_gc_payload, format_index_meta, format_target_label,
+    format_verify_payload, human_bytes, mutation_allowed, open_artifacts_pane,
+    resolve_pinned_target, run_artifacts_cli, ArtifactView, CliError, PinnedTarget, KIND_CHOICES,
+    STORAGE_CHOICES,
 };
 
 // --- argv entry ----------------------------------------------------------------
@@ -321,6 +324,11 @@ const HIT_ITEM_BASE: HitId = 100;
 const HIT_CONFIRM_YES: HitId = 200;
 const HIT_CONFIRM_NO: HitId = 201;
 const HIT_SELECT_BASE: HitId = 300;
+const HIT_DETAIL_OPEN: HitId = 400;
+const HIT_DETAIL_VERIFY: HitId = 401;
+const HIT_DETAIL_DELIVER: HitId = 402;
+const HIT_DETAIL_DELETE: HitId = 403;
+const HIT_DETAIL_REFRESH: HitId = 404;
 
 /// Overlay-type screens render as modal boxes over the suspended
 /// base screen (tui-surfaces/v2 §3.1 `overlay`).
@@ -353,6 +361,7 @@ struct App {
     last_ctrl_c: Option<Instant>,
     /// Pointer hit regions recorded during the last render (v2 §5).
     hits: HitMap,
+    theme: Theme,
 }
 
 impl App {
@@ -376,6 +385,7 @@ impl App {
             pending_deliver: None,
             last_ctrl_c: None,
             hits: HitMap::new(),
+            theme: Theme::for_terminal(),
         }
     }
 
@@ -616,6 +626,49 @@ impl App {
             }
             return;
         }
+        // Detail action buttons recorded by `render_detail`.
+        if matches!(self.screens.last(), Some(Screen::Detail { .. })) {
+            enum DetailHit {
+                Open(ArtifactView),
+                Verify(String),
+                Deliver(ArtifactView),
+                Delete(ArtifactView),
+                Reload,
+            }
+            let action = match self.screens.last() {
+                Some(Screen::Detail {
+                    artifact,
+                    phase,
+                    artifact_id,
+                    ..
+                }) if *phase == Phase::Ready => match id {
+                    HIT_DETAIL_OPEN => artifact.clone().map(DetailHit::Open),
+                    HIT_DETAIL_VERIFY => Some(DetailHit::Verify(artifact_id.clone())),
+                    HIT_DETAIL_DELIVER => artifact.clone().map(DetailHit::Deliver),
+                    HIT_DETAIL_DELETE => artifact.clone().map(DetailHit::Delete),
+                    HIT_DETAIL_REFRESH => Some(DetailHit::Reload),
+                    _ => None,
+                },
+                _ => None,
+            };
+            match action {
+                Some(DetailHit::Open(a)) => self.open_external(&a),
+                Some(DetailHit::Verify(id)) => self.detail_verify(&id),
+                Some(DetailHit::Deliver(a)) => {
+                    if self.gate("deliver") {
+                        self.detail_deliver(&a);
+                    }
+                }
+                Some(DetailHit::Delete(a)) => {
+                    if self.gate("delete") {
+                        self.detail_delete(&a);
+                    }
+                }
+                Some(DetailHit::Reload) => self.detail_load(),
+                None => {}
+            }
+            return;
+        }
         let Some(Screen::Select {
             options,
             cursor,
@@ -643,85 +696,92 @@ impl App {
         }
     }
 
-    /// v2 console (`tui-surfaces/v2` §3): header action chips mirroring
-    /// the GUI `ArtifactsSurface` header (register / gc / verify /
-    /// search / refresh — refresh rightmost so it drops last at narrow
-    /// widths), dim index-meta lines, a selected-artifact summary row,
-    /// the scrollable artifact list with hit regions, and a hint
-    /// footer. Mutations keep their v1 flows (prompt/select/confirm
-    /// overlays); this surface only projects them.
+    /// v2 console (`tui-visual-v1` §5): header action `button()`s
+    /// mirroring the GUI `ArtifactsSurface` header (register / gc /
+    /// verify / search / refresh — refresh rightmost so it drops last
+    /// at narrow widths), dim index-meta lines, a selected-artifact
+    /// context row, the scrollable artifact list with themed rows and
+    /// hit regions, and a hint footer. Mutations keep their v1 flows
+    /// (prompt/select/confirm overlays); this surface only projects
+    /// them.
     fn render_console(&mut self, frame: &mut ratatui::Frame, area: Rect) {
         let width = area.width as usize;
         if area.height < 5 {
             return;
         }
         let ready = matches!(self.phase, Phase::Ready);
+        let theme = self.theme.clone();
 
-        // --- header: title + chips ------------------------------------
+        // --- header: title + action buttons --------------------------
         // Vec order = left-to-right display; placement runs
         // right-to-left so the LAST entries (refresh — the GUI header
         // button) are the last dropped at narrow widths.
-        let chips: Vec<(HitId, String, bool, u16)> = vec![
-            (
-                HIT_REGISTER,
-                "register".to_string(),
-                mutation_allowed(self.capability.as_ref(), "register").allowed,
-                48,
-            ),
-            (
-                HIT_GC,
-                "gc".to_string(),
-                mutation_allowed(self.capability.as_ref(), "gc").allowed,
-                40,
-            ),
-            (HIT_VERIFY, "verify".to_string(), true, 40),
-            (HIT_SEARCH, "search".to_string(), true, 44),
-            (HIT_REFRESH, "refresh".to_string(), true, 0),
+        let reg_gate = mutation_allowed(self.capability.as_ref(), "register");
+        let gc_gate = mutation_allowed(self.capability.as_ref(), "gc");
+        let btns: [(HitId, &str, bool, u16); 5] = [
+            (HIT_REGISTER, "register", reg_gate.allowed, 40),
+            (HIT_GC, "gc", gc_gate.allowed, 26),
+            (HIT_VERIFY, "verify", true, 32),
+            (HIT_SEARCH, "search", true, 32),
+            (HIT_REFRESH, "refresh", true, 0),
         ];
+        // Plan placements right-to-left: (id, spans, x, w).
+        let mut placements: Vec<(HitId, Vec<Span<'static>>, u16, u16)> = Vec::new();
         let mut cx = area.x + area.width;
-        let mut chip_zone = area.x + area.width;
-        for (_, label, enabled, min_w) in chips.iter().rev() {
-            let (_, w) = action_chip(label, *enabled, false);
+        for (id, label, enabled, min_w) in btns.iter().rev() {
+            let (spans, w) = button(label, ButtonKind::Secondary, *enabled, false, &theme);
             if area.width < *min_w {
                 continue;
             }
-            if cx < area.x + w + 8 {
-                continue;
-            }
-            cx = cx.saturating_sub(w + 1);
-            chip_zone = cx;
-        }
-        let target_label = sanitize_display(&format_target_label(&self.ctx));
-        let count = if ready {
-            format!("{}/{}", self.filtered_len(), self.items.len())
-        } else {
-            String::new()
-        };
-        let left = format!(" artifacts — {} {} ", target_label, count);
-        let left_max = (chip_zone - area.x).saturating_sub(4) as usize;
-        frame.render_widget(
-            Paragraph::new(Line::from(Span::styled(
-                ellipsize(&left, left_max.max(8)),
-                Style::default().add_modifier(Modifier::BOLD),
-            ))),
-            Rect::new(area.x, area.y, area.width, 1),
-        );
-        let mut cx = area.x + area.width;
-        for (id, label, enabled, min_w) in chips.iter().rev() {
-            let (spans, w) = action_chip(label, *enabled, false);
-            if area.width < *min_w {
-                continue;
-            }
-            if cx.saturating_sub(w) < chip_zone {
+            if cx < area.x + w + 10 {
                 continue;
             }
             cx = cx.saturating_sub(w);
+            placements.push((*id, spans, cx, w));
+            cx = cx.saturating_sub(2);
+        }
+        placements.reverse();
+        let title_zone = placements
+            .first()
+            .map(|(_, _, x, _)| (*x).saturating_sub(area.x).saturating_sub(2) as usize)
+            .unwrap_or(width);
+
+        let target_label = sanitize_display(&format_target_label(&self.ctx));
+        let count = if ready {
+            format!(" {}/{}", self.filtered_len(), self.items.len())
+        } else {
+            String::new()
+        };
+        let left = format!("{}{}", target_label, count);
+        // " artifacts — " prefix is 13 cells; the rest is the budget.
+        let left = ellipsize(&left, title_zone.saturating_sub(13).max(10));
+        let spans: Vec<Span> = vec![
+            Span::styled(" artifacts ".to_string(), theme.primary),
+            Span::styled(format!("— {}", sanitize_display(&left)), theme.muted),
+        ];
+        let mut spans = clip_spans(spans, title_zone);
+        // Pad the title out to the first button so buttons sit flush
+        // right; when there are no buttons the row just ends.
+        if let Some((_, _, fx, _)) = placements.first() {
+            let used: usize = spans
+                .iter()
+                .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
+                .sum();
+            let pad = (*fx as usize).saturating_sub(area.x as usize + used + 8);
+            if pad > 0 {
+                spans.push(Span::raw(" ".repeat(pad)));
+            }
+        }
+        frame.render_widget(
+            Paragraph::new(Line::from(spans)),
+            Rect::new(area.x, area.y, area.width, 1),
+        );
+        for (id, spans, x, w) in &placements {
             frame.render_widget(
-                Paragraph::new(Line::from(spans)),
-                Rect::new(cx, area.y, w, 1),
+                Paragraph::new(Line::from(spans.clone())),
+                Rect::new(*x, area.y, *w, 1),
             );
-            self.hits.push(*id, Rect::new(cx, area.y, w, 1));
-            cx = cx.saturating_sub(1);
+            self.hits.push(*id, Rect::new(*x, area.y, *w, 1));
         }
 
         let mut y = area.y + 1;
@@ -739,16 +799,13 @@ impl App {
                 return;
             }
             frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(
-                    clip(&m, width),
-                    Style::default().add_modifier(Modifier::DIM),
-                ))),
+                Paragraph::new(Line::from(Span::styled(clip(&m, width), theme.muted))),
                 Rect::new(area.x, y, area.width, 1),
             );
             y += 1;
         }
 
-        // --- summary row: selected artifact -----------------------------
+        // --- context row: selected artifact path ------------------------
         if y < area.y + area.height {
             let summary = if ready {
                 match self
@@ -759,9 +816,9 @@ impl App {
                     Some(item) => {
                         let a = &item.artifact;
                         let mut s = format!(
-                            " ▸ {} · {}",
-                            sanitize_display(&ellipsize(&item.label, 60)),
-                            sanitize_display(&ellipsize(&a.resolved_path, 40)),
+                            " {} · {}",
+                            short_artifact_id(&a.artifact_id),
+                            sanitize_display(&a.resolved_path),
                         );
                         if !a.warnings.is_empty() {
                             s.push_str(&format!(" · warn:{}", a.warnings.len()));
@@ -774,10 +831,7 @@ impl App {
                 sanitize_display(&self.status)
             };
             frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(
-                    clip(&summary, width),
-                    Style::default().add_modifier(Modifier::DIM),
-                ))),
+                Paragraph::new(Line::from(Span::styled(clip(&summary, width), theme.muted))),
                 Rect::new(area.x, y, area.width, 1),
             );
             y += 1;
@@ -788,14 +842,14 @@ impl App {
         if (self.filter_mode || !self.committed_filter.is_empty()) && y < footer_y {
             let filter_line = if self.filter_mode {
                 Line::from(vec![
-                    Span::raw("/"),
-                    Span::raw(sanitize_display(&self.filter_draft)),
-                    Span::styled("█", Style::default().fg(Color::Yellow)),
+                    Span::styled("/", theme.primary),
+                    Span::styled(sanitize_display(&self.filter_draft), theme.foreground),
+                    Span::styled("▏", theme.foreground),
                 ])
             } else {
                 Line::from(Span::styled(
                     format!("filter: {}", self.committed_filter),
-                    Style::default().add_modifier(Modifier::DIM),
+                    theme.muted,
                 ))
             };
             frame.render_widget(
@@ -812,23 +866,21 @@ impl App {
         if !ready {
             let mut lines: Vec<Line<'static>> = Vec::new();
             match self.phase {
-                Phase::Loading => lines.push(Line::from(Span::styled(
-                    "loading artifacts…",
-                    Style::default().add_modifier(Modifier::DIM),
-                ))),
-                Phase::Missing => lines.push(Line::from(Span::styled(
-                    "artifact not found",
-                    Style::default().add_modifier(Modifier::DIM),
-                ))),
+                Phase::Loading => {
+                    lines.push(Line::from(Span::styled(" loading artifacts…", theme.muted)))
+                }
+                Phase::Missing => {
+                    lines.push(Line::from(Span::styled(" artifact not found", theme.muted)))
+                }
                 Phase::Error => {
-                    lines.push(Line::from(Span::styled(
-                        "failed to load — R to retry",
-                        Style::default().fg(Color::Red),
-                    )));
+                    lines.push(Line::from(vec![
+                        Span::styled(" ✗ ", theme.error),
+                        Span::styled("failed to load — R to retry", theme.error),
+                    ]));
                     if !self.error_text.is_empty() {
                         lines.push(Line::from(Span::styled(
                             clip(&sanitize_display(&self.error_text), width),
-                            Style::default().fg(Color::Red),
+                            theme.error,
                         )));
                     }
                 }
@@ -849,15 +901,15 @@ impl App {
         }
         self.scroll_top = self.scroll_top.min(n.saturating_sub(1));
 
-        let mut lines: Vec<Line<'static>> = Vec::new();
         if n == 0 {
-            lines.push(Line::from(Span::styled(
-                match self.search_query {
-                    Some(_) => "no matches — / clears the filter, s new search",
-                    None => "registry empty — n register an artifact",
-                },
-                Style::default().add_modifier(Modifier::DIM),
-            )));
+            let empty = match self.search_query {
+                Some(_) => "no matches — / clears the filter, s new search",
+                None => "registry empty — n register an artifact",
+            };
+            frame.render_widget(
+                Paragraph::new(Line::from(Span::styled(format!(" {}", empty), theme.muted))),
+                body,
+            );
         } else {
             for (view_pos, &item_idx) in filtered
                 .iter()
@@ -867,20 +919,9 @@ impl App {
             {
                 let item = &self.items[item_idx];
                 let is_sel = self.scroll_top + view_pos == self.cursor;
-                let label = clip(&sanitize_display(&item.label), width.saturating_sub(4));
-                lines.push(Line::from(Span::styled(
-                    sanitize_display(&if is_sel {
-                        format!("❯ {}", label)
-                    } else {
-                        format!("  {}", label)
-                    }),
-                    if is_sel {
-                        Style::default().fg(Color::Cyan)
-                    } else {
-                        Style::default()
-                    },
-                )));
-                // Hit region mirrors the rendered row (full width).
+                let line = item_row(&self.theme, &item.artifact, is_sel, area.width);
+                // Full-row click target first — later hits win via
+                // topmost resolution.
                 let ry = y + view_pos as u16;
                 if ry < footer_y {
                     self.hits.push(
@@ -888,15 +929,17 @@ impl App {
                         Rect::new(area.x, ry, area.width, 1),
                     );
                 }
-            }
-            if n > lines.len() {
-                lines.push(Line::from(Span::styled(
-                    format!(" {} / {}", lines.len(), n),
-                    Style::default().add_modifier(Modifier::DIM),
-                )));
+                frame.render_widget(
+                    Paragraph::new(line),
+                    Rect {
+                        x: area.x,
+                        y: ry,
+                        width: area.width,
+                        height: 1,
+                    },
+                );
             }
         }
-        frame.render_widget(Paragraph::new(lines), body);
 
         // --- footer hint -------------------------------------------------
         if footer_y > area.y && footer_y < area.y + area.height {
@@ -906,11 +949,27 @@ impl App {
                 " enter detail · / filter · s search · n register · g gc · v verify · r refresh · ? help · q quit"
                     .to_string()
             };
+            // Position `cursor/n` rides the footer's right edge when the
+            // list is scrollable; the hint clips to make room.
+            let pos = if ready && n > body_h {
+                format!(" {}/{} ", self.cursor + 1, n)
+            } else {
+                String::new()
+            };
+            let pos_w = text_w(&pos);
+            let hint_budget = width.saturating_sub(pos_w + 1);
+            let mut fspans = vec![Span::styled(
+                clip(&hint, hint_budget),
+                theme.muted,
+            )];
+            if !pos.is_empty() {
+                let used: usize = fspans.iter().map(|s| text_w(&s.content)).sum();
+                let gap = width.saturating_sub(used + pos_w);
+                fspans.push(Span::raw(" ".repeat(gap)));
+                fspans.push(Span::styled(pos, theme.muted));
+            }
             frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(
-                    clip(&hint, width),
-                    Style::default().add_modifier(Modifier::DIM),
-                ))),
+                Paragraph::new(Line::from(fspans)),
                 Rect::new(area.x, footer_y, area.width, 1),
             );
         }
@@ -2527,14 +2586,350 @@ fn wrap_chars(s: &str, width: usize) -> Vec<String> {
     out
 }
 
-fn dim_line(s: &str) -> Line<'static> {
-    Line::from(Span::styled(
-        sanitize_display(s),
-        Style::default().fg(Color::DarkGray),
-    ))
+/// Right-aligned badge on a list row: `shed` orders narrow-width
+/// degradation (higher sheds first); `missing` (0) is shed only when
+/// nothing else remains — it is the strongest health signal.
+struct RowBadge {
+    text: String,
+    style: Style,
+    shed: u8,
 }
 
-fn render_detail(screen: &Screen, area: Rect) -> Vec<Line<'static>> {
+fn item_badges(theme: &Theme, a: &ArtifactView) -> Vec<RowBadge> {
+    let mut badges = vec![RowBadge {
+        text: human_bytes(a.size),
+        style: theme.muted,
+        shed: 3,
+    }];
+    if !a.refs.is_empty() {
+        badges.push(RowBadge {
+            text: format!("refs:{}", a.refs.len()),
+            style: theme.info,
+            shed: 5,
+        });
+    }
+    if !a.warnings.is_empty() {
+        badges.push(RowBadge {
+            text: format!("warn:{}", a.warnings.len()),
+            style: theme.warning,
+            shed: 4,
+        });
+    }
+    if a.oversize {
+        badges.push(RowBadge {
+            text: "! oversize".to_string(),
+            style: theme.warning,
+            shed: 2,
+        });
+    }
+    if a.owner_stale {
+        badges.push(RowBadge {
+            text: "! stale".to_string(),
+            style: theme.warning,
+            shed: 1,
+        });
+    }
+    if a.missing_ref {
+        badges.push(RowBadge {
+            text: "✗ missing".to_string(),
+            style: theme.error,
+            shed: 0,
+        });
+    }
+    badges
+}
+
+fn text_w(s: &str) -> usize {
+    UnicodeWidthStr::width(s)
+}
+
+/// Truncate a span list to `max_w` cells — the header title must never
+/// bleed under the right-aligned action buttons.
+fn clip_spans(spans: Vec<Span<'static>>, max_w: usize) -> Vec<Span<'static>> {
+    let mut out: Vec<Span<'static>> = Vec::new();
+    let mut used = 0usize;
+    for s in spans {
+        let sw = text_w(&s.content);
+        if used + sw <= max_w {
+            used += sw;
+            out.push(s);
+        } else {
+            let rem = max_w.saturating_sub(used);
+            if rem > 0 {
+                out.push(Span::styled(clip(&s.content, rem), s.style));
+            }
+            break;
+        }
+    }
+    out
+}
+
+fn badge_cluster_w(badges: &[RowBadge]) -> usize {
+    badges.iter().map(|b| text_w(&b.text)).sum::<usize>() + badges.len().saturating_sub(1)
+}
+
+/// Short artifact handle for row/context suffixes: `art-7e0a976b…` —
+/// enough to disambiguate without spending 28 columns on the full id
+/// (the detail view carries the complete id).
+fn short_artifact_id(id: &str) -> String {
+    if id.chars().count() > 12 {
+        let head: String = id.chars().take(12).collect();
+        format!("{}…", head)
+    } else {
+        id.to_string()
+    }
+}
+
+/// Artifact list row (tui-visual-v1 §5): `▌` marker, title-first
+/// primary text (the full artifact id only when untitled), kind +
+/// short-id suffix muted, size/health badges right-aligned, selected
+/// row a full-width `theme.selected` surface. Badges shed by
+/// priority, then the primary text clips.
+fn item_row(theme: &Theme, a: &ArtifactView, is_sel: bool, width: u16) -> Line<'static> {
+    let w = width as usize;
+    let marker = if is_sel { "▌ " } else { "  " };
+    let marker_style = if is_sel { theme.primary } else { theme.muted };
+
+    let mut badges = item_badges(theme, a);
+    // Reserve marker + gap + a sliver of primary text; shed until the
+    // cluster fits, then let the text absorb what remains.
+    while badge_cluster_w(&badges) + 8 > w && !badges.is_empty() {
+        let pos = badges
+            .iter()
+            .enumerate()
+            .filter(|(_, b)| b.shed > 0)
+            .max_by_key(|(_, b)| b.shed)
+            .map(|(i, _)| i)
+            .or_else(|| {
+                badges
+                    .iter()
+                    .enumerate()
+                    .max_by_key(|(_, b)| b.shed)
+                    .map(|(i, _)| i)
+            });
+        match pos {
+            Some(i) => {
+                badges.remove(i);
+            }
+            None => break,
+        }
+    }
+    let cw = badge_cluster_w(&badges);
+    let cluster_reserve = if cw > 0 { cw + 2 } else { 0 };
+    let content_budget = w.saturating_sub(cluster_reserve).saturating_sub(2);
+
+    let primary_style = if is_sel {
+        theme.foreground.add_modifier(Modifier::BOLD)
+    } else {
+        theme.foreground
+    };
+    let (primary, has_title) = match &a.title {
+        Some(t) => (sanitize_display(t), true),
+        None => (sanitize_display(&a.artifact_id), false),
+    };
+    let mut suffix = format!(" · {}", a.kind);
+    if has_title {
+        suffix.push_str(&format!(" · {}", short_artifact_id(&a.artifact_id)));
+    }
+    let pw = text_w(&primary);
+    let sw = text_w(&suffix);
+
+    let mut spans: Vec<Span<'static>> = vec![Span::styled(marker, marker_style)];
+    if pw + sw <= content_budget {
+        spans.push(Span::styled(primary, primary_style));
+        spans.push(Span::styled(suffix, theme.muted));
+    } else {
+        let avail = content_budget.saturating_sub(sw);
+        if avail >= 4 {
+            spans.push(Span::styled(ellipsize(&primary, avail), primary_style));
+            spans.push(Span::styled(suffix, theme.muted));
+        } else if pw <= content_budget {
+            spans.push(Span::styled(primary, primary_style));
+        } else {
+            spans.push(Span::styled(
+                ellipsize(&primary, content_budget),
+                primary_style,
+            ));
+        }
+    }
+
+    let mut line = Line::from(spans);
+    if cw > 0 {
+        let used: usize = line.spans.iter().map(|s| text_w(&s.content)).sum();
+        let gap = w.saturating_sub(used + cw);
+        let mut spans = line.spans;
+        spans.push(Span::raw(" ".repeat(gap)));
+        for (i, b) in badges.iter().enumerate() {
+            if i > 0 {
+                spans.push(Span::raw(" ".to_string()));
+            }
+            spans.push(Span::styled(b.text.clone(), b.style));
+        }
+        line = Line::from(spans);
+    }
+    if is_sel {
+        selected_row(line, width, theme)
+    } else {
+        line
+    }
+}
+
+/// `label: value` detail field — muted label column, foreground
+/// value clipped to the row width.
+fn detail_field(theme: &Theme, label: &str, value: &str, width: usize) -> Line<'static> {
+    let prefix = format!(" {} ", label);
+    let pw = text_w(&prefix);
+    let value = clip(&sanitize_display(value), width.saturating_sub(pw + 1));
+    Line::from(vec![
+        Span::styled(prefix, theme.muted),
+        Span::styled(value, theme.foreground),
+    ])
+}
+
+/// Detail canvas lines for one artifact (tui-visual-v1 §5 detail):
+/// header + health badges, aligned metadata fields, refs/warnings,
+/// preview guidance, and the key-hint footer text. Action `button()`s
+/// are composited by [`render_detail`] which owns the hit regions.
+fn artifact_detail_lines(theme: &Theme, a: &ArtifactView, width: usize) -> Vec<Line<'static>> {
+    let mut out: Vec<Line<'static>> = Vec::new();
+    let mut head = vec![
+        Span::styled(" artifact ".to_string(), theme.primary),
+        Span::styled(
+            sanitize_display(&a.artifact_id),
+            theme.foreground.add_modifier(Modifier::BOLD),
+        ),
+    ];
+    if let Some(t) = &a.title {
+        head.push(Span::styled(
+            format!(" — {}", sanitize_display(t)),
+            theme.foreground,
+        ));
+    }
+    out.push(Line::from(head));
+
+    // Health badge line: kind/mime/size + flags, space-separated.
+    let mut meta: Vec<Span> = vec![
+        Span::styled(format!(" {} ", a.kind), theme.info),
+        Span::styled(human_bytes(a.size), theme.muted),
+        Span::styled(a.mime.clone(), theme.muted),
+    ];
+    if a.missing_ref {
+        meta.push(Span::styled("✗ missing".to_string(), theme.error));
+    }
+    if a.owner_stale {
+        meta.push(Span::styled("! stale".to_string(), theme.warning));
+    }
+    if a.oversize {
+        meta.push(Span::styled("! oversize".to_string(), theme.warning));
+    }
+    if !a.refs.is_empty() {
+        meta.push(Span::styled(format!("refs:{}", a.refs.len()), theme.info));
+    }
+    let mut spaced: Vec<Span> = Vec::with_capacity(meta.len() * 2);
+    for (i, span) in meta.into_iter().enumerate() {
+        if i > 0 {
+            spaced.push(Span::raw(" "));
+        }
+        spaced.push(span);
+    }
+    out.push(Line::from(spaced));
+    out.push(Line::from(""));
+
+    out.push(detail_field(
+        theme,
+        "created",
+        &format!("{} · {} · {}", a.created_at, a.host, a.session),
+        width,
+    ));
+    out.push(detail_field(
+        theme,
+        "owner",
+        &format!(
+            "pane {} · by {}",
+            a.owner_pane_id.as_deref().unwrap_or("unknown"),
+            a.created_by
+        ),
+        width,
+    ));
+    if let Some(agent) = &a.owner_agent_session {
+        out.push(detail_field(theme, "agent", agent, width));
+    }
+    out.push(detail_field(theme, "storage", &a.storage_mode, width));
+    out.push(detail_field(theme, "sha256", &a.sha256, width));
+    out.push(detail_field(theme, "path", &a.resolved_path, width));
+    if !a.refs.is_empty() {
+        out.push(Line::from(Span::styled(
+            format!(" refs ({})", a.refs.len()),
+            theme.muted,
+        )));
+        for r in a.refs.iter().take(8) {
+            out.push(Line::from(Span::styled(
+                format!("   {}", sanitize_display(r)),
+                theme.foreground,
+            )));
+        }
+    }
+    if !a.warnings.is_empty() {
+        out.push(Line::from(""));
+        for warn in a.warnings.iter().take(6) {
+            out.push(Line::from(vec![
+                Span::styled(" ! ".to_string(), theme.warning),
+                Span::styled(sanitize_display(warn), theme.warning),
+            ]));
+        }
+    }
+    if a.missing_ref {
+        out.push(Line::from(vec![
+            Span::styled(" ✗ ".to_string(), theme.error),
+            Span::styled(
+                "PAYLOAD MISSING — the resolved path does not exist or is unsafe".to_string(),
+                theme.error,
+            ),
+        ]));
+    }
+    out.push(Line::from(""));
+    out.push(Line::from(Span::styled(
+        " metadata only — the plugin never renders payload bytes (ADR-0024).".to_string(),
+        theme.muted,
+    )));
+    let hint = match a.kind.as_str() {
+        "html" => {
+            " html renders in an isolated client context; open externally to view.".to_string()
+        }
+        "image" | "pdf" => format!(
+            " {} cannot be previewed in a terminal; open externally to view.",
+            a.kind
+        ),
+        _ => " open externally (o) for the file content in the OS handler.".to_string(),
+    };
+    out.push(Line::from(Span::styled(hint, theme.muted)));
+    out.push(Line::from(""));
+    out.push(Line::from(Span::styled(
+        " d delete · l deliver · v verify · o open externally · R refresh".to_string(),
+        theme.muted,
+    )));
+    out
+}
+
+/// Detail action buttons: `(hit id, label, gate command or None)`.
+/// Order is task order — view, verify, deliver, destructive, refresh.
+const DETAIL_ACTIONS: [(HitId, &str, Option<&str>); 5] = [
+    (HIT_DETAIL_OPEN, "open", None),
+    (HIT_DETAIL_VERIFY, "verify", None),
+    (HIT_DETAIL_DELIVER, "deliver", Some("deliver")),
+    (HIT_DETAIL_DELETE, "delete", Some("delete")),
+    (HIT_DETAIL_REFRESH, "refresh", None),
+];
+
+/// Expanded artifact detail (tui-visual-v1 §5): chromeless canvas —
+/// themed header/fields, composed action `button()`s on the footer
+/// row with matching hit regions, `n/m` position right-aligned.
+/// Returns content lines plus recorded hit rects (absolute coords).
+fn render_detail(
+    app: &App,
+    screen: &Screen,
+    area: Rect,
+) -> (Vec<Line<'static>>, Vec<(HitId, Rect)>) {
     let width = area.width as usize;
     let height = area.height as usize;
     let Screen::Detail {
@@ -2545,58 +2940,97 @@ fn render_detail(screen: &Screen, area: Rect) -> Vec<Line<'static>> {
         ..
     } = screen
     else {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     };
-    let mut out: Vec<Line<'static>> = Vec::new();
+    let theme = &app.theme;
+    let mut hits: Vec<(HitId, Rect)> = Vec::new();
     match phase {
-        Phase::Loading => out.push(dim_line("loading…")),
-        Phase::Missing => out.push(dim_line(
-            "artifact not found — it may have been deleted; go back and refresh",
-        )),
-        Phase::Error => out.push(Line::from(Span::styled(
-            sanitize_display(error),
-            Style::default().fg(Color::Red),
-        ))),
-        Phase::Ready => {
-            let Some(a) = artifact else {
-                out.push(dim_line("loading…"));
-                return out;
-            };
-            let header = artifact_header_lines(a);
-            let mut flat: Vec<String> = Vec::new();
-            for h in &header {
-                for chunk in wrap_chars(h, width.saturating_sub(1).max(1)) {
-                    flat.push(chunk);
-                }
-            }
-            let max_scroll = flat.len().saturating_sub(height.saturating_sub(1));
-            let sc = (*scroll).min(max_scroll);
-            for (i, l) in flat
-                .iter()
-                .enumerate()
-                .skip(sc)
-                .take(height.saturating_sub(1))
-            {
-                let style = if i == 0 {
-                    Style::default().add_modifier(Modifier::BOLD)
-                } else {
-                    Style::default()
-                };
-                out.push(Line::from(Span::styled(sanitize_display(l), style)));
-            }
-            // position footer
-            let pos = format!("{}/{}", sc + 1, flat.len().max(1));
-            out.push(Line::from(Span::styled(
-                format!("{}{}", " ".repeat(width.saturating_sub(pos.len())), pos),
-                Style::default().fg(Color::DarkGray),
-            )));
+        Phase::Loading => {
+            return (
+                vec![Line::from(Span::styled(" loading…", theme.muted))],
+                hits,
+            );
         }
+        Phase::Missing => {
+            return (
+                vec![Line::from(Span::styled(
+                    " artifact not found — it may have been deleted; go back and refresh",
+                    theme.muted,
+                ))],
+                hits,
+            );
+        }
+        Phase::Error => {
+            return (
+                vec![Line::from(vec![
+                    Span::styled(" ✗ ", theme.error),
+                    Span::styled(sanitize_display(error), theme.error),
+                ])],
+                hits,
+            );
+        }
+        Phase::Ready => {}
     }
+    let Some(a) = artifact else {
+        return (
+            vec![Line::from(Span::styled(" loading…", theme.muted))],
+            hits,
+        );
+    };
+
+    let flat = artifact_detail_lines(theme, a, width);
+    // Footer row: action buttons left, position right.
+    let pos_reserve = 10usize;
+    let mut btns: Vec<(HitId, Vec<Span<'static>>, u16)> = Vec::new();
+    let mut bx = area.x;
+    let btn_budget = (width as u16).saturating_sub(pos_reserve as u16);
+    for (id, label, gate_cmd) in DETAIL_ACTIONS.iter() {
+        let enabled = match gate_cmd {
+            Some(cmd) => mutation_allowed(app.capability.as_ref(), cmd).allowed,
+            None => true,
+        };
+        let (spans, w) = button(label, ButtonKind::Secondary, enabled, false, theme);
+        if bx + w > area.x + btn_budget {
+            continue;
+        }
+        btns.push((*id, spans, w));
+        bx += w + 2;
+    }
+    let content_h = height.saturating_sub(1);
+    let max_scroll = flat.len().saturating_sub(content_h);
+    let sc = (*scroll).min(max_scroll);
+
+    let mut out: Vec<Line<'static>> = Vec::new();
+    for l in flat.iter().skip(sc).take(content_h) {
+        out.push(l.clone());
+    }
+    while out.len() < content_h {
+        out.push(Line::from(""));
+    }
+
+    // Footer: buttons + position.
+    let mut fspans: Vec<Span> = Vec::new();
+    let mut cx = area.x;
+    for (id, spans, w) in &btns {
+        fspans.extend(spans.clone());
+        hits.push((*id, Rect::new(cx, area.y + area.height - 1, *w, 1)));
+        cx += *w + 2;
+        fspans.push(Span::raw("  ".to_string()));
+    }
+    let pos_final = format!("{}/{}", sc + 1, flat.len().max(1));
+    let pos_w = text_w(&pos_final);
+    let used: usize = fspans.iter().map(|s| text_w(&s.content)).sum();
+    let gap = width.saturating_sub(used + pos_w + 1);
+    fspans.push(Span::raw(" ".repeat(gap)));
+    fspans.push(Span::styled(pos_final, theme.muted));
+    out.push(Line::from(fspans));
     out.truncate(height.max(1));
-    out
+    (out, hits)
 }
 
-fn render_scroll_detail(screen: &Screen, area: Rect) -> Vec<Line<'static>> {
+/// Read-only scrollable result view (verify/gc): themed title,
+/// scrollable content, position + key hints footer.
+fn render_scroll_detail(app: &App, screen: &Screen, area: Rect) -> Vec<Line<'static>> {
     let width = area.width as usize;
     let height = area.height as usize;
     let Screen::ScrollDetail {
@@ -2607,29 +3041,41 @@ fn render_scroll_detail(screen: &Screen, area: Rect) -> Vec<Line<'static>> {
     else {
         return Vec::new();
     };
-    let mut out: Vec<Line<'static>> = Vec::new();
-    out.push(Line::from(Span::styled(
-        sanitize_display(title),
-        Style::default().add_modifier(Modifier::BOLD),
+    let theme = &app.theme;
+    let mut flat: Vec<Line<'static>> = Vec::new();
+    flat.push(Line::from(Span::styled(
+        format!(" {} ", sanitize_display(title)),
+        theme.foreground.add_modifier(Modifier::BOLD),
     )));
-    out.push(dim_line(&"─".repeat(width)));
-    let avail = height.saturating_sub(3).max(1);
-    let max_scroll = content.len().saturating_sub(avail);
-    let sc = (*scroll).min(max_scroll);
-    for l in content.iter().skip(sc).take(avail) {
+    flat.push(Line::from(""));
+    for l in content {
         for chunk in wrap_chars(l, width.saturating_sub(1).max(1)) {
-            out.push(dim_line(&chunk));
+            flat.push(Line::from(Span::styled(
+                sanitize_display(&chunk),
+                theme.foreground,
+            )));
         }
     }
-    // Fill
-    while out.len() < height.saturating_sub(1) {
+    let content_h = height.saturating_sub(1);
+    let max_scroll = flat.len().saturating_sub(content_h);
+    let sc = (*scroll).min(max_scroll);
+    let mut out: Vec<Line<'static>> = Vec::new();
+    for l in flat.iter().skip(sc).take(content_h) {
+        out.push(l.clone());
+    }
+    while out.len() < content_h {
         out.push(Line::from(""));
     }
-    let pos = format!("{}/{}", sc + 1, content.len().max(1));
-    out.push(Line::from(Span::styled(
-        format!("{}{}", " ".repeat(width.saturating_sub(pos.len())), pos),
-        Style::default().fg(Color::DarkGray),
-    )));
+    let pos = format!("{}/{}", sc + 1, flat.len().max(1));
+    let hint = " j/k scroll · esc back ";
+    let pos_w = text_w(&pos);
+    let hint_w = text_w(hint);
+    let gap = width.saturating_sub(hint_w + pos_w + 1);
+    out.push(Line::from(vec![
+        Span::styled(hint.to_string(), theme.muted),
+        Span::raw(" ".repeat(gap)),
+        Span::styled(pos, theme.muted),
+    ]));
     out.truncate(height.max(1));
     out
 }
@@ -2656,7 +3102,7 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
     if let Some(i) = base {
         if !matches!(app.screens[i], Screen::Main) {
             // Full-width under the header: a centered overlay leaves
-            // side margins where console rows bleed through the border.
+            // side margins where console rows bleed through.
             let rect = Rect::new(
                 area.x,
                 area.y.saturating_add(1),
@@ -2664,22 +3110,20 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
                 area.height.saturating_sub(1),
             );
             frame.render_widget(Clear, rect);
-            let title = match &app.screens[i] {
-                Screen::Detail { artifact_id, .. } => format!("artifact {artifact_id}"),
-                Screen::ScrollDetail { title, .. } => title.clone(),
+            match &app.screens[i] {
+                Screen::Detail { .. } => {
+                    let (lines, dhits) = render_detail(app, &app.screens[i], rect);
+                    for (id, r) in dhits {
+                        app.hits.push(id, r);
+                    }
+                    frame.render_widget(Paragraph::new(lines), rect);
+                }
+                Screen::ScrollDetail { .. } => {
+                    let lines = render_scroll_detail(app, &app.screens[i], rect);
+                    frame.render_widget(Paragraph::new(lines), rect);
+                }
                 _ => unreachable!("non-overlay base is Detail or ScrollDetail"),
-            };
-            let block = Block::default()
-                .borders(Borders::ALL)
-                .title(format!(" {} ", sanitize_display(&title)));
-            let inner = block.inner(rect);
-            frame.render_widget(block, rect);
-            let lines = match &app.screens[i] {
-                Screen::Detail { .. } => render_detail(&app.screens[i], inner),
-                Screen::ScrollDetail { .. } => render_scroll_detail(&app.screens[i], inner),
-                _ => unreachable!(),
-            };
-            frame.render_widget(Paragraph::new(lines), inner);
+            }
         }
     }
 
@@ -2695,11 +3139,8 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
     };
     frame.render_widget(
         Paragraph::new(Line::from(Span::styled(
-            pad_end(
-                &clip(&sanitize_display(&status), chunks[1].width as usize),
-                chunks[1].width as usize,
-            ),
-            Style::default().add_modifier(Modifier::DIM),
+            clip(&sanitize_display(&status), chunks[1].width as usize),
+            app.theme.muted,
         ))),
         chunks[1],
     );
@@ -2710,15 +3151,64 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
     }
 }
 
-/// Overlay renderer (tui-surfaces/v2 §3.1 `overlay`): the top screen
-/// is Prompt/Select/Confirm/Help; each renders as a centered bordered
-/// box over the suspended base surface. Confirm buttons and select
-/// rows register pointer hit regions.
+// --- themed dialog chrome (tui-visual-v1 §4.3) -------------------------------
+
+/// Raised dialog surface: `theme.raised` fill, `theme.border`
+/// boundary, `dialog_header` title row, `dialog_footer` action band.
+/// Returns the dialog rect so callers can place hit regions.
+#[allow(clippy::too_many_arguments)]
+fn render_dialog(
+    app: &App,
+    frame: &mut ratatui::Frame,
+    body: Rect,
+    width: shell::DialogWidth,
+    title: &str,
+    body_lines: Vec<Line<'static>>,
+    footer_secondary: &[(&str, &str)],
+    footer_primary: &[(&str, &str)],
+) -> Rect {
+    let theme = app.theme.clone();
+    let inner_w = width.cols().saturating_sub(2);
+    // header + blank + body + blank + footer must fit the block's
+    // inner height (h - 2 borders), so h = lines + 6.
+    let h = (body_lines.len() as u16 + 6).min(body.height).max(3);
+    let area = shell::dialog_rect(body, width, h);
+    frame.render_widget(Clear, area);
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_style(theme.border)
+        .style(theme.raised);
+    let mut lines = vec![dialog_header(title, "esc", &theme, inner_w), Line::from("")];
+    lines.extend(body_lines);
+    lines.push(Line::from(""));
+    lines.push(dialog_footer(
+        footer_secondary,
+        footer_primary,
+        &theme,
+        inner_w,
+    ));
+    frame.render_widget(Paragraph::new(lines).block(block), area);
+    area
+}
+
+/// Inner content rect of a dialog returned by [`render_dialog`].
+fn dialog_inner(area: Rect) -> Rect {
+    Rect::new(
+        area.x + 1,
+        area.y + 1,
+        area.width.saturating_sub(2),
+        area.height.saturating_sub(2),
+    )
+}
+
+/// Overlay renderer (tui-visual-v1 §4): Prompt/Select/Confirm/Help
+/// render as raised dialogs over the suspended base surface. Confirm
+/// buttons and select rows register pointer hit regions.
 fn render_overlay(app: &mut App, frame: &mut ratatui::Frame, area: Rect) {
-    let mut overlay_hits: Vec<(HitId, Rect)> = Vec::new();
     let Some(screen) = app.screens.last() else {
         return;
     };
+    let body = Rect::new(area.x, area.y, area.width, area.height.saturating_sub(1));
     match screen {
         Screen::Prompt {
             draft,
@@ -2727,63 +3217,50 @@ fn render_overlay(app: &mut App, frame: &mut ratatui::Frame, area: Rect) {
             placeholder,
             ..
         } => {
+            let theme = app.theme.clone();
             let chars: Vec<char> = draft.chars().collect();
             let cpos = (*cursor).min(chars.len());
             let before: String = chars[..cpos].iter().collect();
             let cur = chars.get(cpos).copied().unwrap_or(' ');
             let after: String = chars.iter().skip(cpos + 1).collect();
-            let w = (area.width as usize * 3 / 5).clamp(30, 72);
-            let inner_w = w.saturating_sub(4).max(1);
-            let avail = inner_w;
-            let mut head = clip(&before, avail);
-            let tail = clip(
-                &after,
-                avail.saturating_sub(UnicodeWidthStr::width(head.as_str()) + 1),
-            );
-            if UnicodeWidthStr::width(head.as_str()) + 1 + UnicodeWidthStr::width(tail.as_str())
-                > avail
-            {
+            let inner_w = shell::DialogWidth::Medium.cols().saturating_sub(4) as usize;
+            let mut head = clip(&before, inner_w);
+            let tail = clip(&after, inner_w.saturating_sub(text_w(&head) + 1));
+            if text_w(&head) + 1 + text_w(&tail) > inner_w {
                 head = String::new();
             }
-            let mut spans = vec![Span::raw("> "), Span::raw(sanitize_display(&head))];
+            let mut spans = vec![
+                Span::styled("  ".to_string(), theme.muted),
+                Span::styled("> ".to_string(), theme.muted),
+            ];
             if draft.is_empty() && !placeholder.is_empty() {
                 spans.push(Span::styled(
-                    sanitize_display(placeholder),
-                    Style::default().fg(Color::DarkGray),
-                ));
-                spans.push(Span::styled(
-                    " ",
-                    Style::default().add_modifier(Modifier::REVERSED),
+                    format!("{}▏", sanitize_display(placeholder)),
+                    theme.muted,
                 ));
             } else {
-                spans.push(Span::styled(
-                    cur.to_string(),
-                    Style::default().add_modifier(Modifier::REVERSED),
-                ));
+                spans.push(Span::styled(sanitize_display(&head), theme.foreground));
+                spans.push(Span::styled(cur.to_string(), theme.primary));
                 if !tail.is_empty() {
-                    spans.push(Span::raw(sanitize_display(&tail)));
+                    spans.push(Span::styled(sanitize_display(&tail), theme.foreground));
                 }
             }
-            let mut lines = vec![
-                Line::from(Span::styled(
-                    sanitize_display(label),
-                    Style::default().add_modifier(Modifier::BOLD),
-                )),
-                Line::from(spans),
-            ];
-            if !placeholder.is_empty() {
-                lines.push(dim_line(&format!(
-                    "enter submit · esc cancel · placeholder: {}",
-                    sanitize_display(placeholder)
+            let mut lines = vec![Line::from(spans)];
+            if !placeholder.is_empty() && !draft.is_empty() {
+                lines.push(Line::from(Span::styled(
+                    format!("placeholder: {}", sanitize_display(placeholder)),
+                    theme.muted,
                 )));
-            } else {
-                lines.push(dim_line("enter submit · esc cancel"));
             }
-            let rect = shell::overlay_rect(area, w as u16, (lines.len() + 2) as u16);
-            frame.render_widget(Clear, rect);
-            frame.render_widget(
-                Paragraph::new(lines).block(Block::default().borders(Borders::ALL).title("input")),
-                rect,
+            render_dialog(
+                app,
+                frame,
+                body,
+                shell::DialogWidth::Medium,
+                label,
+                lines,
+                &[("esc", "cancel")],
+                &[("enter", "submit")],
             );
         }
         Screen::Select {
@@ -2792,55 +3269,61 @@ fn render_overlay(app: &mut App, frame: &mut ratatui::Frame, area: Rect) {
             cursor,
             ..
         } => {
-            let w = (area.width as usize * 3 / 5).clamp(30, 80);
-            let inner_w = w.saturating_sub(4).max(1);
+            let theme = app.theme.clone();
+            let inner_w = shell::DialogWidth::Large.cols().saturating_sub(2);
             let mut lines: Vec<Line<'static>> = Vec::new();
             let mut opt_rows: Vec<(usize, usize)> = Vec::new();
             for (i, opt) in options.iter().enumerate() {
                 let sel = i == *cursor;
-                let label = clip(&sanitize_display(&opt.label), inner_w);
+                let marker_style = if sel { theme.primary } else { theme.muted };
+                let spans = vec![
+                    Span::styled(if sel { "▌" } else { " " }, marker_style),
+                    Span::raw(" ".to_string()),
+                    Span::styled(sanitize_display(&opt.label), theme.foreground),
+                ];
+                let line = Line::from(spans);
+                let bg = if sel { theme.selected } else { theme.raised };
                 opt_rows.push((i, lines.len()));
-                lines.push(Line::from(Span::styled(
-                    sanitize_display(&if sel {
-                        format!("❯ {}", label)
-                    } else {
-                        format!("  {}", label)
-                    }),
-                    if sel {
-                        Style::default().fg(Color::Cyan)
-                    } else {
-                        Style::default()
-                    },
-                )));
+                lines.push(pad_row(line, inner_w, bg));
                 if sel {
                     if let Some(d) = &opt.detail {
-                        for dl in d.lines() {
-                            lines.push(dim_line(&format!(
-                                "    {}",
-                                clip(dl, inner_w.saturating_sub(4))
-                            )));
+                        for dl in d.lines().take(3) {
+                            lines.push(pad_row(
+                                Line::from(Span::styled(
+                                    format!("   {}", clip(dl, inner_w as usize - 4)),
+                                    theme.muted,
+                                )),
+                                inner_w,
+                                theme.selected,
+                            ));
                         }
                     }
                 }
             }
-            lines.push(dim_line("up/down move · enter select · esc cancel"));
             let title = match flow {
                 FlowKind::DeliverKind => "deliver — pick kind",
                 FlowKind::DeliverPane => "deliver — pick pane",
                 _ => "select",
             };
-            let rect = shell::overlay_rect(area, w as u16, (lines.len() + 2) as u16);
-            frame.render_widget(Clear, rect);
-            frame.render_widget(
-                Paragraph::new(lines).block(Block::default().borders(Borders::ALL).title(title)),
-                rect,
+            let area = render_dialog(
+                app,
+                frame,
+                body,
+                shell::DialogWidth::Large,
+                title,
+                lines,
+                &[("j/k", "move"), ("enter", "select")],
+                &[("esc", "cancel")],
             );
-            let inner = Block::default().borders(Borders::ALL).inner(rect);
+            let inner = dialog_inner(area);
             for (i, line_idx) in opt_rows {
-                overlay_hits.push((
-                    HIT_SELECT_BASE + i as HitId,
-                    Rect::new(inner.x, inner.y + line_idx as u16, inner.width, 1),
-                ));
+                let ry = inner.y + 2 + line_idx as u16;
+                if ry < inner.y + inner.height {
+                    app.hits.push(
+                        HIT_SELECT_BASE + i as HitId,
+                        Rect::new(inner.x, ry, inner.width, 1),
+                    );
+                }
             }
         }
         Screen::Confirm {
@@ -2853,87 +3336,82 @@ fn render_overlay(app: &mut App, frame: &mut ratatui::Frame, area: Rect) {
             focus_confirm,
             ..
         } => {
-            let w = (area.width as usize * 3 / 5).clamp(30, 76);
-            let inner_w = w.saturating_sub(4).max(1);
+            let theme = app.theme.clone();
             let mut lines: Vec<Line<'static>> = Vec::new();
             lines.push(Line::from(Span::styled(
                 sanitize_display(title),
-                Style::default().add_modifier(Modifier::BOLD),
+                (if *danger {
+                    theme.error
+                } else {
+                    theme.foreground
+                })
+                .add_modifier(Modifier::BOLD),
             )));
             for l in target_lines.iter().take(8) {
-                lines.push(dim_line(&sanitize_display(l)));
-            }
-            for cl in wrap_chars(consequence, inner_w) {
-                lines.push(Line::from(sanitize_display(&cl)));
+                for wrapped in wrap_chars(&sanitize_display(l), 72) {
+                    lines.push(Line::from(Span::styled(wrapped, theme.foreground)));
+                }
             }
             lines.push(Line::from(""));
-            let confirm_text = format!("[ {} ]", confirm_label);
-            let cancel_text = format!("[ {} ]", cancel_label);
-            let btn = format!("{}  {}", confirm_text, cancel_text);
-            let pad_cells = inner_w.saturating_sub(UnicodeWidthStr::width(btn.as_str()));
-            let mut spans: Vec<Span<'static>> = Vec::new();
-            spans.push(Span::raw(" ".repeat(pad_cells / 2)));
-            spans.push(Span::styled(
-                confirm_text.clone(),
-                if *focus_confirm {
-                    Style::default().add_modifier(Modifier::REVERSED)
-                } else {
-                    Style::default()
-                },
-            ));
-            spans.push(Span::raw("  "));
-            spans.push(Span::styled(
-                cancel_text.clone(),
-                if *focus_confirm {
-                    Style::default()
-                } else {
-                    Style::default().add_modifier(Modifier::REVERSED)
-                },
-            ));
-            let btn_line_idx = lines.len();
-            lines.push(Line::from(spans));
-            lines.push(dim_line(
-                "tab/left/right switch · enter activate · y confirm · n/esc cancel",
-            ));
-            let box_title = if *danger {
-                " ⚠ confirm "
-            } else {
-                " confirm "
-            };
-            let rect = shell::overlay_rect(area, w as u16, (lines.len() + 2) as u16);
-            frame.render_widget(Clear, rect);
-            frame.render_widget(
-                Paragraph::new(lines)
-                    .block(Block::default().borders(Borders::ALL).title(box_title)),
-                rect,
+            for wrapped in wrap_chars(&sanitize_display(consequence), 72) {
+                lines.push(Line::from(Span::styled(wrapped, theme.muted)));
+            }
+            lines.push(Line::from(""));
+
+            // Footer buttons are real `button()` spans so hit regions
+            // match the rendered cells: cancel+n left, y+confirm right.
+            let inner_w = shell::DialogWidth::Medium.cols().saturating_sub(2);
+            let (no_spans, no_w) = button(
+                cancel_label,
+                ButtonKind::Secondary,
+                true,
+                !*focus_confirm,
+                &theme,
             );
-            // Button hit cells mirror the centered [ confirm ] [ cancel ]
-            // row: pad_cells/2 leading spaces, then the two labels.
-            let inner = Block::default().borders(Borders::ALL).inner(rect);
-            let btn_w = UnicodeWidthStr::width(btn.as_str());
-            let start = inner.x + (inner_w.saturating_sub(btn_w) / 2) as u16;
-            let by = inner.y + btn_line_idx as u16;
-            overlay_hits.push((
-                HIT_CONFIRM_YES,
-                Rect::new(
-                    start,
-                    by,
-                    UnicodeWidthStr::width(confirm_text.as_str()) as u16,
-                    1,
-                ),
-            ));
-            let cancel_x = start + UnicodeWidthStr::width(confirm_text.as_str()) as u16 + 2;
-            overlay_hits.push((
+            let (yes_spans, yes_w) = button(
+                confirm_label,
+                ButtonKind::Primary,
+                true,
+                *focus_confirm,
+                &theme,
+            );
+            let left_w = no_w + 2;
+            let right_w = 2 + yes_w;
+            let gap = (inner_w as usize).saturating_sub(left_w as usize + right_w as usize);
+            let mut footer: Vec<Span> = no_spans;
+            footer.push(Span::styled(" n".to_string(), theme.muted));
+            footer.push(Span::raw(" ".repeat(gap)));
+            footer.push(Span::styled("y ".to_string(), theme.muted));
+            footer.extend(yes_spans);
+            let area = render_dialog(
+                app,
+                frame,
+                body,
+                shell::DialogWidth::Medium,
+                "confirm",
+                lines,
+                &[],
+                &[],
+            );
+            // The footer row was rendered empty by render_dialog's
+            // dialog_footer; repaint it with the real buttons.
+            let fy = area.y + area.height.saturating_sub(2);
+            let inner = Rect::new(area.x + 1, fy, inner_w, 1);
+            app.hits.push(
                 HIT_CONFIRM_NO,
-                Rect::new(
-                    cancel_x,
-                    by,
-                    UnicodeWidthStr::width(cancel_text.as_str()) as u16,
-                    1,
-                ),
-            ));
+                Rect::new(inner.x, fy, left_w.min(inner_w), 1),
+            );
+            app.hits.push(
+                HIT_CONFIRM_YES,
+                Rect::new(inner.x + inner_w.saturating_sub(right_w), fy, right_w, 1),
+            );
+            frame.render_widget(
+                Paragraph::new(Line::from(footer)).style(theme.raised_high),
+                inner,
+            );
         }
         Screen::Help => {
+            let theme = app.theme.clone();
             let bindings: &[(&str, &str)] = &[
                 ("up/down j/k", "move"),
                 ("pgup/pgdn", "page"),
@@ -2950,25 +3428,29 @@ fn render_overlay(app: &mut App, frame: &mut ratatui::Frame, area: Rect) {
                 ("esc/q", "back / close"),
                 ("ctrl-c x2", "exit"),
             ];
-            let w = 56u16;
-            let mut lines: Vec<Line<'static>> = vec![Line::from(Span::styled(
-                "keys".to_string(),
-                Style::default().add_modifier(Modifier::BOLD),
-            ))];
+            let mut lines: Vec<Line<'static>> = Vec::new();
             for (keys, desc) in bindings {
-                lines.push(dim_line(&format!("  {:<14} {}", keys, desc)));
+                lines.push(Line::from(vec![
+                    Span::styled(format!("  {:<14}", keys), theme.primary),
+                    Span::styled((*desc).to_string(), theme.foreground),
+                ]));
             }
-            let rect = shell::overlay_rect(area, w, (lines.len() + 2) as u16);
-            frame.render_widget(Clear, rect);
-            frame.render_widget(
-                Paragraph::new(lines).block(Block::default().borders(Borders::ALL).title("help")),
-                rect,
+            // Window to the dialog's visible body so the footer never
+            // clips at short heights.
+            let visible = body.height.saturating_sub(6) as usize;
+            let window: Vec<Line<'static>> = lines.into_iter().take(visible).collect();
+            render_dialog(
+                app,
+                frame,
+                body,
+                shell::DialogWidth::Medium,
+                "help",
+                window,
+                &[],
+                &[("esc", "close")],
             );
         }
         _ => {}
-    }
-    for (id, rect) in overlay_hits {
-        app.hits.push(id, rect);
     }
 }
 

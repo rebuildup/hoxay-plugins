@@ -1,0 +1,17 @@
+# scenario=narrow step=06-w40-help size=40x16 bg_rows=[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+ ┌────────────────────────────────────┐
+ │help                                │g
+▌│                                    │g
+ │  up/down j/k   move                │2
+ │  pgup/pgdn     page                │B
+ │  /             filter list         │B
+ │  enter         open detail / select│B
+ │  s             search              │B
+ │  n             register artifact   │B
+ │  v             verify all          │
+ │  g             gc (dry-run first)  │
+ │  R/r           refresh list        │
+ │                                    │
+ │                                    │
+ └────────────────────────────────────┘
+
