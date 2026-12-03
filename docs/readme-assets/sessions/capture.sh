@@ -4,6 +4,7 @@
 # PNG rendering is a separate step (see README.md in this directory).
 #
 # Usage: ./capture.sh <path-to-sessions-binary> <out-dir>
+#   e.g. ./capture.sh ../../../plugins/sessions/bin/sessions /tmp/out
 # Requires: jq on PATH.
 set -euo pipefail
 BIN="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"

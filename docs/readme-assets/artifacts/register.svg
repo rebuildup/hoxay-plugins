@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 340" role="img" aria-labelledby="t d">
+  <title id="t">rebuildup.artifacts — register references to generated files, deliver the path</title>
+  <desc id="d">register snapshots a file into plugin state (state_copy) or records an external path_ref. list/get/search/verify read and re-check the index with honest missing_ref/owner_stale/oversize reporting. deliver sends the artifact's stable absolute path to an agent or pane — the v1 attachment definition, since herdr has no structured attachment API. gc collects unreferenced records dry-run-first and never deletes external path_ref files; export emits the annotated index for hoxay sync. The plugin never executes, renders, or proxies artifact content.</desc>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/>
+    </marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="759" height="339" rx="12" fill="#0d1117" stroke="#30363d"/>
+  <text x="28" y="36" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.2" fill="#8b949e">FILE → REGISTER → INDEX → DELIVER PATH (never content)</text>
+
+  <!-- file -->
+  <rect x="28" y="110" width="170" height="100" rx="10" fill="#161b22" stroke="#58a6ff"/>
+  <text x="44" y="134" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#58a6ff">generated file</text>
+  <text x="44" y="154" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">html · image · pdf · generic</text>
+  <text x="44" y="174" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#8b949e">produced by agents/scripts</text>
+  <text x="44" y="192" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9" fill="#8b949e">outside plugin control</text>
+
+  <!-- register -->
+  <line x1="204" y1="160" x2="240" y2="160" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <rect x="248" y="110" width="200" height="100" rx="10" fill="#161b22" stroke="#d29922"/>
+  <text x="264" y="134" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#d29922">register</text>
+  <text x="264" y="154" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">state_copy (default): snapshot</text>
+  <text x="264" y="170" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">into plugin state</text>
+  <text x="264" y="190" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">path_ref (opt-in): external path</text>
+  <text x="264" y="204" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9" fill="#8b949e">title · kind · refs metadata</text>
+
+  <!-- index -->
+  <line x1="454" y1="160" x2="490" y2="160" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <rect x="498" y="110" width="234" height="100" rx="10" fill="#161b22" stroke="#3fb950"/>
+  <text x="514" y="134" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#3fb950">index + verify</text>
+  <text x="514" y="154" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">list · get · search · verify · export</text>
+  <text x="514" y="174" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">re-checks sha256 / path honestly</text>
+  <text x="514" y="194" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#f85149">missing_ref · owner_stale · oversize</text>
+  <text x="514" y="208" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9" fill="#8b949e">reported, never hidden</text>
+
+  <!-- deliver -->
+  <line x1="615" y1="210" x2="615" y2="240" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <rect x="498" y="248" width="234" height="70" rx="10" fill="#161b22" stroke="#58a6ff"/>
+  <text x="514" y="272" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#58a6ff">deliver — the v1 attachment</text>
+  <text x="514" y="292" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">stable absolute path → agent.prompt</text>
+  <text x="514" y="307" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">or pane.send_text (+ optional note)</text>
+
+  <!-- boundary strip -->
+  <rect x="28" y="252" width="440" height="76" rx="10" fill="#1c0f0f" stroke="#f85149"/>
+  <text x="44" y="274" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" font-weight="700" fill="#f85149">NEVER DOES</text>
+  <text x="44" y="294" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#e6edf3">execute · render · proxy artifact content — isolated HTML</text>
+  <text x="44" y="310" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#e6edf3">rendering, screenshots, CSP are hoxay's job (ADR-0024)</text>
+  <text x="44" y="326" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9" fill="#6e7681">gc: unreferenced + older-than, dry-run first; path_ref files never deleted</text>
+</svg>

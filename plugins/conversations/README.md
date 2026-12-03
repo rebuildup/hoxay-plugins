@@ -1,115 +1,65 @@
 # rebuildup.conversations
 
-Provider transcript indexer for herdr panes
-(`herdr-plugins.conversations/v1`).
+Turn provider transcripts into searchable conversation data — without
+touching PTY text. `rebuildup.conversations` indexes the transcripts
+that claude, codex, and opencode already write, normalizes them into
+structured events bound to herdr pane identity, and serves
+history / search / usage reads. Every plugin that needs "what did this
+agent actually say" reads this index.
 
-## Install
+- Plugin ID: `rebuildup.conversations` · contract
+  `herdr-plugins.conversations/v1`
+- Install: `herdr plugin install rebuildup/hoxay-plugins/plugins/conversations`
+- Runtime: committed prebuilt native binary (`bin/conversations`, Rust).
+  No Bun required. Verified platform: macOS arm64.
+- Prereqs: herdr ≥ 0.9.0. `index`/`refresh` need a reachable herdr
+  session; `sessions --offline`, `history`, `search`, `usage`, `show`
+  work without one (live-binding checks degrade to `live: null`).
 
-```bash
-herdr plugin install rebuildup/hoxay-plugins/plugins/conversations
-```
+## How transcripts become events
 
-Runtime: a committed prebuilt native binary (`bin/conversations`, Rust —
-Issue #293, ADR-0035). No Bun or toolchain required to install or run.
-Verified platform: macOS arm64 (`platforms = ["macos"]` — honest until
-Linux/Windows binaries exist and are verified).
+![Conversations pipeline](../../docs/readme-assets/conversations/pipeline.svg)
 
-Prerequisites: herdr ≥ 0.9.0. `index`/`refresh`
-additionally need a reachable herdr session (`--session`/`--socket` or
-the default socket); `capability`, `sessions --offline`, `history`,
-`search`, `show`, and `usage --offline` work without one (live-binding
-checks degrade to `live: null`).
+*Model diagram — provider-owned transcript stores are read, never PTY
+scrollback; indexing is incremental and skipped transcripts report
+explicit reasons.*
 
-## What it does
+- Sources: claude `~/.claude/projects/**.jsonl`, codex rollout JSONL
+  under `$CODEX_HOME/sessions`, opencode SQLite opened read-only.
+- Resolution follows the T3 `usageTranscriptReader` model:
+  `agent_session` id + pane `cwd` + provider-known directories.
+- Incremental: byte-offset cursor + FNV-1a rewrite guard; only
+  newline-terminated lines commit. State lives only under
+  `HERDR_PLUGIN_STATE_DIR` (single-writer lock + atomic rename).
+- Every event carries host/session/pane identity, `agent_session`,
+  `state_change_seq`, `turn_index`; assistant events carry `model` +
+  `usage` fields for downstream consumers like `rebuildup.usage`.
 
-Reads provider-owned session transcripts — never PTY text — and
-normalizes them into structured events:
-
-- **claude** (supported): `~/.claude/projects/<encoded-cwd>/<session-id>.jsonl`
-  (honors `CLAUDE_CONFIG_DIR`).
-- **codex** (supported): rollout JSONL under `$CODEX_HOME/sessions/**`
-  (honors `CODEX_HOME`), matched by session id.
-- **opencode** (supported): SQLite `opencode.db` under
-  `$OPENCODE_DATA_DIR`/`$XDG_DATA_HOME/opencode`, opened read-only.
-
-Every event carries the herdr identity observed at index time (host,
-session, workspace/tab/pane, `agent_session`, `state_change_seq`)
-plus `turn_index`; `assistant_message` events carry `model` + `usage`
-token fields for #28.
-
-Transcript resolution follows the T3 `usageTranscriptReader`
-mechanism: `agent_session.value` (a session **id**, not a path) +
-pane `cwd` + provider-known directories. `agent_session_path` is not
-exposed by herdr's `AgentInfo` — recorded as an upstream gap in
-ADR-0012.
-
-Indexing is incremental: a byte-offset cursor plus an FNV-1a guard
-detects in-place rewrites; only newline-terminated lines commit;
-unterminated tails wait for the next scan (opencode rescans rewrite
-its event log atomically each run). State and the append-only event
-log live only under `HERDR_PLUGIN_STATE_DIR` (single-writer lock +
-atomic rename).
-
-## Usage
+## Try it
 
 ```bash
-# from the plugin root (see `herdr plugin list --json` → plugin_root)
-./bin/conversations capability
-./bin/conversations index [--session NAME] [--socket PATH] [--timeout MS]
-./bin/conversations refresh   # alias of index
-./bin/conversations sessions [--offline]
-./bin/conversations history (--pane PANE | --session-id ID) [--limit N] [--cursor OFF] [--offline]
-./bin/conversations search <query> [--pane PANE] [--session-id ID] [--provider ID] [--type TYPE] [--limit N] [--cursor CUR] [--offline]
-./bin/conversations usage [--pane PANE] [--session-id ID] [--provider ID] [--limit N] [--cursor CUR] [--offline]
-./bin/conversations show <event-id|tool:ID|turn:N> [--pane PANE] [--session-id ID] [--provider ID] [--offline]
+./bin/conversations index          # or refresh (alias)
+./bin/conversations sessions       # indexed transcripts + live binding
+./bin/conversations history --pane PANE --limit 50
+./bin/conversations search "deploy" --provider claude
+./bin/conversations usage --pane PANE   # usage-carrying events
+./bin/conversations show <event-id>
 ```
 
-- `index`/`refresh` → `{indexed: [...], skipped: [...]}` — skipped
-  entries carry explicit reasons (`unsupported_provider`,
-  `unknown_provider`, `no_agent_session`, `transcript_missing`,
-  `session_not_found`, `unsupported_layout`).
-- `sessions` → indexed transcripts with identity binding, live
-  binding, `stale`/`stale_reason` (`agent_session_changed` when a
-  pane id was reused by a different agent generation), and read-time
-  `transcript_present`.
-- `history`/`search`/`usage` → bounded pages with opaque cursors;
-  safe across index updates (append-only logs neither duplicate nor
-  skip; rewritten logs are flagged via `restarted_sessions`).
-- `search` → case-insensitive substring match over `text`,
-  `tool_name`, `subtype`, `model`; results carry session/event
-  references.
-- `usage` → pages only events carrying provider `usage` (the read
-  surface for #28; aggregation stays consumer-side).
-- `show` → structured fetch by stable `event_id`, `tool:<id>`, or
-  `turn:<n>`; missing transcripts/events are reported explicitly,
-  never fabricated.
+`index` reports `{indexed, skipped}` — skipped entries carry explicit
+reasons (`unsupported_provider`, `transcript_missing`, …). `sessions`
+flags `stale`/`stale_reason` when a pane id was reused by a different
+agent generation. All reads page with opaque cursors and never
+fabricate missing data.
 
-Full contract: `docs/contracts/conversations-v1.md`.
-Spec: `docs/specs/conversations.md`. Design: ADR-0012.
+Full contract: `docs/contracts/conversations-v1.md` · spec
+`docs/specs/conversations.md` · ADR-0012.
 
-## Interactive TUI
+## Surfaces
 
-A read-mostly browser for the indexed transcripts, per
-`docs/contracts/tui-v1.md` (ADR-0031/0032/0033):
-
-```bash
-herdr plugin pane open --plugin rebuildup.conversations --entrypoint main --placement tab
-# or via the action:
-herdr plugin action invoke rebuildup.conversations.open
-```
-
-Opening performs reads only (`capability` + `sessions`). Keys:
-
-| key | action |
-| --- | --- |
-| `↑↓/jk`, `pgup/pgdn` | move / page |
-| `/` | filter sessions |
-| `enter` | session history (paged events) |
-| `s` | search all indexed sessions |
-| `i` | reindex — gated on `capability.mutation_commands`, confirm dialog required |
-| `r` | reload sessions |
-| `?`/`h`, `esc`/`q`, `ctrl+c` | help / back / cancel-exit (reserved) |
-
-The `open` action places the UI in a `tab` via `plugin.pane.open`
-(`HERDR_BIN_PATH`) and returns immediately; it never blocks on the UI.
-Non-TTY invocations print the CLI equivalent and exit.
+- **Interactive TUI**: `rebuildup.conversations.open` — a read-mostly
+  browser (sessions → history, search, reload). `i` reindexes, gated
+  on `capability.mutation_commands` + confirm dialog.
+- **Consumers**: `rebuildup.usage` aggregates this index through the
+  public contract; `rebuildup.handoff` payloads reference
+  conversation sessions.

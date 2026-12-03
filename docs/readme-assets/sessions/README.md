@@ -1,7 +1,10 @@
-# README evidence assets
+# README evidence assets — rebuildup.sessions
 
-Images referenced by `../README.md`. All captures use fixture/demo data
-only — no live herdr session, agent, or user store is touched.
+Visual evidence referenced by `plugins/sessions/README.md`. This
+directory lives under `docs/readme-assets/` per
+`docs/contracts/readme-visual-v1.md`: assets inside `plugins/<name>/`
+count as source drift for the committed native payloads
+(`scripts/check-binary-freshness.sh`).
 
 ## `cli-*.png` — terminal captures
 
@@ -24,7 +27,7 @@ invocation run.
 Regenerate:
 
 ```bash
-./capture.sh ../bin/sessions /tmp/sessions-readme-out   # writes shots/*.txt
+./capture.sh ../../../plugins/sessions/bin/sessions /tmp/sessions-readme-out   # writes shots/*.txt
 python3 render.py /tmp/sessions-readme-out/shots /tmp/sessions-readme-out/img
 ```
 

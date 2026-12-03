@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 360" role="img" aria-labelledby="t d">
+  <title id="t">rebuildup.handoff — records, strategies, and honest lifecycle</title>
+  <desc id="d">Handoff records bind a source pane/agent generation to a payload of references plus a transfer strategy. Execute creates a target surface only through the herdr socket API, prefers native_resume with portable_context fallback, cleans up on failure, and tracks an honest status lifecycle. Delegation links parent and child records; merge-back delivers the child result into the parent's pane. Stale identity is reported, never applied.</desc>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/>
+    </marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="759" height="359" rx="12" fill="#0d1117" stroke="#30363d"/>
+  <text x="28" y="36" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.2" fill="#8b949e">RECORD → STRATEGY → EXECUTE (herdr API only) → HONEST LIFECYCLE</text>
+
+  <!-- record -->
+  <rect x="28" y="100" width="200" height="120" rx="10" fill="#161b22" stroke="#58a6ff"/>
+  <text x="44" y="124" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#58a6ff">handoff record</text>
+  <text x="44" y="143" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">source pane + agent generation</text>
+  <text x="44" y="158" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">payload = references + bounded</text>
+  <text x="44" y="173" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">excerpts (never transcript copies)</text>
+  <text x="44" y="193" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#8b949e">conversation · checkpoint · external</text>
+  <text x="44" y="208" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#8b949e">+ lineage (parent/children)</text>
+
+  <!-- strategies -->
+  <line x1="232" y1="160" x2="266" y2="160" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <rect x="274" y="100" width="200" height="120" rx="10" fill="#161b22" stroke="#d29922"/>
+  <text x="290" y="124" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#d29922">transfer strategy</text>
+  <text x="290" y="146" font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#e6edf3">native_resume</text>
+  <text x="290" y="164" font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#e6edf3">portable_context</text>
+  <text x="290" y="182" font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#e6edf3">checkpoint_ref · manual</text>
+  <text x="290" y="204" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9" fill="#8b949e">provider_hint stays opaque (ADR-0017)</text>
+
+  <!-- execute -->
+  <line x1="478" y1="160" x2="512" y2="160" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <rect x="520" y="100" width="212" height="120" rx="10" fill="#161b22" stroke="#3fb950"/>
+  <text x="536" y="124" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#3fb950">execute</text>
+  <text x="536" y="143" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">workspace/tab create + agent.start</text>
+  <text x="536" y="158" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">+ agent.prompt payload injection</text>
+  <text x="536" y="178" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#e6edf3">native_resume → portable_context fallback</text>
+  <text x="536" y="194" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#8b949e">--cleanup-on-failure · same-host or --remote</text>
+  <text x="536" y="210" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9" fill="#f85149">never owns a PTY · never invokes Agent Router</text>
+
+  <!-- lifecycle -->
+  <line x1="380" y1="220" x2="380" y2="252" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <rect x="28" y="260" width="704" height="76" rx="10" fill="#161b22" stroke="#30363d"/>
+  <text x="44" y="282" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" font-weight="700" fill="#8b949e">STATUS LIFECYCLE — tracked honestly</text>
+  <g font-family="ui-monospace,Menlo,monospace" font-size="10.5" fill="#e6edf3">
+    <rect x="44" y="292" width="96" height="32" rx="6" fill="#0d1117" stroke="#8b949e"/><text x="60" y="313">pending</text>
+    <rect x="164" y="292" width="80" height="32" rx="6" fill="#0d1117" stroke="#8b949e"/><text x="178" y="313">ready</text>
+    <rect x="268" y="292" width="104" height="32" rx="6" fill="#0d1117" stroke="#3fb950"/><text x="284" y="313">delivered</text>
+    <rect x="396" y="292" width="80" height="32" rx="6" fill="#0d1117" stroke="#8b949e"/><text x="412" y="313">done</text>
+    <rect x="500" y="292" width="80" height="32" rx="6" fill="#0d1117" stroke="#f85149"/><text x="516" y="313">failed</text>
+    <rect x="604" y="292" width="116" height="32" rx="6" fill="#0d1117" stroke="#8b949e"/><text x="620" y="313">superseded</text>
+  </g>
+  <text x="44" y="344" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#6e7681">delegation: create --parent → delegate → merge-back delivers the child result into the parent's existing pane</text>
+</svg>

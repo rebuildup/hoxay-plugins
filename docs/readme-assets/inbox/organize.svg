@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 380" role="img" aria-labelledby="t d">
+  <title id="t">rebuildup.inbox — organize agent panes without losing them</title>
+  <desc id="d">Every agent pane can be settled, snoozed, archived, pinned or manually ordered. Organized panes leave the inbox view but are never closed or stopped; attention states like blocked are never hidden. Settled panes wake when their state_change_seq advances or agent session changes, snoozed panes wake at their deadline or early on the same signals, archived panes return on attention or unarchive.</desc>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/>
+    </marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="759" height="379" rx="12" fill="#0d1117" stroke="#30363d"/>
+
+  <!-- zone labels -->
+  <text x="28" y="38" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.2" fill="#8b949e">EVERY AGENT PANE</text>
+  <text x="262" y="38" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.2" fill="#8b949e">YOU DECIDE</text>
+  <text x="560" y="38" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.2" fill="#8b949e">THE INBOX</text>
+
+  <!-- left: pane list -->
+  <g font-family="-apple-system,'Segoe UI',sans-serif">
+    <rect x="28" y="50" width="200" height="36" rx="7" fill="#161b22" stroke="#30363d"/>
+    <circle cx="44" cy="68" r="4" fill="#3fb950"/>
+    <text x="58" y="72" font-size="11.5" fill="#e6edf3">w1:p1 · claude — working</text>
+
+    <rect x="28" y="94" width="200" height="36" rx="7" fill="#161b22" stroke="#d29922"/>
+    <circle cx="44" cy="112" r="4" fill="#d29922"/>
+    <text x="58" y="116" font-size="11.5" fill="#e6edf3">w1:p2 · codex — blocked</text>
+
+    <rect x="28" y="138" width="200" height="36" rx="7" fill="#161b22" stroke="#30363d"/>
+    <circle cx="44" cy="156" r="4" fill="#8b949e"/>
+    <text x="58" y="160" font-size="11.5" fill="#e6edf3">w2:p1 · omp — idle</text>
+
+    <rect x="28" y="182" width="200" height="36" rx="7" fill="#161b22" stroke="#30363d"/>
+    <circle cx="44" cy="200" r="4" fill="#8b949e"/>
+    <text x="58" y="204" font-size="11.5" fill="#e6edf3">w2:p2 · devin — done</text>
+    <text x="28" y="240" font-size="10" fill="#6e7681">+ every future pane joins the same list</text>
+  </g>
+
+  <!-- middle: organize actions -->
+  <g font-family="-apple-system,'Segoe UI',sans-serif">
+    <rect x="262" y="50" width="220" height="34" rx="7" fill="#161b22" stroke="#58a6ff" stroke-width="1.2"/>
+    <text x="276" y="71" font-size="11.5" font-weight="600" fill="#79c0ff">settle</text>
+    <text x="330" y="71" font-size="10" fill="#8b949e">hide until it makes progress again</text>
+
+    <rect x="262" y="92" width="220" height="34" rx="7" fill="#161b22" stroke="#58a6ff" stroke-width="1.2"/>
+    <text x="276" y="113" font-size="11.5" font-weight="600" fill="#79c0ff">snooze</text>
+    <text x="330" y="113" font-size="10" fill="#8b949e">hide until a deadline (--until)</text>
+
+    <rect x="262" y="134" width="220" height="34" rx="7" fill="#161b22" stroke="#58a6ff" stroke-width="1.2"/>
+    <text x="276" y="155" font-size="11.5" font-weight="600" fill="#79c0ff">archive</text>
+    <text x="330" y="155" font-size="10" fill="#8b949e">filed away — pane keeps running</text>
+
+    <rect x="262" y="176" width="220" height="34" rx="7" fill="#161b22" stroke="#58a6ff" stroke-width="1.2"/>
+    <text x="276" y="197" font-size="11.5" font-weight="600" fill="#79c0ff">pin · order</text>
+    <text x="368" y="197" font-size="10" fill="#8b949e">top pin · manual rank</text>
+
+    <rect x="262" y="218" width="220" height="34" rx="7" fill="#161b22" stroke="#3fb950" stroke-width="1.2"/>
+    <text x="276" y="239" font-size="11.5" font-weight="600" fill="#3fb950">restore</text>
+    <text x="330" y="239" font-size="10" fill="#8b949e">back to the inbox, marks cleared</text>
+  </g>
+
+  <!-- arrows panes -> actions -> inbox -->
+  <g stroke="#8b949e" stroke-width="1.4" fill="none">
+    <line x1="228" y1="86" x2="258" y2="86" marker-end="url(#arr)"/>
+    <line x1="228" y1="130" x2="258" y2="130" marker-end="url(#arr)"/>
+    <line x1="228" y1="174" x2="258" y2="174" marker-end="url(#arr)"/>
+    <line x1="484" y1="109" x2="540" y2="109" marker-end="url(#arr)"/>
+    <line x1="484" y1="191" x2="540" y2="191" marker-end="url(#arr)"/>
+  </g>
+  <text x="246" y="80" text-anchor="middle" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#6e7681">mark</text>
+  <text x="512" y="103" text-anchor="middle" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#6e7681">decides</text>
+
+  <!-- right: resulting inbox -->
+  <g font-family="-apple-system,'Segoe UI',sans-serif">
+    <rect x="548" y="50" width="184" height="86" rx="8" fill="#161b22" stroke="#f85149" stroke-width="1.3"/>
+    <circle cx="564" cy="72" r="4" fill="#f85149"/>
+    <text x="578" y="76" font-size="11.5" font-weight="600" fill="#e6edf3">w1:p2 · blocked</text>
+    <text x="578" y="92" font-size="10" fill="#8b949e">attention is never hidden</text>
+    <rect x="560" y="102" width="160" height="26" rx="5" fill="#0d1117" stroke="#30363d"/>
+    <text x="570" y="119" font-size="10" fill="#8b949e">w1:p1 woke — agent progressed</text>
+
+    <rect x="548" y="148" width="184" height="104" rx="8" fill="#0d1117" stroke="#30363d" stroke-dasharray="5 4"/>
+    <text x="562" y="168" font-size="10.5" font-weight="600" fill="#8b949e">organized — out of view</text>
+    <text x="562" y="186" font-size="10" fill="#6e7681">w2:p1 · snoozed → 17:30</text>
+    <text x="562" y="202" font-size="10" fill="#6e7681">w2:p2 · archived</text>
+    <text x="562" y="224" font-size="10" fill="#6e7681">still running · never closed</text>
+    <text x="562" y="240" font-size="10" fill="#6e7681">returns on attention or wake</text>
+  </g>
+
+  <!-- bottom guarantee strip -->
+  <rect x="28" y="286" width="704" height="72" rx="10" fill="#161b22" stroke="#30363d"/>
+  <text x="44" y="310" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" font-weight="700" letter-spacing="1" fill="#8b949e">NOTHING IS LOST — WAKE CONDITIONS ARE PART OF THE CONTRACT</text>
+  <g font-family="-apple-system,'Segoe UI',sans-serif" font-size="10" fill="#8b949e">
+    <text x="44" y="330">settled → wakes on state_change_seq advance or new agent_session</text>
+    <text x="44" y="346">snoozed → wakes at --until, or early on same signals</text>
+  </g>
+  <g font-family="-apple-system,'Segoe UI',sans-serif" font-size="10" fill="#8b949e">
+    <text x="420" y="330">archived → returns on attention / unarchive</text>
+    <text x="420" y="346">blocked / needs-input → always visible, never organized away</text>
+  </g>
+</svg>

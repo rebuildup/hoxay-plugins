@@ -1,222 +1,114 @@
 # rebuildup.sessions
 
-Harness/provider/execution-environment-independent **logical session
-identity** — contract `herdr-plugins.session/v1`.
+Keep working on the same task when the harness, worker, or machine
+changes. `rebuildup.sessions` gives every logical task a durable `ses_`
+id — independent of which agent runtime executed it — so the Agent
+Router, `rebuildup.handoff`, the hoxay GUI, and you can all refer to
+"the same work" across providers.
 
-One durable `ses_<ulid>` names one unit of agent work. It survives
-harness switches, provider changes, host moves, and runtime restarts —
-so "continue this work", "move it to another harness", and "is this the
-same task?" always have a stable answer.
+- Plugin ID: `rebuildup.sessions` · contract `herdr-plugins.session/v1`
+- Install: `herdr plugin install rebuildup/hoxay-plugins/plugins/sessions`
+  (pre-release: append `--ref release-0-13-0` or a commit SHA;
+  development: `herdr plugin link <repo>/plugins/sessions`)
+- Runtime: committed prebuilt native binary (`bin/sessions`, Rust).
+  No daemon, no background index, no transcript scanning — CLI + file
+  state only.
 
-See [`docs/contracts/session-v1.md`](../../docs/contracts/session-v1.md),
-the model spec [`docs/specs/session.md`](../../docs/specs/session.md),
-and the decision records
-[`docs/adr/0040-logical-session-identity.md`](../../docs/adr/0040-logical-session-identity.md)
-and
-[`docs/adr/0041-session-persistence-and-resume.md`](../../docs/adr/0041-session-persistence-and-resume.md)
-(program #472, convergence program #491).
+## The problem this solves
 
-## What it does for you
+![Continuing the same work across harnesses](../../docs/readme-assets/sessions/continue-across-harnesses.svg)
 
-- **Dispatch records identity automatically.** The Agent Router
-  (dotfiles `agent task run`) adopts each task into a logical session;
-  repeated dispatches and fallback attempts deduplicate onto the same
-  `ses_` id instead of scattering state.
-- **Resume survives worker loss.** When a worker dies, `continue-plan`
-  returns the native binding; the caller relaunches the provider's own
-  resume mechanism and records the new execution on the *same* session.
-- **Transfer crosses harnesses.** Portable context refs
-  (`handoff_record`, `conversation_session`) let a task continue on a
-  different harness — context travels as references through the
-  `handoff` plugin, never as transcript copies.
-- **You can see it.** The hoxay GUI lists logical sessions per machine
-  and jumps from a binding to the live pane; the CLI covers agents and
-  scripts.
-- **Wrong-session operations are refused.** Uniqueness fences, CAS
-  revisions, and fail-closed `adopt --into` mean a stale or mismatched
-  identity is an error, never a silent substitution.
+*Model diagram — native harness sessions stay harness-owned; the
+`ses_` id is the durable layer that survives a harness switch.*
 
-## Architecture
+Without a shared id, a task's context lives inside one harness-native
+session and is lost when that harness is replaced. With `sessions`,
+each harness session becomes a **binding** on one durable id, so the
+same work continues via native resume or a portable-context transfer.
 
-```mermaid
-flowchart LR
-  subgraph Callers
-    AR["Agent Router<br/>(dotfiles script/agent)"]
-    HX["hoxay GUI<br/>(right panel: Sessions)"]
-    CLI["agents / scripts<br/>(direct CLI)"]
-  end
+## What a session id actually holds
 
-  subgraph Execution["Execution layer (not owned here)"]
-    HERDR["herdr<br/>PTYs · workspaces · panes · agents"]
-    HARN["Harnesses<br/>omp · claude · codex · opencode · …"]
-  end
+![What a logical session id contains](../../docs/readme-assets/sessions/session-anatomy.svg)
 
-  subgraph Plugins["hoxay-plugins"]
-    SES["rebuildup.sessions<br/><b>logical identity</b><br/>ses_ id · bindings · lineage"]
-    HOF["rebuildup.handoff<br/>context payloads · delivery verdicts"]
-    CV["rebuildup.conversations<br/>transcript index"]
-  end
+*Model diagram — bindings say *how* to resume each harness;
+executions record *what ran*; external refs are pointers the plugin
+never dereferences; lineage keeps fork parents intact.*
 
-  AR -->|adopt · bind · observe<br/>continue-plan| SES
-  HX -->|plugin_call: list · show| SES
-  CLI -->|sessions COMMAND| SES
-  AR --> HERDR --> HARN
-  HX --> HERDR
-  SES -.-> HOF
-  SES -.-> CV
+## Lifecycle: dispatch → continue / transfer → settle → close
+
+![Logical session lifecycle](../../docs/readme-assets/sessions/lifecycle.svg)
+
+*Model diagram — `settle` (a handoff delivery verdict), a finished
+model turn, and `close` (end of the session identity) are three
+distinct events; only `close` produces `session_closed`.*
+
+## A real session, end to end
+
+Captured against an isolated `SESSION_STATE_DIR` with the committed
+`bin/sessions` binary (fixture task/ids; full transcripts and the
+regeneration scripts live in
+[`docs/readme-assets/sessions/`](../../docs/readme-assets/sessions/README.md)).
+
+```bash
+# 1. The Agent Router adopts the task at dispatch — ses_ minted once.
+sessions adopt --from agent-router \
+  --task task-2026-12-03T09-12-44-101Z-a1b2c3d4 \
+  --attempt 'omp.groq#openai/gpt-oss-120b##task-…' \
+  --runtime herdr --route omp.groq
+# → "id": "ses_01M8WT1M1YTSJ4YKNCT3ANJW9P", "revision": 1, "status": "active"
+
+# 2. A native resume is observed → the harness binding is recorded.
+sessions bind ses_01M8WT1M… --native omp=omp-sess-9f2c1d4e7a \
+  --source observed --expected-revision 1
+# → "revision": 2, bindings: [omp = omp-sess-9f2c1d4e7a]
+
+# 3. Later — ask what can continue this work.
+sessions continue-plan ses_01M8WT1M…
+# → resume[0]: strategy native_resume via the omp binding,
+#   portable_context_refs: [] — advisory only; sessions never launches work
 ```
 
-Dotted edges are reference-only pointers (`external_refs`) — sessions
-never calls into handoff or conversations.
+Transfer to another harness keeps the **same** `ses_` id — the
+Router records the handoff payload as an external ref, observes the
+new execution, and binds the second harness:
 
-`sessions` owns **identity, bindings, lineage, and migration records
-only**. It never launches work, never routes, never stores transcripts,
-and runs no daemon — a single `state.json` plus CLI calls.
-
-## Session id vs. bindings vs. executions
-
-```mermaid
-flowchart TB
-  SES["Session<br/>ses_01M8WT1M1YTSJ4YKNCT3ANJW9P<br/>durable logical identity — minted once, never reused"]
-  SES --> B1["NativeBinding<br/>kind=provider_session<br/>namespace=omp<br/>ref=omp-sess-9f2c1d4e7a"]
-  SES --> B2["NativeBinding<br/>kind=provider_session<br/>namespace=claude<br/>ref=4f8a2c1e-…"]
-  SES --> E["ExecutionRef ×4<br/>append-only observations:<br/>runtime · host · surface · route · generation"]
-  SES --> X["external_refs<br/>agent_router_task / agent_router_attempt<br/>handoff_record · conversation_session"]
+```bash
+sessions observe ses_01M8WT1M… --runtime herdr --route claude \
+  --external handoff_record=ho-mx6f6dvo-057b2543 \
+  --expected-revision 3
+sessions bind ses_01M8WT1M… --native claude=4f8a2c1e-9b7d-… \
+  --source observed --expected-revision 5
+# → one ses_ id, two native bindings, full execution history
 ```
 
-- The **Session** is the answer to "which work is this?".
-- A **NativeBinding** is a pointer to one provider/harness-native
-  session (`session_namespace` + `session_ref`). One Session may hold
-  several bindings — that is what makes cross-harness continuation
-  possible.
-- An **ExecutionRef** records *where the session was observed running*
-  (herdr pane, rex block, ssh host, …). It is an observation, never a
-  liveness claim — the layer reports `last_observed`, not "alive".
+## See it running
 
-Real capture — the Agent Router's dispatch-time `adopt` minting a
-session (isolated demo state dir; `jq` views omitted here, full output
-in [`assets/cli-01-dispatch.png`](assets/cli-01-dispatch.png)):
+Actual CLI output — the fail-closed guards that make the ledger safe
+to trust (isolated state; `expected-revision` is the compare-and-swap
+revision):
 
-![adopt --from agent-router output](assets/cli-01-dispatch.png)
+![session_closed and stale_revision refusals](../../docs/readme-assets/sessions/cli-06-fail-closed.png)
 
-## Daily flows
+*Actual CLI output — real `bin/sessions` run, fixture state.*
 
-### Continue — same harness, worker restarted
-
-Worker dies → Router calls `continue-plan`, maps the `omp` binding to
-`omp --resume <ref>`, starts a new worker, then `observe`s the new
-execution on the same `ses_` id. The session's history now shows both
-generations.
-
-```mermaid
-sequenceDiagram
-  participant R as Agent Router
-  participant S as sessions
-  participant H as herdr + harness
-  R->>S: continue-plan ses_…
-  S-->>R: resume[] → binding namespace=omp
-  R->>H: omp --resume REF (fresh worker)
-  H-->>R: worker running (generation 2)
-  R->>S: observe (seq n+1) — SAME ses_ id
-```
-
-![bind + observe + continue-plan](assets/cli-02-continue.png)
-
-### Transfer — different harness, context as references
-
-No native resume exists for the target harness → Router reads
-`portable_context_refs` (`handoff_record` / `conversation_session`),
-materializes them through `handoff` (`portable_context` strategy),
-starts a fresh worker on the new harness, delivers the prompt, settles
-the handoff record `delivered`/`failed`, then `observe`s + `bind`s the
-new native session — again on the SAME `ses_` id, which now carries
-both `omp` and `claude` bindings.
-
-```mermaid
-sequenceDiagram
-  participant R as Agent Router
-  participant S as sessions
-  participant HF as rebuildup.handoff
-  participant H as herdr + harness
-  R->>S: continue-plan ses_…
-  S-->>R: portable_context_refs
-  R->>HF: create --session-id ses_… (portable_context)
-  HF-->>R: ho_…
-  R->>HF: execute --dry-run → prompt preamble
-  R->>H: fresh worker on target harness + prompt
-  H-->>R: prompt accepted?
-  R->>HF: settle --outcome delivered | failed
-  R->>S: observe + bind native session — SAME ses_ id
-```
-
-![portable_context_refs in continue-plan](assets/cli-03-transfer-plan.png)
-![transfer observe + second-harness bind](assets/cli-04-transfer-bind.png)
-
-### Settle — close the logical session, keep the record
-
-When the work lands, `close` ends the lifecycle: reads (`show`,
-`history`, `list`, `continue-plan`) keep working, every further
-mutation is refused with `session_closed`. `fork` had already minted a
-child `ses_` for a follow-up branch — parent untouched, lineage
-recorded.
-
-```mermaid
-flowchart LR
-  W["worker turn ends"] --> V{"prompt accepted?"}
-  V -->|"yes"| D["handoff settle: delivered"]
-  V -->|"no / unknown"| F["handoff settle: failed"]
-  D --> C["sessions close ses_…"]
-  F --> C
-  C --> G["reads still resolve;<br/>mutations → session_closed"]
-```
-
-![fork + close + list + history](assets/cli-05-settle.png)
-![session_closed and stale_revision refusals](assets/cli-06-fail-closed.png)
-
-State preservation: the live store caps at 2000 sessions, but cap
-eviction **archives** full records rather than deleting them.
-`archive.json` holds up to 5000; beyond that, records spill to
-unbounded `archive.d/<id>.json` files, so nothing archived is ever
-dropped. Ids pinned by the Router, handoff records, or the GUI keep
-resolving (`archived: true`) instead of dangling.
-
-Every mutation also lands in an append-only event log — `sessions
-history` reconstructs the full lineage of a `ses_` id:
-
-![append-only event history](assets/cli-07-history.png)
-
-## See it in hoxay
-
-The hoxay GUI consumes the same contract read-only (`plugin_call`):
+The hoxay GUI consumes the same contract read-only via `plugin_call`:
 a right-panel **Sessions** surface lists logical sessions per machine,
 expands bindings/executions/external refs, and jumps to the live pane
-when a `herdr.agent_session:` binding still resolves. Mutation
-commands stay gated behind an empty allowlist — the GUI can browse and
-navigate, agents and the CLI own changes.
+when a `herdr.agent_session:` binding still resolves. Mutations stay
+gated behind an empty allowlist today (`SESSIONS_MUTATION_COMMANDS =
+[]`; hoxay#990 tracks enabling them) — the GUI browses and navigates;
+agents and the CLI own changes.
 
-![hoxay Sessions surface](assets/gui-sessions-surface.png)
+![hoxay Sessions surface](../../docs/readme-assets/sessions/gui-sessions-surface.png)
 
-## Responsibility boundaries
-
-| Component | Owns | Does not own |
-| --- | --- | --- |
-| **rebuildup.sessions** (this plugin) | `ses_` identity, native bindings, execution observations, fork/transfer lineage, adopt/migration records | routing, execution, transcripts, payloads, liveness verdicts |
-| **herdr** | PTYs, workspaces, tabs, panes, agents, worktrees — the only execution truth | logical session identity |
-| **Agent Router** (dotfiles `script/agent`) | route selection, task/attempt records, dispatch, resume/transfer orchestration, pinned `sessionId` | session identity itself — it *consumes* `ses_` ids |
-| **rebuildup.handoff** | context payload references, transfer records, delivery settle (`delivered`/`failed`) | session identity |
-| **rebuildup.conversations** | provider transcript indexing/search | session identity (its keys are adoptable refs) |
-| **hoxay** | GUI consumption of the contract (list/show, pane navigation) | sessions, providers, orchestration |
-| **Mace** (optional, future) | marker-grade governance: ownership epochs, terms/leases, mailbox | nothing yet — pre-M0; sessions vocabulary is aligned so a later mapping needs no v1 break |
+*Fixture render of the real `SessionsSurface` component (hoxay story
+harness, fixture data) — not a live application workflow.*
 
 ## Install / invoke
 
 ```bash
 herdr plugin install rebuildup/hoxay-plugins/plugins/sessions
-# pre-release: append --ref release-0-13-0 (or a commit SHA)
-# development:   herdr plugin link <repo>/plugins/sessions
-
-# external clients invoke the binary directly — no herdr required:
-<plugin_root>/bin/sessions capability
+<plugin_root>/bin/sessions capability        # external clients: no herdr needed
 sessions create --native claude=<uuid> --objective-ref ticket://123
 sessions adopt --from conversations --provider claude --session-id <uuid>
 sessions show ses_01J…
@@ -231,26 +123,61 @@ Normal install paths that already work:
   pc-setup release flow.
 - The Agent Router resolves the CLI automatically
   (`AGENT_SESSIONS_CLI` → PATH → plugin root `bin/`, `.exe` preferred
-  on Windows) — session recording starts working on `agent task run`
-  with no extra configuration. When the CLI is absent, unpinned
-  dispatch proceeds without a session record; pinned `sessionId`
-  dispatch still fails closed.
+  on Windows). Session recording starts on `agent task run` with no
+  extra configuration; when the CLI is absent, unpinned dispatch
+  proceeds without a session record while pinned `sessionId` dispatch
+  still fails closed.
 - hoxay discovers the plugin through `plugin_list`/`plugin_call`.
 
 State lives in `<state dir>/state.json` + `archive.json` (+ `archive.d/`
 spill files), resolution `--state-dir` → `SESSION_STATE_DIR` →
 `$XDG_STATE_HOME/hoxay/session` → `~/.local/state/hoxay/session`
-(`%LOCALAPPDATA%\hoxay\session` on Windows). `HERDR_PLUGIN_STATE_DIR` is
-deliberately not honored — the
-ledger must resolve identically for plugin-runtime and direct-CLI
-callers. No daemon, no background index, no transcript scanning.
+(`%LOCALAPPDATA%\hoxay\session` on Windows). `HERDR_PLUGIN_STATE_DIR`
+is deliberately not honored — the ledger must resolve identically for
+plugin-runtime and direct-CLI callers.
 
-Contract tests: `tests/sessions-native.test.ts` (isolated state dir
-only — no herdr session is touched). Real-machine RC evidence:
-`docs/research/session-v1-rc-verification.md`,
-`docs/research/session-convergence-rc-verification.md`,
-`docs/research/session-residual-rc-verification.md`,
-`docs/research/session-platform-verification.md`.
+## State preservation and fail-closed
+
+The live store caps at 2000 sessions, but cap eviction **archives**
+full records rather than deleting them. `archive.json` holds up to
+5000; beyond that, records spill to unbounded `archive.d/<id>.json`
+files, so nothing archived is ever dropped. Ids pinned by the Router,
+handoff records, or the GUI keep resolving (`archived: true`) instead
+of dangling. Every mutation also lands in an append-only event log —
+`sessions history` reconstructs the full lineage of a `ses_` id.
+
+Every mutation carries `--expected-revision` (compare-and-swap): a
+stale writer gets `stale_revision`, a second binding for the same
+harness slot gets `binding_conflict`, and any write after `close`
+gets `session_closed`. Reads always resolve; only mutations refuse.
+`sessions` records intent and identity — it never verifies that a
+harness is still alive, never launches work, and never stores
+transcripts or payloads.
+
+## Responsibility boundaries
+
+| Component | Owns | Does not own |
+| --- | --- | --- |
+| **rebuildup.sessions** (this plugin) | `ses_` identity, native bindings, execution observations, fork/transfer lineage, adopt/migration records | routing, execution, transcripts, payloads, liveness verdicts |
+| **herdr** | PTYs, workspaces, tabs, panes, agents, worktrees — the only execution truth | logical session identity |
+| **Agent Router** (dotfiles `script/agent`) | route selection, task/attempt records, dispatch, resume/transfer orchestration, pinned `sessionId` | session identity itself — it *consumes* `ses_` ids |
+| **rebuildup.handoff** | context payload references, transfer records, delivery settle (`delivered`/`failed`) | session identity |
+| **rebuildup.conversations** | provider transcript indexing/search | session identity (its keys are adoptable refs) |
+| **hoxay** | GUI consumption of the contract (list/show, pane navigation) | sessions, providers, orchestration |
+| **Mace** (optional, future) | marker-grade governance: ownership epochs, terms/leases, mailbox | nothing yet — pre-M0; sessions vocabulary is aligned so a later mapping needs no v1 break |
+
+## Contract, spec, and evidence
+
+- Contract: [`docs/contracts/session-v1.md`](../../docs/contracts/session-v1.md)
+- Spec: [`docs/specs/session.md`](../../docs/specs/session.md) ·
+  ADR-0040 (identity model), ADR-0041 (persistence/resume)
+- Contract tests: `tests/sessions-native.test.ts` (isolated state
+  dir only — no herdr session is touched)
+- Real-machine RC evidence:
+  `docs/research/session-v1-rc-verification.md`,
+  `session-convergence-rc-verification.md`,
+  `session-residual-rc-verification.md`,
+  `session-platform-verification.md`
 
 ## Migrating existing history (#475)
 

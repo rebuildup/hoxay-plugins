@@ -1,6 +1,16 @@
 ---
 name: code-naming
 description: 新規コードの実装・追加・変更・命名・リネーム時に使用する。最初から責務と階層と名前を設計し、追加後も既存コード・参照箇所・外部契約に整合させる。文章の推敲には使用しない。
+keywords:
+  - naming
+  - rename
+  - identifier
+  - naming convention
+  - command name
+  - flag name
+  - function name
+  - code organization
+  - where to add code
 ---
 
 # Code Naming
