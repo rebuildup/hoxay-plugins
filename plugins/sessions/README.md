@@ -84,11 +84,27 @@ sessions bind ses_01M8WT1M… --native claude=4f8a2c1e-9b7d-… \
 
 ## See it running
 
-Actual CLI output — the fail-closed guards that make the ledger safe
-to trust (isolated state; `expected-revision` is the compare-and-swap
-revision):
+The continue/transfer path above, executed for real against an
+isolated ledger (`SESSION_STATE_DIR`, fixture Router ids): dispatch
+adopts the task as a `ses_` id, `continue-plan` resumes through the
+`omp` binding, the handoff record lands as an external ref, and
+`bind` attaches the `claude` harness — one `ses_` id, two bindings:
 
-![session_closed and stale_revision refusals](../../docs/readme-assets/sessions/cli-06-fail-closed.png)
+![sessions show after transfer](../../docs/readme-assets/sessions/sessions-show-compact.png)
+
+*Actual `bin/sessions` run — `show` reports both native bindings and
+the full execution history on the same logical session.*
+
+Settle closes the ledger entry while `fork` keeps a branch open —
+`list` shows the closed parent (2 bindings, 4 executions) beside its
+active fork:
+
+![settle, fork and list](../../docs/readme-assets/sessions/sessions-settle.png)
+
+The fail-closed guards that make the ledger safe to trust
+(`expected-revision` is the compare-and-swap revision):
+
+![session_closed and stale_revision refusals](../../docs/readme-assets/sessions/sessions-guards.png)
 
 *Actual CLI output — real `bin/sessions` run, fixture state.*
 
@@ -105,7 +121,13 @@ else stays read-only: agents and the CLI own the rest.
 ![hoxay Sessions surface](../../docs/readme-assets/sessions/gui-sessions-surface.png)
 
 *Fixture render of the real `SessionsSurface` component (hoxay story
-harness, fixture data) — not a live application workflow.*
+harness, fixture data) — not a live application workflow. A live
+hoxay capture driving the real `plugin_call` path is unverified.*
+
+Longer CLI transcripts (`cli-01`…`cli-07`) are terminal-text
+re-renders kept as technical evidence under
+`docs/readme-assets/sessions/`; they regenerate via `capture.sh` +
+`render.py` in that directory.
 
 ## Install / invoke
 

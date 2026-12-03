@@ -48,15 +48,26 @@ Full command reference: `docs/contracts/inbox-v1.md`,
 
 ## See it running
 
-Terminal transcript illustration of the organize actions menu —
-settle, snooze, restore, archive, pin/order — re-rendered from the
-recorded PTY session (`spikes/inbox-tui` via
-`docs/readme-assets/render-tui.py`), not a pixel screenshot:
+Real terminal captures of the inbox TUI against an isolated herdr
+session — panes and organize state seeded through the plugin's own
+CLI, no re-rendering.
 
-![inbox TUI — actions menu](../../docs/readme-assets/inbox/tui-actions.png)
+![inbox TUI — console](../../docs/readme-assets/inbox/inbox-main.png)
 
-*Every menu action is confirm-gated in the TUI and revalidates agent
-generation before writing organize state.*
+*Actual — sectioned console with pinned/linked badges, per-row
+action chips, and the organize filters.*
+
+![inbox TUI — actions menu](../../docs/readme-assets/inbox/inbox-actions.png)
+
+*Actual — the actions menu (settle, snooze, restore, archive,
+pin/order, link). Every menu action is confirm-gated in the TUI and
+revalidates agent generation before writing organize state. A pane
+detail view is also captured (`inbox-detail.png`).*
+
+An earlier terminal transcript illustration of the actions menu
+(re-rendered PTY recording, not a pixel screenshot) remains as
+technical evidence: `tui-actions.png` under
+`docs/readme-assets/inbox/`.
 
 ## Surfaces
 
