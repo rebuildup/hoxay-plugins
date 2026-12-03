@@ -9,6 +9,7 @@ honestly-reported completion.
 - Plugin ID: `rebuildup.projects` · contract
   `herdr-plugins.projects/v1`
 - Install: `herdr plugin install rebuildup/hoxay-plugins/plugins/projects`
+- Runtime: committed prebuilt native binary (`bin/projects`, Rust).
 - Prereqs: herdr ≥ 0.9.0, `git` on PATH; `discover` needs a reachable
   session.
 

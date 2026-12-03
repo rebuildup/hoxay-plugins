@@ -18,9 +18,7 @@ const ROOT = path.resolve(import.meta.dir, "..");
 const OUT = path.join(ROOT, "docs", "readme-assets", "rendered");
 const BRANCH = "520";
 const RAW = `https://raw.githubusercontent.com/rebuildup/hoxay-plugins/${BRANCH}`;
-const CHROME =
-  process.env.CHROME ??
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
 const args = process.argv.slice(2);
 const WANT_DARK = args.includes("--dark");
@@ -84,6 +82,8 @@ function chrome(args: string[]): string {
   return execFileSync(CHROME, args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 }
 
+const CHROME_MIN_W = 500;
+const OUTER_W = WANT_NARROW ? CHROME_MIN_W : 800;
 const width = WANT_NARROW ? 375 : 800;
 const suffix = `${width}${WANT_DARK ? "-dark" : ""}`;
 mkdirSync(OUT, { recursive: true });
@@ -91,19 +91,44 @@ mkdirSync(OUT, { recursive: true });
 for (const { slug, file } of scopedReadmes()) {
   if (ONLY && !slug.includes(ONLY) && !file.includes(ONLY)) continue;
   const html = renderHtml(file, WANT_DARK);
-  const tmp = `/tmp/readme-${slug}-${suffix}.html`;
-  writeFileSync(tmp, html);
+  let page = `/tmp/readme-${slug}-${suffix}.html`;
+  if (WANT_NARROW) {
+    // Chrome enforces a 500px minimum window width; render the README
+    // inside a 375px iframe so the CSS viewport is truly 375px, then
+    // crop the screenshot back to 375px.
+    const inner = `/tmp/readme-inner-${slug}-${suffix}.html`;
+    writeFileSync(inner, html);
+    page = `/tmp/readme-wrap-${slug}-${suffix}.html`;
+    writeFileSync(
+      page,
+      `<!doctype html><html><body style="margin:0"><iframe id="f" src="file://${inner}" style="width:${width}px;height:2000px;border:0;display:block"></iframe><script>const f=document.getElementById('f');f.addEventListener('load',()=>{const d=f.contentDocument;const h=Math.max(d.documentElement.scrollHeight,d.body.scrollHeight);f.style.height=h+'px';document.body.dataset.h=h})</script></body></html>`,
+    );
+  }
   const dom = chrome([
-    "--headless=new", "--disable-gpu", "--hide-scrollbars",
-    `--window-size=${width},900`,
-    "--dump-dom", `file://${tmp}`,
+    "--headless=new",
+    "--disable-gpu",
+    "--allow-file-access-from-files",
+    "--hide-scrollbars",
+    `--window-size=${OUTER_W},900`,
+    "--dump-dom",
+    `file://${page}`,
   ]);
   const h = Number(/data-h="(\d+)"/.exec(dom)?.[1] ?? 3000);
   const png = path.join(OUT, `${slug}-${suffix}.png`);
   chrome([
-    "--headless=new", "--disable-gpu", "--hide-scrollbars",
-    `--window-size=${width},${Math.min(h + 40, 12000)}`,
-    `--screenshot=${png}`, `file://${tmp}`,
+    "--headless=new",
+    "--disable-gpu",
+    "--allow-file-access-from-files",
+    "--hide-scrollbars",
+    `--window-size=${OUTER_W},${Math.min(h + 40, 12000)}`,
+    `--screenshot=${png}`,
+    `file://${page}`,
   ]);
+  if (WANT_NARROW) {
+    execFileSync("ffmpeg", [
+      "-y", "-loglevel", "error", "-i", png,
+      "-vf", `crop=${width}:ih:0:0`, png,
+    ]);
+  }
   console.log(`${slug}-${suffix}.png  (${width}x${h})`);
 }

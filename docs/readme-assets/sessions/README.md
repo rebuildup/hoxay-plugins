@@ -41,7 +41,7 @@ expected.
 Render of the real hoxay `SessionsSurface` component
 (`rebuildup/hoxay` `src/components/SessionsSurface.tsx`) via the
 product story harness (`harness/story/run-web.ts`, headless Chrome,
-dark theme). The fixture carries the same `ses_…` ids as the CLI
-captures above. The surface is read-only by design (mutation
+light theme). The fixture uses contract-shaped `ses_…` ids
+independent of the CLI captures above. The surface is read-only by design (mutation
 allowlist is empty); expanded-row `show` detail requires a live
 `plugin_call` and is not part of this fixture.

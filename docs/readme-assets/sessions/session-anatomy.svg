@@ -45,7 +45,7 @@
   <text x="422" y="258" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" font-weight="700" letter-spacing="1" fill="#bc8cff">LINEAGE</text>
   <text x="422" y="276" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10" fill="#8b949e">forks branch; parents stay untouched</text>
   <rect x="422" y="288" width="140" height="30" rx="6" fill="#0d1117" stroke="#30363d"/>
-  <text x="432" y="307" font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#8b949e">parent → ses_… (branch)</text>
+  <text x="432" y="307" font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#8b949e">parent → ses_… branch</text>
   <rect x="574" y="288" width="146" height="30" rx="6" fill="#0d1117" stroke="#bc8cff"/>
   <text x="584" y="307" font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#e6edf3">child ses_… forked</text>
   <text x="422" y="344" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10" fill="#8b949e">origin: adopted · created · forked — log via `sessions history`</text>
