@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 404" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 523" width="440" height="523" role="img" aria-labelledby="t d">
   <title id="t">rebuildup.automations — external clocks fire idempotent runs</title>
   <desc id="d">The plugin holds no clock and no daemon. External clocks call tick/fire; herdr event hooks record pending marks that the next tick drains. Runs deliver via agent.prompt or agent.start with automations provenance and honest driver.state reporting. Missed occurrences inside enabled windows are derived as missed at read time — never reported as having run. Webhook schedules are permanently unsupported in v1 (upstream gap, ADR-0026).</desc>
   <defs>
@@ -6,31 +6,37 @@
       <path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/>
     </marker>
   </defs>
-  <rect x="0.5" y="0.5" width="439" height="403" rx="12" fill="#0d1117" stroke="#30363d"/>
-  <text x="28" y="38" font-size="15" fill="#e6edf3" font-weight="700">rebuildup.automations — external clocks fire idempotent runs</text>
-  <text x="28" y="56" font-size="11.5" fill="#8b949e">no daemon — clocks and hooks call in, runs report honestly</text>
-  <line x1="220" y1="171" x2="220" y2="177" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="220" y1="250" x2="220" y2="256" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <text x="28" y="92" font-size="11" fill="#58a6ff" font-weight="700" letter-spacing="1.5">EXTERNAL TRIGGERS — the plugin holds no clock</text>
-  <rect x="28" y="102" width="186" height="67" rx="8" fill="#161b22" stroke="#58a6ff"/>
-  <text x="40" y="124" font-size="13" fill="#e6edf3" font-weight="700">schedule install</text>
-  <text x="40" y="142" font-size="11.5" fill="#e6edf3">launchd · systemd · schtasks</text>
-  <text x="40" y="157" font-size="11.5" fill="#e6edf3">tick · fire · watch</text>
-  <rect x="226" y="102" width="186" height="67" rx="8" fill="#161b22" stroke="#58a6ff"/>
-  <text x="238" y="124" font-size="13" fill="#e6edf3" font-weight="700">[[events]] hook + run-now</text>
-  <text x="238" y="142" font-size="11.5" fill="#e6edf3">records pending mark only</text>
-  <text x="238" y="157" font-size="11.5" fill="#e6edf3">manual, never collides</text>
-  <rect x="28" y="181" width="384" height="67" rx="8" fill="#161b22" stroke="#d29922"/>
-  <text x="40" y="203" font-size="13" fill="#e6edf3" font-weight="700">fire path (ADR-0022)</text>
-  <text x="40" y="221" font-size="11.5" fill="#e6edf3">idempotency key · misfire skip|run_once</text>
-  <text x="40" y="236" font-size="11.5" fill="#e6edf3">event marks: debounce → cooldown → max_fires</text>
-  <rect x="28" y="260" width="186" height="52" rx="8" fill="#161b22" stroke="#3fb950"/>
-  <text x="40" y="282" font-size="13" fill="#e6edf3" font-weight="700">agent.prompt → pane</text>
-  <text x="40" y="300" font-size="11.5" fill="#e6edf3">deliver to existing agent</text>
-  <rect x="226" y="260" width="186" height="52" rx="8" fill="#161b22" stroke="#3fb950"/>
-  <text x="238" y="282" font-size="13" fill="#e6edf3" font-weight="700">agent.start → launch</text>
-  <text x="238" y="300" font-size="11.5" fill="#e6edf3">fresh run + driver.state</text>
-  <rect x="28" y="324" width="384" height="56" rx="8" fill="#161b22" stroke="#f85149"/>
-  <text x="40" y="346" font-size="11" fill="#f85149">HONEST REPORTING — missed → derived, never reported as run · webhook → unsupported_schedule (ADR-0026)</text>
-  <text x="40" y="362" font-size="11" fill="#8b949e">declined bursts → skipped runs (cooldown/max_fires) · session-namespaced state</text>
+  <rect x="0.5" y="0.5" width="439" height="522" rx="12" fill="#0d1117" stroke="#30363d"/>
+  <text x="28" y="50" font-size="15" fill="#e6edf3" font-weight="700">rebuildup.automations — external clocks</text>
+  <text x="28" y="70" font-size="15" fill="#e6edf3" font-weight="700">fire idempotent runs</text>
+  <text x="28" y="86" font-size="11.5" fill="#8b949e">no daemon — clocks and hooks call in, runs report</text>
+  <text x="28" y="102" font-size="11.5" fill="#8b949e">honestly</text>
+  <line x1="220" y1="240" x2="220" y2="246" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="220" y1="330" x2="220" y2="336" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <text x="28" y="130" font-size="11" fill="#58a6ff" font-weight="700" letter-spacing="1.5">EXTERNAL TRIGGERS — the plugin holds no clock</text>
+  <rect x="28" y="144" width="186" height="93" rx="8" fill="#161b22" stroke="#58a6ff"/>
+  <text x="40" y="174" font-size="13" fill="#e6edf3" font-weight="700">schedule install</text>
+  <text x="40" y="182" font-size="11.5" fill="#e6edf3">launchd · systemd ·</text>
+  <text x="40" y="197" font-size="11.5" fill="#e6edf3">schtasks</text>
+  <text x="40" y="212" font-size="11.5" fill="#e6edf3">tick · fire · watch</text>
+  <rect x="226" y="144" width="186" height="94" rx="8" fill="#161b22" stroke="#58a6ff"/>
+  <text x="238" y="174" font-size="13" fill="#e6edf3" font-weight="700">[[events]] hook +</text>
+  <text x="238" y="190" font-size="13" fill="#e6edf3" font-weight="700">run-now</text>
+  <text x="238" y="198" font-size="11.5" fill="#e6edf3">records pending mark only</text>
+  <text x="238" y="213" font-size="11.5" fill="#e6edf3">manual, never collides</text>
+  <rect x="28" y="250" width="384" height="78" rx="8" fill="#161b22" stroke="#d29922"/>
+  <text x="40" y="280" font-size="13" fill="#e6edf3" font-weight="700">fire path (ADR-0022)</text>
+  <text x="40" y="288" font-size="11.5" fill="#e6edf3">idempotency key · misfire skip|run_once</text>
+  <text x="40" y="303" font-size="11.5" fill="#e6edf3">event marks: debounce → cooldown → max_fires</text>
+  <rect x="28" y="340" width="186" height="63" rx="8" fill="#161b22" stroke="#3fb950"/>
+  <text x="40" y="370" font-size="13" fill="#e6edf3" font-weight="700">agent.prompt → pane</text>
+  <text x="40" y="378" font-size="11.5" fill="#e6edf3">deliver to existing agent</text>
+  <rect x="226" y="340" width="186" height="63" rx="8" fill="#161b22" stroke="#3fb950"/>
+  <text x="238" y="370" font-size="13" fill="#e6edf3" font-weight="700">agent.start → launch</text>
+  <text x="238" y="378" font-size="11.5" fill="#e6edf3">fresh run + driver.state</text>
+  <rect x="28" y="415" width="384" height="84" rx="8" fill="#161b22" stroke="#f85149"/>
+  <text x="40" y="435" font-size="11" fill="#f85149">HONEST REPORTING — missed → derived, never reported as run</text>
+  <text x="40" y="450" font-size="11" fill="#f85149">· webhook → unsupported_schedule (ADR-0026)</text>
+  <text x="40" y="465" font-size="11" fill="#8b949e">declined bursts → skipped runs (cooldown/max_fires) ·</text>
+  <text x="40" y="480" font-size="11" fill="#8b949e">session-namespaced state</text>
 </svg>

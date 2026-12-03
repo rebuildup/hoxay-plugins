@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 404" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 552" width="440" height="552" role="img" aria-labelledby="t d">
   <title id="t">rebuildup.usage — token numbers with honest labels</title>
   <desc id="d">Usage aggregates provider-reported token fields from the conversations index — never state files. Four read surfaces: usage (sums by provider/model/host/project/session/pane), quota (subscription windows via provider endpoints under a credential boundary), cost (a LiteLLM-rate estimate always labeled estimate:true), and divergence (quota windows vs measured tokens, reported as different_units — never reconciled). Missing data is counted, never zero-fabricated.</desc>
   <defs>
@@ -6,28 +6,37 @@
       <path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/>
     </marker>
   </defs>
-  <rect x="0.5" y="0.5" width="439" height="403" rx="12" fill="#0d1117" stroke="#30363d"/>
-  <text x="28" y="38" font-size="15" fill="#e6edf3" font-weight="700">rebuildup.usage — token numbers with honest labels</text>
-  <text x="28" y="56" font-size="11.5" fill="#8b949e">provider-reported fields from the conversations index — never state files</text>
-  <line x1="220" y1="118" x2="220" y2="124" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="220" y1="197" x2="220" y2="241" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <rect x="28" y="64" width="384" height="52" rx="8" fill="#161b22" stroke="#58a6ff"/>
-  <text x="40" y="86" font-size="13" fill="#e6edf3" font-weight="700">rebuildup.conversations index</text>
-  <text x="40" y="104" font-size="11.5" fill="#e6edf3">normalized usage events via public read-only contract</text>
-  <rect x="28" y="128" width="384" height="67" rx="8" fill="#161b22" stroke="#3fb950"/>
-  <text x="40" y="150" font-size="13" fill="#e6edf3" font-weight="700">aggregation core</text>
-  <text x="40" y="168" font-size="11.5" fill="#e6edf3">dedup on (session_key, event_id)</text>
-  <text x="40" y="183" font-size="11.5" fill="#e6edf3">breakdowns: provider / model / host / project / session / pane</text>
-  <text x="28" y="235" font-size="11" fill="#8b949e" font-weight="700" letter-spacing="1.5">FOUR READ SURFACES</text>
-  <rect x="28" y="245" width="186" height="67" rx="8" fill="#161b22" stroke="#3fb950"/>
-  <text x="40" y="267" font-size="13" fill="#e6edf3" font-weight="700">usage · cost</text>
-  <text x="40" y="285" font-size="11.5" fill="#e6edf3">token sums + cache + coverage</text>
-  <text x="40" y="300" font-size="11.5" fill="#e6edf3">estimate:true · LiteLLM rates</text>
-  <rect x="226" y="245" width="186" height="67" rx="8" fill="#161b22" stroke="#d29922"/>
-  <text x="238" y="267" font-size="13" fill="#e6edf3" font-weight="700">quota · divergence</text>
-  <text x="238" y="285" font-size="11.5" fill="#e6edf3">subscription windows (cred-safe)</text>
-  <text x="238" y="300" font-size="11.5" fill="#e6edf3">quota vs measured — different_units, never reconciled</text>
-  <rect x="28" y="324" width="384" height="56" rx="8" fill="#161b22" stroke="#f85149"/>
-  <text x="40" y="346" font-size="11" fill="#f85149">HONESTY LABELS — missing/stale index counted in coverage, never zero · provider_reported_cost ≠ billing</text>
-  <text x="40" y="362" font-size="11" fill="#8b949e">quota creds: in-memory only, never logged/persisted</text>
+  <rect x="0.5" y="0.5" width="439" height="551" rx="12" fill="#0d1117" stroke="#30363d"/>
+  <text x="28" y="50" font-size="15" fill="#e6edf3" font-weight="700">rebuildup.usage — token numbers with honest</text>
+  <text x="28" y="70" font-size="15" fill="#e6edf3" font-weight="700">labels</text>
+  <text x="28" y="86" font-size="11.5" fill="#8b949e">provider-reported fields from the conversations index —</text>
+  <text x="28" y="102" font-size="11.5" fill="#8b949e">never state files</text>
+  <line x1="220" y1="167" x2="220" y2="173" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="220" y1="272" x2="220" y2="320" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <rect x="28" y="102" width="384" height="63" rx="8" fill="#161b22" stroke="#58a6ff"/>
+  <text x="40" y="132" font-size="13" fill="#e6edf3" font-weight="700">rebuildup.conversations index</text>
+  <text x="40" y="140" font-size="11.5" fill="#e6edf3">normalized usage events via public read-only contract</text>
+  <rect x="28" y="177" width="384" height="93" rx="8" fill="#161b22" stroke="#3fb950"/>
+  <text x="40" y="207" font-size="13" fill="#e6edf3" font-weight="700">aggregation core</text>
+  <text x="40" y="215" font-size="11.5" fill="#e6edf3">dedup on (session_key, event_id)</text>
+  <text x="40" y="230" font-size="11.5" fill="#e6edf3">breakdowns: provider / model / host / project / session</text>
+  <text x="40" y="245" font-size="11.5" fill="#e6edf3">/ pane</text>
+  <text x="28" y="310" font-size="11" fill="#8b949e" font-weight="700" letter-spacing="1.5">FOUR READ SURFACES</text>
+  <rect x="28" y="324" width="186" height="108" rx="8" fill="#161b22" stroke="#3fb950"/>
+  <text x="40" y="354" font-size="13" fill="#e6edf3" font-weight="700">usage · cost</text>
+  <text x="40" y="362" font-size="11.5" fill="#e6edf3">token sums + cache +</text>
+  <text x="40" y="377" font-size="11.5" fill="#e6edf3">coverage</text>
+  <text x="40" y="392" font-size="11.5" fill="#e6edf3">estimate:true · LiteLLM</text>
+  <text x="40" y="407" font-size="11.5" fill="#e6edf3">rates</text>
+  <rect x="226" y="324" width="186" height="123" rx="8" fill="#161b22" stroke="#d29922"/>
+  <text x="238" y="354" font-size="13" fill="#e6edf3" font-weight="700">quota · divergence</text>
+  <text x="238" y="362" font-size="11.5" fill="#e6edf3">subscription windows</text>
+  <text x="238" y="377" font-size="11.5" fill="#e6edf3">(cred-safe)</text>
+  <text x="238" y="392" font-size="11.5" fill="#e6edf3">quota vs measured —</text>
+  <text x="238" y="407" font-size="11.5" fill="#e6edf3">different_units, never</text>
+  <text x="238" y="422" font-size="11.5" fill="#e6edf3">reconciled</text>
+  <rect x="28" y="459" width="384" height="69" rx="8" fill="#161b22" stroke="#f85149"/>
+  <text x="40" y="479" font-size="11" fill="#f85149">HONESTY LABELS — missing/stale index counted in coverage,</text>
+  <text x="40" y="494" font-size="11" fill="#f85149">never zero · provider_reported_cost ≠ billing</text>
+  <text x="40" y="509" font-size="11" fill="#8b949e">quota creds: in-memory only, never logged/persisted</text>
 </svg>

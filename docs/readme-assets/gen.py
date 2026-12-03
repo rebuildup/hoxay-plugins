@@ -518,34 +518,70 @@ def text(x, y, s, size=12, fill=C["txt"], weight=None, anchor=None, spacing=None
     return f'  <text {attrs}>{esc(s)}</text>'
 
 
-def node_height(title, lines):
-    return 12 + 17 + len(lines) * 15 + 8
+def est_w(text, size):
+    # conservative average advance for the proportional UI font
+    return len(text) * size * 0.56
+
+
+def wrap(text, size, max_w):
+    words = text.split(" ")
+    lines, cur = [], ""
+    for w in words:
+        cand = (cur + " " + w).strip()
+        if cur and est_w(cand, size) > max_w:
+            lines.append(cur)
+            cur = w
+        else:
+            cur = cand
+    if cur:
+        lines.append(cur)
+    return lines or [""]
+
+
+def node_parts(title, lines, w):
+    inner = w - 24
+    tlines = wrap(title, 13, inner)
+    body = []
+    for item in lines:
+        line, tone = item if isinstance(item, tuple) else (item, "")
+        for wl in wrap(line, 11.5, inner):
+            body.append((wl, tone))
+    return tlines, body
+
+
+def node_h(tlines, body):
+    return 14 + len(tlines) * 16 + 8 + len(body) * 15 + 10
 
 
 def render_node(title, lines, color, y, w=BW, x=MX):
-    h = node_height(title, lines)
-    out = [f'  <rect x="{x}" y="{y}" width="{w}" height="{h}" rx="8" fill="{C["panel"]}" stroke="{color}"/>',
-           text(x + 12, y + 22, title, 13, C["txt"], "700")]
-    for i, item in enumerate(lines):
-        line, tone = item if isinstance(item, tuple) else (item, "")
+    tlines, body = node_parts(title, lines, w)
+    h = node_h(tlines, body)
+    out = [f'  <rect x="{x}" y="{y}" width="{w}" height="{h}" rx="8" fill="{C["panel"]}" stroke="{color}"/>']
+    for i, tl in enumerate(tlines):
+        out.append(text(x + 12, y + 14 + (i + 1) * 16, tl, 13, C["txt"], "700"))
+    base = y + 14 + len(tlines) * 16 + 8
+    for i, (line, tone) in enumerate(body):
         fill = {"": C["txt"], "dim": C["dim"], "faint": C["faint"], "acc": color}[tone]
-        out.append(text(x + 12, y + 40 + i * 15, line, 11.5, fill))
+        out.append(text(x + 12, base + i * 15, line, 11.5, fill))
     return "\n".join(out), y + h
 
 
 def render(spec_):
-    parts = []
-    # measure height
-    y = 64
+    # header block: wrap title/sub so nothing exceeds the viewBox
+    tlines = wrap(spec_["title"], 15, BW - 16)
+    slines = wrap(spec_["sub"], 11.5, BW - 16)
+    y = 30 + len(tlines) * 20 + len(slines) * 16
     flow_prev_bottom = None
     arrows = []
     body = []
     for el in spec_["blocks"]:
         kind = el[0]
         if kind == "h":
-            y += 14
-            body.append(text(MX, y + 14, el[1], 11, el[2], "700", spacing="1.5"))
-            y += 24
+            hlines = wrap(el[1], 11, BW - 16)
+            y += 16
+            for i, hl in enumerate(hlines):
+                body.append(text(MX, y + 12 + i * 14, hl, 11, el[2], "700", spacing="1.5"))
+            y += len(hlines) * 14 + 12
         elif kind == "n":
             if flow_prev_bottom is not None:
                 arrows.append((flow_prev_bottom, y))
@@ -557,24 +593,29 @@ def render(spec_):
             if flow_prev_bottom is not None:
                 arrows.append((flow_prev_bottom, y))
             pw = (BW - 12) // 2
+            t1, b1 = node_parts(el[1][0], el[1][1], pw)
+            t2, b2 = node_parts(el[2][0], el[2][1], pw)
+            h = max(node_h(t1, b1), node_h(t2, b2))
             s1, _ = render_node(el[1][0], el[1][1], el[1][2], y, w=pw, x=MX)
             s2, _ = render_node(el[2][0], el[2][1], el[2][2], y, w=pw, x=MX + pw + 12)
-            h = max(node_height(el[1][0], el[1][1]), node_height(el[2][0], el[2][1]))
             body.append(s1 + "\n" + s2)
             y += h + 12
             flow_prev_bottom = y - 12
         elif kind == "strip":
-            lines = el[1]
-            h = 14 + len(lines) * 16 + 10
-            body.append(f'  <rect x="{MX}" y="{y}" width="{BW}" height="{h}" rx="8" fill="{C["panel"]}" stroke="{el[2]}"/>')
-            for i, item in enumerate(lines):
+            sl = []
+            for item in el[1]:
                 line, tone = item if isinstance(item, tuple) else (item, "")
+                for wl in wrap(line, 11, BW - 24):
+                    sl.append((wl, tone))
+            h = 14 + len(sl) * 15 + 10
+            body.append(f'  <rect x="{MX}" y="{y}" width="{BW}" height="{h}" rx="8" fill="{C["panel"]}" stroke="{el[2]}"/>')
+            for i, (line, tone) in enumerate(sl):
                 fill = {"": C["txt"], "dim": C["dim"], "faint": C["faint"], "acc": el[2]}[tone]
-                body.append(text(MX + 12, y + 22 + i * 16, line, 11, fill))
+                body.append(text(MX + 12, y + 20 + i * 15, line, 11, fill))
             y += h + 16
             flow_prev_bottom = None
     H = y + 8
-    svg = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" role="img" aria-labelledby="t d">',
+    svg = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-labelledby="t d">',
            f'  <title id="t">{esc(spec_["title"])}</title>',
            f'  <desc id="d">{esc(spec_["desc"])}</desc>',
            '  <defs>',
@@ -582,9 +623,11 @@ def render(spec_):
            f'      <path d="M0,0 L10,5 L0,10 z" fill="{C["dim"]}"/>',
            '    </marker>',
            '  </defs>',
-           f'  <rect x="0.5" y="0.5" width="{W - 1}" height="{H - 1}" rx="12" fill="{C["bg"]}" stroke="{C["edge"]}"/>',
-           text(MX, 38, spec_["title"], 15, C["txt"], "700"),
-           text(MX, 56, spec_["sub"], 11.5, C["dim"])]
+           f'  <rect x="0.5" y="0.5" width="{W - 1}" height="{H - 1}" rx="12" fill="{C["bg"]}" stroke="{C["edge"]}"/>']
+    for i, tl in enumerate(tlines):
+        svg.append(text(MX, 30 + (i + 1) * 20, tl, 15, C["txt"], "700"))
+    for i, sl2 in enumerate(slines):
+        svg.append(text(MX, 30 + len(tlines) * 20 + (i + 1) * 16, sl2, 11.5, C["dim"]))
     for top, bottom in arrows:
         svg.append(f'  <line x1="{W // 2}" y1="{top + 2}" x2="{W // 2}" y2="{bottom - 4}" stroke="{C["dim"]}" stroke-width="1.5" marker-end="url(#arr)"/>')
     svg += body
@@ -599,6 +642,15 @@ def main():
         svg = render(s)
         out.write_text(svg)
         m = svg.split('viewBox="0 0 440 ')[1].split('"')[0]
+        # bounds check: no text may estimate beyond the viewBox
+        import re as _re, html as _h
+        bad = []
+        for tm in _re.finditer(r'<text x="([\d.]+)" y="[\d.]+" font-size="([\d.]+)"[^>]*>(.*?)</text>', svg):
+            x, size, content = float(tm.group(1)), float(tm.group(2)), _h.unescape(tm.group(3))
+            if x + est_w(content, size) > W + 2:
+                bad.append(content[:50])
+        if bad:
+            raise SystemExit(f"{slug}: text overflow {bad}")
         print(f"{slug}.svg  viewBox {m}")
 
 

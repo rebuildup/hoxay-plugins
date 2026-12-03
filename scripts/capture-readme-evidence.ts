@@ -179,6 +179,7 @@ for (const { slug, file } of scopedReadmes()) {
   if (MANIFEST_ONLY) break;
   const html = renderHtml(file, WANT_DARK);
   let page = `/tmp/readme-${slug}-${suffix}.html`;
+  writeFileSync(page, html);
   if (WANT_NARROW) {
     // Chrome enforces a 500px minimum window width; render the README
     // inside a 375px iframe so the CSS viewport is truly 375px, then
