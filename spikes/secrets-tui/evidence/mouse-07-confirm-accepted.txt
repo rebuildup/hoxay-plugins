@@ -1,15 +1,15 @@
-# scenario=mouse step=04-capability-view size=100x30 bg_rows=[]
- secrets — no pinned target …     [ resolve ] [ run ] [ inject ] [ capability ] [ init ] [ refresh ]
+# scenario=mouse step=07-confirm-accepted size=100x30 bg_rows=[10]
+ secrets — no pinned target 8/8                resolve   run   inject   capability   init   refresh
 config: /tmp/secrets-tui-config/config.json
 warning: invalid binding bad-ref: ref "op://vault/item/field" is not a valid infisical:<env>:<path>:
 warning: invalid binding herdr-env: env name "HERDR_FOO" collides with the reserved HERDR_* prefix
- ▸ github-pat · GITHUB_PAT → infisical:prod:/ci/github:pat
+ ▸ openai-key · OPENAI_API_KEY → infisical:prod:/app/openai:key
   api-token → API_TOKEN
   bad-ref → ?
   db-password → DB_PASSWORD
-❯ github-pat → GITHUB_PAT
+  github-pat → GITHUB_PAT
   herdr-env → ?
-  openai-key → OPENAI_API_KEY
+▌ openai-key → OPENAI_API_KEY
   slack-webhook → SLACK_WEBHOOK_URL
   stripe-key → STRIPE_SECRET_KEY
 
@@ -28,4 +28,4 @@ warning: invalid binding herdr-env: env name "HERDR_FOO" collides with the reser
 
 
  enter detail · / filter · r resolve · n run · i inject · c capability · w init · R refresh · ? help
-8 binding(s) — enter detail · r resolve · n run · i inject · c capability · w init config
+config --init failed: config_error: config already exists: /tmp/secrets-tui-config/config.json
