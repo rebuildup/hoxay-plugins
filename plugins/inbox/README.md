@@ -48,9 +48,10 @@ Full command reference: `docs/contracts/inbox-v1.md`,
 
 ## See it running
 
-Real TUI capture of the organize actions menu — settle, snooze,
-restore, archive, pin/order — on an isolated herdr session
-(`spikes/inbox-tui` evidence):
+Terminal transcript illustration of the organize actions menu —
+settle, snooze, restore, archive, pin/order — re-rendered from the
+recorded PTY session (`spikes/inbox-tui` via
+`docs/readme-assets/render-tui.py`), not a pixel screenshot:
 
 ![inbox TUI — actions menu](../../docs/readme-assets/inbox/tui-actions.png)
 

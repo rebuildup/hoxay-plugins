@@ -1,47 +1,68 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 687" width="380" height="687" role="img" aria-labelledby="t d">
-  <title id="t">rebuildup.conversations — transcripts become searchable data</title>
-  <desc id="d">Provider-owned transcript stores (claude JSONL, codex rollout JSONL, opencode SQLite) are read — never PTY text — and normalized into structured events carrying the herdr identity observed at index time. Incremental indexing uses a byte-offset cursor plus an FNV-1a rewrite guard. Read surfaces are history, search, usage, and show; skipped transcripts and stale bindings are reported explicitly, never fabricated.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 560" width="660" height="560" role="img" aria-labelledby="t d" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif">
+  <title id="t">Conversations — transcripts become events, honestly</title>
+  <desc id="d">Provider-owned transcript stores are read, never PTY scrollback: claude jsonl under ~/.claude/projects, codex rollout JSONL under CODEX_HOME/sessions, opencode SQLite opened read-only. Indexing is incremental; skipped transcripts report explicit reasons and live-binding checks degrade to live: null.</desc>
   <defs>
     <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/>
     </marker>
   </defs>
-  <rect x="0.5" y="0.5" width="379" height="686" rx="12" fill="#0d1117" stroke="#30363d"/>
-  <text x="28" y="50" font-size="16" fill="#e6edf3" font-weight="700">rebuildup.conversations —</text>
-  <text x="28" y="70" font-size="16" fill="#e6edf3" font-weight="700">transcripts become searchable data</text>
-  <text x="28" y="86" font-size="12" fill="#8b949e">provider-owned files in, normalized events</text>
-  <text x="28" y="102" font-size="12" fill="#8b949e">out — never PTY text</text>
-  <line x1="344" y1="253" x2="344" y2="259" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="344" y1="343" x2="344" y2="349" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="344" y1="448" x2="344" y2="454" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <text x="28" y="130" font-size="11.5" fill="#58a6ff" font-weight="700" letter-spacing="1.5">TRANSCRIPT SOURCES — provider-owned, never</text>
-  <text x="28" y="144" font-size="11.5" fill="#58a6ff" font-weight="700" letter-spacing="1.5">scrollback</text>
-  <rect x="28" y="158" width="324" height="93" rx="8" fill="#161b22" stroke="#58a6ff"/>
-  <text x="40" y="188" font-size="13.5" fill="#e6edf3" font-weight="700">claude · codex · opencode</text>
-  <text x="40" y="196" font-size="12" fill="#e6edf3">JSONL projects · rollout JSONL · opencode.db</text>
-  <text x="40" y="211" font-size="12" fill="#e6edf3">(ro)</text>
-  <text x="40" y="226" font-size="12" fill="#e6edf3">resolution: agent_session id + pane cwd</text>
-  <rect x="28" y="263" width="324" height="78" rx="8" fill="#161b22" stroke="#3fb950"/>
-  <text x="40" y="293" font-size="13.5" fill="#e6edf3" font-weight="700">index / refresh</text>
-  <text x="40" y="301" font-size="12" fill="#e6edf3">byte-offset cursor + FNV-1a rewrite guard</text>
-  <text x="40" y="316" font-size="12" fill="#e6edf3">newline-terminated lines only</text>
-  <rect x="28" y="353" width="324" height="93" rx="8" fill="#161b22" stroke="#d29922"/>
-  <text x="40" y="383" font-size="13.5" fill="#e6edf3" font-weight="700">normalized events — append-only log</text>
-  <text x="40" y="391" font-size="12" fill="#e6edf3">host/session/pane identity · agent_session ·</text>
-  <text x="40" y="406" font-size="12" fill="#e6edf3">state_change_seq</text>
-  <text x="40" y="421" font-size="12" fill="#e6edf3">turn_index · model · usage</text>
-  <rect x="28" y="458" width="156" height="63" rx="8" fill="#161b22" stroke="#8b949e"/>
-  <text x="40" y="488" font-size="13.5" fill="#e6edf3" font-weight="700">history · paged</text>
-  <text x="40" y="496" font-size="12" fill="#e6edf3">browse events</text>
-  <rect x="196" y="458" width="156" height="94" rx="8" fill="#161b22" stroke="#8b949e"/>
-  <text x="208" y="488" font-size="13.5" fill="#e6edf3" font-weight="700">search · usage ·</text>
-  <text x="208" y="504" font-size="13.5" fill="#e6edf3" font-weight="700">show</text>
-  <text x="208" y="512" font-size="12" fill="#e6edf3">substring · sums ·</text>
-  <text x="208" y="527" font-size="12" fill="#e6edf3">by id</text>
-  <rect x="28" y="564" width="324" height="99" rx="8" fill="#161b22" stroke="#8b949e"/>
-  <text x="40" y="584" font-size="11" fill="#8b949e">skipped transcripts report explicit reasons ·</text>
-  <text x="40" y="599" font-size="11" fill="#8b949e">stale agent_session → stale · missing data</text>
-  <text x="40" y="614" font-size="11" fill="#8b949e">never fabricated</text>
-  <text x="40" y="629" font-size="11" fill="#8b949e">TUI browser: sessions / history / search /</text>
-  <text x="40" y="644" font-size="11" fill="#8b949e">gated reindex (open is read-only)</text>
+  <rect x="0.5" y="0.5" width="659" height="559" rx="14" fill="#0d1117" stroke="#30363d"/>
+
+  <text x="32" y="42" font-size="24" font-weight="700" fill="#e6edf3">Conversations — provider stores → indexed events</text>
+  <text x="32" y="68" font-size="17" fill="#8b949e">transcript files are read, never PTY scrollback</text>
+
+  <!-- sources -->
+  <rect x="32" y="96" width="180" height="150" rx="10" fill="#161b22" stroke="#30363d"/>
+  <rect x="32" y="96" width="6" height="150" rx="3" fill="#d29922"/>
+  <text x="52" y="124" font-size="15" font-weight="700" fill="#d29922">claude</text>
+  <text x="52" y="146" font-size="12" fill="#8b949e">~/.claude/projects/</text>
+  <text x="52" y="164" font-size="12" fill="#8b949e">**.jsonl</text>
+  <text x="52" y="190" font-size="12" fill="#6e7681">provider-owned store</text>
+  <text x="52" y="210" font-size="12" fill="#6e7681">read-only access</text>
+  <text x="52" y="230" font-size="12" fill="#6e7681">never modified</text>
+
+  <rect x="240" y="96" width="180" height="150" rx="10" fill="#161b22" stroke="#30363d"/>
+  <rect x="240" y="96" width="6" height="150" rx="3" fill="#58a6ff"/>
+  <text x="260" y="124" font-size="15" font-weight="700" fill="#58a6ff">codex</text>
+  <text x="260" y="146" font-size="12" fill="#8b949e">$CODEX_HOME/sessions</text>
+  <text x="260" y="164" font-size="12" fill="#8b949e">rollout JSONL</text>
+  <text x="260" y="190" font-size="12" fill="#6e7681">provider-owned store</text>
+  <text x="260" y="210" font-size="12" fill="#6e7681">read-only access</text>
+  <text x="260" y="230" font-size="12" fill="#6e7681">never modified</text>
+
+  <rect x="448" y="96" width="180" height="150" rx="10" fill="#161b22" stroke="#30363d"/>
+  <rect x="448" y="96" width="6" height="150" rx="3" fill="#a371f7"/>
+  <text x="468" y="124" font-size="15" font-weight="700" fill="#a371f7">opencode</text>
+  <text x="468" y="146" font-size="12" fill="#8b949e">SQLite store</text>
+  <text x="468" y="164" font-size="12" fill="#8b949e">opened read-only</text>
+  <text x="468" y="190" font-size="12" fill="#6e7681">provider-owned store</text>
+  <text x="468" y="210" font-size="12" fill="#6e7681">read-only access</text>
+  <text x="468" y="230" font-size="12" fill="#6e7681">never modified</text>
+
+  <!-- converge -->
+  <line x1="122" y1="252" x2="222" y2="286" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="330" y1="252" x2="330" y2="286" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="538" y1="252" x2="438" y2="286" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <rect x="32" y="292" width="596" height="104" rx="10" fill="#161b22" stroke="#3fb950"/>
+  <rect x="32" y="292" width="6" height="104" rx="3" fill="#3fb950"/>
+  <text x="52" y="320" font-size="16" font-weight="700" fill="#3fb950">index / refresh — incremental, idempotent</text>
+  <text x="52" y="344" font-size="14" fill="#e6edf3">transcripts → normalized events keyed by (session_key, event_id)</text>
+  <text x="52" y="368" font-size="13" fill="#8b949e">skipped transcripts report explicit reasons — nothing is silently dropped</text>
+
+  <!-- consumers -->
+  <line x1="200" y1="402" x2="200" y2="430" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="460" y1="402" x2="460" y2="430" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <rect x="32" y="436" width="336" height="100" rx="10" fill="#161b22" stroke="#58a6ff"/>
+  <text x="52" y="464" font-size="15" font-weight="700" fill="#58a6ff">read surfaces</text>
+  <text x="52" y="486" font-size="13" fill="#8b949e">sessions --offline · history · search · show</text>
+  <text x="52" y="506" font-size="13" fill="#8b949e">live-binding checks degrade to live: null —</text>
+  <text x="52" y="524" font-size="13" fill="#8b949e">no live session needed, never fabricated</text>
+
+  <rect x="392" y="436" width="236" height="100" rx="10" fill="#161b22" stroke="#d29922"/>
+  <text x="412" y="464" font-size="15" font-weight="700" fill="#d29922">usage command</text>
+  <text x="412" y="486" font-size="13" fill="#8b949e">token sums deduplicated on</text>
+  <text x="412" y="506" font-size="13" fill="#8b949e">(session_key, event_id)</text>
+  <text x="412" y="524" font-size="13" fill="#8b949e">breakdowns by provider/model/…</text>
 </svg>
