@@ -1,0 +1,21 @@
+# scenario=narrow step=03-w60 size=60x20 bg_rows=[2]
+ artifacts    register    gc    verify    search    refresh
+ art-dd372f22… · /private/tmp/artifact-gone-537.bin · warn:1
+▌ gone-file · file · art-dd372f22…     13 B warn:1 ✗ missing
+  report-page · html · art-7e0a976b…             32 B refs:2
+  artifact-5 · file · art-d05c749c…                     10 B
+  artifact-4 · file · art-87b4dd60…                     10 B
+  artifact-3 · file · art-125d3315…                     10 B
+  artifact-2 · file · art-ab2b3114…                     10 B
+  artifact-1 · file · art-2607902e…                     10 B
+
+
+
+
+
+
+
+
+
+ enter detail · / filter · s search · n register · g gc · v
+

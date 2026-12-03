@@ -1,31 +1,31 @@
 # scenario=main step=07-verify-overlay size=100x30 bg_rows=[]
- artifacts — no pinned target 1/5              [ register ] [ gc ] [ verify ] [ search ] [ refresh ]
-┌ verify — integrity check ────────────────────────────────────────────────────────────────────────┐
-│verify — integrity check                                                                          │
-│──────────────────────────────────────────────────────────────────────────────────────────────────│
-│verify summary — total 5 · ok 5 · corrupt 0 · missing 0                                           │
-│art-0d8c2cce2f56185942d9fe46 — ok                                                                 │
-│  mime_match: unknown                                                                             │
-│  payload_exists: unknown                                                                         │
-│  sha256_match: unknown                                                                           │
-│  size_match: unknown                                                                             │
-│art-2306cb35309cecbbd18c22f9 — ok                                                                 │
-│  mime_match: unknown                                                                             │
-│  payload_exists: unknown                                                                         │
-│  sha256_match: unknown                                                                           │
-│  size_match: unknown                                                                             │
-│art-3f5ded9b622f9d4c79baf4f4 — ok                                                                 │
-│  mime_match: unknown                                                                             │
-│  payload_exists: unknown                                                                         │
-│  sha256_match: unknown                                                                           │
-│  size_match: unknown                                                                             │
-│art-72ba3d82ca39a2ec71792326 — ok                                                                 │
-│  mime_match: unknown                                                                             │
-│  payload_exists: unknown                                                                         │
-│  sha256_match: unknown                                                                           │
-│  size_match: unknown                                                                             │
-│art-b9637a4963a5cce68f2e2e62 — ok                                                                 │
-│  mime_match: unknown                                                                             │
-│                                                                                              1/26│
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+ artifacts — no pinned target 1/7                     register    gc    verify    search    refresh
+ verify — integrity check
+
+verify summary — total 7 · ok 6 · corrupt 0 · missing 1
+art-125d3315348203868fa7ab44 — ok
+  mime_match: unknown
+  payload_exists: unknown
+  sha256_match: unknown
+  size_match: unknown
+art-2607902e22370a933c7240f6 — ok
+  mime_match: unknown
+  payload_exists: unknown
+  sha256_match: unknown
+  size_match: unknown
+art-7e0a976b73b3be541c35fe23 — ok
+  mime_match: unknown
+  payload_exists: unknown
+  sha256_match: unknown
+  size_match: unknown
+art-87b4dd6052507bf8743c3718 — ok
+  mime_match: unknown
+  payload_exists: unknown
+  sha256_match: unknown
+  size_match: unknown
+art-ab2b3114a86a13e1fa341f03 — ok
+  mime_match: unknown
+  payload_exists: unknown
+  sha256_match: unknown
+ j/k scroll · esc back                                                                         1/38
 
