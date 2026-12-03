@@ -3,14 +3,16 @@ name = "Sessions"
 version = "0.1.0"
 min_herdr_version = "0.9.0"
 description = "Harness/provider/execution-independent logical session identity (herdr-plugins.session/v1): durable ses_ ids with native bindings, execution observations, fork/branch lineage, transfer intent, and idempotent adopt of existing histories. CLI + file state only — no daemon, no router, no herdr requirement."
-platforms = ["macos"]
+platforms = ["linux", "macos", "windows"]
 
 # No build step for normal installs: the plugin ships a committed
 # prebuilt native binary (ADR-0035).
-# Verified platforms: macOS arm64 only — additional payloads are
-# declared honestly once their binaries exist and pass install-path
-# verification (same policy as the other native plugins, ADR-0037
-# binary layout).
+# Verified platforms: macOS arm64, Linux x86_64, Windows x86_64 —
+# payloads committed and install-path verified on real hardware
+# (#511: herdr plugin install + `capability` on macOS arm64,
+# WSL2 Linux x86_64, Windows x86_64). Other platforms are declared
+# honestly once their binaries exist (same policy as the other
+# native plugins, ADR-0037 binary layout).
 #
 # No [[events]] / [[startup]] / [[panes]] / [[actions]] in v1: the
 # surface is a pure CLI/agent contract (docs/contracts/session-v1.md).

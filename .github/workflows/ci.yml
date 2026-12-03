@@ -30,6 +30,22 @@ jobs:
         if: github.event_name == 'pull_request' || github.event_name == 'push'
         run: bash scripts/check-binary-freshness.sh
 
+  # #469/ADR-0037: the POSIX freshness gate only exercises the payload
+  # for the runner's platform; committed .exe payloads were previously
+  # unverified and once shipped a stale binary for ~2 weeks (#467).
+  # windows-latest executes each .exe natively so `capability` returns
+  # real provenance.
+  freshness-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # binary-freshness needs merge-base ancestry
+      - name: binary freshness (.exe payloads)
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        shell: bash
+        run: bash scripts/check-binary-freshness-windows.sh
+
   # Rust workspace gate (#322): the native plugins' crates were
   # previously only verified by hand before release gates. fmt is
   # intentionally not gated yet — stable rustfmt drift across the
