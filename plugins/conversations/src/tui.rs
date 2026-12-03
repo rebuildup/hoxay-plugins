@@ -32,19 +32,20 @@ use crossterm::event::{
     self, Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use ratatui::layout::Rect;
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Borders, Clear, Paragraph, Wrap};
+use ratatui::widgets::{Clear, Paragraph};
 use ratatui::Terminal;
 use serde_json::Value;
 use unicode_width::UnicodeWidthStr;
 
 // Shared safety helpers (ADR-0036): every untrusted string that can
 // reach the renderer goes through `sanitize_display` first.
-use hoxay_tui::elements::{action_chip, HitMap};
+use hoxay_tui::elements::{button, dialog_footer, dialog_header, pad_row, ButtonKind, HitMap};
 use hoxay_tui::safety::{bound_text, sanitize_display};
 use hoxay_tui::shell;
-use hoxay_tui::text::ellipsize;
+use hoxay_tui::text::{ellipsize, wrap_text};
+use hoxay_tui::theme::Theme;
 
 const PLUGIN_ID: &str = "rebuildup.conversations";
 const ENTRYPOINT_ID: &str = "main";
@@ -619,6 +620,7 @@ struct App {
     caps_error: Option<String>,
     /// Hit regions recorded during the last frame (tui-surfaces/v2 §5).
     hits: HitMap,
+    theme: Theme,
 }
 
 impl App {
@@ -637,6 +639,7 @@ impl App {
             mutation_commands: HashSet::new(),
             caps_error: None,
             hits: HitMap::new(),
+            theme: Theme::for_terminal(),
         }
     }
 
@@ -1138,36 +1141,35 @@ const KEYMAP: &[(&str, &str)] = &[
 fn render(app: &mut App, frame: &mut ratatui::Frame) {
     let area = frame.area();
     app.hits.clear();
+    let theme = app.theme.clone();
     let chunks = ratatui::layout::Layout::vertical([
         ratatui::layout::Constraint::Min(1),
         ratatui::layout::Constraint::Length(1),
     ])
     .split(area);
 
-    // The sessions console always renders; pushed screens float above
-    // it as `expanded` overlays and prompts/confirm/help as modal
-    // overlays (tui-surfaces/v2 §3).
-    app.render_console(frame, chunks[0]);
+    // Base surfaces (tui-visual-v1 §5): the sessions console, or a
+    // chromeless canvas for the event browser / event detail. Modals
+    // (prompt/confirm/help) float over the sessions console.
     let modal = matches!(
         app.screen,
         Screen::Prompt { .. } | Screen::ConfirmIndex | Screen::Help
     );
-    if !modal && !matches!(app.screen, Screen::Sessions) {
-        let rect = shell::overlay_rect(
-            chunks[0],
-            chunks[0].width.saturating_sub(4),
-            chunks[0].height.saturating_sub(2),
-        );
-        frame.render_widget(Clear, rect);
-        match &mut app.screen {
-            Screen::Events(list) => render_events_overlay(&mut app.hits, frame, rect, list),
-            Screen::Detail {
-                title,
-                lines,
-                scroll,
-            } => render_detail_overlay(frame, rect, title, lines, *scroll),
-            _ => {}
+    match &mut app.screen {
+        Screen::Sessions => app.render_console(frame, chunks[0]),
+        Screen::Events(list) => {
+            frame.render_widget(Clear, chunks[0]);
+            render_events_canvas(&theme, &mut app.hits, frame, chunks[0], list);
         }
+        Screen::Detail {
+            title,
+            lines,
+            scroll,
+        } => {
+            frame.render_widget(Clear, chunks[0]);
+            render_detail_canvas(&theme, frame, chunks[0], title, lines, *scroll);
+        }
+        _ => app.render_console(frame, chunks[0]),
     }
     if modal {
         app.render_modal(frame, chunks[0]);
@@ -1179,13 +1181,19 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
             " filter: /{}█ — enter apply · esc cancel",
             sanitize_display(&app.filter_draft)
         ),
-        Screen::Events(_) => {
-            " ↑↓/jk scroll · enter detail · n/p page · r reload · esc back".to_string()
-        }
-        Screen::Detail { .. } => " ↑↓/jk scroll · pgup/pgdn page · esc back".to_string(),
         Screen::Prompt { .. } => String::new(),
         Screen::ConfirmIndex => String::new(),
         Screen::Help => String::new(),
+        // Canvas surfaces carry their own hint/position footer; the
+        // strip surfaces status/notice only.
+        Screen::Events(_) | Screen::Detail { .. } => {
+            let status = if app.notice.is_empty() {
+                app.caps_error.clone().unwrap_or_default()
+            } else {
+                app.notice.clone()
+            };
+            sanitize_display(&status)
+        }
         Screen::Sessions => {
             let status = if app.notice.is_empty() {
                 app.caps_error.clone().unwrap_or_default()
@@ -1202,17 +1210,18 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
         );
     }
     frame.render_widget(
-        Paragraph::new(hint).style(Style::default().add_modifier(Modifier::DIM)),
+        Paragraph::new(Line::from(Span::styled(hint, theme.muted))),
         chunks[1],
     );
 }
 
 impl App {
-    /// v2 console (`tui-surfaces/v2` §3): header action chips mirroring
-    /// the GUI header (search panel + Index now + refresh), a
-    /// selected-session summary row, the `/` filter line, scrollable
-    /// session rows with recorded hit regions.
+    /// Console (`tui-visual-v1` §5.6/§5.7): themed header `button()`
+    /// actions right-aligned (dropped right-to-left at narrow widths),
+    /// selected-session summary row, `/` filter line, and session rows
+    /// with the shared `▌` + `theme.selected` anatomy.
     fn render_console(&mut self, frame: &mut ratatui::Frame, area: Rect) {
+        let theme = self.theme.clone();
         let width = area.width as usize;
         let height = area.height as usize;
         if height == 0 {
@@ -1220,17 +1229,19 @@ impl App {
         }
         match &self.state {
             ViewState::Loading => {
-                frame.render_widget(Paragraph::new("  loading…"), area);
+                frame.render_widget(
+                    Paragraph::new(Line::from(Span::styled("  loading…", theme.muted))),
+                    area,
+                );
                 return;
             }
             ViewState::Error(e) => {
                 let text = vec![
-                    Line::from(Span::styled(
-                        "  error: ",
-                        Style::default().add_modifier(Modifier::BOLD).fg(Color::Red),
-                    )),
-                    Line::from(format!("  {}", sanitize_display(e))),
-                    Line::from("  r — retry · q — quit"),
+                    Line::from(vec![
+                        Span::styled("  error: ", theme.error),
+                        Span::styled(sanitize_display(e), theme.foreground),
+                    ]),
+                    Line::from(Span::styled("  r — retry · q — quit", theme.muted)),
                 ];
                 frame.render_widget(Paragraph::new(text), area);
                 return;
@@ -1238,22 +1249,21 @@ impl App {
             ViewState::Ready => {}
         }
 
-        // --- header: title + action chips -------------------------------
-        // Chip set mirrors the GUI header (Index now + refresh) plus
-        // the search entry point. Vec order = left-to-right display;
-        // placement runs right-to-left so the LAST entry (refresh —
-        // the GUI refresh button) is dropped last at narrow widths.
+        // --- header: title + action buttons -----------------------------
+        // Button set mirrors the GUI header (search + Index now +
+        // refresh). Vec order = left-to-right display; placement runs
+        // right-to-left so the LAST entry (refresh) is dropped last.
         let index_ok = self.caps_ok && self.mutation_commands.contains("index");
-        let chips: Vec<(u32, String, bool, u16)> = vec![
-            (HIT_SEARCH, "search".to_string(), true, 0),
-            (HIT_INDEX, "index".to_string(), index_ok, 44),
-            (HIT_REFRESH, "refresh".to_string(), true, 0),
+        let buttons: Vec<(u32, &str, bool, u16)> = vec![
+            (HIT_SEARCH, "search", true, 0),
+            (HIT_INDEX, "index", index_ok, 44),
+            (HIT_REFRESH, "refresh", true, 0),
         ];
         let n_sessions = self.filtered().len();
         let mut cx = area.x + area.width;
         let mut chip_zone = area.x + area.width;
-        for (_, label, enabled, min_w) in chips.iter().rev() {
-            let (_, w) = action_chip(label, *enabled, false);
+        for (_, label, enabled, min_w) in buttons.iter().rev() {
+            let (_, w) = button(label, ButtonKind::Secondary, *enabled, false, &theme);
             if area.width < *min_w {
                 continue;
             }
@@ -1272,13 +1282,13 @@ impl App {
         frame.render_widget(
             Paragraph::new(Line::from(Span::styled(
                 ellipsize(&left, left_max.max(8)),
-                Style::default().add_modifier(Modifier::BOLD),
+                theme.foreground.add_modifier(Modifier::BOLD),
             ))),
             Rect::new(area.x, area.y, area.width, 1),
         );
         let mut cx = area.x + area.width;
-        for (id, label, enabled, min_w) in chips.iter().rev() {
-            let (spans, w) = action_chip(label, *enabled, false);
+        for (id, label, enabled, min_w) in buttons.iter().rev() {
+            let (spans, w) = button(label, ButtonKind::Secondary, *enabled, false, &theme);
             if area.width < *min_w {
                 continue;
             }
@@ -1321,10 +1331,7 @@ impl App {
                 }
             };
             frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(
-                    clip(&summary, width),
-                    Style::default().add_modifier(Modifier::DIM),
-                ))),
+                Paragraph::new(Line::from(Span::styled(clip(&summary, width), theme.muted))),
                 Rect::new(area.x, y, area.width, 1),
             );
             y += 1;
@@ -1341,10 +1348,7 @@ impl App {
                 format!(" filter: /{}", sanitize_display(&self.query))
             };
             frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(
-                    text,
-                    Style::default().add_modifier(Modifier::DIM),
-                ))),
+                Paragraph::new(Line::from(Span::styled(text, theme.muted))),
                 Rect::new(area.x, y, area.width, 1),
             );
             y += 1;
@@ -1379,36 +1383,41 @@ impl App {
             let pos = self.scroll_top + i;
             let entry = list[pos];
             let is_sel = pos == self.cursor;
-            let sel_style = if is_sel {
-                Style::default().add_modifier(Modifier::BOLD)
-            } else {
-                Style::default()
-            };
-            let prefix = if is_sel { "❯ " } else { "  " };
+            let prefix = if is_sel { "▌ " } else { "  " };
+            let prefix_style = if is_sel { theme.primary } else { theme.muted };
             let label = session_label(entry);
             let detail = session_detail(entry);
-            let used = prefix.chars().count() + label.chars().count() + 1;
+            let used = 2 + UnicodeWidthStr::width(label.as_str()) + 1;
             let mut spans = vec![
-                Span::styled(prefix, sel_style),
-                Span::styled(sanitize_display(&label), sel_style),
+                Span::styled(prefix, prefix_style),
+                Span::styled(sanitize_display(&label), theme.foreground),
             ];
             if used < width {
                 spans.push(Span::styled(
                     format!(" {}", clip(&sanitize_display(&detail), width - used)),
-                    Style::default().add_modifier(Modifier::DIM),
+                    theme.muted,
                 ));
             }
-            lines.push(Line::from(spans));
+            let line = Line::from(spans);
+            let line = if is_sel {
+                pad_row(line, area.width, theme.selected)
+            } else {
+                line
+            };
+            lines.push(line);
             self.hits.push(
                 HIT_ITEM_BASE + pos as u32,
                 Rect::new(area.x, y + i as u16, area.width, 1),
             );
         }
         if n > visible {
-            lines.push(Line::from(Span::styled(
-                format!("  {}/{}", self.cursor + 1, n),
-                Style::default().add_modifier(Modifier::DIM),
-            )));
+            let pos_text = format!(" {}/{} ", self.cursor + 1, n);
+            let pos_w = UnicodeWidthStr::width(pos_text.as_str());
+            let gap = width.saturating_sub(pos_w + 2);
+            lines.push(Line::from(vec![
+                Span::styled(" ".repeat(gap), Style::default()),
+                Span::styled(pos_text, theme.muted),
+            ]));
         }
         frame.render_widget(
             Paragraph::new(lines),
@@ -1416,94 +1425,134 @@ impl App {
         );
     }
 
-    /// Modal overlays (tui-surfaces/v2 §3.1): centered bordered boxes
-    /// with clickable controls where the operation has a pointer
-    /// equivalent.
+    /// Modal overlays (tui-visual-v1 §4.3): shared dialog chrome —
+    /// `theme.raised` fill, `theme.border` boundary, `dialog_header` /
+    /// footer bands, `shell::dialog_rect` width tiers. The confirm
+    /// dialog paints real `button()` spans whose hit rects match.
     fn render_modal(&mut self, frame: &mut ratatui::Frame, area: Rect) {
+        let theme = self.theme.clone();
         match &self.screen {
             Screen::Prompt { draft } => {
+                let spans = if draft.is_empty() {
+                    vec![
+                        Span::styled("  > ".to_string(), theme.muted),
+                        Span::styled("search all indexed sessions▏".to_string(), theme.muted),
+                    ]
+                } else {
+                    vec![
+                        Span::styled("  > ".to_string(), theme.muted),
+                        Span::styled(sanitize_display(draft), theme.foreground),
+                        Span::styled("▏".to_string(), theme.primary),
+                    ]
+                };
                 let lines = vec![
-                    Line::from("Search all indexed sessions")
-                        .style(Style::default().add_modifier(Modifier::BOLD)),
-                    Line::from(format!("> {}\u{2588}", sanitize_display(draft))),
+                    Line::from(spans),
                     Line::from(Span::styled(
-                        "substring over text/tool/model fields · enter submit · esc cancel",
-                        Style::default().add_modifier(Modifier::DIM),
+                        "substring over text/tool/model fields",
+                        theme.muted,
                     )),
                 ];
-                let rect = shell::overlay_rect(area, 72, 7);
-                frame.render_widget(Clear, rect);
-                frame.render_widget(
-                    Paragraph::new(lines)
-                        .block(Block::default().borders(Borders::ALL).title(" search ")),
-                    rect,
+                render_dialog(
+                    &theme,
+                    frame,
+                    area,
+                    shell::DialogWidth::Medium,
+                    "search",
+                    &lines,
+                    &[("esc", "cancel")],
+                    &[("enter", "submit")],
                 );
             }
             Screen::ConfirmIndex => {
-                let yes_label = "[ apply ]";
-                let no_label = "[ cancel ]";
-                let content: Vec<Line> = vec![
-                    Line::from("Reindex conversations")
-                        .style(Style::default().add_modifier(Modifier::BOLD)),
-                    Line::from(""),
-                    Line::from("scope: every agent pane transcript visible to herdr in this session"),
-                    Line::from(
-                        "writes: <stateDir>/events/*.jsonl + state.json (opencode logs are rewritten)",
-                    ),
-                    Line::from(""),
-                    Line::from(
-                        "Re-scans provider transcripts and rewrites normalized event logs.",
-                    ),
-                    Line::from(
-                        "This is the plugin's only mutation; it never touches PTY or agent state.",
-                    ),
-                    Line::from(""),
-                    Line::from(format!("  {}      {}", yes_label, no_label)),
-                ];
-                let w = (area.width as usize * 3 / 5).clamp(40, 84);
-                let h = (content.len() + 2).min(area.height as usize).max(6);
-                let x = area.x + (area.width.saturating_sub(w as u16)) / 2;
-                let y = area.y + (area.height.saturating_sub(h as u16)) / 2;
-                let rect = Rect::new(x, y, w as u16, h as u16);
-                frame.render_widget(Clear, rect);
-                let block = Block::default()
-                    .borders(Borders::ALL)
-                    .title(" confirm — reindex ");
-                let inner = block.inner(rect);
-                frame.render_widget(block, rect);
-                let btn_idx = content.len() - 1;
-                let visible: Vec<Line> = content.into_iter().take(inner.height as usize).collect();
-                frame.render_widget(Paragraph::new(visible), inner);
-                if (btn_idx as u16) < inner.height {
-                    let btn_y = inner.y + btn_idx as u16;
-                    let yes_w = yes_label.chars().count() as u16;
-                    let no_x = inner.x + 2 + yes_w + 6;
-                    let no_w = no_label.chars().count() as u16;
-                    self.hits
-                        .push(HIT_MODAL_YES, Rect::new(inner.x + 2, btn_y, yes_w, 1));
-                    self.hits
-                        .push(HIT_MODAL_NO, Rect::new(no_x, btn_y, no_w, 1));
+                let mut lines: Vec<Line> = Vec::new();
+                lines.push(Line::from(Span::styled(
+                    "Reindex conversations",
+                    theme.foreground.add_modifier(Modifier::BOLD),
+                )));
+                lines.push(Line::from(""));
+                for cl in [
+                    "scope: every agent pane transcript visible to herdr in this session",
+                    "writes: <stateDir>/events/*.jsonl + state.json (opencode logs are rewritten)",
+                    "",
+                    "Re-scans provider transcripts and rewrites normalized event logs.",
+                    "This is the plugin's only mutation; it never touches PTY or agent state.",
+                ] {
+                    for wrapped in wrap_text(cl, 54) {
+                        lines.push(Line::from(Span::styled(wrapped, theme.foreground)));
+                    }
                 }
+                let dialog = render_dialog(
+                    &theme,
+                    frame,
+                    area,
+                    shell::DialogWidth::Medium,
+                    "confirm — reindex",
+                    &lines,
+                    &[],
+                    &[],
+                );
+                // Footer buttons are real `button()` spans so hit
+                // regions match the rendered cells.
+                let inner = dialog_inner(dialog);
+                let inner_w = inner.width as usize;
+                let (no_spans, no_w) = button("cancel", ButtonKind::Secondary, true, true, &theme);
+                let (yes_spans, yes_w) =
+                    button("reindex", ButtonKind::Primary, true, false, &theme);
+                let mut footer: Vec<Span> = no_spans;
+                footer.push(Span::styled(" n esc ".to_string(), theme.muted));
+                let left_w = no_w as usize + 6;
+                let right_w = yes_w as usize + 2;
+                let gap = inner_w.saturating_sub(left_w + right_w);
+                footer.push(Span::raw(" ".repeat(gap)));
+                footer.push(Span::styled("y ".to_string(), theme.muted));
+                footer.extend(yes_spans);
+                let fy = inner.y + inner.height.saturating_sub(1);
+                self.hits.push(
+                    HIT_MODAL_NO,
+                    Rect::new(inner.x, fy, (left_w as u16).min(inner.width), 1),
+                );
+                self.hits.push(
+                    HIT_MODAL_YES,
+                    Rect::new(
+                        inner.x + inner.width.saturating_sub(right_w as u16),
+                        fy,
+                        (right_w as u16).min(inner.width),
+                        1,
+                    ),
+                );
+                frame.render_widget(
+                    Paragraph::new(Line::from(footer)).style(theme.raised),
+                    Rect::new(inner.x, fy, inner.width, 1),
+                );
             }
             Screen::Help => {
                 let mut lines: Vec<Line> = vec![
-                    Line::from("conversations TUI keymap")
-                        .style(Style::default().add_modifier(Modifier::BOLD)),
+                    Line::from(Span::styled(
+                        "conversations TUI keymap",
+                        theme.foreground.add_modifier(Modifier::BOLD),
+                    )),
                     Line::from(""),
                 ];
                 for (keys, desc) in KEYMAP {
-                    lines.push(Line::from(format!("  {:<18} {}", keys, desc)));
+                    lines.push(Line::from(vec![
+                        Span::styled(format!("  {:<18}", keys), theme.muted),
+                        Span::styled(*desc, theme.foreground),
+                    ]));
                 }
                 lines.push(Line::from(""));
-                lines.push(Line::from(
+                lines.push(Line::from(Span::styled(
                     "Reads go through the conversations CLI contract; `index` is the only mutation and is confirm-gated.",
-                ));
-                let rect = shell::overlay_rect(area, 56, 19);
-                frame.render_widget(Clear, rect);
-                frame.render_widget(
-                    Paragraph::new(lines)
-                        .block(Block::default().borders(Borders::ALL).title(" help ")),
-                    rect,
+                    theme.muted,
+                )));
+                render_dialog(
+                    &theme,
+                    frame,
+                    area,
+                    shell::DialogWidth::Medium,
+                    "help",
+                    &lines,
+                    &[("esc", "close"), ("?", "close")],
+                    &[],
                 );
             }
             _ => {}
@@ -1511,64 +1560,143 @@ impl App {
     }
 }
 
-/// `expanded` overlay for the paged event browser (history /
-/// search): bordered box over the console with clickable rows.
-fn render_events_overlay(
+/// Chromeless scroll canvas for the paged event browser (history /
+/// search; tui-visual-v1 §5): themed header with page position,
+/// windowed event rows, muted footer with `n/total` position. Item
+/// rows keep `HIT_EVENTS_ITEM_BASE + absolute index` hit regions.
+fn render_events_canvas(
+    theme: &Theme,
     hits: &mut HitMap,
     frame: &mut ratatui::Frame,
     area: Rect,
     list: &mut EventList,
 ) {
-    let block = Block::default().borders(Borders::ALL).title(format!(
-        " {} — page {}/{} ",
-        sanitize_display(&ellipsize(
-            &list.title,
-            area.width.saturating_sub(14) as usize
-        )),
-        list.pos + 1,
-        list.cursors.len().max(1)
-    ));
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-    let (lines, top, rendered) = event_lines(list, inner.width as usize, inner.height as usize);
-    frame.render_widget(Paragraph::new(lines), inner);
-    // Clickable rows: item k sits at `inner.y + k` (event_lines
-    // emits item rows first in the non-error path); clicks set the
-    // browser scroll/selection like a row click in v1.
+    let width = area.width as usize;
+    let height = area.height as usize;
+    if height == 0 {
+        return;
+    }
+    let header = Line::from(vec![
+        Span::styled(" events ".to_string(), theme.primary),
+        Span::styled(
+            format!(
+                "{} — page {}/{}",
+                sanitize_display(&ellipsize(&list.title, width.saturating_sub(24))),
+                list.pos + 1,
+                list.cursors.len().max(1)
+            ),
+            theme.foreground.add_modifier(Modifier::BOLD),
+        ),
+    ]);
+    let body_h = height.saturating_sub(2).max(1);
+    let (body, top, rendered) = event_lines(list, theme, width, body_h);
+    // Footer: hint left (clipped to leave room), position right.
+    let pos = if list.rows.is_empty() {
+        "0/0".to_string()
+    } else {
+        format!(
+            "{}/{}",
+            list.scroll.min(list.rows.len().saturating_sub(1)) + 1,
+            list.rows.len()
+        )
+    };
+    let pos_w = UnicodeWidthStr::width(pos.as_str());
+    let hint = clip(
+        " ↑↓/jk scroll · enter detail · n/p page · r reload · esc back ",
+        width.saturating_sub(pos_w + 2),
+    );
+    let hint_w = UnicodeWidthStr::width(hint.as_str());
+    let gap = width.saturating_sub(hint_w + pos_w + 1);
+    let mut lines = vec![header];
+    lines.extend(body);
+    while lines.len() + 1 < height {
+        lines.push(Line::from(""));
+    }
+    lines.push(Line::from(vec![
+        Span::styled(hint, theme.muted),
+        Span::raw(" ".repeat(gap)),
+        Span::styled(pos, theme.muted),
+    ]));
+    lines.truncate(height.max(1));
+    // Clickable rows: item rows are emitted first in the non-error
+    // path, directly under the header (canvas line 1).
     for i in 0..rendered {
-        let pos = top + i;
+        let idx = top + i;
         hits.push(
-            HIT_EVENTS_ITEM_BASE + pos as u32,
-            Rect::new(inner.x, inner.y + i as u16, inner.width, 1),
+            HIT_EVENTS_ITEM_BASE + idx as u32,
+            Rect::new(area.x, area.y + 1 + i as u16, area.width, 1),
         );
     }
+    frame.render_widget(Paragraph::new(lines), area);
 }
 
-/// `expanded` overlay for the read-only event detail.
-fn render_detail_overlay(
+/// Chromeless scroll canvas for the read-only event detail
+/// (tui-visual-v1 §5): themed ` event ` header, sanitized wrapped body,
+/// muted `n/total` footer. `scroll` is the bottom-anchored line index
+/// (same semantics as the retired bordered overlay).
+fn render_detail_canvas(
+    theme: &Theme,
     frame: &mut ratatui::Frame,
     area: Rect,
     title: &str,
     lines: &[String],
     scroll: usize,
 ) {
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .title(format!(" expanded — {} ", sanitize_display(title)));
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-    let height = inner.height as usize;
-    let start = scroll.saturating_sub(height.saturating_sub(1));
-    let window: Vec<String> = lines
-        .iter()
-        .skip(start)
-        .take(height)
-        .map(|l| sanitize_display(l))
-        .collect();
-    frame.render_widget(
-        Paragraph::new(window.join("\n")).wrap(Wrap { trim: false }),
-        inner,
+    let width = area.width as usize;
+    let height = area.height as usize;
+    if height == 0 {
+        return;
+    }
+    let header = Line::from(vec![
+        Span::styled(" event ".to_string(), theme.primary),
+        Span::styled(
+            sanitize_display(&ellipsize(title, width.saturating_sub(24))),
+            theme.foreground.add_modifier(Modifier::BOLD),
+        ),
+    ]);
+    let body_h = height.saturating_sub(2).max(1);
+    let mut wrapped: Vec<String> = Vec::new();
+    for l in lines {
+        wrapped.extend(wrap_text(
+            &sanitize_display(l),
+            width.saturating_sub(1).max(1),
+        ));
+    }
+    // Bottom-anchored window identical to the old overlay: `scroll`
+    // is the index of the last visible line.
+    let start = scroll.saturating_sub(body_h.saturating_sub(1));
+    let end = (start + body_h).min(wrapped.len());
+    let start = start.min(end);
+    let mut out: Vec<Line> = vec![header];
+    for l in wrapped.iter().skip(start).take(end - start) {
+        out.push(Line::from(Span::styled(l.clone(), theme.foreground)));
+    }
+    while out.len() + 1 < height {
+        out.push(Line::from(""));
+    }
+    let pos = if wrapped.is_empty() {
+        "0/0".to_string()
+    } else {
+        format!(
+            "{}/{}",
+            scroll.min(wrapped.len().saturating_sub(1)) + 1,
+            wrapped.len()
+        )
+    };
+    let pos_w = UnicodeWidthStr::width(pos.as_str());
+    let hint = clip(
+        " ↑↓/jk scroll · pgup/pgdn page · esc back ",
+        width.saturating_sub(pos_w + 2),
     );
+    let hint_w = UnicodeWidthStr::width(hint.as_str());
+    let gap = width.saturating_sub(hint_w + pos_w + 1);
+    out.push(Line::from(vec![
+        Span::styled(hint, theme.muted),
+        Span::raw(" ".repeat(gap)),
+        Span::styled(pos, theme.muted),
+    ]));
+    out.truncate(height.max(1));
+    frame.render_widget(Paragraph::new(out), area);
 }
 
 fn session_label(entry: &SessionEntry) -> String {
@@ -1607,25 +1735,29 @@ fn session_matches(entry: &SessionEntry, query: &str) -> bool {
         .contains(&q)
 }
 
-/// Event-browser rows for the `expanded` overlay: `(lines, scroll_top,
-/// item_rows)` where `scroll_top` is the absolute index of the first
-/// rendered row and `item_rows` counts selectable rows for mouse
-/// hit-testing. Item rows are emitted first, so item `i` sits at
-/// output line `i`.
-fn event_lines(list: &mut EventList, width: usize, height: usize) -> (Vec<Line<'_>>, usize, usize) {
+/// Event-browser rows for the canvas: `(lines, scroll_top, item_rows)`
+/// where `scroll_top` is the absolute index of the first rendered row
+/// and `item_rows` counts selectable rows for mouse hit-testing.
+/// Item rows are emitted first, so item `i` sits at output line `i`.
+fn event_lines(
+    list: &mut EventList,
+    theme: &Theme,
+    width: usize,
+    height: usize,
+) -> (Vec<Line<'static>>, usize, usize) {
     let mut out: Vec<Line> = Vec::new();
 
     if let Some(err) = &list.error {
-        out.push(Line::from(Span::styled(
-            format!(
-                "  error: {}",
-                clip(&sanitize_display(err), width.saturating_sub(10))
+        out.push(Line::from(vec![
+            Span::styled("  error: ".to_string(), theme.error),
+            Span::styled(
+                clip(&sanitize_display(err), width.saturating_sub(10)),
+                theme.foreground,
             ),
-            Style::default().fg(Color::Red),
-        )));
+        ]));
         out.push(Line::from(Span::styled(
-            "  r — retry",
-            Style::default().add_modifier(Modifier::DIM),
+            "  r — retry".to_string(),
+            theme.muted,
         )));
         return (out, list.scroll, 0);
     }
@@ -1634,12 +1766,12 @@ fn event_lines(list: &mut EventList, width: usize, height: usize) -> (Vec<Line<'
         // untrusted/provider-derived, sanitize before render.
         out.push(Line::from(Span::styled(
             format!("  {}", sanitize_display(&list.empty_text)),
-            Style::default().add_modifier(Modifier::DIM),
+            theme.muted,
         )));
         for n in list.notes.iter().take(3) {
             out.push(Line::from(Span::styled(
                 format!("  {}", clip(&sanitize_display(n), width.saturating_sub(4))),
-                Style::default().add_modifier(Modifier::DIM),
+                theme.muted,
             )));
         }
         return (out, list.scroll, 0);
@@ -1669,36 +1801,67 @@ fn event_lines(list: &mut EventList, width: usize, height: usize) -> (Vec<Line<'
             width.saturating_sub(display_width(&left) + 4).max(10),
         );
         out.push(Line::from(vec![
-            Span::styled(
-                "  ".to_string(),
-                Style::default().add_modifier(Modifier::DIM),
-            ),
-            Span::styled(
-                sanitize_display(&left),
-                Style::default().add_modifier(Modifier::DIM),
-            ),
-            Span::raw(sanitize_display(&preview)),
+            Span::styled("  ".to_string(), theme.muted),
+            Span::styled(sanitize_display(&left), theme.muted),
+            Span::styled(sanitize_display(&preview), theme.foreground),
         ]));
-    }
-    if list.rows.len() > body_h {
-        out.push(Line::from(Span::styled(
-            format!(
-                "  {}-{}/{}",
-                list.scroll + 1,
-                (list.scroll + body_h).min(list.rows.len()),
-                list.rows.len()
-            ),
-            Style::default().add_modifier(Modifier::DIM),
-        )));
     }
     let note_budget = height.saturating_sub(out.len() + 2);
     for n in list.notes.iter().take(note_budget) {
         out.push(Line::from(Span::styled(
             format!("  {}", clip(&sanitize_display(n), width.saturating_sub(4))),
-            Style::default().add_modifier(Modifier::DIM),
+            theme.muted,
         )));
     }
     (out, top, rendered)
+}
+
+/// Raised dialog surface (tui-visual-v1 §4.3): `theme.raised` fill,
+/// `theme.border` boundary, `dialog_header` title row,
+/// `dialog_footer` action band. Returns the dialog rect so callers
+/// can place hit regions.
+#[allow(clippy::too_many_arguments)]
+fn render_dialog(
+    theme: &Theme,
+    frame: &mut ratatui::Frame,
+    body: Rect,
+    width: shell::DialogWidth,
+    title: &str,
+    body_lines: &[Line<'static>],
+    footer_secondary: &[(&str, &str)],
+    footer_primary: &[(&str, &str)],
+) -> Rect {
+    let inner_w = width.cols().saturating_sub(2);
+    // header + blank + body + blank + footer must fit the block's
+    // inner height (h - 2 borders), so h = lines + 6.
+    let h = (body_lines.len() as u16 + 6).min(body.height).max(3);
+    let area = shell::dialog_rect(body, width, h);
+    frame.render_widget(Clear, area);
+    let block = ratatui::widgets::Block::default()
+        .borders(ratatui::widgets::Borders::ALL)
+        .border_style(theme.border)
+        .style(theme.raised);
+    let mut lines = vec![dialog_header(title, "esc", theme, inner_w), Line::from("")];
+    lines.extend(body_lines.iter().cloned());
+    lines.push(Line::from(""));
+    lines.push(dialog_footer(
+        footer_secondary,
+        footer_primary,
+        theme,
+        inner_w,
+    ));
+    frame.render_widget(ratatui::widgets::Paragraph::new(lines).block(block), area);
+    area
+}
+
+/// Inner content rect of a dialog returned by [`render_dialog`].
+fn dialog_inner(area: Rect) -> Rect {
+    Rect::new(
+        area.x + 1,
+        area.y + 1,
+        area.width.saturating_sub(2),
+        area.height.saturating_sub(2),
+    )
 }
 // --- entrypoint --------------------------------------------------------------------
 

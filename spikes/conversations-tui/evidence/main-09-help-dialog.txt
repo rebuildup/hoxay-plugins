@@ -1,0 +1,31 @@
+# scenario=main step=09-help-dialog size=100x30 bg_rows=[2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+ conversations — 5 sessions                                                search   index   refresh
+ ▸ claude:sess-aaa — ok · 40 events · 10 turns · last 12-20 10:30 · /Users/rebui/work/herdr-plugin
+▌ claude:sess-aaa ok · 40 events · 10 turns · last 12-20 10:30 · /Users/rebui/work/herdr-plugin
+  claude:sess-bbb ok · 0 events · 0 turns · last 12-19 09:15 · /Users/rebui/work/hoxay
+  codex:sess-ccc ok ┌──────────────────────────────────────────────────────────┐other
+  opencode:sess-ddd │help                                                   esc│
+  claude:sess-eee mi│                                                          │ranscript missing
+                    │conversations TUI keymap                                  │
+                    │                                                          │
+                    │  ↑↓/jk             move / scroll                         │
+                    │  pgup/pgdn/space   page                                  │
+                    │  enter             history / detail                      │
+                    │  /                 filter sessions                       │
+                    │  s                 search all sessions                   │
+                    │  i                 reindex (confirm)                     │
+                    │  n/p               next/prev page (events)               │
+                    │  r                 reload                                │
+                    │  ?                 help                                  │
+                    │  esc/q             back / quit                           │
+                    │                                                          │
+                    │Reads go through the conversations CLI contract; `index` i│
+                    │                                                          │
+                    │esc close  ? close                                        │
+                    └──────────────────────────────────────────────────────────┘
+
+
+
+
+
+
