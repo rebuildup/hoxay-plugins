@@ -1,0 +1,23 @@
+# scenario=narrow step=03-w60 size=60x22 bg_rows=[0, 2]
+ checkpoints …      refresh   capture   save group   groups
+ repo: (all)     group: (all)     [ limit 500 ]
+▌ mx7z1jkk [manual] nightly pair group:grp-mx7z — 2026-12…
+  mx7z1ji3 [manual] nightly pair group:grp-mx7z — 2026-12…
+  mx7yxgoq [manual] repo2 checkpoint — 2026-12-03T19:49:1…
+  mx7yxd2n [manual] — 2026-12-03T19:49:13.967Z
+  mx7yxc5b [manual] second checkpoint — 2026-12-03T19:49:…
+  mx7yxb87 [manual] first checkpoint — 2026-12-03T19:49:1…
+
+
+
+
+
+
+
+
+
+
+
+
+enter detail · p plan · d diff · o side · r restore · x dele
+

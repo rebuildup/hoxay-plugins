@@ -1,0 +1,31 @@
+# scenario=main step=09-group-detail size=120x30 bg_rows=[1]
+ group grp-mx7z — 2 member(s) · 2 repo(s) · r restore-group
+▌ mx7z1jkk [manual] nightly pair group:grp-mx7z — 2026-12-03T19…  │ mx7z1jkk [manual] nightly pair group:grp-mx7z — 2026
+  mx7z1ji3 [manual] nightly pair group:grp-mx7z — 2026-12-03T19…  │ id: mx7z1jkk-c7fec989
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

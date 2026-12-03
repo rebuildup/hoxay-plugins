@@ -1,0 +1,23 @@
+# scenario=narrow step=04-w60-detail size=60x22 bg_rows=[]
+ checkpoint nightly pair — mx7z1jkk
+
+id: mx7z1jkk-c7fec989
+kind: manual · group: grp-mx7z1jhm-27722c8e
+repo: /private/tmp/ckpt-seed/repo2
+ref:
+refs/herdr-plugins/checkpoints/a38db2e5e24081f8/mx7z1jkk-c7f
+commit: f3fcb471e87cc9d6781565033840f5027b913bb7
+head: 64a59936a13ea94b790247327f9dc4f23dff4d1f · branch:
+main
+created: 2026-12-03T19:52:29.012Z
+label: nightly pair
+files: Mb.txt
+
+ref
+refs/herdr-plugins/checkpoints/a38db2e5e24081f8/mx7z1jkk-c7f
+exists (f3fcb471e87cc9d6781565033840f5027b913bb7)
+--- git show ---
+commit f3fcb471e87cc9d6781565033840f5027b913bb7
+Author: herdr checkpoints
+ p plan · d diff HEAD · o diff side · r restore · x delete ·
+
