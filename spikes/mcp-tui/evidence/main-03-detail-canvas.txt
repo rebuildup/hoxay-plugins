@@ -1,0 +1,33 @@
+# scenario=main step=03-detail-canvas size=110x32 bg_rows=[]
+ detail tool session_snapshot
+tool: session_snapshot
+access floor: read-only
+read-only annotation: yes
+status: implemented
+backs onto: session.snapshot (herdr-client)
+negotiated access level: read-only
+
+availability by access level:
+  read-only: allowed
+  supervised: allowed
+  full: allowed
+
+note: the MCP server itself is not screen-ified — this is the
+declared tool surface from `mcp capability`, diagnostics only.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ j/k/pgup/pgdn scroll · esc back                                                                         1/14
+

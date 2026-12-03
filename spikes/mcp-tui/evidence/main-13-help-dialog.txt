@@ -1,0 +1,33 @@
+# scenario=main step=13-help-dialog size=110x32 bg_rows=[2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]
+ mcp — no pinned target 30/30                                 kind:all   overview   reference   raw   refresh
+ ▸ tool herdr_capability — read · implemented · access read-only · backs onto contract + session.snapshot liv…
+▌ tool herdr_capability                                                                            implemented
+  tool session_snapshot                                                                            implemented
+  tool agen┌──────────────────────────────────────────────────────────────────────────────────────┐implemented
+  tool agen│mcp — help                                                                         esc│implemented
+  tool agen│                                                                                      │implemented
+  tool work│  ↑/k/↓/j          move selection                                                     │implemented
+  tool pane│  pgup/pgdn        page                                                               │implemented
+  tool conv│  home/end         first / last                                                       │implemented
+  tool conv│  /                filter (text search)                                               │implemented
+  tool git_│  f                cycle kind: all → tools → plugins                                  │implemented
+  tool git_│  r                reload capability (read-only)                                      │implemented
+  tool git_│  enter            item detail                                                        │implemented
+  tool proj│  o                overview                                                           │implemented
+  tool usag│  i                contract reference                                                 │implemented
+  tool agen│  v                raw capability JSON                                                │implemented
+  tool agen│  ?                help                                                               │implemented
+  tool agen│  esc              back (top level: quit)                                             │implemented
+  tool agen│  q                quit                                                               │implemented
+  tool work│  mouse            click chips/rows · wheel scrolls                                   │implemented
+  tool hand│                                                                                      │implemented
+  tool even│Diagnostics only — the MCP server itself is not screen-ified; this surface reads the  │implemented
+  tool even│plugin's own capability document.                                                     │implemented
+  tool even│                                                                                      │implemented
+  tool even│esc close                                                                             │implemented
+  plugin re└──────────────────────────────────────────────────────────────────────────────────────┘  available
+  plugin rebuildup.git                                                                               available
+  plugin rebuildup.projects                                                                          available
+                                                                                                          1/30
+ enter detail · o/i/v views · f kind · / filter · r reload · ? help · q quit
+

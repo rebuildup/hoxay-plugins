@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""PTY driver for the rebuildup.mcp diagnostics TUI (v2 console, issue #446).
+"""PTY driver for the rebuildup.mcp diagnostics TUI (tui-visual-v1 evidence).
 
-Spawns `plugins/mcp/bin/mcp tui` under a real PTY, sends keystrokes, and
-snapshots the screen via pyte at each step. Produces evidence/*.txt
-screen snapshots plus a raw ANSI typescript per scenario.
+Spawns `plugins/mcp/bin/mcp tui` under a real PTY, sends keystrokes and
+mouse events, and snapshots the screen via pyte at each step. Produces
+evidence/*.txt screen snapshots plus a raw ANSI typescript per scenario.
 
 The mcp diagnostics surface reads the plugin's own in-process
-capability document — no herdr socket is required. The child env is
-still scrubbed of every ambient HERDR_* variable for hygiene; if
-MCP_TUI_SOCKET is set it is pinned as HERDR_SOCKET_PATH.
+capability document — no herdr socket or fixture seeding is required.
+The child env is still scrubbed of every ambient HERDR_* variable for
+hygiene; MCP_TUI_SOCKET may pin HERDR_SOCKET_PATH.
 
 Usage:
   MCP_TUI_BIN=/path/to/mcp /tmp/pyte-venv/bin/python spikes/mcp-tui/drive.py [scenario]
@@ -45,16 +45,17 @@ def child_env():
 
 
 class Session:
-    def __init__(self, name):
+    def __init__(self, name, cols=COLS, rows=ROWS):
         self.name = name
+        self.cols, self.rows = cols, rows
         self.master, slave = pty.openpty()
-        self.set_size(COLS, ROWS)
+        self.set_size(cols, rows)
         self.proc = subprocess.Popen(
             [BIN, "tui"], stdin=slave, stdout=slave, stderr=slave,
             env=child_env(), close_fds=True,
         )
         os.close(slave)
-        self.screen = pyte.Screen(COLS, ROWS)
+        self.screen = pyte.Screen(cols, rows)
         self.stream = pyte.Stream(self.screen)
         self.raw = bytearray()
         self.typefile = open(os.path.join(EV, f"{name}.typescript"), "wb")
@@ -63,6 +64,7 @@ class Session:
         fcntl.ioctl(self.master, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
         # Recreate the pyte screen/stream so snapshots match the new
         # geometry (raw typescript keeps accumulating).
+        self.cols, self.rows = cols, rows
         self.screen = pyte.Screen(cols, rows)
         self.stream = pyte.Stream(self.screen)
 
@@ -86,6 +88,43 @@ class Session:
     def send(self, s, settle=0.25):
         os.write(self.master, s.encode())
         self.pump(settle)
+
+    def mouse(self, button, col, row, settle=0.25):
+        """SGR mouse event: button 0=left press, 64/65=wheel up/down.
+        A left click is press+release; wheel events have no release."""
+        self.send(f"\x1b[<{button};{col};{row}M", settle)
+        if button == 0:
+            self.send(f"\x1b[<{button};{col};{row}m", settle)
+
+    def find_text(self, needle, row=None):
+        """(x, y) of the first cell whose row text contains `needle`.
+        `row` restricts the search to one screen row."""
+        rows = [row] if row is not None else range(self.screen.lines)
+        for y in rows:
+            text = "".join(
+                self.screen.buffer[y][x].data or " " for x in range(self.screen.columns)
+            )
+            idx = text.find(needle)
+            if idx >= 0:
+                return idx, y
+        return None
+
+    def find_text_last(self, needle):
+        """(x, y) of the LAST row containing `needle` (bottom-up)."""
+        for y in range(self.screen.lines - 1, -1, -1):
+            pos = self.find_text(needle, row=y)
+            if pos:
+                return pos
+        return None
+
+    def click_text(self, needle, row=None, settle=0.3):
+        """Left-click the center of the first `needle` occurrence."""
+        pos = self.find_text(needle, row)
+        if pos is None:
+            raise RuntimeError(f"click_text: {needle!r} not found")
+        x, y = pos
+        # SGR mouse coords are 1-based; pyte buffer cells are 0-based.
+        self.mouse(0, x + max(1, len(needle) // 2) + 1, y + 1, settle=settle)
 
     def display_lines(self):
         # pyte's Screen.display crashes on wide-char trailing cells; build
@@ -139,88 +178,124 @@ def main():
     sc = sys.argv[1] if len(sys.argv) > 1 else "main"
 
     if sc == "main":
+        # tui-visual-v1 §5: console (header `button()` chips, muted
+        # summary row, themed item rows, hint footer) + chromeless
+        # scroll canvases for detail/overview/reference/raw + a
+        # shared-chrome help dialog.
         s = Session("main")
         s.pump(1.0)
         s.snap("01-console")
         s.send("j")
         s.snap("02-selected")
+        # Enter → detail canvas.
         s.send("\r")
         s.pump(0.3)
-        s.snap("03-expanded-detail")
-        s.send("\x1b", settle=0.2)  # Esc: overlay back to console
-        # '/' filter: narrow to tools only.
+        s.snap("03-detail-canvas")
+        # Tool detail fits the viewport — j is an honest no-op here;
+        # real scroll travel is exercised on the raw JSON canvas and
+        # in the mouse scenario.
+        s.send("j", settle=0.15)
+        s.send("j", settle=0.15)
+        s.snap("04-detail-scroll")
+        s.send("\x1b", settle=0.2)  # Esc: canvas back to console
+        # '/' filter: narrow to tools only, then clear.
         s.send("/")
         s.send("herdr", settle=0.1)
-        s.snap("04-filter-draft")
+        s.snap("05-filter-draft")
         s.send("\r", settle=0.3)
-        s.snap("05-filtered")
+        s.snap("06-filtered")
         s.send("/", settle=0.1)
         for _ in range(5):
             s.send("\x7f", settle=0.02)
         s.send("\r", settle=0.3)
-        s.snap("06-filter-cleared")
+        s.snap("07-filter-cleared")
         # Kind cycle: all → tools → plugins → all.
         s.send("f", settle=0.3)
-        s.snap("06b-kind-tools")
+        s.snap("08-kind-tools")
         s.send("f", settle=0.3)
-        s.snap("06c-kind-plugins")
+        s.snap("09-kind-plugins")
         s.send("f", settle=0.3)  # plugins → all
-        # Expanded document views.
+        # Document canvases.
         s.send("o", settle=0.3)
-        s.snap("07-expanded-overview")
+        s.snap("10-overview-canvas")
         s.send("\x1b", settle=0.2)
         s.send("i", settle=0.3)
-        s.snap("08-expanded-reference")
+        s.snap("11-reference-canvas")
         s.send("\x1b", settle=0.2)
         s.send("v", settle=0.3)
-        s.snap("09-expanded-raw")
+        s.snap("12-raw-canvas")
+        for _ in range(5):
+            s.send("j", settle=0.1)
+        s.snap("12b-raw-scrolled")
         s.send("\x1b", settle=0.2)
-        # Help overlay.
+        # Help dialog.
         s.send("?", settle=0.3)
-        s.snap("10-help-overlay")
+        s.snap("13-help-dialog")
         s.send("\x1b", settle=0.2)
         # Capability reload via key.
         s.send("r", settle=0.5)
-        s.snap("11-reloaded")
+        s.snap("14-reloaded")
         s.quit()
 
     elif sc == "narrow":
-        # tui-surfaces/v2 §6: chips degrade by width tier; the console
-        # stays fully keyboard-navigable at every width.
-        s = Session("narrow")
-        s.set_size(70, 32)
+        # tui-visual-v1 §5.8: header chips degrade by width tier
+        # (right-to-left drop, refresh last); rows ellipsize; the
+        # console stays fully keyboard-navigable at every width.
+        s = Session("narrow", cols=120, rows=24)
         s.pump(1.0)
-        s.snap("01-narrow-70")
-        s.set_size(44, 18)
-        s.pump(0.5)
-        s.snap("02-narrow-44")
+        s.snap("01-w120")
+        for w in (80, 60, 40):
+            s.set_size(w, 18)
+            s.pump(0.5)
+            s.snap(f"02-w{w}")
+        # Keyboard navigation still works at the narrowest width.
         s.send("j", settle=0.2)
-        s.send("\r", settle=0.3)
-        s.snap("03-narrow-detail")
-        s.send("\x1b", settle=0.2)
-        s.set_size(110, 32)
+        s.snap("03-w40-selected")
+        s.send("\r", settle=0.4)
         s.pump(0.4)
-        s.snap("04-wide-again")
+        s.snap("04-w40-detail")
+        s.send("\x1b", settle=0.2)
+        s.set_size(COLS, ROWS)
+        s.pump(0.5)
+        s.snap("05-wide-again")
         s.quit()
 
     elif sc == "mouse":
-        # tui-surfaces/v2 §5: SGR mouse — click selects a row, wheel
-        # moves the selection, chip clicks open overlays.
+        # tui-visual-v1 §5: chip clicks open canvases, row clicks move
+        # the cursor, wheel nudges the console selection or scrolls a
+        # pushed view.
         s = Session("mouse")
         s.pump(1.0)
         s.snap("01-before-click")
-        # Click the third item row (header y=1, summary y=2, rows from y=3).
-        s.send("\x1b[<0;10;5M\x1b[<0;10;5m", settle=0.3)
-        s.snap("02-after-click-row3")
-        # Wheel down twice → selection moves down.
-        s.send("\x1b[<65;10;7M", settle=0.2)
-        s.send("\x1b[<65;10;7M", settle=0.2)
-        s.snap("03-after-wheel")
-        # Click the [ overview ] chip on the header row (right-aligned
-        # chip zone; overview sits left of reference/raw/refresh).
-        s.send("\x1b[<0;68;1M\x1b[<0;68;1m", settle=0.3)
-        s.snap("04-chip-overview")
+        # ' overview ' chip (header row) → overview canvas.
+        s.click_text(" overview ", row=0)
+        s.pump(0.4)
+        s.snap("02-chip-overview")
         s.send("\x1b", settle=0.2)
+        # Row click selects the item (does not open detail).
+        s.click_text("session_snapshot")
+        s.snap("03-row-click-selected")
+        # Enter opens the detail canvas; shrink the viewport so the
+        # wheel has real scroll travel, then scroll down/up.
+        s.send("\r", settle=0.4)
+        s.pump(0.4)
+        s.set_size(COLS, 14)
+        s.pump(0.4)
+        s.snap("04-detail")
+        s.mouse(65, 40, 5)
+        s.snap("05-detail-scrolled")
+        s.mouse(64, 40, 5)
+        s.snap("06-detail-scrolled-up")
+        s.send("\x1b", settle=0.2)
+        s.set_size(COLS, ROWS)
+        s.pump(0.5)
+        # Wheel over the console list nudges the selection.
+        s.mouse(65, 20, 12)
+        s.snap("07-wheel-nudge")
+        # ' refresh ' chip → honest capability reload (in-process).
+        s.click_text(" refresh ", row=0)
+        s.pump(1.0)
+        s.snap("08-after-refresh")
         s.quit()
 
     else:
