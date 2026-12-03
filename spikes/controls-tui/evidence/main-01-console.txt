@@ -1,10 +1,10 @@
-# scenario=main step=01-console size=100x30 bg_rows=[]
- controls v0.6.0 — no pinned target 4/4                                        [ start ] [ refresh ]
- ▸ w1:p1  claude  blocked · pane: w1:p1
-❯ w1:p1  claude  blocked
+# scenario=main step=01-console size=100x30 bg_rows=[0, 2]
+ controls v0.6.0 — no pinned target 3/3                                             start   refresh
+ ▸ w1:p3  codex  blocked · pane: w1:p3
+▌ w1:p3  codex  blocked
   w1:p2  claude  working
-  w1:p3  codex  idle
-  w1:p4  claude  idle
+  w1:p4  pi  idle
+
 
 
 

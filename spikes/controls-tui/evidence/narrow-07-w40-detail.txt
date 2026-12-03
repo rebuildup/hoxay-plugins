@@ -1,0 +1,19 @@
+# scenario=narrow step=07-w40-detail size=40x18 bg_rows=[]
+ controls v0.6.0 — no pin…      refresh
+ agent w1:p3
+pane: w1:p3
+agent: codex
+status: blocked
+state_change_seq: 2
+workspace: w1 · tab: w1:t1
+cwd: /Users/rebui/work/herdr-plugin
+agent_session: unknown
+(unknown/unknown)
+interactive_ready: unknown ·
+launch_pending: unknown
+
+ops: s send · c command · w wait · i
+interrupt · v scrollback · n rename · f
+focus · R refresh
+ j/k scroll · esc back               1/1
+running: read…

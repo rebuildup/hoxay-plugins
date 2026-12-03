@@ -1,31 +1,31 @@
-# scenario=main step=07-confirm-overlay size=100x30 bg_rows=[]
- controls v0.6.0 — no pinned target 4/4                                        [ start ] [ refresh ]
-┌ expanded — agent w1:p2 ──────────────────────────────────────────────────────────────────────────┐
-│                         [ send ] [ command ] [ wait ] [ interrupt ] [ read ] [ rename ] [ focus ]│
-│agent w┌confirm───────────────────────────────────────────────────────────────────────────┐       │
-│pane: w│Focus this agent's pane?                                                          │       │
-│agent: │                                                                                  │       │
-│status:│pane: w1:p2                                                                       │       │
-│state_c│agent: claude · status: working                                                   │       │
-│workspa│session: no pinned target                                                         │       │
-│cwd: /p│                                                                                  │       │
-│agent_s│moves herdr UI focus to the pane (pane.focus); reversible, no agent state change  │       │
-│interac│                                                                                  │       │
-│       │    [ Focus ]  [ Cancel ]                                                         │       │
-│ops: s │tab/arrows switch · enter activate · y/n · esc/q cancel                           │esh    │
-│       │                                                                                  │       │
-│       │                                                                                  │       │
-│       │                                                                                  │       │
-│       │                                                                                  │       │
-│       │                                                                                  │       │
-│       │                                                                                  │       │
-│       │                                                                                  │       │
-│       │                                                                                  │       │
-│       │                                                                                  │       │
-│       │                                                                                  │       │
-│       └──────────────────────────────────────────────────────────────────────────────────┘       │
-│                                                                                                  │
-│                                                                                                  │
-│1/10                                                                                              │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+# scenario=main step=07-confirm-overlay size=100x30 bg_rows=[0, 1, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+ controls v0.6.0 — no pinned target 3/3                                             start   refresh
+ agent w1:p2                              send   command   wait   interrupt   read   rename   focus
+pane: w1:p2
+agent: claude
+status: working
+state_change_seq: 1
+workspace: w1 · tab: w1:t1
+cwd: /Users/rebui/wo┌──────────────────────────────────────────────────────────┐
+agent_session: unkno│confirm                                                esc│
+interactive_ready: u│                                                          │
+                    │Focus this agent's pane?                                  │
+ops: s send · c comm│pane: w1:p2                                               │us · R refresh
+                    │agent: claude · status: working                           │
+                    │session: no pinned target                                 │
+                    │                                                          │
+                    │moves herdr UI focus to the pane (pane.focus); reversible,│
+                    │state change                                              │
+                    │                                                          │
+                    │                                                          │
+                    │ cancel  n esc                                    y  Focus│
+                    └──────────────────────────────────────────────────────────┘
+
+
+
+
+
+
+
+ j/k scroll · esc back                                                                           1/1
 
