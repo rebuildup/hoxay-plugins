@@ -1,29 +1,29 @@
-# scenario=mouse step=04-actions-menu size=120x32 bg_rows=[]
- automations — no pinned target · 4 tasks                      [ actions ] [ drivers ] [ new ] [ reconcile ] [ refresh ]
- ▸ hook on idle —  — no next run · 0 runs
-  pr review sweep (task_2ee99761-2953-48a6-b2ab-f4064d61c131)
-  nightly digest (task_4a2f2b89-8769-40b8-85fe-911024cb7edc)
-  one-shot backup (task_0ea77685-866c-443f-bfe7-0e0d190757ac) [disabled]
-❯ hook on idle (task_d3eecce3-e560-4cec-81a6-33b00bad1b13)
-                        ┌ actions — hook on idle ──────────────────────────────────────────────┐
-                        │❯ disable                             │ disable                       │
-                        │  run now                             │ stop/start future fires       │
-                        │  edit                                │ (confirm)                     │
-                        │  runs                                │                               │
-                        │  delete                              │                               │
-                        │                                                                      │
-                        │                                                                      │
-                        │                                                                      │
-                        │                                                                      │
-                        │                                                                      │
-                        │                                                                      │
-                        │                                                                      │
-                        │                                                                      │
-                        │                                                                      │
-                        │                                                                      │
-                        │                                                                      │
-                        │                                                                      │
-                        └──────────────────────────────────────────────────────────────────────┘
+# scenario=mouse step=04-actions-menu size=120x32 bg_rows=[0, 5, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
+ automations — no pinned target · 4 tasks                                 actions   drivers   new   reconcile   refresh
+ ▸ pr watcher — on pane.agent_status_changed — no next run · 1 run
+  nightly review (task_9bca954c-ece8-4344-9b99-bd343c8df458)
+  standup digest (task_034db3ab-3982-4c93-ab32-6e5e477b8936)
+  one-shot report (task_95be5344-2557-4bfd-923b-613c63ec5210) [disabled]
+▌ pr watcher (task_cb5648a6-2d2c-4fcf-b3c2-6155f8068f7f)
+
+
+
+                ┌──────────────────────────────────────────────────────────────────────────────────────┐
+                │actions — pr watcher                                                               esc│
+                │                                                                                      │
+                │▌ disable                                      │ disable                              │
+                │  run now                                      │ stop/start future fires (confirm)    │
+                │  edit                                         │                                      │
+                │  runs                                         │                                      │
+                │  delete                                       │                                      │
+                │                                                                                      │
+                │                                                                                      │
+                │                                                                                      │
+                │j/k move  enter select                                                     esc cancel │
+                └──────────────────────────────────────────────────────────────────────────────────────┘
+
+
+
 
 
 

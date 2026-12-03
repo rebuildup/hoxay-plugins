@@ -1,0 +1,33 @@
+# scenario=mouse step=05-run-now-confirm size=120x32 bg_rows=[0, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
+ automations — no pinned target · 4 tasks                                 actions   drivers   new   reconcile   refresh
+ ▸ pr watcher — on pane.agent_status_changed — no next run · 1 run
+  nightly review (task_9bca954c-ece8-4344-9b99-bd343c8df458)
+  standup digest (task_034db3ab-3982-4c93-ab32-6e5e477b8936)
+  one-shot report (task_95be5344-2557-4bfd-923b-613c63ec5210) [disabled]
+▌ pr watcher (task_cb5648a6-2d2c-4fcf-b3c2-6155f8068f7f)
+
+
+                              ┌──────────────────────────────────────────────────────────┐
+                              │confirm                                                esc│
+                              │                                                          │
+                              │Run task now?                                             │
+                              │task: task_cb5648a6-2d2c-4fcf-b3c2-6155f8068f7f (pr watche│
+                              │prompt: Check CI status on open PRs.                      │
+                              │destination: pane w1:t1:p3                                │
+                              │target: no pinned target                                  │
+                              │                                                          │
+                              │delivers the prompt to the destination agent immediately  │
+                              │(agent.prompt/agent.start); a manual run record is created│
+                              │                                                          │
+                              │                                                          │
+                              │ cancel  n esc                                  y  Run now│
+                              └──────────────────────────────────────────────────────────┘
+
+
+
+
+
+
+
+enter detail · a actions · n new · H runs · d drivers · c reconcile · r reload · j/k move · / filter
+
