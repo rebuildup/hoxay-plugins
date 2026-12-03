@@ -51,9 +51,10 @@ Full command reference: `docs/contracts/git-v1.md`,
 
 ## See it running
 
-Real TUI captures from the plugin's own interactive surfaces
-(isolated herdr session, spike harness transcripts —
-`spikes/git-tui`, `spikes/git-forge-tui`):
+Terminal transcript illustrations of the plugin's interactive surfaces —
+faithful re-renders of recorded PTY sessions (`spikes/git-tui`,
+`spikes/git-forge-tui` transcripts via `docs/readme-assets/render-tui.py`),
+not pixel screenshots:
 
 ![git TUI — changes view](../../docs/readme-assets/git/tui-changes.png)
 

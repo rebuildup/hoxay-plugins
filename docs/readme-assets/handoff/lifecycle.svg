@@ -1,48 +1,62 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 688" width="380" height="688" role="img" aria-labelledby="t d">
-  <title id="t">rebuildup.handoff — records, strategies, honest lifecycle</title>
-  <desc id="d">Handoff records bind a source pane/agent generation to a payload of references plus a transfer strategy. Execute creates a target surface only through the herdr socket API, prefers native_resume with portable_context fallback, cleans up on failure, and tracks an honest status lifecycle. Delegation links parent and child records; merge-back delivers the child result into the parent's pane. Stale identity is reported, never applied.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 620" width="660" height="620" role="img" aria-labelledby="t d" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif">
+  <title id="t">Handoff — record, choose strategy, execute</title>
+  <desc id="d">Record binds source identity, payload references and strategy; --parent and --relationship build delegation lineage. Payloads are references plus bounded excerpts, never transcript copies. Strategies are native_resume (preferred) and portable_context; execute creates surfaces through the herdr socket API and reports done or failed honestly.</desc>
   <defs>
     <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/>
     </marker>
   </defs>
-  <rect x="0.5" y="0.5" width="379" height="687" rx="12" fill="#0d1117" stroke="#30363d"/>
-  <text x="28" y="50" font-size="16" fill="#e6edf3" font-weight="700">rebuildup.handoff — records,</text>
-  <text x="28" y="70" font-size="16" fill="#e6edf3" font-weight="700">strategies, honest lifecycle</text>
-  <text x="28" y="86" font-size="12" fill="#8b949e">move work between agents without losing</text>
-  <text x="28" y="102" font-size="12" fill="#8b949e">context</text>
-  <line x1="344" y1="212" x2="344" y2="218" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="344" y1="317" x2="344" y2="323" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="344" y1="437" x2="344" y2="485" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <rect x="28" y="102" width="324" height="108" rx="8" fill="#161b22" stroke="#58a6ff"/>
-  <text x="40" y="132" font-size="13.5" fill="#e6edf3" font-weight="700">handoff record</text>
-  <text x="40" y="140" font-size="12" fill="#e6edf3">source pane + agent generation bound to a</text>
-  <text x="40" y="155" font-size="12" fill="#e6edf3">payload</text>
-  <text x="40" y="170" font-size="12" fill="#e6edf3">of references + bounded excerpts (no</text>
-  <text x="40" y="185" font-size="12" fill="#e6edf3">transcript copies)</text>
-  <rect x="28" y="222" width="324" height="93" rx="8" fill="#161b22" stroke="#d29922"/>
-  <text x="40" y="252" font-size="13.5" fill="#e6edf3" font-weight="700">transfer strategy</text>
-  <text x="40" y="260" font-size="12" fill="#e6edf3">native_resume · portable_context ·</text>
-  <text x="40" y="275" font-size="12" fill="#e6edf3">checkpoint_ref · manual</text>
-  <text x="40" y="290" font-size="12" fill="#e6edf3">provider_hint stays opaque</text>
-  <rect x="28" y="327" width="324" height="108" rx="8" fill="#161b22" stroke="#3fb950"/>
-  <text x="40" y="357" font-size="13.5" fill="#e6edf3" font-weight="700">execute</text>
-  <text x="40" y="365" font-size="12" fill="#e6edf3">surface create + agent.start via herdr</text>
-  <text x="40" y="380" font-size="12" fill="#e6edf3">socket only</text>
-  <text x="40" y="395" font-size="12" fill="#e6edf3">native_resume→portable_context ·</text>
-  <text x="40" y="410" font-size="12" fill="#e6edf3">--cleanup-on-failure</text>
-  <text x="28" y="475" font-size="11.5" fill="#8b949e" font-weight="700" letter-spacing="1.5">STATUS LIFECYCLE — tracked honestly</text>
-  <rect x="28" y="489" width="156" height="79" rx="8" fill="#161b22" stroke="#3fb950"/>
-  <text x="40" y="519" font-size="13.5" fill="#e6edf3" font-weight="700">pending → ready →</text>
-  <text x="40" y="535" font-size="13.5" fill="#e6edf3" font-weight="700">delivered</text>
-  <text x="40" y="543" font-size="12" fill="#e6edf3">delivery verdict</text>
-  <rect x="196" y="489" width="156" height="79" rx="8" fill="#161b22" stroke="#f85149"/>
-  <text x="208" y="519" font-size="13.5" fill="#e6edf3" font-weight="700">done · failed ·</text>
-  <text x="208" y="535" font-size="13.5" fill="#e6edf3" font-weight="700">superseded</text>
-  <text x="208" y="543" font-size="12" fill="#e6edf3">terminal states</text>
-  <rect x="28" y="580" width="324" height="84" rx="8" fill="#161b22" stroke="#8b949e"/>
-  <text x="40" y="600" font-size="11" fill="#8b949e">delegation: create --parent → delegate →</text>
-  <text x="40" y="615" font-size="11" fill="#8b949e">merge-back into parent's pane</text>
-  <text x="40" y="630" font-size="11" fill="#8b949e">no PTY · no Agent Router calls · stale</text>
-  <text x="40" y="645" font-size="11" fill="#8b949e">identity reported, never applied</text>
+  <rect x="0.5" y="0.5" width="659" height="619" rx="14" fill="#0d1117" stroke="#30363d"/>
+
+  <text x="32" y="42" font-size="24" font-weight="700" fill="#e6edf3">Handoff — move work between harnesses, honestly</text>
+  <text x="32" y="68" font-size="17" fill="#8b949e">payloads are references + bounded excerpts — never transcript copies</text>
+
+  <!-- record -->
+  <rect x="32" y="96" width="270" height="120" rx="10" fill="#161b22" stroke="#58a6ff"/>
+  <rect x="32" y="96" width="6" height="120" rx="3" fill="#58a6ff"/>
+  <text x="52" y="124" font-size="16" font-weight="700" fill="#58a6ff">record</text>
+  <text x="52" y="148" font-size="13" fill="#e6edf3">create binds source identity +</text>
+  <text x="52" y="166" font-size="13" fill="#8b949e">payload refs + strategy</text>
+  <text x="52" y="192" font-size="12" fill="#6e7681">--parent / --relationship →</text>
+  <text x="52" y="208" font-size="12" fill="#6e7681">delegation lineage</text>
+
+  <line x1="302" y1="156" x2="340" y2="156" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <!-- strategies -->
+  <rect x="346" y="96" width="282" height="56" rx="10" fill="#161b22" stroke="#3fb950"/>
+  <text x="366" y="122" font-size="15" font-weight="700" fill="#3fb950">native_resume (preferred)</text>
+  <text x="366" y="142" font-size="12" fill="#8b949e">same harness family resumes natively</text>
+
+  <rect x="346" y="164" width="282" height="56" rx="10" fill="#161b22" stroke="#d29922"/>
+  <text x="366" y="190" font-size="15" font-weight="700" fill="#d29922">portable_context</text>
+  <text x="366" y="210" font-size="12" fill="#8b949e">bounded context moves across harnesses</text>
+
+  <!-- execute -->
+  <line x1="488" y1="220" x2="488" y2="252" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <rect x="32" y="258" width="596" height="92" rx="10" fill="#161b22" stroke="#58a6ff"/>
+  <rect x="32" y="258" width="6" height="92" rx="3" fill="#58a6ff"/>
+  <text x="52" y="286" font-size="16" font-weight="700" fill="#58a6ff">execute — surfaces via the herdr socket API</text>
+  <text x="52" y="310" font-size="14" fill="#e6edf3">creates panes/sessions on the target host — herdr owns execution</text>
+  <text x="52" y="332" font-size="13" fill="#8b949e">reports done / failed honestly — no optimistic success</text>
+
+  <!-- lifecycle states -->
+  <text x="32" y="392" font-size="16" font-weight="700" fill="#e6edf3">lifecycle — every handoff has a recorded end state</text>
+  <rect x="32" y="408" width="140" height="64" rx="10" fill="#1f242c" stroke="#6e7681"/>
+  <text x="52" y="434" font-size="14" font-weight="700" fill="#e6edf3">recorded</text>
+  <text x="52" y="454" font-size="12" fill="#8b949e">payload refs bound</text>
+  <rect x="196" y="408" width="140" height="64" rx="10" fill="#1f242c" stroke="#58a6ff"/>
+  <text x="216" y="434" font-size="14" font-weight="700" fill="#e6edf3">executed</text>
+  <text x="216" y="454" font-size="12" fill="#8b949e">surfaces created</text>
+  <rect x="360" y="408" width="140" height="64" rx="10" fill="#1f242c" stroke="#3fb950"/>
+  <text x="380" y="434" font-size="14" font-weight="700" fill="#e6edf3">done</text>
+  <text x="380" y="454" font-size="12" fill="#8b949e">verified end state</text>
+  <rect x="524" y="408" width="104" height="64" rx="10" fill="#1f242c" stroke="#f85149"/>
+  <text x="544" y="434" font-size="14" font-weight="700" fill="#f85149">failed</text>
+  <text x="544" y="454" font-size="12" fill="#8b949e">reason logged</text>
+
+  <line x1="172" y1="440" x2="196" y2="440" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="336" y1="440" x2="360" y2="440" stroke="#3fb950" stroke-width="1.5" marker-end="url(#arr)"/>
+  <path d="M 266 472 L 266 540 L 576 540 L 576 476" fill="none" stroke="#f85149" stroke-width="1.5" marker-end="url(#arr)"/>
+  <text x="388" y="560" font-size="13" fill="#8b949e">done and failed are both recorded outcomes —</text>
+  <text x="388" y="578" font-size="13" fill="#8b949e">a handoff never silently disappears</text>
 </svg>

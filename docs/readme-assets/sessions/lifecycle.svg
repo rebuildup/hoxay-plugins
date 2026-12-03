@@ -1,44 +1,59 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 585" width="380" height="585" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 500" width="660" height="500" role="img" aria-labelledby="t d" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif">
   <title id="t">Logical session lifecycle — dispatch to close</title>
-  <desc id="d">A ses_ id is minted when the Agent Router adopts a task at dispatch. While active, bindings and execution observations accumulate. continue-plan produces advisory resume hints; a portable-context transfer rejoins the same ses_ id on another harness. Handoff settle records a delivery verdict, and close ends the identity lifecycle — three distinct events that are easy to conflate.</desc>
+  <desc id="d">A ses_ id is minted at dispatch when the Agent Router adopts the task, accumulates bindings and execution observations while active, can loop through transfer onto a new harness binding without changing id, records handoff settle verdicts, and ends only at close which emits session_closed. A finished model turn, a settle verdict and close are three distinct events.</desc>
   <defs>
     <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/>
     </marker>
+    <marker id="arrY" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#d29922"/>
+    </marker>
   </defs>
-  <rect x="0.5" y="0.5" width="379" height="584" rx="12" fill="#0d1117" stroke="#30363d"/>
-  <text x="28" y="50" font-size="16" fill="#e6edf3" font-weight="700">Logical session lifecycle —</text>
-  <text x="28" y="70" font-size="16" fill="#e6edf3" font-weight="700">dispatch to close</text>
-  <text x="28" y="86" font-size="12" fill="#8b949e">three events that are easy to conflate stay</text>
-  <text x="28" y="102" font-size="12" fill="#8b949e">distinct</text>
-  <line x1="344" y1="167" x2="344" y2="173" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="344" y1="272" x2="344" y2="278" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="344" y1="377" x2="344" y2="383" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <rect x="28" y="102" width="324" height="63" rx="8" fill="#161b22" stroke="#58a6ff"/>
-  <text x="40" y="132" font-size="13.5" fill="#e6edf3" font-weight="700">dispatch — agent task run</text>
-  <text x="40" y="140" font-size="12" fill="#e6edf3">Router adopts the task → mints ses_ once</text>
-  <rect x="28" y="177" width="324" height="93" rx="8" fill="#161b22" stroke="#3fb950"/>
-  <text x="40" y="207" font-size="13.5" fill="#e6edf3" font-weight="700">active — bind + observe</text>
-  <text x="40" y="215" font-size="12" fill="#e6edf3">bindings and execution observations</text>
-  <text x="40" y="230" font-size="12" fill="#e6edf3">accumulate;</text>
-  <text x="40" y="245" font-size="12" fill="#e6edf3">continue-plan gives advisory resume hints</text>
-  <rect x="28" y="282" width="156" height="93" rx="8" fill="#161b22" stroke="#d29922"/>
-  <text x="40" y="312" font-size="13.5" fill="#e6edf3" font-weight="700">transfer</text>
-  <text x="40" y="320" font-size="12" fill="#e6edf3">handoff payload as</text>
-  <text x="40" y="335" font-size="12" fill="#e6edf3">external ref → new</text>
-  <text x="40" y="350" font-size="12" fill="#e6edf3">harness binding</text>
-  <rect x="196" y="282" width="156" height="93" rx="8" fill="#161b22" stroke="#d29922"/>
-  <text x="208" y="312" font-size="13.5" fill="#e6edf3" font-weight="700">settle</text>
-  <text x="208" y="320" font-size="12" fill="#e6edf3">handoff delivery</text>
-  <text x="208" y="335" font-size="12" fill="#e6edf3">verdict:</text>
-  <text x="208" y="350" font-size="12" fill="#e6edf3">delivered | failed</text>
-  <rect x="28" y="387" width="324" height="78" rx="8" fill="#161b22" stroke="#f85149"/>
-  <text x="40" y="417" font-size="13.5" fill="#e6edf3" font-weight="700">close — session_closed</text>
-  <text x="40" y="425" font-size="12" fill="#e6edf3">ends the identity lifecycle; reads still</text>
-  <text x="40" y="440" font-size="12" fill="#e6edf3">resolve</text>
-  <rect x="28" y="477" width="324" height="84" rx="8" fill="#161b22" stroke="#8b949e"/>
-  <text x="40" y="497" font-size="11" fill="#8b949e">model turn ends ≠ settle ≠ close — only close</text>
-  <text x="40" y="512" font-size="11" fill="#8b949e">emits session_closed</text>
-  <text x="40" y="527" font-size="11" fill="#8b949e">same ses_ id across the whole chain; new</text>
-  <text x="40" y="542" font-size="11" fill="#8b949e">harness = new binding</text>
+  <rect x="0.5" y="0.5" width="659" height="499" rx="14" fill="#0d1117" stroke="#30363d"/>
+
+  <text x="32" y="42" font-size="26" font-weight="700" fill="#e6edf3">Logical session lifecycle</text>
+  <text x="32" y="64" font-size="17" fill="#8b949e">three events that are easy to conflate stay distinct</text>
+
+  <!-- spine: dispatch -> active -> close -->
+  <rect x="36" y="118" width="164" height="104" rx="8" fill="#1f242c" stroke="#58a6ff"/>
+  <text x="50" y="146" font-size="18" font-weight="700" fill="#58a6ff">dispatch</text>
+  <text x="50" y="170" font-size="14" fill="#e6edf3">agent task run</text>
+  <text x="50" y="192" font-size="14" fill="#8b949e">Router adopts →</text>
+  <text x="50" y="212" font-size="14" fill="#8b949e">mints ses_ once</text>
+
+  <line x1="204" y1="170" x2="232" y2="170" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <rect x="236" y="118" width="164" height="104" rx="8" fill="#1f242c" stroke="#3fb950"/>
+  <text x="250" y="146" font-size="18" font-weight="700" fill="#3fb950">active</text>
+  <text x="250" y="170" font-size="14" fill="#e6edf3">bind + observe</text>
+  <text x="250" y="192" font-size="14" fill="#8b949e">bindings accumulate</text>
+  <text x="250" y="212" font-size="14" fill="#8b949e">resume hints</text>
+
+  <line x1="404" y1="170" x2="432" y2="170" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <rect x="436" y="118" width="164" height="104" rx="8" fill="#1f242c" stroke="#f85149"/>
+  <text x="450" y="146" font-size="18" font-weight="700" fill="#f85149">close</text>
+  <text x="450" y="170" font-size="14" fill="#e6edf3">session_closed</text>
+  <text x="450" y="192" font-size="14" fill="#8b949e">ends identity</text>
+  <text x="450" y="212" font-size="14" fill="#8b949e">reads resolve</text>
+
+  <!-- transfer self-loop above active -->
+  <path d="M 330 118 C 330 58 282 58 282 118" fill="none" stroke="#d29922" stroke-width="1.5" marker-end="url(#arrY)"/>
+  <text x="306" y="88" font-size="14" font-weight="700" fill="#d29922" text-anchor="middle">transfer — same ses_, new binding</text>
+  <text x="306" y="106" font-size="13" fill="#8b949e" text-anchor="middle">portable_context · native_resume</text>
+
+  <!-- settle below active -->
+  <line x1="318" y1="226" x2="318" y2="256" stroke="#d29922" stroke-width="1.5" marker-end="url(#arrY)"/>
+  <rect x="236" y="258" width="164" height="66" rx="8" fill="#1f242c" stroke="#d29922" stroke-opacity="0.7"/>
+  <text x="250" y="282" font-size="16" font-weight="700" fill="#d29922">settle</text>
+  <text x="250" y="302" font-size="13" fill="#8b949e">handoff verdict</text>
+  <text x="250" y="318" font-size="13" fill="#8b949e">delivered | failed</text>
+
+  <!-- footer -->
+  <rect x="32" y="348" width="596" height="140" rx="10" fill="#161b22" stroke="#30363d"/>
+  <text x="52" y="378" font-size="16" font-weight="700" fill="#e6edf3">model turn ends ≠ settle ≠ close</text>
+  <text x="52" y="402" font-size="15" fill="#8b949e">only close emits session_closed — settle is a handoff delivery verdict,</text>
+  <text x="52" y="424" font-size="15" fill="#8b949e">a finished model turn is just an observation</text>
+  <text x="52" y="456" font-size="15" fill="#8b949e">same ses_ id across the whole chain — a new harness means a new</text>
+  <text x="52" y="478" font-size="15" fill="#8b949e">binding on the same id, never a new session</text>
 </svg>

@@ -42,6 +42,7 @@ Render of the real hoxay `SessionsSurface` component
 (`rebuildup/hoxay` `src/components/SessionsSurface.tsx`) via the
 product story harness (`harness/story/run-web.ts`, headless Chrome,
 light theme). The fixture uses contract-shaped `ses_…` ids
-independent of the CLI captures above. The surface is read-only by design (mutation
-allowlist is empty); expanded-row `show` detail requires a live
-`plugin_call` and is not part of this fixture.
+independent of the CLI captures above. The fixture render is read-only — GUI mutations are limited to the
+`close`/`fork` allowlist with dialog confirm and CAS guards; expanded-row
+`show` detail requires a live `plugin_call` and is not part of this
+fixture.

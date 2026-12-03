@@ -1,39 +1,39 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 450" width="380" height="450" role="img" aria-labelledby="t d">
-  <title id="t">rebuildup.machines — read-only inventory of saved machines</title>
-  <desc id="d">list merges herdr machine list with last-known probe metadata and never probes live. probe spawns a fresh herdr CLI per remote call with ambient HERDR context stripped, runs remote api snapshot for reachability and version/protocol, then remote plugin list for the plugin surface. Disabled machines report disabled without any SSH attempt; unsupported plugin surfaces are an honest fallback. No lifecycle, no credentials.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 500" width="660" height="500" role="img" aria-labelledby="t d" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif">
+  <title id="t">Machines — cached list, honest live probe</title>
+  <desc id="d">list merges herdr's saved machines with last-known probe metadata and never probes — last_probe is null when never probed. probe runs fresh herdr spawns with ambient context stripped and reports unsupported surfaces honestly.</desc>
   <defs>
     <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/>
     </marker>
   </defs>
-  <rect x="0.5" y="0.5" width="379" height="449" rx="12" fill="#0d1117" stroke="#30363d"/>
-  <text x="28" y="50" font-size="16" fill="#e6edf3" font-weight="700">rebuildup.machines — read-only</text>
-  <text x="28" y="70" font-size="16" fill="#e6edf3" font-weight="700">inventory of saved machines</text>
-  <text x="28" y="86" font-size="12" fill="#8b949e">list is cached · probe is live and honest</text>
-  <line x1="344" y1="212" x2="344" y2="218" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <rect x="28" y="86" width="156" height="123" rx="8" fill="#161b22" stroke="#58a6ff"/>
-  <text x="40" y="116" font-size="13.5" fill="#e6edf3" font-weight="700">list</text>
-  <text x="40" y="124" font-size="12" fill="#e6edf3">herdr machine list</text>
-  <text x="40" y="139" font-size="12" fill="#e6edf3">--json</text>
-  <text x="40" y="154" font-size="12" fill="#e6edf3">+ last_probe</text>
-  <text x="40" y="169" font-size="12" fill="#e6edf3">metadata (cached)</text>
-  <text x="40" y="184" font-size="12" fill="#e6edf3">never probes live</text>
-  <rect x="196" y="86" width="156" height="124" rx="8" fill="#161b22" stroke="#d29922"/>
-  <text x="208" y="116" font-size="13.5" fill="#e6edf3" font-weight="700">probe &lt;id&gt; /</text>
-  <text x="208" y="132" font-size="13.5" fill="#e6edf3" font-weight="700">--all</text>
-  <text x="208" y="140" font-size="12" fill="#e6edf3">fresh herdr spawn</text>
-  <text x="208" y="155" font-size="12" fill="#e6edf3">per call (45s)</text>
-  <text x="208" y="170" font-size="12" fill="#e6edf3">ambient HERDR_*</text>
-  <text x="208" y="185" font-size="12" fill="#e6edf3">stripped</text>
-  <rect x="28" y="222" width="324" height="108" rx="8" fill="#161b22" stroke="#3fb950"/>
-  <text x="40" y="252" font-size="13.5" fill="#e6edf3" font-weight="700">remote herdr</text>
-  <text x="40" y="260" font-size="12" fill="#e6edf3">api snapshot → reachability · version ·</text>
-  <text x="40" y="275" font-size="12" fill="#e6edf3">protocol</text>
-  <text x="40" y="290" font-size="12" fill="#e6edf3">plugin list → surface · unsupported = honest</text>
-  <text x="40" y="305" font-size="12" fill="#e6edf3">fallback</text>
-  <rect x="28" y="342" width="324" height="84" rx="8" fill="#161b22" stroke="#8b949e"/>
-  <text x="40" y="362" font-size="11" fill="#8b949e">disabled → disabled, no SSH attempt · results</text>
-  <text x="40" y="377" font-size="11" fill="#8b949e">recorded to plugin state</text>
-  <text x="40" y="392" font-size="11" fill="#8b949e">SCOPE (ADR-0028): lifecycle stays with herdr</text>
-  <text x="40" y="407" font-size="11" fill="#8b949e">machine · SSH auth is OpenSSH-owned</text>
+  <rect x="0.5" y="0.5" width="659" height="499" rx="14" fill="#0d1117" stroke="#30363d"/>
+
+  <text x="32" y="42" font-size="24" font-weight="700" fill="#e6edf3">Machines — list is cached, probe is live and honest</text>
+  <text x="32" y="68" font-size="17" fill="#8b949e">saved machines + last-known metadata vs fresh capability checks</text>
+
+  <!-- list path -->
+  <rect x="32" y="100" width="280" height="130" rx="10" fill="#161b22" stroke="#58a6ff"/>
+  <rect x="32" y="100" width="6" height="130" rx="3" fill="#58a6ff"/>
+  <text x="52" y="128" font-size="16" font-weight="700" fill="#58a6ff">list — never probes</text>
+  <text x="52" y="152" font-size="13" fill="#e6edf3">herdr machine list --json</text>
+  <text x="52" y="174" font-size="13" fill="#8b949e">+ cached last_probe metadata</text>
+  <text x="52" y="196" font-size="13" fill="#8b949e">last_probe: null when never probed</text>
+  <text x="52" y="218" font-size="12" fill="#6e7681">fast, offline-safe, may be stale</text>
+
+  <!-- probe path -->
+  <rect x="348" y="100" width="280" height="130" rx="10" fill="#161b22" stroke="#d29922"/>
+  <rect x="348" y="100" width="6" height="130" rx="3" fill="#d29922"/>
+  <text x="368" y="128" font-size="16" font-weight="700" fill="#d29922">probe — live check</text>
+  <text x="368" y="152" font-size="13" fill="#e6edf3">fresh `herdr` spawn per machine</text>
+  <text x="368" y="174" font-size="13" fill="#8b949e">ambient context stripped</text>
+  <text x="368" y="196" font-size="13" fill="#8b949e">capabilities verified, not assumed</text>
+  <text x="368" y="218" font-size="12" fill="#6e7681">result feeds next list's last_probe</text>
+
+  <!-- honesty strip -->
+  <rect x="32" y="280" width="596" height="130" rx="10" fill="#161b22" stroke="#f85149"/>
+  <rect x="32" y="280" width="6" height="130" rx="3" fill="#f85149"/>
+  <text x="52" y="308" font-size="16" font-weight="700" fill="#f85149">honest degradation — always</text>
+  <text x="52" y="334" font-size="14" fill="#e6edf3">unreachable machine → unreachable, never "assume ok"</text>
+  <text x="52" y="358" font-size="14" fill="#e6edf3">unsupported surface → unsupported, listed explicitly</text>
+  <text x="52" y="382" font-size="14" fill="#8b949e">stale metadata is labeled stale — list never pretends to be live</text>
 </svg>

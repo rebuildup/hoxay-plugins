@@ -1,59 +1,73 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 759" width="380" height="759" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 660" width="660" height="660" role="img" aria-labelledby="t d" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif">
   <title id="t">Organize agent panes without losing them</title>
-  <desc id="d">Every agent pane can be settled, snoozed, archived, pinned or manually ordered. Organized panes leave the inbox view but are never closed or stopped; attention states like blocked are never hidden. Settled panes wake when their state_change_seq advances or agent session changes, snoozed panes wake at their deadline or early on the same signals, archived panes return on attention or unarchive.</desc>
+  <desc id="d">Every agent pane joins one inbox list carrying host, session, workspace and pane identity. The user marks panes settled, snoozed, archived, pinned or ordered — organize state is user-side UI state and never touches execution. Organized panes leave the inbox view but keep running; attention states are never hidden, and panes return on wake conditions.</desc>
   <defs>
     <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/>
     </marker>
+    <marker id="arrG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3fb950"/>
+    </marker>
   </defs>
-  <rect x="0.5" y="0.5" width="379" height="758" rx="12" fill="#0d1117" stroke="#30363d"/>
-  <text x="28" y="50" font-size="16" fill="#e6edf3" font-weight="700">Organize agent panes without</text>
-  <text x="28" y="70" font-size="16" fill="#e6edf3" font-weight="700">losing them</text>
-  <text x="28" y="86" font-size="12" fill="#8b949e">user-side UI state — execution is never</text>
-  <text x="28" y="102" font-size="12" fill="#8b949e">touched</text>
-  <line x1="344" y1="240" x2="344" y2="288" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="344" y1="418" x2="344" y2="466" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <text x="28" y="130" font-size="11.5" fill="#58a6ff" font-weight="700" letter-spacing="1.5">EVERY AGENT PANE joins the same list</text>
-  <rect x="28" y="144" width="324" height="94" rx="8" fill="#161b22" stroke="#58a6ff"/>
-  <text x="40" y="174" font-size="13.5" fill="#e6edf3" font-weight="700">w1:p1 claude · w1:p2 codex(blocked) ·</text>
-  <text x="40" y="190" font-size="13.5" fill="#e6edf3" font-weight="700">w2:p1 omp · w2:p2 devin</text>
-  <text x="40" y="198" font-size="12" fill="#e6edf3">identity always carries</text>
-  <text x="40" y="213" font-size="12" fill="#e6edf3">host/session/workspace/pane</text>
-  <text x="28" y="278" font-size="11.5" fill="#d29922" font-weight="700" letter-spacing="1.5">YOU DECIDE — organize marks</text>
-  <rect x="28" y="292" width="156" height="124" rx="8" fill="#161b22" stroke="#d29922"/>
-  <text x="40" y="322" font-size="13.5" fill="#e6edf3" font-weight="700">settle · snooze ·</text>
-  <text x="40" y="338" font-size="13.5" fill="#e6edf3" font-weight="700">archive</text>
-  <text x="40" y="346" font-size="12" fill="#e6edf3">hide from inbox</text>
-  <text x="40" y="361" font-size="12" fill="#e6edf3">view</text>
-  <text x="40" y="376" font-size="12" fill="#e6edf3">until wake</text>
-  <text x="40" y="391" font-size="12" fill="#e6edf3">condition</text>
-  <rect x="196" y="292" width="156" height="94" rx="8" fill="#161b22" stroke="#d29922"/>
-  <text x="208" y="322" font-size="13.5" fill="#e6edf3" font-weight="700">pin · order ·</text>
-  <text x="208" y="338" font-size="13.5" fill="#e6edf3" font-weight="700">restore</text>
-  <text x="208" y="346" font-size="12" fill="#e6edf3">rank · unhide ·</text>
-  <text x="208" y="361" font-size="12" fill="#e6edf3">clear all marks</text>
-  <text x="28" y="456" font-size="11.5" fill="#3fb950" font-weight="700" letter-spacing="1.5">THE RESULT — two zones, nothing lost</text>
-  <rect x="28" y="470" width="156" height="138" rx="8" fill="#161b22" stroke="#3fb950"/>
-  <text x="40" y="500" font-size="13.5" fill="#e6edf3" font-weight="700">inbox — visible</text>
-  <text x="40" y="508" font-size="12" fill="#e6edf3">unorganized panes</text>
-  <text x="40" y="523" font-size="12" fill="#e6edf3">w1:p2 blocked —</text>
-  <text x="40" y="538" font-size="12" fill="#e6edf3">attention</text>
-  <text x="40" y="553" font-size="12" fill="#e6edf3">is never hidden</text>
-  <text x="40" y="568" font-size="12" fill="#e6edf3">w1:p1 woke — it</text>
-  <text x="40" y="583" font-size="12" fill="#e6edf3">progressed</text>
-  <rect x="196" y="470" width="156" height="154" rx="8" fill="#161b22" stroke="#8b949e"/>
-  <text x="208" y="500" font-size="13.5" fill="#e6edf3" font-weight="700">organized — out</text>
-  <text x="208" y="516" font-size="13.5" fill="#e6edf3" font-weight="700">of view</text>
-  <text x="208" y="524" font-size="12" fill="#e6edf3">w2:p1 snoozed →</text>
-  <text x="208" y="539" font-size="12" fill="#e6edf3">17:30</text>
-  <text x="208" y="554" font-size="12" fill="#e6edf3">w2:p2 archived —</text>
-  <text x="208" y="569" font-size="12" fill="#e6edf3">still</text>
-  <text x="208" y="584" font-size="12" fill="#e6edf3">running, never</text>
-  <text x="208" y="599" font-size="12" fill="#e6edf3">closed</text>
-  <rect x="28" y="636" width="324" height="99" rx="8" fill="#161b22" stroke="#8b949e"/>
-  <text x="40" y="656" font-size="11" fill="#8b949e">settled wakes on state_change_seq / new</text>
-  <text x="40" y="671" font-size="11" fill="#8b949e">agent_session · snoozed wakes at --until or</text>
-  <text x="40" y="686" font-size="11" fill="#8b949e">early on same signals</text>
-  <text x="40" y="701" font-size="11" fill="#8b949e">archived returns on attention / unarchive —</text>
-  <text x="40" y="716" font-size="11" fill="#8b949e">panes are never closed or stopped</text>
+  <rect x="0.5" y="0.5" width="659" height="659" rx="14" fill="#0d1117" stroke="#30363d"/>
+
+  <text x="32" y="42" font-size="26" font-weight="700" fill="#e6edf3">Organize agent panes without losing them</text>
+  <text x="32" y="68" font-size="17" fill="#8b949e">user-side UI state — execution is never touched</text>
+
+  <!-- band 1: every pane joins the list -->
+  <rect x="32" y="88" width="596" height="118" rx="10" fill="#161b22" stroke="#30363d"/>
+  <rect x="32" y="88" width="6" height="118" rx="3" fill="#58a6ff"/>
+  <text x="52" y="114" font-size="16" font-weight="700" fill="#58a6ff">EVERY AGENT PANE joins the same list</text>
+  <rect x="52" y="130" width="136" height="54" rx="8" fill="#1f242c" stroke="#58a6ff" stroke-opacity="0.6"/>
+  <text x="64" y="152" font-size="15" font-weight="700" fill="#e6edf3">w1:p1 claude</text>
+  <text x="64" y="172" font-size="12" fill="#6e7681">running</text>
+  <rect x="200" y="130" width="172" height="54" rx="8" fill="#1f242c" stroke="#f85149" stroke-opacity="0.7"/>
+  <text x="212" y="152" font-size="15" font-weight="700" fill="#e6edf3">w1:p2 codex</text>
+  <text x="212" y="172" font-size="12" fill="#f85149">blocked — attention</text>
+  <rect x="384" y="130" width="116" height="54" rx="8" fill="#1f242c" stroke="#58a6ff" stroke-opacity="0.6"/>
+  <text x="396" y="152" font-size="15" font-weight="700" fill="#e6edf3">w2:p1 omp</text>
+  <text x="396" y="172" font-size="12" fill="#6e7681">running</text>
+  <rect x="512" y="130" width="104" height="54" rx="8" fill="#1f242c" stroke="#58a6ff" stroke-opacity="0.6"/>
+  <text x="524" y="152" font-size="15" font-weight="700" fill="#e6edf3">w2:p2 devin</text>
+  <text x="524" y="172" font-size="12" fill="#6e7681">running</text>
+  <text x="52" y="198" font-size="14" fill="#6e7681">identity always carries host · session · workspace · pane</text>
+
+  <!-- band 2: you decide — chips aligned over their result zones -->
+  <line x1="192" y1="212" x2="192" y2="238" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="478" y1="212" x2="478" y2="238" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <rect x="32" y="244" width="596" height="96" rx="10" fill="#161b22" stroke="#30363d"/>
+  <rect x="32" y="244" width="6" height="96" rx="3" fill="#d29922"/>
+  <text x="52" y="270" font-size="16" font-weight="700" fill="#d29922">YOU DECIDE — organize marks</text>
+  <rect x="52" y="284" width="280" height="44" rx="8" fill="#1f242c" stroke="#d29922" stroke-opacity="0.5"/>
+  <text x="66" y="304" font-size="15" font-weight="700" fill="#d29922">pin · order · restore</text>
+  <text x="66" y="322" font-size="13" fill="#8b949e">rank · unhide · clear all marks</text>
+  <rect x="348" y="284" width="260" height="44" rx="8" fill="#1f242c" stroke="#d29922" stroke-opacity="0.7"/>
+  <text x="362" y="304" font-size="15" font-weight="700" fill="#d29922">settle · snooze · archive</text>
+  <text x="362" y="322" font-size="13" fill="#8b949e">hide from inbox view until a wake condition</text>
+
+  <!-- arrows to the two zones -->
+  <line x1="192" y1="384" x2="192" y2="410" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="478" y1="384" x2="478" y2="410" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <!-- band 3: two zones -->
+  <rect x="32" y="416" width="288" height="176" rx="10" fill="#161b22" stroke="#3fb950"/>
+  <rect x="32" y="416" width="6" height="176" rx="3" fill="#3fb950"/>
+  <text x="52" y="444" font-size="16" font-weight="700" fill="#3fb950">inbox — visible</text>
+  <text x="52" y="474" font-size="14" font-weight="700" fill="#e6edf3">w1:p1 claude</text>
+  <text x="52" y="496" font-size="13" fill="#8b949e">woke — it progressed</text>
+  <text x="52" y="526" font-size="14" font-weight="700" fill="#e6edf3">w1:p2 codex</text>
+  <text x="52" y="548" font-size="13" fill="#f85149">blocked — attention never hidden</text>
+
+  <rect x="340" y="416" width="288" height="176" rx="10" fill="#161b22" stroke="#6e7681"/>
+  <rect x="340" y="416" width="6" height="176" rx="3" fill="#6e7681"/>
+  <text x="360" y="444" font-size="16" font-weight="700" fill="#8b949e">organized — out of view</text>
+  <text x="360" y="474" font-size="14" font-weight="700" fill="#e6edf3">w2:p1 omp</text>
+  <text x="360" y="496" font-size="13" fill="#8b949e">snoozed → wakes 17:30 or early</text>
+  <text x="360" y="526" font-size="14" font-weight="700" fill="#e6edf3">w2:p2 devin</text>
+  <text x="360" y="548" font-size="13" fill="#8b949e">archived — still running, never closed</text>
+
+  <!-- wake path: organized -> inbox -->
+  <path d="M 484 594 C 484 620 176 620 176 596" fill="none" stroke="#3fb950" stroke-width="1.5" marker-end="url(#arrG)"/>
+  <text x="330" y="610" font-size="14" font-weight="700" fill="#3fb950" text-anchor="middle">wake → back to inbox</text>
+  <text x="330" y="632" font-size="13" fill="#8b949e" text-anchor="middle">state_change_seq · new agent_session · --until · attention · unarchive</text>
 </svg>

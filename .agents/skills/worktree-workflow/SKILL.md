@@ -221,21 +221,7 @@ target footprintが継続的に問題になるprojectでは、cleanupだけで�
 - `cargo build --timings` で高cost compile unitを調べる
 - virtual workspaceを含めappropriate Cargo resolverを確認する
 - unused default featuresがproject evidenceで確認できたdirect dependencyだけ`default-features = false` + explicit featuresを検討する
-- project MSRVがstring debug levelをsupportし、通常開発でfull debugger variable informationを必要としないなら、Cargo公式build-performance guidanceの次のshapeを優先候補として計測する
-
-```toml
-[profile.dev]
-debug = "line-tables-only"
-
-[profile.dev.package."*"]
-debug = false
-
-[profile.debugging]
-inherits = "dev"
-debug = true
-```
-
-通常devではworkspace memberをbacktraceに必要なline infoへ抑え、dependency debug infoを生成しない。full debugger sessionは`--profile debugging`へopt-inする。
+- project MSRVがstring debug levelをsupportし、通常開発でfull debugger variable informationを必要としないなら、Cargo dev profileのdebug info削減を `references/cargo-dev-profile.md` の契約に従って計測・適用する
 
 dependency default featureやlibrary feature surfaceはpublic behaviorへ影響し得るため、disk optimizationだけを理由に一括変更しない。
 

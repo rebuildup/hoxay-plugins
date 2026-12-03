@@ -1,47 +1,52 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 700" width="380" height="700" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 780" width="620" height="780" role="img" aria-labelledby="t d" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif">
   <title id="t">Continuing the same work across harnesses</title>
-  <desc id="d">Before: without a shared session id, a task's context lives inside one harness-native session and is lost when that harness is replaced. After: rebuildup.sessions mints one durable ses_ id; native harness sessions become replaceable bindings, so the same work continues via native resume or portable-context transfer.</desc>
+  <desc id="d">Before: a task's context lives inside one harness-native session and is lost on a harness switch. After: rebuildup.sessions mints one durable ses_ id; native harness sessions become replaceable bindings, so the same work continues via native resume or portable-context transfer.</desc>
   <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/>
+    <marker id="arrR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#f85149"/>
     </marker>
   </defs>
-  <rect x="0.5" y="0.5" width="379" height="699" rx="12" fill="#0d1117" stroke="#30363d"/>
-  <text x="28" y="50" font-size="16" fill="#e6edf3" font-weight="700">Continuing the same work across</text>
-  <text x="28" y="70" font-size="16" fill="#e6edf3" font-weight="700">harnesses</text>
-  <text x="28" y="86" font-size="12" fill="#8b949e">one durable ses_ id survives a harness,</text>
-  <text x="28" y="102" font-size="12" fill="#8b949e">worker, or machine change</text>
-  <line x1="344" y1="239" x2="344" y2="245" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="344" y1="329" x2="344" y2="377" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="344" y1="492" x2="344" y2="498" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <text x="28" y="130" font-size="11.5" fill="#f85149" font-weight="700" letter-spacing="1.5">BEFORE — context trapped in one harness session</text>
-  <rect x="28" y="144" width="324" height="93" rx="8" fill="#161b22" stroke="#8b949e"/>
-  <text x="40" y="174" font-size="13.5" fill="#e6edf3" font-weight="700">omp-sess-9f2c1d4e7a</text>
-  <text x="40" y="182" font-size="12" fill="#e6edf3">decisions · files · progress live inside</text>
-  <text x="40" y="197" font-size="12" fill="#e6edf3">the native session — harness switch or</text>
-  <text x="40" y="212" font-size="12" fill="#e6edf3">worker replacement loses the thread</text>
-  <rect x="28" y="249" width="324" height="78" rx="8" fill="#161b22" stroke="#f85149"/>
-  <text x="40" y="279" font-size="13.5" fill="#e6edf3" font-weight="700">claude starts fresh</text>
-  <text x="40" y="287" font-size="12" fill="#e6edf3">the same task must be re-explained; each</text>
-  <text x="40" y="302" font-size="12" fill="#e6edf3">harness session is a different world</text>
-  <text x="28" y="367" font-size="11.5" fill="#3fb950" font-weight="700" letter-spacing="1.5">AFTER — ses_ id + replaceable bindings</text>
-  <rect x="28" y="381" width="324" height="109" rx="8" fill="#161b22" stroke="#3fb950"/>
-  <text x="40" y="411" font-size="13.5" fill="#e6edf3" font-weight="700">ses_01M8WT1M… — minted once, never</text>
-  <text x="40" y="427" font-size="13.5" fill="#e6edf3" font-weight="700">reused</text>
-  <text x="40" y="435" font-size="12" fill="#e6edf3">bindings: omp = omp-sess-… · claude = 4f8a…</text>
-  <text x="40" y="450" font-size="12" fill="#e6edf3">added on observed resume; parent forks stay</text>
-  <text x="40" y="465" font-size="12" fill="#e6edf3">linked</text>
-  <rect x="28" y="502" width="156" height="78" rx="8" fill="#161b22" stroke="#3fb950"/>
-  <text x="40" y="532" font-size="13.5" fill="#e6edf3" font-weight="700">continue</text>
-  <text x="40" y="540" font-size="12" fill="#e6edf3">same harness →</text>
-  <text x="40" y="555" font-size="12" fill="#e6edf3">native_resume</text>
-  <rect x="196" y="502" width="156" height="78" rx="8" fill="#161b22" stroke="#58a6ff"/>
-  <text x="208" y="532" font-size="13.5" fill="#e6edf3" font-weight="700">transfer</text>
-  <text x="208" y="540" font-size="12" fill="#e6edf3">other harness →</text>
-  <text x="208" y="555" font-size="12" fill="#e6edf3">portable_context</text>
-  <rect x="28" y="592" width="324" height="84" rx="8" fill="#161b22" stroke="#e6edf3"/>
-  <text x="40" y="612" font-size="11" fill="#e6edf3">the Router / handoff / GUI / you all reference</text>
-  <text x="40" y="627" font-size="11" fill="#e6edf3">the same ses_ id</text>
-  <text x="40" y="642" font-size="11" fill="#8b949e">sessions records identity — it never launches</text>
-  <text x="40" y="657" font-size="11" fill="#8b949e">or verifies liveness</text>
+  <rect x="0.5" y="0.5" width="619" height="779" rx="14" fill="#0d1117" stroke="#30363d"/>
+
+  <text x="28" y="44" font-size="26" font-weight="700" fill="#e6edf3">Continuing the same work across harnesses</text>
+  <text x="28" y="72" font-size="18" fill="#8b949e">one durable ses_ id survives a harness, worker, or machine change</text>
+
+  <!-- BEFORE -->
+  <rect x="28" y="96" width="564" height="216" rx="10" fill="#161b22" stroke="#30363d"/>
+  <rect x="28" y="96" width="6" height="216" rx="3" fill="#f85149"/>
+  <text x="48" y="128" font-size="19" font-weight="700" fill="#f85149">BEFORE — context trapped in one harness session</text>
+  <rect x="48" y="146" width="250" height="86" rx="8" fill="#1f242c" stroke="#8b949e"/>
+  <text x="62" y="172" font-size="17" font-weight="700" fill="#e6edf3">omp-sess-9f2c1d4e7a</text>
+  <text x="62" y="194" font-size="16" fill="#8b949e">decisions · files · progress</text>
+  <text x="62" y="216" font-size="16" fill="#8b949e">live inside the native session</text>
+  <line x1="310" y1="189" x2="356" y2="189" stroke="#f85149" stroke-width="1.5" marker-end="url(#arrR)"/>
+  <rect x="364" y="146" width="208" height="86" rx="8" fill="#1f242c" stroke="#f85149" stroke-opacity="0.6"/>
+  <text x="378" y="176" font-size="16" font-weight="700" fill="#f85149">harness switch or</text>
+  <text x="378" y="198" font-size="16" font-weight="700" fill="#f85149">worker replaced</text>
+  <line x1="468" y1="236" x2="468" y2="266" stroke="#f85149" stroke-width="1.5" marker-end="url(#arrR)"/>
+  <rect x="364" y="274" width="208" height="26" rx="8" fill="#1f242c" stroke="#f85149" stroke-opacity="0.35"/>
+  <text x="378" y="292" font-size="15" fill="#8b949e">the thread is lost</text>
+
+  <!-- AFTER -->
+  <rect x="28" y="334" width="564" height="326" rx="10" fill="#161b22" stroke="#30363d"/>
+  <rect x="28" y="334" width="6" height="326" rx="3" fill="#3fb950"/>
+  <text x="48" y="366" font-size="19" font-weight="700" fill="#3fb950">AFTER — ses_ id + replaceable bindings</text>
+  <rect x="48" y="384" width="524" height="80" rx="8" fill="#1f242c" stroke="#3fb950"/>
+  <text x="62" y="408" font-size="17" font-weight="700" fill="#e6edf3">ses_01M8WT1M… — minted once, never reused</text>
+  <text x="62" y="430" font-size="16" fill="#8b949e">bindings: omp = omp-sess-… · claude = 4f8a…</text>
+  <text x="62" y="450" font-size="16" fill="#8b949e">added on observed resume · fork parents stay linked</text>
+  <rect x="48" y="480" width="256" height="76" rx="8" fill="#1f242c" stroke="#3fb950"/>
+  <text x="62" y="508" font-size="17" font-weight="700" fill="#3fb950">continue</text>
+  <text x="62" y="532" font-size="15" fill="#8b949e">same harness → native_resume</text>
+  <rect x="316" y="480" width="256" height="76" rx="8" fill="#1f242c" stroke="#58a6ff"/>
+  <text x="330" y="508" font-size="17" font-weight="700" fill="#58a6ff">transfer</text>
+  <text x="330" y="532" font-size="15" fill="#8b949e">other harness → portable_context</text>
+  <text x="48" y="588" font-size="16" fill="#6e7681">the Router · handoff · GUI · you all reference the same ses_ id</text>
+  <text x="48" y="612" font-size="16" fill="#6e7681">sessions records identity — it never launches agents or verifies liveness</text>
+
+  <!-- footer -->
+  <rect x="28" y="676" width="564" height="92" rx="10" fill="#161b22" stroke="#30363d"/>
+  <text x="48" y="702" font-size="16" fill="#e6edf3">native harness sessions stay harness-owned —</text>
+  <text x="48" y="724" font-size="16" fill="#e6edf3">sessions maps them onto the durable ses_ id</text>
+  <text x="48" y="750" font-size="16" fill="#8b949e">a stored execution observation is history, not proof of liveness</text>
 </svg>

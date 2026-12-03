@@ -1,40 +1,66 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 599" width="380" height="599" role="img" aria-labelledby="t d">
-  <title id="t">rebuildup.checkpoints — worktree snapshots as hidden git refs</title>
-  <desc id="d">create/save snapshot tracked modifications, staged content, and untracked files into a synthetic commit under refs/herdr-plugins/checkpoints via a temporary GIT_INDEX_FILE — the user's real index and worktree are never modified. restore always captures a mandatory pre-restore checkpoint first and refuses shared worktrees unless forced. list/show/diff/plan read the refs; gc and prune enforce retention with dry-run previews.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 600" width="660" height="600" role="img" aria-labelledby="t d" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif">
+  <title id="t">Checkpoints — capture never touches your index</title>
+  <desc id="d">create and save run git through a temporary GIT_INDEX_FILE and write synthetic commits under refs/herdr-plugins/checkpoints/&lt;repo-key&gt;/&lt;id&gt;. save groups multiple repos under one group_id. restore always captures a pre_restore checkpoint first and refuses shared worktrees unless forced.</desc>
   <defs>
     <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/>
     </marker>
+    <marker id="arrR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#f85149"/>
+    </marker>
   </defs>
-  <rect x="0.5" y="0.5" width="379" height="598" rx="12" fill="#0d1117" stroke="#30363d"/>
-  <text x="28" y="50" font-size="16" fill="#e6edf3" font-weight="700">rebuildup.checkpoints — worktree</text>
-  <text x="28" y="70" font-size="16" fill="#e6edf3" font-weight="700">snapshots as hidden git refs</text>
-  <text x="28" y="86" font-size="12" fill="#8b949e">capture · list · diff · plan · restore safely</text>
-  <line x1="344" y1="166" x2="344" y2="172" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="344" y1="271" x2="344" y2="277" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="344" y1="361" x2="344" y2="367" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <rect x="28" y="86" width="324" height="78" rx="8" fill="#161b22" stroke="#58a6ff"/>
-  <text x="40" y="116" font-size="13.5" fill="#e6edf3" font-weight="700">worktree</text>
-  <text x="40" y="124" font-size="12" fill="#e6edf3">tracked + staged + untracked files</text>
-  <text x="40" y="139" font-size="12" fill="#e6edf3">(.gitignore respected)</text>
-  <rect x="28" y="176" width="324" height="93" rx="8" fill="#161b22" stroke="#3fb950"/>
-  <text x="40" y="206" font-size="13.5" fill="#e6edf3" font-weight="700">create / save</text>
-  <text x="40" y="214" font-size="12" fill="#e6edf3">temp GIT_INDEX_FILE only — real</text>
-  <text x="40" y="229" font-size="12" fill="#e6edf3">index/worktree untouched</text>
-  <text x="40" y="244" font-size="12" fill="#e6edf3">multi-repo save → shared group_id</text>
-  <rect x="28" y="281" width="324" height="78" rx="8" fill="#161b22" stroke="#d29922"/>
-  <text x="40" y="311" font-size="13.5" fill="#e6edf3" font-weight="700">hidden git ref</text>
-  <text x="40" y="319" font-size="12" fill="#e6edf3">refs/herdr-plugins/checkpoints/&lt;repo-key&gt;/&lt;id&gt;</text>
-  <text x="40" y="334" font-size="12" fill="#e6edf3">kinds: manual · auto · pre_restore</text>
-  <rect x="28" y="371" width="324" height="108" rx="8" fill="#161b22" stroke="#f85149"/>
-  <text x="40" y="401" font-size="13.5" fill="#e6edf3" font-weight="700">restore · restore-group</text>
-  <text x="40" y="409" font-size="12" fill="#e6edf3">captures pre_restore checkpoint FIRST,</text>
-  <text x="40" y="424" font-size="12" fill="#e6edf3">always</text>
-  <text x="40" y="439" font-size="12" fill="#e6edf3">shared-worktree isolation · --force bypasses</text>
-  <text x="40" y="454" font-size="12" fill="#e6edf3">safety checks</text>
-  <rect x="28" y="491" width="324" height="84" rx="8" fill="#161b22" stroke="#8b949e"/>
-  <text x="40" y="511" font-size="11" fill="#8b949e">RETENTION — gc + prune, dry-run first;</text>
-  <text x="40" y="526" font-size="11" fill="#8b949e">pre_restore protection window</text>
-  <text x="40" y="541" font-size="11" fill="#8b949e">v1 limits: unborn HEAD → empty_repo · sparse</text>
-  <text x="40" y="556" font-size="11" fill="#8b949e">refused · submodule contents not captured</text>
+  <rect x="0.5" y="0.5" width="659" height="599" rx="14" fill="#0d1117" stroke="#30363d"/>
+
+  <text x="32" y="42" font-size="26" font-weight="700" fill="#e6edf3">Checkpoints — your real index stays untouched</text>
+  <text x="32" y="68" font-size="17" fill="#8b949e">synthetic commits under refs/herdr-plugins/checkpoints/&lt;repo-key&gt;/&lt;id&gt;</text>
+
+  <!-- capture path -->
+  <rect x="32" y="92" width="270" height="96" rx="10" fill="#161b22" stroke="#58a6ff"/>
+  <rect x="32" y="92" width="6" height="96" rx="3" fill="#58a6ff"/>
+  <text x="52" y="120" font-size="16" font-weight="700" fill="#58a6ff">create / save</text>
+  <text x="52" y="144" font-size="13" fill="#e6edf3">save groups repos under</text>
+  <text x="52" y="162" font-size="13" fill="#8b949e">one group_id</text>
+
+  <line x1="302" y1="140" x2="340" y2="140" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <rect x="346" y="92" width="282" height="96" rx="10" fill="#161b22" stroke="#d29922"/>
+  <rect x="346" y="92" width="6" height="96" rx="3" fill="#d29922"/>
+  <text x="366" y="120" font-size="16" font-weight="700" fill="#d29922">temporary GIT_INDEX_FILE</text>
+  <text x="366" y="144" font-size="13" fill="#e6edf3">capture runs against a scratch index —</text>
+  <text x="366" y="162" font-size="13" fill="#8b949e">your real index is never read-modified</text>
+
+
+  <!-- ref result -->
+  <rect x="32" y="230" width="596" height="80" rx="10" fill="#161b22" stroke="#3fb950"/>
+  <rect x="32" y="230" width="6" height="80" rx="3" fill="#3fb950"/>
+  <text x="52" y="258" font-size="16" font-weight="700" fill="#3fb950">synthetic commit → dedicated ref namespace</text>
+  <text x="52" y="282" font-size="14" fill="#8b949e">refs/herdr-plugins/checkpoints/&lt;repo-key&gt;/&lt;id&gt; — invisible to your branch history</text>
+
+  <!-- restore path -->
+  <text x="32" y="348" font-size="16" font-weight="700" fill="#e6edf3">restore — guarded</text>
+  <rect x="32" y="364" width="270" height="80" rx="10" fill="#161b22" stroke="#58a6ff"/>
+  <text x="52" y="392" font-size="15" font-weight="700" fill="#e6edf3">restore &lt;id&gt;</text>
+  <text x="52" y="414" font-size="13" fill="#8b949e">plan previews first</text>
+  <text x="52" y="432" font-size="13" fill="#8b949e">(--dry-run)</text>
+
+  <line x1="302" y1="404" x2="340" y2="404" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <rect x="346" y="364" width="282" height="80" rx="10" fill="#161b22" stroke="#d29922"/>
+  <rect x="346" y="364" width="6" height="80" rx="3" fill="#d29922"/>
+  <text x="366" y="392" font-size="15" font-weight="700" fill="#d29922">always captures pre_restore first</text>
+  <text x="366" y="414" font-size="13" fill="#e6edf3">undo is itself a checkpoint —</text>
+  <text x="366" y="432" font-size="13" fill="#8b949e">restore is never a one-way door</text>
+
+  <!-- guard -->
+  <line x1="488" y1="444" x2="488" y2="478" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <polygon points="488,484 540,512 488,540 436,512" fill="#1f242c" stroke="#f85149"/>
+  <text x="488" y="508" font-size="13" font-weight="700" fill="#f85149" text-anchor="middle">shared</text>
+  <text x="488" y="524" font-size="13" font-weight="700" fill="#f85149" text-anchor="middle">worktree?</text>
+
+  <line x1="436" y1="512" x2="330" y2="512" stroke="#f85149" stroke-width="1.5" marker-end="url(#arrR)"/>
+  <text x="340" y="502" font-size="12" fill="#f85149">refuse unless --force</text>
+
+  <line x1="540" y1="512" x2="620" y2="512" stroke="#3fb950" stroke-width="1.5" marker-end="url(#arr)"/>
+  <rect x="560" y="560" width="68" height="0" fill="none"/>
+  <text x="612" y="540" font-size="13" fill="#3fb950">apply</text>
 </svg>

@@ -1,38 +1,54 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 555" width="380" height="555" role="img" aria-labelledby="t d">
-  <title id="t">rebuildup.controls — guarded agent.* commands</title>
-  <desc id="d">Every controls command resolves a pane or agent name through agent.get, echoes the full identity, and applies optional generation guards — expect-pane, expect-state-seq, expect-agent-session — that abort with stale_generation before any mutation. Sends to a blocked agent fail requires_interactive_input; interrupt and read are labeled PTY-level fallbacks because herdr exposes no structured dialog or interrupt API.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 480" width="660" height="480" role="img" aria-labelledby="t d" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif">
+  <title id="t">Controls — one guarded path: resolve, guard, dispatch</title>
+  <desc id="d">Every controls operation resolves the target through agent.get, echoes full host/session/workspace/pane identity, applies optional --expect-pane, --expect-state-seq and --expect-agent-session guards that abort stale_generation before any mutation, then dispatches the allow-listed agent.* call. A blocked agent fails requires_interactive_input and the prompt is never sent.</desc>
   <defs>
     <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/>
     </marker>
+    <marker id="arrR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#f85149"/>
+    </marker>
   </defs>
-  <rect x="0.5" y="0.5" width="379" height="554" rx="12" fill="#0d1117" stroke="#30363d"/>
-  <text x="28" y="50" font-size="16" fill="#e6edf3" font-weight="700">rebuildup.controls — guarded</text>
-  <text x="28" y="70" font-size="16" fill="#e6edf3" font-weight="700">agent.* commands</text>
-  <text x="28" y="86" font-size="12" fill="#8b949e">identity echo + generation guards before any</text>
-  <text x="28" y="102" font-size="12" fill="#8b949e">mutation</text>
-  <line x1="344" y1="212" x2="344" y2="218" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="344" y1="347" x2="344" y2="353" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <rect x="28" y="102" width="324" height="108" rx="8" fill="#161b22" stroke="#58a6ff"/>
-  <text x="40" y="132" font-size="13.5" fill="#e6edf3" font-weight="700">command</text>
-  <text x="40" y="140" font-size="12" fill="#e6edf3">send · command · wait · interrupt · read ·</text>
-  <text x="40" y="155" font-size="12" fill="#e6edf3">rename · start</text>
-  <text x="40" y="170" font-size="12" fill="#e6edf3">thin stateless wrappers, one JSON doc on</text>
-  <text x="40" y="185" font-size="12" fill="#e6edf3">stdout</text>
-  <rect x="28" y="222" width="324" height="123" rx="8" fill="#161b22" stroke="#d29922"/>
-  <text x="40" y="252" font-size="13.5" fill="#e6edf3" font-weight="700">resolve + guard</text>
-  <text x="40" y="260" font-size="12" fill="#e6edf3">agent.get → full identity echo</text>
-  <text x="40" y="275" font-size="12" fill="#e6edf3">--expect-pane / --expect-state-seq /</text>
-  <text x="40" y="290" font-size="12" fill="#e6edf3">--expect-agent-session</text>
-  <text x="40" y="305" font-size="12" fill="#e6edf3">mismatch → stale_generation, BEFORE any</text>
-  <text x="40" y="320" font-size="12" fill="#e6edf3">mutation</text>
-  <rect x="28" y="357" width="324" height="78" rx="8" fill="#161b22" stroke="#3fb950"/>
-  <text x="40" y="387" font-size="13.5" fill="#e6edf3" font-weight="700">herdr agent.* socket</text>
-  <text x="40" y="395" font-size="12" fill="#e6edf3">prompt · wait · send_keys · read · rename ·</text>
-  <text x="40" y="410" font-size="12" fill="#e6edf3">start</text>
-  <rect x="28" y="447" width="324" height="84" rx="8" fill="#161b22" stroke="#f85149"/>
-  <text x="40" y="467" font-size="11" fill="#f85149">blocked agent → send fails</text>
-  <text x="40" y="482" font-size="11" fill="#f85149">requires_interactive_input, never sent</text>
-  <text x="40" y="497" font-size="11" fill="#8b949e">interrupt/read are labeled PTY fallbacks — no</text>
-  <text x="40" y="512" font-size="11" fill="#8b949e">dialog API (ADR-0019)</text>
+  <rect x="0.5" y="0.5" width="659" height="479" rx="14" fill="#0d1117" stroke="#30363d"/>
+
+  <text x="32" y="42" font-size="26" font-weight="700" fill="#e6edf3">Controls — resolve → guard → dispatch</text>
+  <text x="32" y="68" font-size="17" fill="#8b949e">stale generations abort before mutation · blocked agents are never prompted</text>
+
+  <!-- pipeline -->
+  <rect x="32" y="100" width="130" height="80" rx="10" fill="#161b22" stroke="#58a6ff"/>
+  <text x="52" y="128" font-size="15" font-weight="700" fill="#e6edf3">command</text>
+  <text x="52" y="150" font-size="12" fill="#8b949e">send · read · …</text>
+  <text x="52" y="164" font-size="12" fill="#8b949e">+ --expect-* guards</text>
+
+  <line x1="162" y1="140" x2="196" y2="140" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <rect x="202" y="100" width="150" height="80" rx="10" fill="#161b22" stroke="#d29922"/>
+  <text x="222" y="128" font-size="15" font-weight="700" fill="#d29922">resolve</text>
+  <text x="222" y="150" font-size="12" fill="#e6edf3">agent.get via herdr</text>
+  <text x="222" y="168" font-size="12" fill="#8b949e">echoes full identity</text>
+
+  <line x1="352" y1="140" x2="386" y2="140" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <polygon points="466,140 512,168 466,196 420,168" fill="#1f242c" stroke="#f85149"/>
+  <text x="466" y="166" font-size="13" font-weight="700" fill="#f85149" text-anchor="middle">guards</text>
+  <text x="466" y="182" font-size="11" fill="#f85149" text-anchor="middle">pass?</text>
+
+  <!-- guard details -->
+  <rect x="32" y="230" width="596" height="104" rx="10" fill="#161b22" stroke="#30363d"/>
+  <text x="52" y="256" font-size="14" font-weight="700" fill="#e6edf3">optional expectations, checked before any mutation:</text>
+  <text x="52" y="280" font-size="13" fill="#8b949e">--expect-pane &lt;id&gt; · --expect-state-seq &lt;n&gt; · --expect-agent-session &lt;id&gt;</text>
+  <text x="52" y="302" font-size="13" fill="#8b949e">mismatch → stale_generation abort</text>
+  <text x="52" y="322" font-size="13" fill="#8b949e">blocked agent → requires_interactive_input — prompt never sent</text>
+
+  <!-- outcomes -->
+
+  <rect x="32" y="350" width="270" height="80" rx="10" fill="#161b22" stroke="#f85149"/>
+  <text x="52" y="378" font-size="15" font-weight="700" fill="#f85149">fail closed</text>
+  <text x="52" y="400" font-size="13" fill="#8b949e">stale_generation ·</text>
+  <text x="52" y="418" font-size="13" fill="#8b949e">requires_interactive_input</text>
+
+  <rect x="358" y="350" width="270" height="80" rx="10" fill="#161b22" stroke="#3fb950"/>
+  <text x="378" y="378" font-size="15" font-weight="700" fill="#3fb950">agent.* dispatch</text>
+  <text x="378" y="400" font-size="13" fill="#8b949e">agent.prompt · agent.read ·</text>
+  <text x="378" y="418" font-size="13" fill="#8b949e">allow-listed ops only</text>
 </svg>
