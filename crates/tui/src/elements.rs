@@ -23,8 +23,11 @@
 //! loop. Plugins own focus, scrolling, and overlay stacks.
 
 use ratatui::layout::Rect;
-use ratatui::style::{Modifier, Style};
+use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
+use unicode_width::UnicodeWidthStr;
+
+use crate::theme::Theme;
 
 /// Stable identifier for a clickable region. Plugins define their own
 /// `enum`/`u32` namespace; the map only stores the opaque id.
@@ -65,7 +68,12 @@ impl HitMap {
         self.regions
             .iter()
             .rev()
-            .find(|r| col >= r.rect.x && col < r.rect.x + r.rect.width && row >= r.rect.y && row < r.rect.y + r.rect.height)
+            .find(|r| {
+                col >= r.rect.x
+                    && col < r.rect.x + r.rect.width
+                    && row >= r.rect.y
+                    && row < r.rect.y + r.rect.height
+            })
             .map(|r| r.id)
     }
 }
@@ -259,6 +267,233 @@ pub fn state_badge(glyph: &str, label: &str, color: ratatui::style::Color) -> Li
     ])
 }
 
+// ---------------------------------------------------------------------------
+// tui-visual-v1 themed components (#533). These supersede the literal
+// `[ label ]` chip and arrow-only rendering; unmigrated consumers keep the
+// legacy helpers above until their migration tickets land.
+// ---------------------------------------------------------------------------
+
+/// Pad `line` to `width` cells with `bg` applied to every span that has
+/// no background of its own, then fill the remainder. This is how a
+/// selected row or a diff row gets a true full-width surface instead of
+/// a floating highlight.
+pub fn pad_row(line: Line<'static>, width: u16, bg: Style) -> Line<'static> {
+    let mut spans: Vec<Span<'static>> = line
+        .spans
+        .into_iter()
+        .map(|s| match (s.style.bg, bg.bg) {
+            (None, Some(bg_color)) => Span::styled(s.content, s.style.bg(bg_color)),
+            _ => s,
+        })
+        .collect();
+    let used = spans
+        .iter()
+        .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
+        .sum::<usize>();
+    let w = width as usize;
+    if used < w {
+        spans.push(Span::styled(" ".repeat(w - used), bg));
+    }
+    Line::from(spans)
+}
+
+/// Selected-row treatment: full-width `theme.selected` surface.
+pub fn selected_row(line: Line<'static>, width: u16, theme: &Theme) -> Line<'static> {
+    pad_row(line, width, theme.selected)
+}
+
+/// Button variant — the contract's primary/secondary distinction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ButtonKind {
+    Primary,
+    Secondary,
+}
+
+/// Render a composed button affordance (`tui-visual-v1` §4.1): a padded
+/// ` label ` cell region, never literal `[ label ]`. Returns spans and
+/// the exact cell width for hit-region recording.
+///
+/// - `Primary` + enabled: `primary_bg` fill with `on_primary` text.
+/// - `Secondary`: muted label; `focused` promotes to `raised_high` fill
+///   with foreground text.
+/// - Disabled (either kind): `theme.disabled`, no fill — the caller
+///   surfaces the reason via status/detail.
+/// - `theme.monochrome`: emphasis via modifiers (bold/reverse), no bg.
+pub fn button(
+    label: &str,
+    kind: ButtonKind,
+    enabled: bool,
+    focused: bool,
+    theme: &Theme,
+) -> (Vec<Span<'static>>, u16) {
+    let text = format!(" {} ", label);
+    let width = UnicodeWidthStr::width(text.as_str()) as u16;
+    let style = if !enabled {
+        theme.disabled
+    } else if theme.monochrome {
+        match (kind, focused) {
+            (ButtonKind::Primary, _) => theme.primary,
+            (ButtonKind::Secondary, true) => {
+                Style::default().add_modifier(Modifier::BOLD | Modifier::REVERSED)
+            }
+            (ButtonKind::Secondary, false) => theme.muted,
+        }
+    } else {
+        match (kind, focused) {
+            (ButtonKind::Primary, _) => Style::default().fg(theme.on_primary).bg(theme.primary_bg),
+            (ButtonKind::Secondary, true) => theme
+                .raised_high
+                .patch(Style::default().fg(theme.foreground.fg.unwrap_or(Color::Reset))),
+            (ButtonKind::Secondary, false) => theme.muted,
+        }
+    };
+    (vec![Span::styled(text, style)], width)
+}
+
+impl MenuModel {
+    /// Themed menu/palette rows (`tui-visual-v1` §4.2). The cursor row is
+    /// a full-width `theme.selected` surface with a `▌` marker; disabled
+    /// rows stay dimmed with their `— reason`. Rows are padded to `width`
+    /// on `theme.raised` so the overlay surface is uniform.
+    pub fn render_styled(&self, theme: &Theme, width: u16) -> Vec<Line<'static>> {
+        self.options
+            .iter()
+            .enumerate()
+            .map(|(i, o)| {
+                let selected = i == self.cursor;
+                let marker = if selected { "▌" } else { " " };
+                let marker_style = if selected { theme.primary } else { theme.muted };
+                let label_style = if o.enabled {
+                    theme.foreground
+                } else {
+                    theme.disabled
+                };
+                let mut spans = vec![
+                    Span::styled(marker.to_string(), marker_style),
+                    Span::raw(" ".to_string()),
+                    Span::styled(o.label.clone(), label_style),
+                ];
+                if let Some(reason) = &o.reason {
+                    if !o.enabled {
+                        spans.push(Span::styled(format!("  — {}", reason), theme.muted));
+                    }
+                }
+                let line = Line::from(spans);
+                let bg = if selected {
+                    theme.selected
+                } else {
+                    theme.raised
+                };
+                pad_row(line, width, bg)
+            })
+            .collect()
+    }
+}
+
+impl FieldState {
+    /// Themed field row (`tui-visual-v1` §4.4): `label: value▏` with the
+    /// cursor visible while focused, `placeholder` shown muted when the
+    /// buffer is empty, clipped to `width` cells.
+    pub fn render_line(
+        &self,
+        label: &str,
+        focused: bool,
+        placeholder: &str,
+        theme: &Theme,
+        width: u16,
+    ) -> Line<'static> {
+        let prefix = format!("{}: ", label);
+        let prefix_w = UnicodeWidthStr::width(prefix.as_str());
+        let budget = (width as usize).saturating_sub(prefix_w + 1);
+        let mut content = String::new();
+        if self.text.is_empty() {
+            content.push_str(if placeholder.is_empty() {
+                " "
+            } else {
+                placeholder
+            });
+        } else {
+            let chars: Vec<char> = self.text.chars().collect();
+            let cur = self.cursor.min(chars.len());
+            for (i, c) in chars.iter().enumerate() {
+                if focused && i == cur {
+                    content.push('▏');
+                }
+                content.push(*c);
+            }
+            if focused && cur == chars.len() {
+                content.push('▏');
+            }
+        }
+        // Clip content to the column budget (the cursor marker counts).
+        let mut clipped = String::new();
+        let mut w = 0usize;
+        for c in content.chars() {
+            let cw = unicode_width::UnicodeWidthChar::width(c).unwrap_or(0);
+            if w + cw > budget {
+                break;
+            }
+            w += cw;
+            clipped.push(c);
+        }
+        let content_style = if self.text.is_empty() {
+            theme.muted
+        } else {
+            theme.foreground
+        };
+        Line::from(vec![
+            Span::styled(prefix, theme.muted),
+            Span::styled(clipped, content_style),
+        ])
+    }
+}
+
+/// Dialog header row (`tui-visual-v1` §4.3): bold title left, close
+/// hint (`esc`) right-aligned muted. Returns `None`-free content — the
+/// caller renders it inside a `theme.raised` surface.
+pub fn dialog_header(title: &str, close_hint: &str, theme: &Theme, width: u16) -> Line<'static> {
+    let title = crate::text::ellipsize(title, (width as usize).saturating_sub(8));
+    let title_w = UnicodeWidthStr::width(title.as_str());
+    let hint_w = UnicodeWidthStr::width(close_hint);
+    let gap = (width as usize).saturating_sub(title_w + hint_w);
+    Line::from(vec![
+        Span::styled(title, theme.foreground.add_modifier(Modifier::BOLD)),
+        Span::raw(" ".repeat(gap)),
+        Span::styled(close_hint.to_string(), theme.muted),
+    ])
+}
+
+/// Dialog footer band content (`tui-visual-v1` §4.3): `secondary`
+/// `key label` hints grouped left, `primary` grouped right, all muted
+/// subordinate text. Pairs are `(key, label)`; empty groups collapse.
+pub fn dialog_footer(
+    secondary: &[(&str, &str)],
+    primary: &[(&str, &str)],
+    theme: &Theme,
+    width: u16,
+) -> Line<'static> {
+    fn group(items: &[(&str, &str)]) -> (String, usize) {
+        let mut text = String::new();
+        for (i, (key, label)) in items.iter().enumerate() {
+            if i > 0 {
+                text.push_str("  ");
+            }
+            text.push_str(&format!("{} {}", key, label));
+        }
+        let w = UnicodeWidthStr::width(text.as_str());
+        (text, w)
+    }
+    let (sec, sec_w) = group(secondary);
+    let (pri, pri_w) = group(primary);
+    let gap = (width as usize).saturating_sub(sec_w + pri_w + 1);
+    let mut spans = vec![Span::styled(sec, theme.muted)];
+    if !pri.is_empty() {
+        spans.push(Span::raw(" ".repeat(gap)));
+        spans.push(Span::styled(pri, theme.primary));
+    }
+    Line::from(spans)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -284,7 +519,11 @@ mod tests {
 
     #[test]
     fn menu_skips_disabled() {
-        let mut menu = MenuModel::new(vec![opt(1, "a", true), opt(2, "b", false), opt(3, "c", true)]);
+        let mut menu = MenuModel::new(vec![
+            opt(1, "a", true),
+            opt(2, "b", false),
+            opt(3, "c", true),
+        ]);
         menu.move_cursor(1);
         assert_eq!(menu.cursor, 2);
         menu.move_cursor(1);
@@ -307,5 +546,115 @@ mod tests {
         assert_eq!(spans.len(), 1);
         let (_, w2) = action_chip("commit all changes", true, true);
         assert_eq!(w2, "[ commit all changes ]".len() as u16);
+    }
+
+    // ---- tui-visual-v1 themed components ----
+
+    use crate::theme::Theme;
+
+    fn theme() -> Theme {
+        Theme::dark()
+    }
+
+    #[test]
+    fn button_primary_has_fill_and_on_primary_fg() {
+        let t = theme();
+        let (spans, w) = button("commit", ButtonKind::Primary, true, false, &t);
+        assert_eq!(w, " commit ".len() as u16);
+        assert_eq!(spans[0].style.bg, Some(t.primary_bg));
+        assert_eq!(spans[0].style.fg, Some(t.on_primary));
+    }
+
+    #[test]
+    fn button_disabled_has_no_fill() {
+        let t = theme();
+        let (spans, _) = button("commit", ButtonKind::Primary, false, false, &t);
+        assert_eq!(spans[0].style, t.disabled);
+        assert!(spans[0].style.bg.is_none());
+    }
+
+    #[test]
+    fn button_secondary_focus_uses_raised_high() {
+        let t = theme();
+        let (spans, _) = button("stage", ButtonKind::Secondary, true, true, &t);
+        assert_eq!(spans[0].style.bg, t.raised_high.bg);
+    }
+
+    #[test]
+    fn button_monochrome_uses_modifiers() {
+        let t = Theme::ascii();
+        let (spans, _) = button("commit", ButtonKind::Primary, true, false, &t);
+        assert!(spans[0].style.add_modifier.contains(Modifier::REVERSED));
+        assert!(spans[0].style.bg.is_none());
+    }
+
+    #[test]
+    fn pad_row_fills_width_and_bg() {
+        let t = theme();
+        let line = Line::from(vec![Span::raw("abc")]);
+        let out = pad_row(line, 10, t.selected);
+        let total: usize = out
+            .spans
+            .iter()
+            .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
+            .sum();
+        assert_eq!(total, 10);
+        // first span gained the selection bg
+        assert_eq!(out.spans[0].style.bg, t.selected.bg);
+        // trailing fill span
+        assert_eq!(out.spans.last().unwrap().content.as_ref(), "       ");
+    }
+
+    #[test]
+    fn menu_render_styled_marks_cursor_row() {
+        let t = theme();
+        let menu = MenuModel::new(vec![opt(1, "alpha", true), opt(2, "beta", false)]);
+        let lines = menu.render_styled(&t, 20);
+        assert_eq!(lines.len(), 2);
+        // cursor row carries selected bg on every span
+        assert!(lines[0].spans.iter().all(|s| s.style.bg == t.selected.bg));
+        assert_eq!(lines[0].spans[0].content.as_ref(), "▌");
+        // disabled row keeps raised bg and dimmed label
+        assert!(lines[1].spans.iter().all(|s| s.style.bg == t.raised.bg));
+        let label = lines[1]
+            .spans
+            .iter()
+            .find(|s| s.content.as_ref() == "beta")
+            .unwrap();
+        // pad_row adds the raised bg but keeps the disabled fg/dim.
+        assert_eq!(label.style.fg, t.disabled.fg);
+        assert!(label.style.add_modifier.contains(Modifier::DIM));
+    }
+
+    #[test]
+    fn field_render_shows_cursor_and_placeholder() {
+        let t = theme();
+        let f = FieldState::new("hi");
+        let line = f.render_line("filter", true, "type here", &t, 40);
+        let text: String = line.spans.iter().map(|s| s.content.as_ref()).collect();
+        assert_eq!(text, "filter: hi▏");
+        let empty = FieldState::empty();
+        let line2 = empty.render_line("filter", false, "type here", &t, 40);
+        let text2: String = line2.spans.iter().map(|s| s.content.as_ref()).collect();
+        assert_eq!(text2, "filter: type here");
+    }
+
+    #[test]
+    fn dialog_header_places_close_hint_right() {
+        let t = theme();
+        let line = dialog_header("Confirm", "esc", &t, 40);
+        let text: String = line.spans.iter().map(|s| s.content.as_ref()).collect();
+        assert!(text.starts_with("Confirm"));
+        assert!(text.ends_with("esc"));
+        assert_eq!(UnicodeWidthStr::width(text.as_str()), 40);
+    }
+
+    #[test]
+    fn dialog_footer_splits_groups() {
+        let t = theme();
+        let line = dialog_footer(&[("?", "help")], &[("enter", "confirm")], &t, 60);
+        let spans = &line.spans;
+        assert_eq!(spans[0].content.as_ref(), "? help");
+        assert_eq!(spans.last().unwrap().content.as_ref(), "enter confirm");
     }
 }
