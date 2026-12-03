@@ -3,66 +3,66 @@
   "inputs": {
     "root": {
       "README.md": "822f60452022cc00dea65b0a342954844e6f37aefce6e3f2233a4df613a137fd",
-      "docs/readme-assets/root/overview.svg": "53b75a46f65f9252c39f96e901f3b0f7c6dbc1d89baa7116219132e02facd417",
+      "docs/readme-assets/root/overview.svg": "acc3ccbefcc717e29c1f01eb28b60135608b5c937b3c3c73b70171b084a12214",
       "AGENTS.md": "b952970f7d74570229aadd337e520cc7e86936bce154c9933c0695d68042b53b",
       "LICENSE": "5b250fafdf2626580f8669360151dd1ab0f7712398452393751e684da3978e6d"
     },
     "artifacts": {
       "plugins/artifacts/README.md": "cd7866c2d1809b11bc4052b3306352b42981ad86411cbae0b7525b1c628e5971",
-      "docs/readme-assets/artifacts/register.svg": "168688a69d378fe8aadd3cfeb37e7ea6e314af87f5247691e5b2da8801d719f7"
+      "docs/readme-assets/artifacts/register.svg": "b00126a79ea22eb0c6455d3157354592d8ba05dd3ce76b45552c3e2ca8baecfc"
     },
     "automations": {
       "plugins/automations/README.md": "ef62f26542cff95ab7a5d193f56c54ccdfab0c3e119c090b50a1ca86c2b8ded2",
-      "docs/readme-assets/automations/fire.svg": "e4bc71fb0f8afbc214dc5677570cab43a058d8fc45c16bf2f3d003f028646730"
+      "docs/readme-assets/automations/fire.svg": "3c9163f5a33683d96d526c93b7436c8ee799b51d98e98766c9085331f0869091"
     },
     "checkpoints": {
       "plugins/checkpoints/README.md": "b7f53ca65d8135c7b4a7d479a32869f98dd972fe71f6fa80bc664f09558684d4",
-      "docs/readme-assets/checkpoints/refs.svg": "16b6fb6f541c69b1eb425ea273fec620a7a41c65fc49545cf0f74fe07e07f41e"
+      "docs/readme-assets/checkpoints/refs.svg": "02dd3277f15b85a1d3c018b1a5f5f4922ba93bcf757a6b3ea36b6e7686dd5293"
     },
     "controls": {
       "plugins/controls/README.md": "1e7ba518d905904460590b040093ea41b06ea0e5e4cb6d83cb57e6131191e042",
-      "docs/readme-assets/controls/guards.svg": "333e1497afe08188cc9f5bb1d02fd3b8e2d23b801d4715d65460ded6a097438d"
+      "docs/readme-assets/controls/guards.svg": "2aae617e3e9a02b466974f5221a2f842c9355e1a273542e4cecbec998a40d395"
     },
     "conversations": {
       "plugins/conversations/README.md": "7583245ed9e8dd2066b9af9d67becd8d37673998a4c0545c079b41d963002e15",
-      "docs/readme-assets/conversations/pipeline.svg": "c33cbbbaacbfb30a3d4ae2e35c1e23faffc6781d9b4cd3c3f5588830a87787b8"
+      "docs/readme-assets/conversations/pipeline.svg": "f38faf28a943ebd8e3f65c92c207ad02ed189b7a36428442b06829c6dc54cc9d"
     },
     "git": {
       "plugins/git/README.md": "ba03737b9db72a60002b77063d9ee2d8fe014ade839c25ea716a905ada0ab88b",
-      "docs/readme-assets/git/lanes.svg": "582713f0e02de37a33ed045aa9ced460f1d47d257c2d24115a093535816005e0",
+      "docs/readme-assets/git/lanes.svg": "a6662f1941f6fc902a4dd21f123f8535513b386907b77b967ebadc457283bfcf",
       "docs/readme-assets/git/tui-changes.png": "e51eda9c32a758265673ac069df095cc319f37bd0057d6de6973fba4f6c72efa",
       "docs/readme-assets/git/tui-forge-pr.png": "00afa88fe2705e9c843d1654fd890d9bf3ba736214d3ed1d8f2ff2c3bae4aeda"
     },
     "handoff": {
       "plugins/handoff/README.md": "708e2b1c147f9e040d96da3f6abed85914f914449221a4d0d56d3d6625dca587",
-      "docs/readme-assets/handoff/lifecycle.svg": "252c67e5fc4f71a79332975bc6340e5fbf38408045cbc3a5508e55060fc08c1b"
+      "docs/readme-assets/handoff/lifecycle.svg": "dfd6cacc285a682ba3eca9d3c08ae6b01af22a3c476cb32e54939c844f8d0957"
     },
     "inbox": {
       "plugins/inbox/README.md": "7bfaceaa0b13158c7a0c5b72cdc2eac04213f111ea36321182ce58e9044175a2",
-      "docs/readme-assets/inbox/organize.svg": "b519ad74da31896e220ed5c1b7ea6c15830914ba712fc26566287ee97db9ffcd",
+      "docs/readme-assets/inbox/organize.svg": "1e01a0077f8192c7c3af36afc7557f51f101b0fb1cd5f33d8e48cb954e129502",
       "docs/readme-assets/inbox/tui-actions.png": "2a454896602ecbf25deec3afd81354785d13f06a5ec6a2f5e71a79d5f2f15db5"
     },
     "machines": {
       "plugins/machines/README.md": "f435fdd08abf368d55a28090bc432825e32c6bab744d9b709dee512095aaccf8",
-      "docs/readme-assets/machines/probe.svg": "7dac4bcff23e4ee4f3de0b64d3e949a88645a6ae62dc42f2f5838a9e38d35797"
+      "docs/readme-assets/machines/probe.svg": "28720c5aa608c486621e4aad26f3b64e3c63d44e46a2e74de5016261da74adb7"
     },
     "mcp": {
       "plugins/mcp/README.md": "6f57a10854500ccca31ea0af22db65f8bd61b473fb593c7587b7a2489ec16dec",
-      "docs/readme-assets/mcp/access.svg": "a520cfcb37cc7f7e0785ba80c8c4658000179531f01fd45a2748c7d3cfb92904"
+      "docs/readme-assets/mcp/access.svg": "48228dbf38dfff9e9d4c58c3bdbf840d8806f4b8b48db4ff13ae88a9e37986bd"
     },
     "projects": {
       "plugins/projects/README.md": "472328861272114c71767bb1a7535ff5a4497d644a2ba3f368d4e7327709d126",
-      "docs/readme-assets/projects/grouping.svg": "b719e9c4b267c5de6f96e1da16e5d3efce1429a13d3c5f313b87bdd14489bdfc"
+      "docs/readme-assets/projects/grouping.svg": "231f3b4cbd3c30b0b4e366278baef8cf14ae4fe8c121142aae35d740bfeec823"
     },
     "secrets": {
       "plugins/secrets/README.md": "b56337a062bb9ded57c721065ef6784bbb9af4e3bdfd380e838108b294255c47",
-      "docs/readme-assets/secrets/sinks.svg": "35801634622c302354e3e635b92a667f9968832de26107b5fba6c208d845594c"
+      "docs/readme-assets/secrets/sinks.svg": "c4ab8b673c6e936ccdecd794a6e6ddc4cfda1deb6a3d5d1a94eee18a33fe1172"
     },
     "sessions": {
       "plugins/sessions/README.md": "1db9889c3aeb006abda3d82a63a1757786e110fd45e506d53013fb4e1ef7fec3",
-      "docs/readme-assets/sessions/continue-across-harnesses.svg": "04db68499b18bf5b81aa6983a44c2a4f08c61abc840c7f9297ce9a8c31afbb83",
-      "docs/readme-assets/sessions/session-anatomy.svg": "732ad15acc3119c36f4499d36186c15389d21dee574feda7f7dadceb8fafeaea",
-      "docs/readme-assets/sessions/lifecycle.svg": "cd31bbad59dad9dde95b536f8e81a26f2522b9228e1b7de6b0710e4e90133406",
+      "docs/readme-assets/sessions/continue-across-harnesses.svg": "1b90c1aca96c9362be4bfc49b56e0752958e6b7dda3bc688634db0ef8590a8f4",
+      "docs/readme-assets/sessions/session-anatomy.svg": "2ab7c5f8766ad9c28ddecb13ee2aad6aefba0ae3bb099e665aed0a465a8d7abe",
+      "docs/readme-assets/sessions/lifecycle.svg": "5486c0424a0e14d368af25461dd9d5bea2a85c393a79375d95ff13b69b2ee9fe",
       "docs/readme-assets/sessions/README.md": "96c990354fbe5eb520365563402aa7f66b0bcc2b13f06756af09737a9e5e61be",
       "docs/readme-assets/sessions/cli-06-fail-closed.png": "a3399c5302dc89a0587cf734421bdd2693a6125b865e5e1875c1d2df48c2b9f1",
       "docs/readme-assets/sessions/gui-sessions-surface.png": "10c0d7bf0e3b4e07285f95a755b9ffde7f9478126df68ae18496922a8020f2d6",
@@ -71,17 +71,14 @@
     },
     "textgen": {
       "plugins/textgen/README.md": "b9192b8a3f269c82fe378006d206476d074f35cc1a87659ee3d970363e40f315",
-      "docs/readme-assets/textgen/generate.svg": "1e0ea31c4b1d88b0f243a7e09464fc9c165efa58d5790051991a4bd53f422a36"
+      "docs/readme-assets/textgen/generate.svg": "4bbb2b8227352c889013843ba39ee673172627c4297744125f81215274362165"
     },
     "usage": {
       "plugins/usage/README.md": "b3acfd960074b0589ab1a139b8235ec31a1638a656c2be72b2b03f4ed410c462",
-      "docs/readme-assets/usage/sources.svg": "1c5ba6de467a733bfdb955d23d860ee254d7d665fa56f6ff9169086bc774a65a"
+      "docs/readme-assets/usage/sources.svg": "5149016fc8b6ffeec778b94f2596bbbc3a4f1cf7fcac53e0a5950c992baac6f9"
     }
   },
   "captures": [
-    "_i2_zoom.png",
-    "_i4_zoom.png",
-    "_i5_zoom.png",
     "artifacts-375-dark.png",
     "artifacts-375.png",
     "artifacts-800-dark.png",
