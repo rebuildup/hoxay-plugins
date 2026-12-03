@@ -11,7 +11,7 @@ import html
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-W = 440
+W = 380
 MX = 28
 BW = W - 2 * MX
 
@@ -540,11 +540,11 @@ def wrap(text, size, max_w):
 
 def node_parts(title, lines, w):
     inner = w - 24
-    tlines = wrap(title, 13, inner)
+    tlines = wrap(title, 13.5, inner)
     body = []
     for item in lines:
         line, tone = item if isinstance(item, tuple) else (item, "")
-        for wl in wrap(line, 11.5, inner):
+        for wl in wrap(line, 12, inner):
             body.append((wl, tone))
     return tlines, body
 
@@ -558,18 +558,18 @@ def render_node(title, lines, color, y, w=BW, x=MX):
     h = node_h(tlines, body)
     out = [f'  <rect x="{x}" y="{y}" width="{w}" height="{h}" rx="8" fill="{C["panel"]}" stroke="{color}"/>']
     for i, tl in enumerate(tlines):
-        out.append(text(x + 12, y + 14 + (i + 1) * 16, tl, 13, C["txt"], "700"))
+        out.append(text(x + 12, y + 14 + (i + 1) * 16, tl, 13.5, C["txt"], "700"))
     base = y + 14 + len(tlines) * 16 + 8
     for i, (line, tone) in enumerate(body):
         fill = {"": C["txt"], "dim": C["dim"], "faint": C["faint"], "acc": color}[tone]
-        out.append(text(x + 12, base + i * 15, line, 11.5, fill))
+        out.append(text(x + 12, base + i * 15, line, 12, fill))
     return "\n".join(out), y + h
 
 
 def render(spec_):
     # header block: wrap title/sub so nothing exceeds the viewBox
-    tlines = wrap(spec_["title"], 15, BW - 16)
-    slines = wrap(spec_["sub"], 11.5, BW - 16)
+    tlines = wrap(spec_["title"], 16, BW - 16)
+    slines = wrap(spec_["sub"], 12, BW - 16)
     y = 30 + len(tlines) * 20 + len(slines) * 16
     flow_prev_bottom = None
     arrows = []
@@ -577,10 +577,10 @@ def render(spec_):
     for el in spec_["blocks"]:
         kind = el[0]
         if kind == "h":
-            hlines = wrap(el[1], 11, BW - 16)
+            hlines = wrap(el[1], 11.5, BW - 16)
             y += 16
             for i, hl in enumerate(hlines):
-                body.append(text(MX, y + 12 + i * 14, hl, 11, el[2], "700", spacing="1.5"))
+                body.append(text(MX, y + 12 + i * 14, hl, 11.5, el[2], "700", spacing="1.5"))
             y += len(hlines) * 14 + 12
         elif kind == "n":
             if flow_prev_bottom is not None:
@@ -605,7 +605,7 @@ def render(spec_):
             sl = []
             for item in el[1]:
                 line, tone = item if isinstance(item, tuple) else (item, "")
-                for wl in wrap(line, 11, BW - 24):
+                for wl in wrap(line, 11.5, BW - 24):
                     sl.append((wl, tone))
             h = 14 + len(sl) * 15 + 10
             body.append(f'  <rect x="{MX}" y="{y}" width="{BW}" height="{h}" rx="8" fill="{C["panel"]}" stroke="{el[2]}"/>')
@@ -625,9 +625,9 @@ def render(spec_):
            '  </defs>',
            f'  <rect x="0.5" y="0.5" width="{W - 1}" height="{H - 1}" rx="12" fill="{C["bg"]}" stroke="{C["edge"]}"/>']
     for i, tl in enumerate(tlines):
-        svg.append(text(MX, 30 + (i + 1) * 20, tl, 15, C["txt"], "700"))
+        svg.append(text(MX, 30 + (i + 1) * 20, tl, 16, C["txt"], "700"))
     for i, sl2 in enumerate(slines):
-        svg.append(text(MX, 30 + len(tlines) * 20 + (i + 1) * 16, sl2, 11.5, C["dim"]))
+        svg.append(text(MX, 30 + len(tlines) * 20 + (i + 1) * 16, sl2, 12, C["dim"]))
     for top, bottom in arrows:
         svg.append(f'  <line x1="{W - 36}" y1="{top + 2}" x2="{W - 36}" y2="{bottom - 4}" stroke="{C["dim"]}" stroke-width="1.5" marker-end="url(#arr)"/>')
     svg += body
@@ -641,7 +641,7 @@ def main():
         out.parent.mkdir(parents=True, exist_ok=True)
         svg = render(s)
         out.write_text(svg)
-        m = svg.split('viewBox="0 0 440 ')[1].split('"')[0]
+        m = svg.split('viewBox="0 0 380 ')[1].split('"')[0]
         # bounds check: no text may estimate beyond the viewBox
         import re as _re, html as _h
         bad = []
