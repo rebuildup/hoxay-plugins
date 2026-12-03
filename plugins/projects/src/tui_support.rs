@@ -1630,16 +1630,18 @@ pub fn render_confirm_box(
         rect,
     );
     // The button row is the last content line inside the block.
+    // Returns `(confirm, cancel)` absolute rects — confirm sits in the
+    // right group (`y <confirm>`), cancel in the left (`<cancel> n esc`).
     let fy = inner.y + inner.height.saturating_sub(1);
     let fx = inner.x;
     (
-        Rect::new(fx, fy, (left_w as u16).min(inner.width), 1),
         Rect::new(
             fx + inner.width.saturating_sub(right_w as u16),
             fy,
             (right_w as u16).min(inner.width),
             1,
         ),
+        Rect::new(fx, fy, (left_w as u16).min(inner.width), 1),
     )
 }
 
