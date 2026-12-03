@@ -1,9 +1,9 @@
-# scenario=mouse step=03-after-wheel size=120x32 bg_rows=[]
+# scenario=mouse step=03-after-wheel size=120x32 bg_rows=[4]
  projects 2/2
-[ register ]  [ discover ]  [ archived ]  [ refresh ]
- beta — 1 repo · unpinned · active
-  Alpha Web App (alpha) [pinned]
-❯ Beta CLI Tools (beta)
+ register    discover    archived    refresh
+ web — 1 repo · unpinned · active
+  hoxay-plugins (hoxay) [pinned]
+▌ Marketing site refresh (web)
 
 
 

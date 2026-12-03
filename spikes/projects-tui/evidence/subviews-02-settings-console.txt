@@ -1,7 +1,7 @@
-# scenario=subviews step=02-settings-console size=120x32 bg_rows=[]
- settings — alpha 6/6
+# scenario=subviews step=02-settings-console size=120x32 bg_rows=[2]
+ settings — hoxay 6/6
  defaultProjectScripts = (unset)
-❯ defaultProjectScripts
+▌ defaultProjectScripts
   defaultThreadEnvMode
   display.iconPath
   display.title

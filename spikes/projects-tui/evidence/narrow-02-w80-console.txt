@@ -1,0 +1,33 @@
+# scenario=narrow step=02-w80-console size=80x32 bg_rows=[3]
+ projects 2/2
+ register    discover    archived    refresh
+ hoxay — 2 repos · pinned · active
+▌ hoxay-plugins (hoxay) [pinned]
+  Marketing site refresh (web)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter open · / filter · j/k move · n register · d discover · a archived · r ref
+
