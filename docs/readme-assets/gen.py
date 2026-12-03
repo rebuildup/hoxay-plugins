@@ -629,7 +629,7 @@ def render(spec_):
     for i, sl2 in enumerate(slines):
         svg.append(text(MX, 30 + len(tlines) * 20 + (i + 1) * 16, sl2, 11.5, C["dim"]))
     for top, bottom in arrows:
-        svg.append(f'  <line x1="{W // 2}" y1="{top + 2}" x2="{W // 2}" y2="{bottom - 4}" stroke="{C["dim"]}" stroke-width="1.5" marker-end="url(#arr)"/>')
+        svg.append(f'  <line x1="{W - 36}" y1="{top + 2}" x2="{W - 36}" y2="{bottom - 4}" stroke="{C["dim"]}" stroke-width="1.5" marker-end="url(#arr)"/>')
     svg += body
     svg.append('</svg>')
     return "\n".join(svg) + "\n"

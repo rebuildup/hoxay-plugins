@@ -10,10 +10,10 @@
   <text x="28" y="50" font-size="15" fill="#e6edf3" font-weight="700">What a logical session id actually holds</text>
   <text x="28" y="66" font-size="11.5" fill="#8b949e">a durable envelope — pointers and observations, never</text>
   <text x="28" y="82" font-size="11.5" fill="#8b949e">payloads</text>
-  <line x1="220" y1="147" x2="220" y2="195" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="220" y1="264" x2="220" y2="312" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="220" y1="411" x2="220" y2="459" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="220" y1="559" x2="220" y2="607" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="404" y1="147" x2="404" y2="195" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="404" y1="264" x2="404" y2="312" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="404" y1="411" x2="404" y2="459" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="404" y1="559" x2="404" y2="607" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
   <rect x="28" y="82" width="384" height="63" rx="8" fill="#161b22" stroke="#e6edf3"/>
   <text x="40" y="112" font-size="13" fill="#e6edf3" font-weight="700">ses_01M8WT1M… — logical session</text>
   <text x="40" y="120" font-size="11.5" fill="#e6edf3">minted once · never reused · status + revision</text>

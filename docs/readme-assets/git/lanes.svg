@@ -11,9 +11,9 @@
   <text x="28" y="70" font-size="15" fill="#e6edf3" font-weight="700">lanes</text>
   <text x="28" y="86" font-size="11.5" fill="#8b949e">reads never fabricate · mutations are allow-listed ·</text>
   <text x="28" y="102" font-size="11.5" fill="#8b949e">forge writes verify the head</text>
-  <line x1="220" y1="182" x2="220" y2="230" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="220" y1="330" x2="220" y2="378" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="220" y1="478" x2="220" y2="526" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="404" y1="182" x2="404" y2="230" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="404" y1="330" x2="404" y2="378" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="404" y1="478" x2="404" y2="526" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
   <rect x="28" y="102" width="384" height="78" rx="8" fill="#161b22" stroke="#e6edf3"/>
   <text x="40" y="132" font-size="13" fill="#e6edf3" font-weight="700">one pane → its repository</text>
   <text x="40" y="140" font-size="11.5" fill="#e6edf3">resolves &lt;pane_id&gt; via herdr; echoes host/session/pane</text>
