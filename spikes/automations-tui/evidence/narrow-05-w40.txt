@@ -1,0 +1,19 @@
+# scenario=narrow step=05-w40 size=40x18 bg_rows=[0, 2]
+ automat      new   reconcile   refresh
+ ▸ nightly review — every 3600000ms — ne
+▌ nightly review (task_9bca954c-ece8-…
+  standup digest (task_034db3ab-3982-…
+  one-shot report (task_95be5344-2557…
+  pr watcher (task_cb5648a6-2d2c-4fcf…
+
+
+
+
+
+
+
+
+
+
+enter detail · a actions · n new · H run
+
