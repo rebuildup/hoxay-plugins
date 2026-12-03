@@ -158,11 +158,11 @@ transcripts or payloads.
 
 | Component | Owns | Does not own |
 | --- | --- | --- |
-| **rebuildup.sessions** (this plugin) | `ses_` identity, native bindings, execution observations, fork/transfer lineage, adopt/migration records | routing, execution, transcripts, payloads, liveness verdicts |
+| **sessions** (this plugin) | `ses_` identity, native bindings, execution observations, fork/transfer lineage, adopt/migration records | routing, execution, transcripts, payloads, liveness verdicts |
 | **herdr** | PTYs, workspaces, tabs, panes, agents, worktrees — the only execution truth | logical session identity |
 | **Agent Router** (dotfiles `script/agent`) | route selection, task/attempt records, dispatch, resume/transfer orchestration, pinned `sessionId` | session identity itself — it *consumes* `ses_` ids |
-| **rebuildup.handoff** | context payload references, transfer records, delivery settle (`delivered`/`failed`) | session identity |
-| **rebuildup.conversations** | provider transcript indexing/search | session identity (its keys are adoptable refs) |
+| **handoff** | context payload references, transfer records, delivery settle (`delivered`/`failed`) | session identity |
+| **conversations** | provider transcript indexing/search | session identity (its keys are adoptable refs) |
 | **hoxay** | GUI consumption of the contract (list/show, pane navigation) | sessions, providers, orchestration |
 | **Mace** (optional, future) | marker-grade governance: ownership epochs, terms/leases, mailbox | nothing yet — pre-M0; sessions vocabulary is aligned so a later mapping needs no v1 break |
 

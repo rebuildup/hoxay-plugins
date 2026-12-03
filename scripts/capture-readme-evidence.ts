@@ -27,7 +27,7 @@ const ONLY = args.includes("--only") ? args[args.indexOf("--only") + 1] : null;
 
 const CSS = `
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5}
-.markdown-body{max-width:752px;margin:0 auto;padding:24px 20px;overflow-wrap:anywhere}.markdown-body code{overflow-wrap:anywhere}pre{max-width:100%}
+.markdown-body{max-width:752px;margin:0 auto;padding:24px 20px;overflow-wrap:break-word}pre{max-width:100%}
 h1{font-size:2em;border-bottom:1px solid var(--bd);padding-bottom:.3em}
 h2{font-size:1.5em;border-bottom:1px solid var(--bd);padding-bottom:.3em;margin-top:24px}
 h3{font-size:1.25em}
