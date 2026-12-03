@@ -1,11 +1,11 @@
-# scenario=main step=02-selection-moved size=100x30 bg_rows=[]
- conversations — 5 sessions                                         [ search ] [ index ] [ refresh ]
+# scenario=main step=02-selection-moved size=100x30 bg_rows=[3]
+ conversations — 5 sessions                                                search   index   refresh
  ▸ claude:sess-bbb — ok · 0 events · 0 turns · last 12-19 09:15 · /Users/rebui/work/hoxay
   claude:sess-aaa ok · 40 events · 10 turns · last 12-20 10:30 · /Users/rebui/work/herdr-plugin
-❯ claude:sess-bbb ok · 0 events · 0 turns · last 12-19 09:15 · /Users/rebui/work/hoxay
+▌ claude:sess-bbb ok · 0 events · 0 turns · last 12-19 09:15 · /Users/rebui/work/hoxay
   codex:sess-ccc ok · 8 events · 2 turns · last 12-18 18:45 · /Users/rebui/work/other
   opencode:sess-ddd ok · 0 events · 0 turns · last 12-17 12:00 · /tmp/scratch
-  claude:sess-eee ok · 0 events · 0 turns · last 12-16 08:20 · (no cwd) · transcript missing
+  claude:sess-eee missing · 0 events · 0 turns · last 12-16 08:20 · (no cwd) · transcript missing
 
 
 
