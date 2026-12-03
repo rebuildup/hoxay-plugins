@@ -4,7 +4,7 @@ Visual evidence referenced by `plugins/git/README.md`. This directory
 lives under `docs/readme-assets/` per
 `docs/contracts/readme-visual-v1.md`.
 
-## `git-*.png`, `inbox-*.png` style real captures — Actual
+## `git-*.png` — real terminal captures (Actual)
 
 Pixel screenshots (`screencapture -l<window>` of Terminal.app windows
 running the committed `bin/git` launcher) of the real TUI binaries —

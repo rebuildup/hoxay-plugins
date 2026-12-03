@@ -1,9 +1,9 @@
 {
-  "branch": "526",
+  "branch": "528",
   "inputs": {
     "root": {
       "README.md": "2e9aa511790dbaf42653d127190f9b9019a10e487145b552acb5e6144d798956",
-      "docs/readme-assets/root/overview.svg": "a43a88c8db55707b1dcd7d84fa70d134f19d3693b89fcd2335515dab05696981",
+      "docs/readme-assets/root/overview.svg": "58180ea1fd6962f332ce93d63dca7984fd56b6aa93726f5d9609c3ab772036b7",
       "AGENTS.md": "b952970f7d74570229aadd337e520cc7e86936bce154c9933c0695d68042b53b",
       "LICENSE": "5b250fafdf2626580f8669360151dd1ab0f7712398452393751e684da3978e6d"
     },
@@ -28,19 +28,22 @@
       "docs/readme-assets/conversations/pipeline.svg": "3dd52dde9c7db71ef63531081894e0c7f62be4b6e7e06aff5d349088d428a787"
     },
     "git": {
-      "plugins/git/README.md": "fea9c90673cde1928374ae9beecf0568682b9e02c2d98bcc7a6a08eed3bb42e3",
+      "plugins/git/README.md": "45c59ae1df431a68efbecaf77d89976083cf42bf46adbec89a50d52117b7d6eb",
       "docs/readme-assets/git/lanes.svg": "232b86f4b300323a01d297d49fb3e924905f4062bb3a5a135e06c6353bda9478",
-      "docs/readme-assets/git/tui-changes.png": "e51eda9c32a758265673ac069df095cc319f37bd0057d6de6973fba4f6c72efa",
-      "docs/readme-assets/git/tui-forge-pr.png": "00afa88fe2705e9c843d1654fd890d9bf3ba736214d3ed1d8f2ff2c3bae4aeda"
+      "docs/readme-assets/git/git-main.png": "a7439c43f65fc743847dd029b0937fa904be0d640488b860e91b4165084bf14b",
+      "docs/readme-assets/git/git-diff.png": "1321cb814f47d6da5f755b0e2a51eb3dc7be497c7c5027cd25ea9af9ee6726af",
+      "docs/readme-assets/git/git-forge-prlist.png": "ca59d0ba1eb9c5f4f44ab13d80d20bddbcbb3f985a12063deed34c4bd185000e",
+      "docs/readme-assets/git/git-forge-prdetail.png": "c4355e32dddbb1d2e734a3629a97e146ad360630a766f3f16fe224118ecb16b0"
     },
     "handoff": {
       "plugins/handoff/README.md": "708e2b1c147f9e040d96da3f6abed85914f914449221a4d0d56d3d6625dca587",
       "docs/readme-assets/handoff/lifecycle.svg": "2353e3d62b6fb31830c5e67aa7c135c14358e503f9eaed22695674773faea8b3"
     },
     "inbox": {
-      "plugins/inbox/README.md": "f72cc9d703a3f02015609849c616f8e220bb0d50d0169ee2b7c38106394345b7",
+      "plugins/inbox/README.md": "55c51a42096791d300f5411f50eef3ca86115801ca6a0eccea340a3cdf3ec131",
       "docs/readme-assets/inbox/organize.svg": "ba1718b674375650dfabc70c3165383dfd53643b8e7db7b54faf0762d5ad3ba5",
-      "docs/readme-assets/inbox/tui-actions.png": "2a454896602ecbf25deec3afd81354785d13f06a5ec6a2f5e71a79d5f2f15db5"
+      "docs/readme-assets/inbox/inbox-main.png": "5739c5eb0a970cbacc6512025807ecc3f32e38eed971fe0b48ef07805cea892d",
+      "docs/readme-assets/inbox/inbox-actions.png": "a29543ce1930a6cfac650541394747f14ced8764b110872e487e5c22e1c0dd00"
     },
     "machines": {
       "plugins/machines/README.md": "f435fdd08abf368d55a28090bc432825e32c6bab744d9b709dee512095aaccf8",
@@ -59,12 +62,14 @@
       "docs/readme-assets/secrets/sinks.svg": "43184ec5ee2fce8463929146a9d4f77bffe8f571a050c28123379e5d2d51ab73"
     },
     "sessions": {
-      "plugins/sessions/README.md": "1db9889c3aeb006abda3d82a63a1757786e110fd45e506d53013fb4e1ef7fec3",
+      "plugins/sessions/README.md": "958cc9091bb5705e5e35399a324858c6d8f850a54b7ea97d5588007d582aa474",
       "docs/readme-assets/sessions/continue-across-harnesses.svg": "a845489b6ec7d0805a933b7cdbb9587e8f4aead5773a74e5a50434ff6bbecbbe",
       "docs/readme-assets/sessions/session-anatomy.svg": "9d167b20694dbf85953d512365f22fc982e599117829a099c4447a4e9895cbe8",
       "docs/readme-assets/sessions/lifecycle.svg": "d4659610b38496f5bee11c1b47edd8bcb36b0af7f62ce60c658bd14b370ec50d",
-      "docs/readme-assets/sessions/README.md": "55327830d9f09fbbccb174655575397ff887f37a6ed8c540d976f589ff092f87",
-      "docs/readme-assets/sessions/cli-06-fail-closed.png": "a3399c5302dc89a0587cf734421bdd2693a6125b865e5e1875c1d2df48c2b9f1",
+      "docs/readme-assets/sessions/README.md": "9898eceb652c51ad8b8323fc52c6058e00885c7479755d7560b07602fd0e16d9",
+      "docs/readme-assets/sessions/sessions-show-compact.png": "7ba9e1819386615f508a04989c84ee5bcfa446404e345b75d1ee2d02c9cfcf5f",
+      "docs/readme-assets/sessions/sessions-settle.png": "746a324e358fadacfdc3acf5c51b7fcd7fb4d93b6a87e42e823f70c0e50c2397",
+      "docs/readme-assets/sessions/sessions-guards.png": "c5702b56763226d1bd0ac66b397e1f0a7557f8821475a21cc6688205c9c0fd64",
       "docs/readme-assets/sessions/gui-sessions-surface.png": "10c0d7bf0e3b4e07285f95a755b9ffde7f9478126df68ae18496922a8020f2d6",
       "docs/contracts/session-v1.md": "bee48ed0921f0304d9a424a9ee64d58c7d1fd8bbf475526510b6408729ef1bc8",
       "docs/specs/session.md": "b9618693a8ab73e325720404a84b2cf33debb8fec91643a1e8b458b740cf3f7d"
