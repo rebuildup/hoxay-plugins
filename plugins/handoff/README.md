@@ -9,7 +9,7 @@ executes the handoff through herdr's API only and tracks an honest
 status lifecycle.
 
 - Plugin ID: `rebuildup.handoff` · contract
-  `herdr-plugins.handoff/v1` (stable, v0.6.0)
+  `herdr-plugins.handoff/v1` (stable schema, v0.6.0)
 - Install: `herdr plugin install rebuildup/hoxay-plugins/plugins/handoff`
   (pre-release until merged to the default branch: append `--ref release-0-13-0`)
 - Runtime: committed prebuilt native binary (`bin/handoff`, Rust).

@@ -28,9 +28,11 @@
   <text x="246" y="266" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9" fill="#8b949e">declined bursts → skipped runs (cooldown/max_fires)</text>
 
   <!-- delivery -->
-  <line x1="220" y1="278" x2="220" y2="308" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="400" y1="278" x2="400" y2="308" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="580" y1="278" x2="580" y2="308" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="380" y1="278" x2="380" y2="292" stroke="#8b949e" stroke-width="1.5"/>
+  <line x1="220" y1="292" x2="580" y2="292" stroke="#8b949e" stroke-width="1.5"/>
+  <line x1="220" y1="292" x2="220" y2="312" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="400" y1="292" x2="400" y2="312" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="580" y1="292" x2="580" y2="312" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
   <g font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#e6edf3">
     <rect x="140" y="314" width="160" height="34" rx="6" fill="#161b22" stroke="#3fb950"/><text x="152" y="335">agent.prompt → pane</text>
     <rect x="320" y="314" width="160" height="34" rx="6" fill="#161b22" stroke="#3fb950"/><text x="332" y="335">agent.start → launch</text>
