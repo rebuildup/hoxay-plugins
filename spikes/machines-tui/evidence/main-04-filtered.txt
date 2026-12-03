@@ -1,8 +1,8 @@
-# scenario=main step=04-filtered size=100x30 bg_rows=[]
- machines v0.1.0 — no pinned target 1/4                 [ info ] [ probe ] [ probe all ] [ refresh ]
- ▸ Bravo — bb22cc33dd44ee55ff66001122334455 → bravo.lan · session work · enabled · probe: unreachabl
+# scenario=main step=04-filtered size=100x30 bg_rows=[3]
+ machines v0.1.0 — no pinned target 1/4                          info   probe   probe all   refresh
+ ▸ Bravo — bb22cc33dd44ee55ff66000111223344 → bravo.example.test · session work · enabled · probe: …
 /bravo
-❯ Bravo (bb22cc33dd44ee55ff66001122334455) [probe:unreachable]
+▌ Bravo (bb22cc33dd44ee55ff66000111223344) [probe:unreachable]
 
 
 
