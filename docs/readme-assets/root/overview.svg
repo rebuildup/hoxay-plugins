@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 1006" width="640" height="1006" role="img" aria-labelledby="t d" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif">
   <title id="t">hoxay-plugins — plugins grouped by the question they answer</title>
-  <desc id="d">Fifteen installable plugins grouped under five daily questions: what happened and what it cost; which work is alive and how to continue it; driving panes and repos safely; producing text and scheduled runs; and reaching machines, credentials and outside agents. Every plugin sits on herdr, which stays sole authority for execution.</desc>
+  <desc id="d">Fifteen installable plugins grouped under five daily questions: what happened and what it cost; which work was recorded and how to continue it; driving panes and repos safely; producing text and scheduled runs; and reaching machines, credentials and outside agents. Every plugin sits on herdr, which stays sole authority for execution.</desc>
   <rect x="0.5" y="0.5" width="639" height="1005" rx="14" fill="#0d1117" stroke="#30363d"/>
 
   <text x="28" y="46" font-size="30" font-weight="700" fill="#e6edf3">hoxay-plugins</text>
@@ -21,7 +21,7 @@
   <!-- Q2 CONTINUE -->
   <rect x="28" y="252" width="584" height="116" rx="10" fill="#161b22" stroke="#30363d"/>
   <rect x="28" y="252" width="6" height="116" rx="3" fill="#58a6ff"/>
-  <text x="48" y="282" font-size="20" font-weight="700" fill="#58a6ff">Which work is alive? How do I continue it?</text>
+  <text x="48" y="282" font-size="20" font-weight="700" fill="#58a6ff">How do I continue work across harnesses?</text>
   <rect x="48" y="300" width="160" height="58" rx="8" fill="#1f242c" stroke="#58a6ff" stroke-opacity="0.55"/>
   <text x="62" y="326" font-size="20" font-weight="700" fill="#58a6ff">sessions</text>
   <text x="62" y="350" font-size="17" fill="#8b949e">durable ses_ ids</text>

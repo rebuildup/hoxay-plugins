@@ -51,20 +51,37 @@ Full command reference: `docs/contracts/git-v1.md`,
 
 ## See it running
 
-Terminal transcript illustrations of the plugin's interactive surfaces —
-faithful re-renders of recorded PTY sessions (`spikes/git-tui`,
-`spikes/git-forge-tui` transcripts via `docs/readme-assets/render-tui.py`),
-not pixel screenshots:
+Real terminal captures of the plugin's interactive surfaces — the
+actual `git` TUI binary, no re-rendering.
 
-![git TUI — changes view](../../docs/readme-assets/git/tui-changes.png)
+Repo lane — a real worktree with unstaged and untracked changes:
 
-*Repo lane — staged/unstaged/untracked with per-file stage/unstage/diff
-actions.*
+![git TUI — repo lane](../../docs/readme-assets/git/git-main.png)
 
-![git-forge TUI — PR detail](../../docs/readme-assets/git/tui-forge-pr.png)
+*Actual — per-file stage/unstage/diff actions on the repo's own
+status.*
 
-*Forge lane — PR state, mergeable/reviewDecision, and the guarded
-action chips (`--expect-head` is required for every mutation).*
+![git TUI — worktree diff](../../docs/readme-assets/git/git-diff.png)
+
+*Actual — the diff console renders the real `git diff` output for the
+selected file.*
+
+Forge lane — the PR list and expanded detail with the guarded action
+chips (`--expect-head` is required for every mutation). Captured
+against an isolated herdr session with a stubbed `gh`: the UI is the
+real product surface, the PR data is fixture:
+
+![git-forge TUI — PR list](../../docs/readme-assets/git/git-forge-prlist.png)
+
+![git-forge TUI — PR detail](../../docs/readme-assets/git/git-forge-prdetail.png)
+
+*Actual UI, fixture forge data — PR state, mergeable/reviewDecision,
+and the guarded action chips.*
+
+Earlier terminal transcript illustrations of the same surfaces
+(re-rendered PTY recordings, not pixel screenshots) remain as
+technical evidence: `tui-changes.png`, `tui-forge-pr.png` under
+`docs/readme-assets/git/`.
 
 ## Surfaces
 
