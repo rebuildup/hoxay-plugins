@@ -1,31 +1,31 @@
 # scenario=main step=03-detail size=100x30 bg_rows=[]
- inbox — /tmp/herdr-iso-tui394/xdg-config/herdr/sessions/tui394/herdr.sock  3/5                [ ⟳ ]
- as of 2026-12-01T18:25:50.947Z  organized:3 attention:1
+ inbox — /tmp/herdr-iso-tui394/xdg-config/herdr/sessions/tui394/herdr.sock  3/4           refresh
  inbox  all  hidden  attention  log                                                         filter:
-┌Inbox item — w1:p1────────────────────────────────────────────────────────────────────────────────┐
-│pane:      w1:p1                                                                                  │
-│workspace: w1                                                                                     │
-│tab:       w1:t1                                                                                  │
-│cwd:       /private/tmp                                                                           │
-│agent:     blocked                                                                                │
-│seq:       1                                                                                      │
-│pinned:    no                                                                                     │
-│attention: yes                                                                                    │
-│inbox:     visible                                                                                │
-│organize: settled since 2026-12-01T18:24:26.302Z                                                  │
-│links:     none                                                                                   │
-│generated: 2026-12-01T18:25:50.947Z                                                               │
-│                                                                                                  │
-│Mutations go through the inbox domain — the TUI never                                             │
-│writes organize state directly. `?` shows the keymap.                                             │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+ Inbox item — w1:p2                                                                     pin  links:1
+────────────────────────────────────────────────────────────────────────────────────────────────────
+pane:      w1:p2
+workspace: w1
+tab:       w1:t1
+cwd:       /Users/rebui/work/herdr-plugin
+agent:     working
+seq:       1
+pinned:    yes
+attention: no
+inbox:     visible
+links:
+pr  rebuildup/hoxay-plugins#555  (declared 2026-12-03T16:55:31.515Z)
+generated: 2026-12-03T17:19:43.809Z
+
+Mutations go through the inbox domain — the TUI never
+writes organize state directly. `?` shows the keymap.
+
+
+
+
+
+
+
+
+
+
  3 inbox · 1 attention j/k scroll · esc/q close

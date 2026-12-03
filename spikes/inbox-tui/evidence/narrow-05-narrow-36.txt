@@ -1,14 +1,14 @@
-# scenario=narrow step=05-narrow-36 size=36x20 bg_rows=[]
+# scenario=narrow step=05-narrow-36 size=36x20 bg_rows=[3]
  inbox — /tmp/herdr-iso-tui394/xdg-c
- as of 2026-12-01T19:35:06.108Z  org
  inbo  all  hidd  atte  log
-▸ ! w1:p1                  [ actions
-settled w1:p2            [ actions ]
-w1:p3                    [ actions ]
-w1:p4                    [ actions ]
-w1:p5                    [ actions ]
-w1:p6                    [ actions ]
-w1:p9                    [ actions ]
+ attention (1)
+▌ ! w1:p3  bloc ! attention  settled
+ working (1)
+  w1:p2  worki pin  settled  links:1
+ inbox (1)
+  w1:p1  /Users/rebui/work/herdr-pl
+ organized (1)
+  w1:p4  idle  /Users/rebui/work/he
 
 
 
@@ -18,4 +18,4 @@ w1:p9                    [ actions ]
 
 
 
- 6 inbox · 1 attention j/k move · en
+ 2 inbox · 1 attention j/k move · en
