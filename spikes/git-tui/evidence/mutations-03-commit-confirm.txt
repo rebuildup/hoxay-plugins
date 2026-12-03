@@ -1,24 +1,24 @@
-# scenario=mutations step=03-commit-confirm size=110x32 bg_rows=[]
-git-tui-repo  ⎇ main                                                                                     [ ⟳ ]
- +2 ~0 ?0  staged all changes
+# scenario=mutations step=03-commit-confirm size=110x32 bg_rows=[7, 13, 14, 15, 16, 17, 18, 19]
+git-tui-repo  ⎇ main   +4 ~0 ?0                                                                       refresh
+  staged all changes
  changes  commit  history  compare  sync                                                    1-5 · tab · r · ?
 commit
-2 staged file(s) will be committed
-subject: wip  (edit)
+4 staged file(s) will be committed
+subject: wip
 body: (empty — `B` to edit)
-[ amend ] [ commit ]
+ amend                                                                                               commit
 i subject · B body · a amend · c commit · Enter=commit
 
 
 
 
-                       ┌ confirm ─────────────────────────────────────────────────────┐
-                       │commit: wip                                                   │
-                       │  wip                                                         │
-                       │runs `git commit` on 2 staged file(s)                         │
-                       │                                                              │
-                       │[y] confirm   [n] cancel                                      │
-                       └──────────────────────────────────────────────────────────────┘
+                         ┌──────────────────────────────────────────────────────────┐
+                         │confirm                                                esc│
+                         │                                                          │
+                         │commit: wip                                               │
+                         │  wip                                                     │
+                         │ cancel  n                                     y  confirm │
+                         └──────────────────────────────────────────────────────────┘
 
 
 

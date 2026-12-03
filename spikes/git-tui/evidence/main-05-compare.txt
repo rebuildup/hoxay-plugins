@@ -1,13 +1,13 @@
 # scenario=main step=05-compare size=110x32 bg_rows=[]
-git-tui-repo  ⎇ main                                                                                     [ ⟳ ]
- +0 ~1 ?1
+git-tui-repo  ⎇ main   +0 ~3 ?1                                                                       refresh
  changes  commit  history  compare  sync                                                    1-5 · tab · r · ?
 compare
 merge-base diff between two revisions
-base:   (edit)
-head:   (edit)
-[ run compare ]
+base: e.g. HEAD~1 or upstream
+head: e.g. HEAD
+ run compare
 b base · h head · c run · empty base = upstream auto
+
 
 
 

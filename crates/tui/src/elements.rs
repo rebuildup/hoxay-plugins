@@ -407,6 +407,9 @@ impl FieldState {
         let budget = (width as usize).saturating_sub(prefix_w + 1);
         let mut content = String::new();
         if self.text.is_empty() {
+            if focused {
+                content.push('▏');
+            }
             content.push_str(if placeholder.is_empty() {
                 " "
             } else {
@@ -441,10 +444,16 @@ impl FieldState {
         } else {
             theme.foreground
         };
-        Line::from(vec![
-            Span::styled(prefix, theme.muted),
-            Span::styled(clipped, content_style),
-        ])
+        let prefix_span = Span::styled(prefix, theme.muted);
+        // Focused empty field: cursor glyph in foreground, placeholder muted.
+        if self.text.is_empty() && focused && !placeholder.is_empty() {
+            return Line::from(vec![
+                prefix_span,
+                Span::styled("▏".to_string(), theme.foreground),
+                Span::styled(placeholder.to_string(), theme.muted),
+            ]);
+        }
+        Line::from(vec![prefix_span, Span::styled(clipped, content_style)])
     }
 }
 

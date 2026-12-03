@@ -221,39 +221,46 @@ def main():
         s.snap("02-row-click-pager")
         s.send("\x1b", settle=0.4)
         s.send("\x1b[<0;3;3M\x1b[<0;3;3m", settle=0.4)   # changes tab
-        # click the [diff] chip on the first file row (locate it on screen)
+        # click the right-aligned `diff` affordance on the first file
+        # row (locate a row whose text ends with the affordance).
         for i, ln in enumerate(s.screen.display):
-            j = ln.find("[ diff ]")
-            if j >= 0:
-                col = j + 3  # SGR is 1-based; aim inside the chip
+            if ln.rstrip().endswith("diff") and "diff —" not in ln:
+                col = len(ln.rstrip()) - 2  # SGR is 1-based; aim inside
                 s.send(f"\x1b[<0;{col};{i+1}M\x1b[<0;{col};{i+1}m", settle=0.9)
                 break
-        s.snap("03-file-chip-diff")
+        s.snap("03-file-diff-click")
         s.send("\x1b", settle=0.4)
         s.send("a", settle=0.4)   # keyboard stage-all -> confirm
         s.snap("04-confirm")
-        # click [y] confirm: buttons row is SGR row 19, [y] spans cols 25-35
-        s.send("\x1b[<0;26;19M\x1b[<0;26;19m", settle=0.9)
+        # click the confirm button: locate the footer line carrying
+        # `cancel`/`confirm` and aim inside the confirm word.
+        for i, ln in enumerate(s.screen.display):
+            j = ln.rfind("confirm")
+            if j > 0 and "cancel" in ln:
+                col = j + 2  # SGR is 1-based; aim inside the word
+                s.send(f"\x1b[<0;{col};{i+1}M\x1b[<0;{col};{i+1}m", settle=0.9)
+                break
         s.snap("05-after-confirm-click")
         s.quit()
 
     elif sc == "narrow":
-        # v2 §6 width modes: abbreviated tabs <56, clipped rows.
+        # tui-visual-v1 §6 width modes: 40/60/80 split + 92/120 wide.
         s = Session("narrow")
-        s.set_size(70, 24)
-        s.pump(1.2)
-        s.snap("01-w70")
-        s.send("5", settle=0.6)
-        s.snap("02-w70-sync")
-        s.set_size(48, 20)
+        s.set_size(40, 24)
+        s.pump(1.0)
+        s.snap("01-w40")
+        s.set_size(60, 26)
         s.pump(0.5)
-        s.snap("03-w48")
-        s.set_size(40, 18)
+        s.snap("02-w60")
+        s.set_size(80, 28)
         s.pump(0.5)
-        s.snap("04-w40")
-        s.set_size(110, 32)
+        s.snap("03-w80")
+        s.set_size(92, 30)
         s.pump(0.5)
-        s.snap("05-wide-again")
+        s.snap("04-w92")
+        s.set_size(120, 32)
+        s.pump(0.5)
+        s.snap("05-w120")
         s.quit()
 
     else:

@@ -39,25 +39,28 @@ use crossterm::event::{
     self, Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use ratatui::layout::Rect;
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use ratatui::Terminal;
 
 use hoxay_herdr_client::commands::{self, CallOptions};
 use hoxay_herdr_client::snapshot::SessionSnapshot;
-use hoxay_tui::elements::{action_chip, FieldState, HitMap};
+use hoxay_tui::elements::{
+    button, dialog_footer, dialog_header, pad_row, selected_row, ButtonKind, FieldState, HitMap,
+};
 use hoxay_tui::safety::{bound_text, sanitize_display};
 use hoxay_tui::shell;
 use hoxay_tui::text::ellipsize;
+use hoxay_tui::theme::Theme;
 
 use crate::git::{
     self, BranchEntry, DiffRequest, FileChange, FileChangeKind, LogCommit, RemoteInfo, RunOptions,
     StatusReport,
 };
 use crate::tui_model::{
-    self, describe_error, file_detail, file_label, format_branch_line, short_sha7, PinnedTarget,
-    TuiError, TuiTargetSpec,
+    self, describe_error, file_detail, format_branch_line, short_sha7, PinnedTarget, TuiError,
+    TuiTargetSpec,
 };
 
 const GIT_TIMEOUT_MS: u64 = 10_000;
@@ -211,6 +214,18 @@ impl Section {
             Section::Commit => "commit",
             Section::History => "history",
             Section::Compare => "compare",
+            Section::Sync => "sync",
+        }
+    }
+
+    /// Abbreviated tab label for narrow widths — whole words, never
+    /// mid-word truncation (tui-visual-v1 §5.2).
+    fn short_label(self) -> &'static str {
+        match self {
+            Section::Changes => "chg",
+            Section::Commit => "cmt",
+            Section::History => "log",
+            Section::Compare => "cmp",
             Section::Sync => "sync",
         }
     }
@@ -563,6 +578,12 @@ impl PagerScreen {
         matches!(self.load, PagerLoad::Compare { .. })
     }
 
+    /// `git show` output embeds a unified diff after the commit
+    /// preamble — the readable-diff treatment applies to that part.
+    fn is_commit_show_pager(&self) -> bool {
+        matches!(self.load, PagerLoad::CommitShow { .. })
+    }
+
     fn is_static(&self) -> bool {
         matches!(self.load, PagerLoad::Static { .. })
     }
@@ -735,6 +756,8 @@ pub struct GitTui {
     status_right: String,
     /// Pointer hit regions collected during the last frame.
     hits: HitMap,
+    /// Semantic theme resolved once at startup (tui-visual-v1).
+    theme: Theme,
 }
 
 impl GitTui {
@@ -753,6 +776,7 @@ impl GitTui {
             status_left: "Git".to_string(),
             status_right: String::new(),
             hits: HitMap::new(),
+            theme: Theme::for_terminal(),
         }
     }
 
@@ -2543,35 +2567,179 @@ fn run_mutation_body(
 // Rendering
 // ---------------------------------------------------------------------------
 
-fn paint_diff_line(line: &str) -> Line<'static> {
+/// Paint one diff/pager line with theme roles (tui-visual-v1 §5.4):
+/// `+`/`-` carry diff roles, `@@` hunk headers are muted, file/commit
+/// headers bold, `---`/`+++` dim.
+fn paint_diff_line(line: &str, theme: &Theme) -> Line<'static> {
     let safe = || bound_text(&sanitize_display(line), 500);
     if line.starts_with("@@") {
-        return Line::from(Span::styled(
-            safe(),
-            Style::default()
-                .fg(Color::Cyan)
-                .add_modifier(Modifier::BOLD),
-        ));
+        return Line::from(Span::styled(safe(), theme.muted));
     }
     if line.starts_with("+++") || line.starts_with("---") {
-        return Line::from(Span::styled(
-            safe(),
-            Style::default().add_modifier(Modifier::DIM),
-        ));
+        return Line::from(Span::styled(safe(), theme.muted));
     }
     if line.starts_with('+') {
-        return Line::from(Span::styled(safe(), Style::default().fg(Color::Green)));
+        return Line::from(Span::styled(safe(), theme.diff_add));
     }
     if line.starts_with('-') {
-        return Line::from(Span::styled(safe(), Style::default().fg(Color::Red)));
+        return Line::from(Span::styled(safe(), theme.diff_del));
     }
     if line.starts_with("diff ") || line.starts_with("commit ") {
         return Line::from(Span::styled(
             safe(),
-            Style::default().add_modifier(Modifier::BOLD),
+            theme.foreground.add_modifier(Modifier::BOLD),
         ));
     }
     Line::from(safe())
+}
+
+/// Diff content classification for the pager gutter/filter pass.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DiffRow {
+    /// Raw `diff --git`/`index`/`---`/`+++`/mode headers — suppressed in
+    /// the readable view (they live in `git diff` output / detail).
+    RawHeader,
+    Hunk,
+    Add,
+    Del,
+    Context,
+    Other,
+}
+
+fn classify_diff_row(line: &str, past_first_hunk: bool) -> DiffRow {
+    if line.starts_with("@@") {
+        return DiffRow::Hunk;
+    }
+    // Headers that can never be diff content (content lines always carry
+    // a leading ' ', '+' or '-').
+    if line.starts_with("diff --git ")
+        || line.starts_with("index ")
+        || line.starts_with("new file mode")
+        || line.starts_with("deleted file mode")
+        || line.starts_with("old mode")
+        || line.starts_with("new mode")
+        || line.starts_with("similarity index")
+        || line.starts_with("rename from")
+        || line.starts_with("rename to")
+        || line.starts_with("copy from")
+        || line.starts_with("copy to")
+        || line.starts_with("Binary files ")
+        || line.starts_with("GIT binary patch")
+    {
+        return DiffRow::RawHeader;
+    }
+    // `--- `/`+++ ` also match removed/added content beginning with
+    // `-- `/`++ `, so only treat them as headers before the first hunk.
+    if !past_first_hunk && (line.starts_with("--- ") || line.starts_with("+++ ")) {
+        return DiffRow::RawHeader;
+    }
+    if line.starts_with('+') {
+        DiffRow::Add
+    } else if line.starts_with('-') {
+        DiffRow::Del
+    } else if line.starts_with(' ') || line.is_empty() {
+        DiffRow::Context
+    } else {
+        DiffRow::Other
+    }
+}
+
+/// Readable diff rows for the pager: raw git headers suppressed, each
+/// content row gets a muted line-number gutter (old number for `-`,
+/// new number otherwise) and the +/- row gets a subtle diff background.
+/// Returns lines already padded to `width`.
+fn diff_pager_lines(raw: &[String], theme: &Theme, width: u16) -> Vec<Line<'static>> {
+    const GUTTER: usize = 5; // "  123 " right-aligned + space
+    let content_w = (width as usize).saturating_sub(GUTTER);
+    let mut out = Vec::new();
+    let mut old_no: i64 = 0;
+    let mut new_no: i64 = 0;
+    let mut past_hunk = false;
+    // Pager loads may prepend non-diff preamble (scope line, compare
+    // summary/stat). Render it muted until the first `diff --git`.
+    let mut diff_started = false;
+    for raw_line in raw {
+        if !diff_started {
+            if raw_line.starts_with("diff --git ") {
+                diff_started = true;
+                past_hunk = false;
+            } else {
+                let text = bound_text(&sanitize_display(raw_line), width as usize);
+                out.push(pad_row(
+                    Line::from(Span::styled(text, theme.muted)),
+                    width,
+                    theme.raised,
+                ));
+                continue;
+            }
+        }
+        // A new file section resets hunk state so its `--- `/`+++ `
+        // headers are suppressed again.
+        if raw_line.starts_with("diff --git ") {
+            past_hunk = false;
+        }
+        let kind = classify_diff_row(raw_line, past_hunk);
+        if kind == DiffRow::Hunk {
+            past_hunk = true;
+            // @@ -old,count +new,count @@
+            if let Some((o, n)) = parse_hunk_range(raw_line) {
+                old_no = o;
+                new_no = n;
+            }
+        }
+        // gutter shows the line's own number: old-file number for `-`,
+        // new-file number otherwise; counters advance after rendering.
+        let gutter_no = if kind == DiffRow::Del { old_no } else { new_no };
+        match kind {
+            DiffRow::RawHeader => continue,
+            DiffRow::Hunk => {
+                let line = paint_diff_line(raw_line, theme);
+                out.push(pad_row(line, width, theme.raised));
+                continue;
+            }
+            DiffRow::Add => new_no += 1,
+            DiffRow::Del => old_no += 1,
+            DiffRow::Context => {
+                old_no += 1;
+                new_no += 1;
+            }
+            DiffRow::Other => {}
+        }
+        let gutter = if kind == DiffRow::Other {
+            " ".repeat(GUTTER)
+        } else {
+            format!("{:>4} ", gutter_no)
+        };
+        let text = bound_text(&sanitize_display(raw_line), content_w);
+        let styled = match kind {
+            DiffRow::Add => Span::styled(text, theme.diff_add),
+            DiffRow::Del => Span::styled(text, theme.diff_del),
+            _ => Span::styled(text, theme.foreground),
+        };
+        let line = Line::from(vec![Span::styled(gutter, theme.muted), styled]);
+        let bg = match kind {
+            DiffRow::Add => theme.diff_add_bg,
+            DiffRow::Del => theme.diff_del_bg,
+            _ => theme.raised,
+        };
+        out.push(pad_row(line, width, bg));
+    }
+    out
+}
+
+/// Extract starting line numbers from `@@ -a[,b] +c[,d] @@`.
+fn parse_hunk_range(line: &str) -> Option<(i64, i64)> {
+    let inner = line.strip_prefix("@@")?.split("@@").next()?;
+    let mut old = None;
+    let mut new = None;
+    for part in inner.split_whitespace() {
+        if let Some(rest) = part.strip_prefix('-') {
+            old = rest.split(',').next()?.parse::<i64>().ok();
+        } else if let Some(rest) = part.strip_prefix('+') {
+            new = rest.split(',').next()?.parse::<i64>().ok();
+        }
+    }
+    Some((old?, new?))
 }
 
 // ---------------------------------------------------------------------------
@@ -2711,21 +2879,13 @@ fn render(app: &mut GitTui, frame: &mut ratatui::Frame) {
             _ => false,
         };
         if is_cursor {
-            line.spans.insert(
-                0,
-                Span::styled(
-                    "▸ ".to_string(),
-                    Style::default().add_modifier(Modifier::BOLD),
-                ),
-            );
+            // tui-visual-v1: selection is a full-row surface, not a glyph.
+            line = selected_row(line, body.width, &app.theme);
         }
-        // register this row's hit regions at real screen coords;
-        // the cursor "▸ " prefix shifts content right by 2
+        // register this row's hit regions at real screen coords
         if interactive {
-            let xoff = if is_cursor { 2 } else { 0 };
             for (hit, hx, hw) in &row.hits {
-                app.hits
-                    .push(hit.id(), Rect::new(body.x + hx + xoff, y, *hw, 1));
+                app.hits.push(hit.id(), Rect::new(body.x + hx, y, *hw, 1));
             }
         }
         frame.render_widget(
@@ -2755,14 +2915,15 @@ fn render(app: &mut GitTui, frame: &mut ratatui::Frame) {
         );
     }
 
-    let hint = status_hint(app);
+    let status_left = format!(" {} ", app.status_left);
+    let hint_avail = area
+        .width
+        .saturating_sub(status_left.chars().count() as u16);
+    let hint = fit_status_hint(&status_hint(app), hint_avail);
     frame.render_widget(
         Paragraph::new(Line::from(vec![
-            Span::styled(
-                format!(" {} ", app.status_left),
-                Style::default().add_modifier(Modifier::DIM),
-            ),
-            Span::styled(hint, Style::default().fg(Color::DarkGray)),
+            Span::styled(status_left, app.theme.muted),
+            Span::styled(hint, app.theme.muted),
         ])),
         Rect {
             x: area.x,
@@ -2781,36 +2942,30 @@ fn render(app: &mut GitTui, frame: &mut ratatui::Frame) {
 
 fn state_strip_lines(app: &mut GitTui, area: Rect) -> Vec<Line<'static>> {
     let width = area.width;
-    let mut lines = Vec::new();
+    let theme = app.theme.clone();
     let mut spans: Vec<Span> = Vec::new();
     if let Some(err) = &app.resolve_error {
         spans.push(Span::styled(
             sanitize_display(&format!("✗ {}", describe_error(err, None).title)),
-            Style::default().fg(Color::Red),
+            theme.error,
         ));
     } else if let Some(s) = &app.status {
         spans.push(Span::styled(
             repo_dir_name(&s.repo.root),
-            Style::default().add_modifier(Modifier::BOLD),
+            theme.foreground.add_modifier(Modifier::BOLD),
         ));
         spans.push(Span::raw("  "));
         let b = &s.branch;
         if b.detached {
             spans.push(Span::styled(
                 format!("⎇ {}", short_sha7(&b.name)),
-                Style::default().fg(Color::Yellow),
+                theme.warning,
             ));
         } else {
-            spans.push(Span::styled(
-                format!("⎇ {}", b.name),
-                Style::default().fg(Color::Cyan),
-            ));
+            spans.push(Span::styled(format!("⎇ {}", b.name), theme.info));
         }
         if let Some(up) = &b.upstream {
-            spans.push(Span::styled(
-                format!(" → {}", up),
-                Style::default().add_modifier(Modifier::DIM),
-            ));
+            spans.push(Span::styled(format!(" → {}", up), theme.muted));
         }
         let mut ab = String::new();
         if let Some(a) = b.ahead {
@@ -2824,87 +2979,79 @@ fn state_strip_lines(app: &mut GitTui, area: Rect) -> Vec<Line<'static>> {
             }
         }
         if !ab.is_empty() {
-            spans.push(Span::styled(ab, Style::default().fg(Color::Blue)));
+            spans.push(Span::styled(ab, theme.info));
+        }
+        // change counts live on the same state line (tui-visual-v1 §5.1)
+        let c = s.changes;
+        spans.push(Span::styled(
+            format!("   +{} ~{} ?{}", c.staged, c.unstaged, c.untracked),
+            theme.muted,
+        ));
+        if c.conflicted > 0 {
+            spans.push(Span::styled(format!(" !{}", c.conflicted), theme.error));
         }
     } else {
         spans.push(Span::styled(
             "Git",
-            Style::default().add_modifier(Modifier::BOLD),
+            theme.foreground.add_modifier(Modifier::BOLD),
         ));
         if app.target.is_some() {
-            spans.push(Span::styled(
-                "  loading…",
-                Style::default().add_modifier(Modifier::DIM),
-            ));
+            spans.push(Span::styled("  loading…", theme.muted));
         }
     }
-    // refresh chip, right-aligned on row 0
-    let chip_text = "[ ⟳ ]";
+    // refresh affordance, right-aligned on row 0 — a composed button,
+    // not a `[ ⟳ ]` chip.
+    let interactive = matches!(app.stack.last(), Some(Screen::Surface(_)));
+    let (btn_spans, btn_w) = button("refresh", ButtonKind::Secondary, true, false, &theme);
     let used: usize = spans.iter().map(|s| s.content.chars().count()).sum();
-    let chip_w = chip_text.chars().count() as u16;
-    if (used as u16) + chip_w + 2 <= width {
-        let pad = width - used as u16 - chip_w;
+    if (used as u16) + btn_w + 2 <= width {
+        let pad = width - used as u16 - btn_w;
         spans.push(Span::raw(" ".repeat(pad as usize)));
-        spans.push(Span::styled(chip_text, Style::default()));
-        if matches!(app.stack.last(), Some(Screen::Surface(_))) {
+        spans.extend(btn_spans);
+        if interactive {
             app.hits.push(
                 GitHit::Refresh.id(),
-                Rect::new(area.x + width - chip_w, area.y, chip_w, 1),
+                Rect::new(area.x + width - btn_w, area.y, btn_w, 1),
             );
         }
     }
-    lines.push(Line::from(spans));
+    let mut lines = vec![Line::from(spans)];
 
+    // Second band only when there is transient state to report —
+    // busy spinner or a one-line notice. Empty bands are not rendered.
     let mut spans2: Vec<Span> = Vec::new();
-    if let Some(s) = &app.status {
-        let c = s.changes;
-        spans2.push(Span::styled(
-            format!(
-                " +{} ~{} ?{}{}",
-                c.staged,
-                c.unstaged,
-                c.untracked,
-                if c.conflicted > 0 {
-                    format!(" !{}", c.conflicted)
-                } else {
-                    String::new()
-                }
-            ),
-            Style::default().fg(Color::DarkGray),
-        ));
-    }
     if let Some(busy) = app.busy_label() {
-        spans2.push(Span::styled(
-            format!("  ⠿ {}", busy),
-            Style::default().fg(Color::Yellow),
-        ));
+        spans2.push(Span::styled(format!(" ⠿ {}", busy), theme.warning));
     }
     if let Some(n) = &app.notice {
         spans2.push(Span::styled(
             format!("  {}", sanitize_display(n)),
-            Style::default().fg(Color::DarkGray),
+            theme.muted,
         ));
     }
-    lines.push(Line::from(spans2));
+    if !spans2.is_empty() {
+        lines.push(Line::from(spans2));
+    }
     lines
 }
 
 fn render_tab_strip(app: &mut GitTui, frame: &mut ratatui::Frame, x: u16, y: u16, width: u16) {
     let interactive = matches!(app.stack.last(), Some(Screen::Surface(_)));
+    let theme = app.theme.clone();
     let mut spans: Vec<Span> = Vec::new();
     let mut cx = x;
     let cur = app.surface().section;
     for (i, s) in Section::ALL.iter().enumerate() {
         let label: String = if width < 56 {
-            s.label().chars().take(4).collect()
+            s.short_label().to_string()
         } else {
             s.label().to_string()
         };
         let text = format!(" {} ", label);
         let style = if *s == cur {
-            Style::default().add_modifier(Modifier::BOLD | Modifier::REVERSED)
+            theme.primary
         } else {
-            Style::default().add_modifier(Modifier::DIM)
+            theme.muted
         };
         let w = text.chars().count() as u16;
         spans.push(Span::styled(text, style));
@@ -2920,10 +3067,7 @@ fn render_tab_strip(app: &mut GitTui, frame: &mut ratatui::Frame, x: u16, y: u16
             spans.push(Span::raw(" "));
             cx += 1;
         }
-        spans.push(Span::styled(
-            hint,
-            Style::default().add_modifier(Modifier::DIM),
-        ));
+        spans.push(Span::styled(hint, theme.muted));
     }
     frame.render_widget(
         Paragraph::new(Line::from(spans)),
@@ -2936,68 +3080,35 @@ fn render_tab_strip(app: &mut GitTui, frame: &mut ratatui::Frame, x: u16, y: u16
     );
 }
 
-/// Inline field row: `label: text▏` when focused. Returns the line and
-/// the field's hit region (whole row).
+/// Inline field row: `label: value▏` when focused, themed per
+/// tui-visual-v1 §4.4. Returns the line and the field's hit region
+/// (whole row).
 fn field_row(
     app: &GitTui,
     label: &str,
+    placeholder: &str,
     field: &FieldState,
     focus: FieldFocus,
     hit: GitHit,
     width: u16,
 ) -> BodyRow {
     let focused = app.surface().field_focus == focus;
-    let prefix = format!("{}: ", label);
-    let mut text = field.text.clone();
-    if focused {
-        // Cursor marker at FieldState.cursor, not always EOL.
-        let chars: Vec<char> = field.text.chars().collect();
-        let cur = field.cursor.min(chars.len());
-        let mut marked = String::new();
-        for (i, c) in chars.iter().enumerate() {
-            if i == cur {
-                marked.push('▏');
-            }
-            marked.push(*c);
-        }
-        if cur == chars.len() {
-            marked.push('▏');
-        }
-        text = marked;
-    }
-    let budget = (width as usize).saturating_sub(prefix.chars().count() + 12);
-    let truncated: String = text.chars().take(budget).collect();
-    let mut spans = vec![
-        Span::styled(prefix, Style::default().add_modifier(Modifier::DIM)),
-        Span::styled(
-            truncated,
-            if focused {
-                Style::default()
-            } else {
-                Style::default().add_modifier(Modifier::DIM)
-            },
-        ),
-    ];
-    if !focused {
-        spans.push(Span::styled(
-            "  (edit)".to_string(),
-            Style::default().add_modifier(Modifier::DIM),
-        ));
-    }
-    let w = width.min(60);
-    BodyRow::with_hits(Line::from(spans), vec![(hit, 0, w)])
+    BodyRow::with_hits(
+        field.render_line(label, focused, placeholder, &app.theme, width),
+        vec![(hit, 0, width)],
+    )
 }
 
-/// Row of action chips; returns line + hit regions with x offsets.
-/// Chips that would exceed `width` are dropped entirely — a partially
-/// clipped control is worse than none (contract §6); keys stay equivalent.
+/// Row of secondary action buttons (`tui-visual-v1` §4.1); returns line +
+/// hit regions with x offsets. Buttons that would exceed `width` are
+/// dropped entirely — a partially clipped control is worse than none
+/// (contract §6); keys stay equivalent.
 fn chips_row(app: &GitTui, chips: &[(GitHit, &str, bool)], width: u16) -> BodyRow {
-    let _ = app;
     let mut spans: Vec<Span> = Vec::new();
     let mut hits = Vec::new();
     let mut x = 0u16;
     for &(hit, label, enabled) in chips {
-        let (sp, w) = action_chip(label, enabled, false);
+        let (sp, w) = button(label, ButtonKind::Secondary, enabled, false, &app.theme);
         if x + w > width {
             break;
         }
@@ -3058,18 +3169,15 @@ fn cursor_content_row(app: &GitTui, rows: &[BodyRow]) -> Option<usize> {
     })
 }
 
-fn header_row(text: impl Into<String>) -> BodyRow {
+fn header_row(app: &GitTui, text: impl Into<String>) -> BodyRow {
     BodyRow::plain(Line::from(Span::styled(
         text.into(),
-        Style::default().add_modifier(Modifier::BOLD | Modifier::UNDERLINED),
+        app.theme.foreground.add_modifier(Modifier::BOLD),
     )))
 }
 
-fn dim_row(text: impl Into<String>) -> BodyRow {
-    BodyRow::plain(Line::from(Span::styled(
-        text.into(),
-        Style::default().add_modifier(Modifier::DIM),
-    )))
+fn dim_row(app: &GitTui, text: impl Into<String>) -> BodyRow {
+    BodyRow::plain(Line::from(Span::styled(text.into(), app.theme.muted)))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -3092,14 +3200,46 @@ fn file_group(f: &FileChange) -> FileGroup {
     }
 }
 
+/// Group-header row: `group (n)` left, bulk action as a right-aligned
+/// secondary button (tui-visual-v1 §5.1 — no chip wall).
+fn group_header_row(
+    app: &GitTui,
+    group: FileGroup,
+    label: &str,
+    count: usize,
+    bulk: Option<(GitHit, &str)>,
+    width: u16,
+) -> BodyRow {
+    let text = format!(" {} ({})", label, count);
+    let mut spans = vec![Span::styled(
+        text.clone(),
+        match group {
+            FileGroup::Conflicted => app.theme.error.add_modifier(Modifier::BOLD),
+            _ => app.theme.foreground.add_modifier(Modifier::BOLD),
+        },
+    )];
+    let mut hits = Vec::new();
+    if let Some((hit, btn_label)) = bulk {
+        let (bspans, bw) = button(btn_label, ButtonKind::Secondary, true, false, &app.theme);
+        let used = text.chars().count() as u16;
+        if used + bw + 2 <= width {
+            let pad = width - used - bw;
+            spans.push(Span::raw(" ".repeat(pad as usize)));
+            spans.extend(bspans);
+            hits.push((hit, width - bw, bw));
+        }
+    }
+    BodyRow::with_hits(Line::from(spans), hits)
+}
+
 fn changes_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
     let s = app.surface();
     if s.files_loading && s.files.is_empty() {
-        rows.push(dim_row("loading changed files…"));
+        rows.push(dim_row(app, "loading changed files…"));
         return;
     }
     if s.files.is_empty() {
-        rows.push(dim_row("no changes"));
+        rows.push(dim_row(app, "no changes"));
         rows.push(chips_row(
             app,
             &[(GitHit::DiffAll, "whole diff", true)],
@@ -3123,29 +3263,12 @@ fn changes_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
         if members.is_empty() {
             continue;
         }
-        let mut header = Line::from(Span::styled(
-            format!(" {} ({})", label, members.len()),
-            Style::default().add_modifier(Modifier::BOLD),
-        ));
-        // group bulk action chip appended to the header line
         let bulk = match g {
             FileGroup::Staged => Some((GitHit::UnstageAll, "unstage all")),
             FileGroup::Unstaged | FileGroup::Untracked => Some((GitHit::StageAll, "stage all")),
             FileGroup::Conflicted => None,
         };
-        let mut hits = Vec::new();
-        if let Some((hit, chip)) = bulk {
-            let prefix_len = header
-                .spans
-                .iter()
-                .map(|s| s.content.chars().count())
-                .sum::<usize>() as u16;
-            header.spans.push(Span::raw("   "));
-            let (sp, w) = action_chip(chip, true, false);
-            header.spans.extend(sp);
-            hits.push((hit, prefix_len + 3, w));
-        }
-        rows.push(BodyRow::with_hits(header, hits));
+        rows.push(group_header_row(app, g, label, members.len(), bulk, width));
         for i in members {
             rows.push(file_row(app, i, width));
         }
@@ -3156,104 +3279,116 @@ fn file_row(app: &GitTui, idx: usize, width: u16) -> BodyRow {
     let f = &app.surface().files[idx];
     let g = file_group(f);
     let tag = tui_model::file_status_tag(f);
-    let label = file_label(f);
+    // path display: rename shows `old -> new`
+    let path = match &f.old_path {
+        Some(old) => format!("{} -> {}", ellipsize(old, 24), f.path),
+        None => f.path.clone(),
+    };
     let detail = file_detail(f);
+    let theme = &app.theme;
     let mut spans = vec![
-        Span::styled(format!(" {} ", tag), Style::default().fg(tag_color(g))),
-        Span::raw(ellipsize(&label, 40)),
+        Span::styled(format!(" {} ", tag), tag_style(g, theme)),
+        Span::raw(ellipsize(&path, 48)),
     ];
-    if !detail.is_empty() {
+    // diffstat from numstat (+a −d), muted; drop before the path detail
+    // when the row is narrow.
+    if width >= 56 {
+        if let (Some(a), Some(d)) = (f.adds, f.dels) {
+            spans.push(Span::styled(format!(" +{}", a), theme.diff_add));
+            spans.push(Span::styled(format!(" −{}", d), theme.diff_del));
+        }
+    }
+    if width >= 72 && !detail.is_empty() {
         spans.push(Span::styled(
-            format!("  {}", ellipsize(&detail, 30)),
-            Style::default().add_modifier(Modifier::DIM),
+            format!("  {}", ellipsize(&detail, 28)),
+            theme.muted,
         ));
     }
-    spans.push(Span::raw("   "));
-    let can_stage = !f.staged && g != FileGroup::Conflicted;
-    let can_unstage =
-        f.staged || (f.kind != FileChangeKind::Untracked && g != FileGroup::Conflicted);
+    // one frequent action, right-aligned: `diff` (Enter does the same).
+    // Dropped entirely on narrow rows rather than clipped.
     let mut hits = Vec::new();
-    let mut x = spans
-        .iter()
-        .map(|s| s.content.chars().count())
-        .sum::<usize>() as u16;
-    hits.push((GitHit::FileRow(idx), 0, x));
-    // Width-adaptive chips: never render a partially clipped control.
-    // Narrow rows keep the essential actions; keys remain equivalent.
-    let chip_set: &[(GitHit, &str, bool)] = if width >= 72 {
-        &[
-            (GitHit::FileAction(idx, 0), "stage", can_stage),
-            (GitHit::FileAction(idx, 1), "unstage", can_unstage),
-            (GitHit::FileAction(idx, 2), "diff", true),
-        ]
-    } else if width >= 52 {
-        &[
-            (GitHit::FileAction(idx, 0), "stage", can_stage),
-            (GitHit::FileAction(idx, 1), "unstage", can_unstage),
-        ]
-    } else {
-        &[(GitHit::FileAction(idx, 2), "diff", true)]
-    };
-    for &(hit, label, enabled) in chip_set {
-        let (sp, w) = action_chip(label, enabled, false);
-        spans.extend(sp);
-        hits.push((hit, x, w));
-        x += w + 1;
-        spans.push(Span::raw(" "));
+    hits.push((GitHit::FileRow(idx), 0, width));
+    let diff_label = "diff";
+    let dw = diff_label.chars().count() as u16;
+    let used: usize = spans.iter().map(|s| s.content.chars().count()).sum();
+    if width >= 48 && (used as u16) + dw + 4 <= width {
+        let pad = width - used as u16 - dw;
+        spans.push(Span::raw(" ".repeat(pad as usize)));
+        let dx = width - dw;
+        spans.push(Span::styled(
+            diff_label.to_string(),
+            theme.muted.add_modifier(Modifier::UNDERLINED),
+        ));
+        hits.push((GitHit::FileAction(idx, 2), dx, dw));
     }
     BodyRow::file(Line::from(spans), idx, hits)
 }
 
-fn tag_color(g: FileGroup) -> Color {
+fn tag_style(g: FileGroup, theme: &Theme) -> Style {
     match g {
-        FileGroup::Conflicted => Color::Red,
-        FileGroup::Staged => Color::Green,
-        FileGroup::Unstaged => Color::Yellow,
-        FileGroup::Untracked => Color::DarkGray,
+        FileGroup::Conflicted => theme.error,
+        FileGroup::Staged => theme.success,
+        FileGroup::Unstaged => theme.warning,
+        FileGroup::Untracked => theme.muted,
     }
 }
 
 fn commit_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
     let s = app.surface();
     let staged = app.status.as_ref().map(|st| st.changes.staged).unwrap_or(0);
-    rows.push(header_row("commit"));
-    rows.push(dim_row(format!(
-        "{} staged file(s) will be committed",
-        staged
-    )));
+    rows.push(header_row(app, "commit"));
+    rows.push(dim_row(
+        app,
+        format!("{} staged file(s) will be committed", staged),
+    ));
     rows.push(field_row(
         app,
         "subject",
+        "one-line summary",
         &s.commit_subject,
         FieldFocus::CommitSubject,
         GitHit::Field(0),
         width,
     ));
-    let body_preview: String = s.commit_body.text.lines().next().unwrap_or("").to_string();
-    rows.push(BodyRow::plain(Line::from(vec![
-        Span::styled(
-            "body: ".to_string(),
-            Style::default().add_modifier(Modifier::DIM),
-        ),
-        Span::raw(if body_preview.is_empty() {
-            "(empty — `B` to edit)".to_string()
-        } else {
-            ellipsize(&body_preview, 60)
-        }),
-    ])));
-    rows.push(chips_row(
-        app,
-        &[
-            (
-                GitHit::AmendToggle,
-                if s.amend { "amend: on" } else { "amend" },
-                true,
-            ),
-            (GitHit::CommitRun, "commit", staged > 0),
-        ],
-        width,
-    ));
+    // body is edited through the `B` prompt overlay; the section row is
+    // a read-only preview of its first line.
+    let body_first = s.commit_body.text.lines().next().unwrap_or("").to_string();
+    let body_line = if body_first.is_empty() {
+        Line::from(vec![
+            Span::styled("body: ".to_string(), app.theme.muted),
+            Span::styled("(empty — `B` to edit)", app.theme.muted),
+        ])
+    } else {
+        Line::from(vec![
+            Span::styled("body: ".to_string(), app.theme.muted),
+            Span::styled(ellipsize(&body_first, 60), app.theme.foreground),
+        ])
+    };
+    rows.push(BodyRow::plain(body_line));
+    // amend toggle (left) + primary Commit button (right), per §5.3.
+    let amend_label = if s.amend { "✓ amend" } else { "amend" };
+    let (amend_spans, amend_w) = button(
+        amend_label,
+        ButtonKind::Secondary,
+        true,
+        s.amend,
+        &app.theme,
+    );
+    let (commit_spans, commit_w) =
+        button("commit", ButtonKind::Primary, staged > 0, false, &app.theme);
+    let mut spans: Vec<Span> = amend_spans;
+    let mut hits = vec![(GitHit::AmendToggle, 0u16, amend_w)];
+    let used = amend_w as usize;
+    let total = used + 2 + commit_w as usize;
+    if total <= width as usize {
+        spans.push(Span::raw(" ".repeat(width as usize - total)));
+        let cx = width - commit_w;
+        spans.extend(commit_spans);
+        hits.push((GitHit::CommitRun, cx, commit_w));
+    }
+    rows.push(BodyRow::with_hits(Line::from(spans), hits));
     rows.push(dim_row(
+        app,
         "i subject · B body · a amend · c commit · Enter=commit",
     ));
 }
@@ -3263,35 +3398,38 @@ fn history_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
     rows.push(field_row(
         app,
         "filter",
+        "author or subject",
         &s.filter,
         FieldFocus::HistoryFilter,
         GitHit::Field(4),
         width,
     ));
     if s.log_loading && s.log.is_empty() {
-        rows.push(dim_row("loading history…"));
+        rows.push(dim_row(app, "loading history…"));
         return;
     }
     let visible = filtered_log_indices(s);
     if visible.is_empty() {
-        rows.push(dim_row(if s.log.is_empty() {
-            "no commits"
-        } else {
-            "no commits match filter"
-        }));
+        rows.push(dim_row(
+            app,
+            if s.log.is_empty() {
+                "no commits"
+            } else {
+                "no commits match filter"
+            },
+        ));
         return;
     }
     for (pos, &idx) in visible.iter().enumerate() {
         let c = &s.log[idx];
+        // subject is the primary text; sha + author are muted metadata
+        // (tui-visual-v1 role hierarchy).
         let line = Line::from(vec![
-            Span::styled(
-                format!(" {} ", short_sha7(&c.sha)),
-                Style::default().fg(Color::Blue),
-            ),
+            Span::styled(format!(" {} ", short_sha7(&c.sha)), app.theme.muted),
             Span::raw(ellipsize(&c.subject, (width as usize).saturating_sub(30))),
             Span::styled(
                 format!("  {}", ellipsize(&c.author_name, 20)),
-                Style::default().add_modifier(Modifier::DIM),
+                app.theme.muted,
             ),
         ]);
         let mut r = BodyRow::log(line, pos);
@@ -3305,18 +3443,19 @@ fn history_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
             width,
         ));
     } else if s.log_loading {
-        rows.push(dim_row("loading…"));
+        rows.push(dim_row(app, "loading…"));
     }
-    rows.push(dim_row("/ filter · j/k · Enter=show · m=more"));
+    rows.push(dim_row(app, "/ filter · j/k · Enter=show · m=more"));
 }
 
 fn compare_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
     let s = app.surface();
-    rows.push(header_row("compare"));
-    rows.push(dim_row("merge-base diff between two revisions"));
+    rows.push(header_row(app, "compare"));
+    rows.push(dim_row(app, "merge-base diff between two revisions"));
     rows.push(field_row(
         app,
         "base",
+        "e.g. HEAD~1 or upstream",
         &s.compare_base,
         FieldFocus::CompareBase,
         GitHit::Field(1),
@@ -3325,6 +3464,7 @@ fn compare_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
     rows.push(field_row(
         app,
         "head",
+        "e.g. HEAD",
         &s.compare_head,
         FieldFocus::CompareHead,
         GitHit::Field(2),
@@ -3336,6 +3476,7 @@ fn compare_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
         width,
     ));
     rows.push(dim_row(
+        app,
         "b base · h head · c run · empty base = upstream auto",
     ));
 }
@@ -3344,21 +3485,13 @@ fn sync_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
     let s = app.surface();
     if let Some(st) = &app.status {
         let b = &st.branch;
-        let mut spans = vec![Span::styled(
-            "current  ",
-            Style::default().add_modifier(Modifier::DIM),
-        )];
+        let mut spans = vec![Span::styled("current  ", app.theme.muted)];
         spans.push(Span::styled(
             format!("⎇ {}", b.name),
-            Style::default()
-                .fg(Color::Cyan)
-                .add_modifier(Modifier::BOLD),
+            app.theme.info.add_modifier(Modifier::BOLD),
         ));
         if let Some(up) = &b.upstream {
-            spans.push(Span::styled(
-                format!(" → {}", up),
-                Style::default().add_modifier(Modifier::DIM),
-            ));
+            spans.push(Span::styled(format!(" → {}", up), app.theme.muted));
         }
         rows.push(BodyRow::plain(Line::from(spans)));
     }
@@ -3372,49 +3505,52 @@ fn sync_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
         ],
         width,
     ));
-    rows.push(header_row(format!("branches ({})", s.branches.len())));
+    rows.push(header_row(app, format!("branches ({})", s.branches.len())));
     if s.branches_loading && s.branches.is_empty() {
-        rows.push(dim_row("loading branches…"));
+        rows.push(dim_row(app, "loading branches…"));
     } else if s.branches.is_empty() {
-        rows.push(dim_row("no local branches"));
+        rows.push(dim_row(app, "no local branches"));
     } else {
         for (i, b) in s.branches.iter().enumerate() {
             let mut spans = vec![Span::raw(if b.current { "● " } else { "  " }.to_string())];
+            if b.current {
+                // current marker styled with the `current` role
+                spans[0] = Span::styled("● ".to_string(), app.theme.current);
+            }
             spans.push(Span::styled(
                 b.name.clone(),
                 if b.current {
-                    Style::default().add_modifier(Modifier::BOLD)
+                    app.theme.foreground.add_modifier(Modifier::BOLD)
                 } else {
-                    Style::default()
+                    app.theme.foreground
                 },
             ));
             spans.push(Span::styled(
                 format!("  {}", short_sha7(&b.sha)),
-                Style::default().fg(Color::DarkGray),
+                app.theme.muted,
             ));
             if let Some(u) = &b.upstream {
-                spans.push(Span::styled(
-                    format!("  → {}", u),
-                    Style::default().add_modifier(Modifier::DIM),
-                ));
+                spans.push(Span::styled(format!("  → {}", u), app.theme.muted));
             }
             if let Some(t) = &b.track {
-                spans.push(Span::styled(
-                    format!("  {}", t),
-                    Style::default().fg(Color::Blue),
-                ));
+                spans.push(Span::styled(format!("  {}", t), app.theme.info));
             }
             let mut hits = Vec::new();
-            hits.push((GitHit::BranchRow(i), 0, 60));
+            hits.push((GitHit::BranchRow(i), 0, width.min(60)));
             if !b.current {
-                spans.push(Span::raw("   "));
-                let x = spans
-                    .iter()
-                    .map(|s| s.content.chars().count())
-                    .sum::<usize>() as u16;
-                let (sp, w) = action_chip("switch", true, false);
-                spans.extend(sp);
-                hits.push((GitHit::BranchSwitch(i), x, w));
+                // `switch` affordance right-aligned, dropped when narrow
+                let label = "switch";
+                let lw = label.chars().count() as u16;
+                let used: usize = spans.iter().map(|s| s.content.chars().count()).sum();
+                if width >= 56 && (used as u16) + lw + 2 <= width {
+                    let pad = width - used as u16 - lw;
+                    spans.push(Span::raw(" ".repeat(pad as usize)));
+                    spans.push(Span::styled(
+                        label.to_string(),
+                        app.theme.muted.add_modifier(Modifier::UNDERLINED),
+                    ));
+                    hits.push((GitHit::BranchSwitch(i), width - lw, lw));
+                }
             }
             rows.push(BodyRow::branch(Line::from(spans), i, hits));
         }
@@ -3425,8 +3561,24 @@ fn sync_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
         width,
     ));
     rows.push(dim_row(
+        app,
         "j/k · Enter=switch · n=new · u=upstream · f=fetch · p=push",
     ));
+}
+
+/// Fit the status hint into the remaining width, cutting at a `·`
+/// group boundary so a label is never sliced mid-word (tui-visual-v1
+/// §5.2: hints truncate as a group).
+fn fit_status_hint(hint: &str, avail: u16) -> String {
+    let avail = avail as usize;
+    if hint.chars().count() <= avail {
+        return hint.to_string();
+    }
+    let cut: String = hint.chars().take(avail).collect();
+    match cut.rfind(" · ") {
+        Some(pos) if pos > 0 => format!("{}…", &cut[..pos]),
+        _ => cut,
+    }
 }
 
 fn status_hint(app: &GitTui) -> String {
@@ -3448,110 +3600,180 @@ fn status_hint(app: &GitTui) -> String {
 // Overlays — pager (expanded), prompt/confirm/select/help
 // ---------------------------------------------------------------------------
 
-fn overlay_area(body: Rect, width: u16, line_count: usize) -> Rect {
-    let w = width.min(body.width.saturating_sub(2)).max(20);
-    let h = (line_count as u16 + 2).min(body.height).max(3);
-    shell::overlay_rect(body, w, h)
-}
-
-fn overlay_box(frame: &mut ratatui::Frame, body: Rect, width: u16, title: &str, text: Vec<Line>) {
-    let area = overlay_area(body, width, text.len());
+/// Raised dialog surface (tui-visual-v1 §4.3): `theme.raised` fill,
+/// `theme.border` boundary, `dialog_header` title row, `dialog_footer`
+/// action band. Returns the dialog rect so callers can place hit
+/// regions on the footer row.
+fn render_dialog(
+    app: &mut GitTui,
+    frame: &mut ratatui::Frame,
+    body: Rect,
+    width: shell::DialogWidth,
+    title: &str,
+    body_lines: Vec<Line<'static>>,
+    footer_secondary: &[(&str, &str)],
+    footer_primary: &[(&str, &str)],
+) -> Rect {
+    let theme = app.theme.clone();
+    let inner_w = width.cols().saturating_sub(2);
+    // header + blank + body + blank + footer
+    let h = (body_lines.len() as u16 + 4).min(body.height).max(3);
+    let area = shell::dialog_rect(body, width, h);
+    frame.render_widget(Clear, area);
     let block = Block::default()
         .borders(Borders::ALL)
-        .title(format!(" {} ", title));
-    frame.render_widget(Clear, area);
-    frame.render_widget(Paragraph::new(text).block(block), area);
+        .border_style(theme.border)
+        .style(theme.raised);
+    let mut lines = vec![dialog_header(title, "esc", &theme, inner_w), Line::from("")];
+    lines.extend(body_lines);
+    lines.push(Line::from(""));
+    lines.push(dialog_footer(
+        footer_secondary,
+        footer_primary,
+        &theme,
+        inner_w,
+    ));
+    frame.render_widget(Paragraph::new(lines).block(block), area);
+    area
+}
+
+/// Footer row y for hit placement: last inner row of the dialog.
+fn dialog_footer_row(area: Rect) -> u16 {
+    area.y + area.height.saturating_sub(2)
 }
 
 fn render_overlay(app: &mut GitTui, frame: &mut ratatui::Frame, body: Rect) {
     match app.current() {
         Screen::Pager(p) => {
-            // expanded element — near-full body with border
+            // expanded element — the pager owns the whole body band so
+            // no underlying row peeks at the margins.
             let p = p.clone();
-            let area = shell::overlay_rect(body, body.width.saturating_sub(2), body.height);
+            let theme = app.theme.clone();
+            let area = body;
             frame.render_widget(Clear, area);
-            render_pager_view(app, frame, area, &p);
+            render_pager_view(app, frame, area, &p, &theme);
         }
         Screen::Prompt(p) => {
-            let lines = vec![
+            let p = p.clone();
+            let theme = app.theme.clone();
+            let draft_line = if p.draft.is_empty() {
                 Line::from(vec![Span::styled(
-                    format!("{}: ", p.label),
-                    Style::default().add_modifier(Modifier::BOLD),
-                )]),
-                Line::from(Span::styled(format!("{}▏", p.draft), Style::default())),
-                Line::from(Span::styled(
-                    p.placeholder.clone(),
-                    Style::default().add_modifier(Modifier::DIM),
-                )),
-                Line::from(Span::styled(
-                    "Enter submit · Esc cancel".to_string(),
-                    Style::default().add_modifier(Modifier::DIM),
-                )),
-            ];
-            overlay_box(frame, body, 60, "input", lines);
+                    format!("{}▏", p.placeholder),
+                    theme.muted,
+                )])
+            } else {
+                Line::from(vec![
+                    Span::styled("  ", theme.muted),
+                    Span::styled(format!("{}▏", p.draft), theme.foreground),
+                ])
+            };
+            let area = render_dialog(
+                app,
+                frame,
+                body,
+                shell::DialogWidth::Medium,
+                &p.label,
+                vec![draft_line],
+                &[("esc", "cancel")],
+                &[("enter", "submit")],
+            );
+            let _ = area;
         }
         Screen::Confirm(m) => {
+            let m = m.clone();
+            let theme = app.theme.clone();
             let mut lines = vec![Line::from(Span::styled(
                 m.title.clone(),
-                Style::default().add_modifier(Modifier::BOLD),
+                theme.foreground.add_modifier(Modifier::BOLD),
             ))];
             for t in &m.target_lines {
-                lines.push(Line::from(Span::raw(format!("  {}", t))));
+                lines.push(Line::from(Span::styled(
+                    format!("  {}", sanitize_display(t)),
+                    theme.foreground,
+                )));
             }
             lines.push(Line::from(Span::styled(
-                m.consequence.clone(),
-                Style::default().add_modifier(Modifier::DIM),
+                sanitize_display(&m.consequence),
+                theme.muted,
             )));
-            lines.push(Line::from(Span::raw("")));
-            lines.push(Line::from(vec![
-                Span::styled(
-                    "[y] confirm".to_string(),
-                    Style::default()
-                        .fg(Color::Green)
-                        .add_modifier(Modifier::BOLD),
-                ),
-                Span::raw("   "),
-                Span::styled(
-                    "[n] cancel".to_string(),
-                    Style::default().fg(Color::DarkGray),
-                ),
-            ]));
-            let area = overlay_area(body, 64, lines.len());
-            let btn_row = area.y + 1 + (lines.len() - 1) as u16;
-            app.hits.push(
-                GitHit::ConfirmYes.id(),
-                Rect::new(area.x + 1, btn_row, 11, 1),
+            // Footer buttons are real `button()` spans so hit regions
+            // match the rendered cells: `cancel`+`n` left, `y`+`confirm`
+            // right.
+            let inner_w = shell::DialogWidth::Medium.cols().saturating_sub(2);
+            let (cancel_spans, cancel_w) =
+                button("cancel", ButtonKind::Secondary, true, false, &theme);
+            let (yes_spans, yes_w) = button("confirm", ButtonKind::Primary, true, false, &theme);
+            let left_w = cancel_w + 2; // " cancel " + " n"
+            let right_w = 2 + yes_w; // "y " + " confirm "
+            let gap = (inner_w as usize).saturating_sub(left_w as usize + right_w as usize);
+            let mut footer: Vec<Span> = cancel_spans;
+            footer.push(Span::styled(" n".to_string(), theme.muted));
+            footer.push(Span::raw(" ".repeat(gap)));
+            footer.push(Span::styled("y ".to_string(), theme.muted));
+            footer.extend(yes_spans);
+            let area = render_dialog(
+                app,
+                frame,
+                body,
+                shell::DialogWidth::Medium,
+                "confirm",
+                lines,
+                &[],
+                &[],
             );
+            // The footer row was rendered empty by render_dialog's
+            // dialog_footer; repaint it with the real buttons.
+            let fy = dialog_footer_row(area);
+            let inner = Rect::new(area.x + 1, fy, inner_w, 1);
             app.hits.push(
                 GitHit::ConfirmNo.id(),
-                Rect::new(area.x + 15, btn_row, 10, 1),
+                Rect::new(inner.x, fy, left_w.min(inner_w), 1),
             );
-            overlay_box(frame, body, 64, "confirm", lines);
+            app.hits.push(
+                GitHit::ConfirmYes.id(),
+                Rect::new(inner.x + inner_w - right_w, fy, right_w, 1),
+            );
+            frame.render_widget(
+                Paragraph::new(Line::from(footer)).style(theme.raised_high),
+                inner,
+            );
         }
         Screen::Select(s) => {
-            let mut lines = vec![Line::from(Span::styled(
-                s.title.clone(),
-                Style::default().add_modifier(Modifier::BOLD),
-            ))];
-            lines.push(Line::from(""));
+            let s = s.clone();
+            let theme = app.theme.clone();
+            let inner_w = shell::DialogWidth::Medium.cols().saturating_sub(2);
+            let mut lines = Vec::new();
             for (i, item) in s.items.iter().enumerate() {
-                let cursor = if i == s.cursor { "▸ " } else { "  " };
-                lines.push(Line::from(vec![
-                    Span::raw(cursor.to_string()),
-                    Span::styled(item.label.clone(), Style::default()),
-                    Span::styled(
-                        format!("  {}", item.detail),
-                        Style::default().add_modifier(Modifier::DIM),
-                    ),
-                ]));
+                let selected = i == s.cursor;
+                let marker_style = if selected { theme.primary } else { theme.muted };
+                let label_style = theme.foreground;
+                let mut spans = vec![
+                    Span::styled(if selected { "▌" } else { " " }, marker_style),
+                    Span::raw(" ".to_string()),
+                    Span::styled(item.label.clone(), label_style),
+                    Span::styled(format!("  {}", item.detail), theme.muted),
+                ];
+                let _ = &mut spans;
+                let line = Line::from(spans);
+                let bg = if selected {
+                    theme.selected
+                } else {
+                    theme.raised
+                };
+                lines.push(pad_row(line, inner_w, bg));
             }
             let item_count = s.items.len();
-            lines.push(Line::from(""));
-            lines.push(Line::from(Span::styled(
-                "j/k · Enter select · Esc cancel · click row".to_string(),
-                Style::default().add_modifier(Modifier::DIM),
-            )));
-            let area = overlay_area(body, 60, lines.len());
+            let area = render_dialog(
+                app,
+                frame,
+                body,
+                shell::DialogWidth::Medium,
+                &s.title,
+                lines,
+                &[("j/k", "move"), ("enter", "select")],
+                &[("esc", "cancel")],
+            );
+            // item rows sit after header + blank inside the dialog
             for i in 0..item_count {
                 app.hits.push(
                     GitHit::SelectItem(i).id(),
@@ -3563,15 +3785,9 @@ fn render_overlay(app: &mut GitTui, frame: &mut ratatui::Frame, body: Rect) {
                     ),
                 );
             }
-            overlay_box(frame, body, 60, "select", lines);
         }
         Screen::Help => {
             let lines = vec![
-                Line::from(Span::styled(
-                    "keys",
-                    Style::default().add_modifier(Modifier::BOLD),
-                )),
-                Line::from(""),
                 Line::from("1-5 / Tab        switch section"),
                 Line::from("j/k or ↑/↓       move cursor / scroll"),
                 Line::from("r                refresh status + section"),
@@ -3580,73 +3796,76 @@ fn render_overlay(app: &mut GitTui, frame: &mut ratatui::Frame, body: Rect) {
                 Line::from(""),
                 Line::from(Span::styled(
                     "per-section keys are shown in the status line".to_string(),
-                    Style::default().add_modifier(Modifier::DIM),
+                    app.theme.muted,
                 )),
             ];
-            overlay_box(frame, body, 56, "help", lines);
+            render_dialog(
+                app,
+                frame,
+                body,
+                shell::DialogWidth::Medium,
+                "help",
+                lines,
+                &[],
+                &[("esc", "close")],
+            );
         }
         Screen::Surface(_) => {}
     }
 }
 
 /// Pager rendered inside the expanded rect (kept from v1 machinery,
-/// re-chromed for v2).
+/// re-chromed for tui-visual-v1: raised surface, readable diff rows).
 fn render_pager_view(
-    app: &mut GitTui,
+    _app: &mut GitTui,
     frame: &mut ratatui::Frame,
     area: Rect,
     pager: &PagerScreen,
+    theme: &Theme,
 ) {
+    let inner_w = area.width.saturating_sub(2);
     let mut lines: Vec<Line> = Vec::new();
-    lines.push(Line::from(Span::styled(
-        pager.title(),
-        Style::default().add_modifier(Modifier::BOLD),
-    )));
+    lines.push(dialog_header(&pager.title(), "esc", theme, inner_w));
     lines.push(Line::from(""));
     if pager.loading {
-        lines.push(Line::from(Span::styled(
-            "loading…".to_string(),
-            Style::default().add_modifier(Modifier::DIM),
-        )));
+        lines.push(Line::from(Span::styled("loading…", theme.muted)));
     } else if let Some(err) = &pager.error {
         lines.push(Line::from(Span::styled(
             err.title.clone(),
-            Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
+            theme.error.add_modifier(Modifier::BOLD),
         )));
         for l in &err.lines {
-            lines.push(Line::from(Span::raw(sanitize_display(l))));
+            lines.push(Line::from(Span::styled(
+                sanitize_display(l),
+                theme.foreground,
+            )));
         }
     } else {
-        for l in &pager.lines {
-            lines.push(paint_diff_line(l));
+        let readable =
+            pager.is_diff_scope_pager() || pager.is_compare_pager() || pager.is_commit_show_pager();
+        if readable {
+            lines.extend(diff_pager_lines(&pager.lines, theme, inner_w));
+        } else {
+            for l in &pager.lines {
+                lines.push(paint_diff_line(l, theme));
+            }
         }
         if pager.lines.is_empty() {
-            lines.push(Line::from(Span::styled(
-                "(empty)".to_string(),
-                Style::default().add_modifier(Modifier::DIM),
-            )));
+            lines.push(Line::from(Span::styled("(empty)", theme.muted)));
         }
     }
     lines.push(Line::from(""));
     let hint = if pager.is_diff_scope_pager() {
-        "j/k scroll · PgUp/PgDn · r reload · s scope · Esc close"
+        "j/k scroll · PgUp/PgDn · r reload · s scope · n/p file · b back · / find"
     } else {
-        "j/k scroll · PgUp/PgDn · r reload · Esc close"
+        "j/k scroll · PgUp/PgDn · r reload · b back"
     };
-    lines.push(Line::from(Span::styled(
-        hint.to_string(),
-        Style::default().add_modifier(Modifier::DIM),
-    )));
-    let _ = app;
-    let inner = Rect {
-        x: area.x + 1,
-        y: area.y + 1,
-        width: area.width.saturating_sub(2),
-        height: area.height.saturating_sub(2),
-    };
+    lines.push(Line::from(Span::styled(hint, theme.muted)));
+    lines.push(dialog_footer(&[], &[("esc", "close")], theme, inner_w));
     let block = Block::default()
         .borders(Borders::ALL)
-        .title(format!(" {} ", pager.title()));
+        .border_style(theme.border)
+        .style(theme.raised);
     frame.render_widget(Clear, area);
     frame.render_widget(
         Paragraph::new(lines)
@@ -3654,7 +3873,6 @@ fn render_pager_view(
             .scroll((pager.scroll as u16, 0)),
         area,
     );
-    let _ = inner;
 }
 
 // ---------------------------------------------------------------------------
@@ -3890,5 +4108,66 @@ fn tui_main(args: &[String]) -> i32 {
             eprintln!("git-tui: {err}");
             1
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hunk_range_parses_starts() {
+        assert_eq!(parse_hunk_range("@@ -18,7 +18,9 @@ fn foo"), Some((18, 18)));
+        assert_eq!(parse_hunk_range("@@ -1 +1 @@"), Some((1, 1)));
+        assert_eq!(parse_hunk_range("not a hunk"), None);
+    }
+
+    #[test]
+    fn classify_suppresses_raw_headers_only_before_hunk() {
+        assert_eq!(
+            classify_diff_row("diff --git a/x b/x", false),
+            DiffRow::RawHeader
+        );
+        assert_eq!(classify_diff_row("--- a/x", false), DiffRow::RawHeader);
+        // after a hunk, `--- ` can be removed content starting with `-- `
+        assert_eq!(classify_diff_row("--- a/x", true), DiffRow::Del);
+        assert_eq!(classify_diff_row("+++ b/x", true), DiffRow::Add);
+        assert_eq!(
+            classify_diff_row("index abc..def 100644", true),
+            DiffRow::RawHeader
+        );
+        assert_eq!(classify_diff_row("@@ -1 +1 @@", false), DiffRow::Hunk);
+        assert_eq!(classify_diff_row("+added", false), DiffRow::Add);
+        assert_eq!(classify_diff_row(" ctx", false), DiffRow::Context);
+    }
+
+    #[test]
+    fn diff_pager_lines_hide_headers_and_number_rows() {
+        let theme = Theme::dark();
+        let raw = vec![
+            "diff --git a/f.rs b/f.rs".to_string(),
+            "index 111..222 100644".to_string(),
+            "--- a/f.rs".to_string(),
+            "+++ b/f.rs".to_string(),
+            "@@ -10,3 +10,4 @@".to_string(),
+            " ctx".to_string(),
+            "-old".to_string(),
+            "+new".to_string(),
+            "+newer".to_string(),
+        ];
+        let lines = diff_pager_lines(&raw, &theme, 40);
+        // 1 hunk + 4 content rows; raw headers suppressed
+        assert_eq!(lines.len(), 5);
+        let text: String = lines
+            .iter()
+            .flat_map(|l| l.spans.iter().map(|s| s.content.to_string()))
+            .collect();
+        assert!(!text.contains("diff --git"));
+        assert!(!text.contains("index 111"));
+        // gutter shows new-file numbers for +/context, old for -
+        assert!(text.contains("  10  ctx"));
+        assert!(text.contains("  11 -old"));
+        assert!(text.contains("  11 +new"));
+        assert!(text.contains("  12 +newer"));
     }
 }

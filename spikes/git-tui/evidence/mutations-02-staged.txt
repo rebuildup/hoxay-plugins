@@ -1,12 +1,12 @@
-# scenario=mutations step=02-staged size=110x32 bg_rows=[]
-git-tui-repo  ⎇ main                                                                                     [ ⟳ ]
- +2 ~0 ?0  staged all changes
+# scenario=mutations step=02-staged size=110x32 bg_rows=[4]
+git-tui-repo  ⎇ main   +4 ~0 ?0                                                                       refresh
+  staged all changes
  changes  commit  history  compare  sync                                                    1-5 · tab · r · ?
- staged (2)   [ unstage all ]
-▸  M  M  modified  a.txt  modified · staged   [ stage ] [ unstage ] [ diff ]
- A  A  added  c.txt  added · staged   [ stage ] [ unstage ] [ diff ]
-
-
+ staged (4)                                                                                       unstage all
+ A  src/auth/oauth.rs +1 −0  added · staged                                                               diff
+ M  src/auth/session.ts +2 −1  modified · staged                                                          diff
+ M  src/auth/token.rs +1 −1  modified · staged                                                            diff
+ M  src/ui/dialog.tsx +2 −1  modified · staged                                                            diff
 
 
 
