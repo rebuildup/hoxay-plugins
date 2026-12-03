@@ -32,6 +32,7 @@ clients through one versioned contract.
 | [checkpoints](plugins/checkpoints/) | `rebuildup.checkpoints` | Worktree checkpoints as hidden git refs: capture, list, diff, plan, safe restore, groups, retention GC. |
 | [automations](plugins/automations/) | `rebuildup.automations` | Scheduled and triggered agent runs fired by OS schedulers or an opt-in watch process, plus event schedules via herdr lifecycle hooks (`herdr-plugins.automations/v1`). |
 | [artifacts](plugins/artifacts/) | `rebuildup.artifacts` | Artifact registry: registers, validates, indexes, and delivers references to generated files under `herdr-plugins.artifacts/v1`. |
+| [sessions](plugins/sessions/) | `rebuildup.sessions` | Logical session identity (`herdr-plugins.session/v1`): durable `ses_` ids with native bindings, execution observations, fork/transfer lineage — harness/provider/host independent, CLI + file state only. |
 
 ## Development
 
