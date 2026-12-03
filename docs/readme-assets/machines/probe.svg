@@ -1,42 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 320" role="img" aria-labelledby="t d">
-  <title id="t">rebuildup.machines — read-only inventory and probe of saved machines</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 317" role="img" aria-labelledby="t d">
+  <title id="t">rebuildup.machines — read-only inventory of saved machines</title>
   <desc id="d">list merges herdr machine list with last-known probe metadata and never probes live. probe spawns a fresh herdr CLI per remote call with ambient HERDR context stripped, runs remote api snapshot for reachability and version/protocol, then remote plugin list for the plugin surface. Disabled machines report disabled without any SSH attempt; unsupported plugin surfaces are an honest fallback. No lifecycle, no credentials.</desc>
   <defs>
     <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/>
     </marker>
   </defs>
-  <rect x="0.5" y="0.5" width="759" height="319" rx="12" fill="#0d1117" stroke="#30363d"/>
-  <text x="28" y="36" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.2" fill="#8b949e">SAVED MACHINES → LIST (cached) / PROBE (live, honest)</text>
-
-  <!-- list path -->
-  <rect x="28" y="100" width="200" height="100" rx="10" fill="#161b22" stroke="#58a6ff"/>
-  <text x="44" y="124" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#58a6ff">list</text>
-  <text x="44" y="143" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">herdr machine list --json</text>
-  <text x="44" y="158" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">+ last_probe metadata (cached)</text>
-  <text x="44" y="178" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#8b949e">never probes live</text>
-  <text x="44" y="193" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9" fill="#8b949e">null when never probed</text>
-
-  <!-- probe path -->
-  <rect x="280" y="100" width="220" height="100" rx="10" fill="#161b22" stroke="#d29922"/>
-  <text x="296" y="124" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#d29922">probe &lt;id&gt; / --all</text>
-  <text x="296" y="143" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">fresh herdr spawn per call (45s)</text>
-  <text x="296" y="158" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">ambient HERDR_* stripped</text>
-  <text x="296" y="178" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#8b949e">disabled → disabled, no SSH attempt</text>
-  <text x="296" y="193" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9" fill="#8b949e">results recorded to plugin state</text>
-
-  <!-- remote -->
-  <line x1="510" y1="150" x2="546" y2="150" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <rect x="554" y="100" width="178" height="100" rx="10" fill="#161b22" stroke="#3fb950"/>
-  <text x="570" y="124" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#3fb950">remote herdr</text>
-  <text x="570" y="143" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">api snapshot → reachability</text>
-  <text x="570" y="158" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">version · protocol</text>
-  <text x="570" y="178" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">plugin list → surface</text>
-  <text x="570" y="193" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9" fill="#f85149">unsupported = honest fallback</text>
-
-  <!-- boundary strip -->
-  <rect x="28" y="228" width="704" height="76" rx="10" fill="#161b22" stroke="#30363d"/>
-  <text x="44" y="250" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" font-weight="700" fill="#8b949e">SCOPE (ADR-0028)</text>
-  <text x="44" y="270" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#e6edf3">lifecycle stays with herdr machine · SSH auth is OpenSSH-owned · targets go to argv only</text>
-  <text x="44" y="288" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#e6edf3">one versioned contract for hoxay, the MCP server, and automations — nobody re-implements probe logic</text>
+  <rect x="0.5" y="0.5" width="439" height="316" rx="12" fill="#0d1117" stroke="#30363d"/>
+  <text x="28" y="38" font-size="15" fill="#e6edf3" font-weight="700">rebuildup.machines — read-only inventory of saved machines</text>
+  <text x="28" y="56" font-size="11.5" fill="#8b949e">list is cached · probe is live and honest</text>
+  <line x1="220" y1="148" x2="220" y2="154" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <rect x="28" y="64" width="186" height="82" rx="8" fill="#161b22" stroke="#58a6ff"/>
+  <text x="40" y="86" font-size="13" fill="#e6edf3" font-weight="700">list</text>
+  <text x="40" y="104" font-size="11.5" fill="#e6edf3">herdr machine list --json</text>
+  <text x="40" y="119" font-size="11.5" fill="#e6edf3">+ last_probe metadata (cached)</text>
+  <text x="40" y="134" font-size="11.5" fill="#e6edf3">never probes live</text>
+  <rect x="226" y="64" width="186" height="67" rx="8" fill="#161b22" stroke="#d29922"/>
+  <text x="238" y="86" font-size="13" fill="#e6edf3" font-weight="700">probe &lt;id&gt; / --all</text>
+  <text x="238" y="104" font-size="11.5" fill="#e6edf3">fresh herdr spawn per call (45s)</text>
+  <text x="238" y="119" font-size="11.5" fill="#e6edf3">ambient HERDR_* stripped</text>
+  <rect x="28" y="158" width="384" height="67" rx="8" fill="#161b22" stroke="#3fb950"/>
+  <text x="40" y="180" font-size="13" fill="#e6edf3" font-weight="700">remote herdr</text>
+  <text x="40" y="198" font-size="11.5" fill="#e6edf3">api snapshot → reachability · version · protocol</text>
+  <text x="40" y="213" font-size="11.5" fill="#e6edf3">plugin list → surface · unsupported = honest fallback</text>
+  <rect x="28" y="237" width="384" height="56" rx="8" fill="#161b22" stroke="#8b949e"/>
+  <text x="40" y="259" font-size="11" fill="#8b949e">disabled → disabled, no SSH attempt · results recorded to plugin state</text>
+  <text x="40" y="275" font-size="11" fill="#8b949e">SCOPE (ADR-0028): lifecycle stays with herdr machine · SSH auth is OpenSSH-owned</text>
 </svg>

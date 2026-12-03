@@ -1,46 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 410" role="img" aria-labelledby="t d">
-  <title id="t">rebuildup.automations — external clocks fire idempotent runs, honestly</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 404" role="img" aria-labelledby="t d">
+  <title id="t">rebuildup.automations — external clocks fire idempotent runs</title>
   <desc id="d">The plugin holds no clock and no daemon. External clocks call tick/fire; herdr event hooks record pending marks that the next tick drains. Runs deliver via agent.prompt or agent.start with automations provenance and honest driver.state reporting. Missed occurrences inside enabled windows are derived as missed at read time — never reported as having run. Webhook schedules are permanently unsupported in v1 (upstream gap, ADR-0026).</desc>
   <defs>
     <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/>
     </marker>
   </defs>
-  <rect x="0.5" y="0.5" width="759" height="409" rx="12" fill="#0d1117" stroke="#30363d"/>
-  <text x="28" y="36" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.2" fill="#8b949e">NO DAEMON — CLOCKS + HOOKS CALL IN, RUNS REPORT HONESTLY</text>
-
-  <!-- clocks -->
-  <text x="28" y="64" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#58a6ff">EXTERNAL TRIGGERS</text>
-  <g font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#e6edf3">
-    <rect x="28" y="78" width="160" height="52" rx="6" fill="#161b22" stroke="#58a6ff"/><text x="40" y="99" font-weight="700" font-family="-apple-system,'Segoe UI',sans-serif">schedule install</text><text x="40" y="114" font-size="9" fill="#8b949e">launchd/systemd/schtasks</text>
-    <rect x="200" y="78" width="160" height="52" rx="6" fill="#161b22" stroke="#58a6ff"/><text x="212" y="99" font-weight="700" font-family="-apple-system,'Segoe UI',sans-serif">tick · fire · watch</text><text x="212" y="114" font-size="9" fill="#8b949e">idempotent firing</text>
-    <rect x="372" y="78" width="160" height="52" rx="6" fill="#161b22" stroke="#58a6ff"/><text x="384" y="99" font-weight="700" font-family="-apple-system,'Segoe UI',sans-serif">[[events]] hook</text><text x="384" y="114" font-size="9" fill="#8b949e">records pending mark only</text>
-    <rect x="544" y="78" width="160" height="52" rx="6" fill="#161b22" stroke="#58a6ff"/><text x="556" y="99" font-weight="700" font-family="-apple-system,'Segoe UI',sans-serif">run-now</text><text x="556" y="114" font-size="9" fill="#8b949e">manual, never collides</text>
-  </g>
-  <text x="28" y="150" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#6e7681">schedules: interval · fixed_time (tz/weekdays) · once · event — webhook schema-reserved</text>
-
-  <!-- core -->
-  <line x1="380" y1="152" x2="380" y2="180" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <rect x="230" y="188" width="300" height="90" rx="10" fill="#161b22" stroke="#d29922"/>
-  <text x="246" y="212" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#d29922">fire path (ADR-0022)</text>
-  <text x="246" y="232" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">idempotency key · misfire skip|run_once</text>
-  <text x="246" y="248" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">event marks: debounce → cooldown → max_fires</text>
-  <text x="246" y="266" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9" fill="#8b949e">declined bursts → skipped runs (cooldown/max_fires)</text>
-
-  <!-- delivery -->
-  <line x1="380" y1="278" x2="380" y2="292" stroke="#8b949e" stroke-width="1.5"/>
-  <line x1="220" y1="292" x2="580" y2="292" stroke="#8b949e" stroke-width="1.5"/>
-  <line x1="220" y1="292" x2="220" y2="312" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="400" y1="292" x2="400" y2="312" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="580" y1="292" x2="580" y2="312" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <g font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#e6edf3">
-    <rect x="140" y="314" width="160" height="34" rx="6" fill="#161b22" stroke="#3fb950"/><text x="152" y="335">agent.prompt → pane</text>
-    <rect x="320" y="314" width="160" height="34" rx="6" fill="#161b22" stroke="#3fb950"/><text x="332" y="335">agent.start → launch</text>
-    <rect x="500" y="314" width="160" height="34" rx="6" fill="#161b22" stroke="#8b949e"/><text x="512" y="335">runs + driver.state</text>
-  </g>
-
-  <!-- honesty strip -->
-  <rect x="28" y="356" width="704" height="44" rx="10" fill="#1c0f0f" stroke="#f85149"/>
-  <text x="44" y="375" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10" font-weight="700" fill="#f85149">HONEST REPORTING</text>
-  <text x="44" y="392" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#e6edf3">missed → derived, never reported as run · webhook → unsupported_schedule (ADR-0026) · session-namespaced state</text>
+  <rect x="0.5" y="0.5" width="439" height="403" rx="12" fill="#0d1117" stroke="#30363d"/>
+  <text x="28" y="38" font-size="15" fill="#e6edf3" font-weight="700">rebuildup.automations — external clocks fire idempotent runs</text>
+  <text x="28" y="56" font-size="11.5" fill="#8b949e">no daemon — clocks and hooks call in, runs report honestly</text>
+  <line x1="220" y1="171" x2="220" y2="177" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="220" y1="250" x2="220" y2="256" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <text x="28" y="92" font-size="11" fill="#58a6ff" font-weight="700" letter-spacing="1.5">EXTERNAL TRIGGERS — the plugin holds no clock</text>
+  <rect x="28" y="102" width="186" height="67" rx="8" fill="#161b22" stroke="#58a6ff"/>
+  <text x="40" y="124" font-size="13" fill="#e6edf3" font-weight="700">schedule install</text>
+  <text x="40" y="142" font-size="11.5" fill="#e6edf3">launchd · systemd · schtasks</text>
+  <text x="40" y="157" font-size="11.5" fill="#e6edf3">tick · fire · watch</text>
+  <rect x="226" y="102" width="186" height="67" rx="8" fill="#161b22" stroke="#58a6ff"/>
+  <text x="238" y="124" font-size="13" fill="#e6edf3" font-weight="700">[[events]] hook + run-now</text>
+  <text x="238" y="142" font-size="11.5" fill="#e6edf3">records pending mark only</text>
+  <text x="238" y="157" font-size="11.5" fill="#e6edf3">manual, never collides</text>
+  <rect x="28" y="181" width="384" height="67" rx="8" fill="#161b22" stroke="#d29922"/>
+  <text x="40" y="203" font-size="13" fill="#e6edf3" font-weight="700">fire path (ADR-0022)</text>
+  <text x="40" y="221" font-size="11.5" fill="#e6edf3">idempotency key · misfire skip|run_once</text>
+  <text x="40" y="236" font-size="11.5" fill="#e6edf3">event marks: debounce → cooldown → max_fires</text>
+  <rect x="28" y="260" width="186" height="52" rx="8" fill="#161b22" stroke="#3fb950"/>
+  <text x="40" y="282" font-size="13" fill="#e6edf3" font-weight="700">agent.prompt → pane</text>
+  <text x="40" y="300" font-size="11.5" fill="#e6edf3">deliver to existing agent</text>
+  <rect x="226" y="260" width="186" height="52" rx="8" fill="#161b22" stroke="#3fb950"/>
+  <text x="238" y="282" font-size="13" fill="#e6edf3" font-weight="700">agent.start → launch</text>
+  <text x="238" y="300" font-size="11.5" fill="#e6edf3">fresh run + driver.state</text>
+  <rect x="28" y="324" width="384" height="56" rx="8" fill="#161b22" stroke="#f85149"/>
+  <text x="40" y="346" font-size="11" fill="#f85149">HONEST REPORTING — missed → derived, never reported as run · webhook → unsupported_schedule (ADR-0026)</text>
+  <text x="40" y="362" font-size="11" fill="#8b949e">declined bursts → skipped runs (cooldown/max_fires) · session-namespaced state</text>
 </svg>

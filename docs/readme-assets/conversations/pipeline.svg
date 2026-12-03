@@ -1,60 +1,37 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 360" role="img" aria-labelledby="t d">
-  <title id="t">rebuildup.conversations — provider transcripts become searchable, honest conversation data</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 483" role="img" aria-labelledby="t d">
+  <title id="t">rebuildup.conversations — transcripts become searchable data</title>
   <desc id="d">Provider-owned transcript stores (claude JSONL, codex rollout JSONL, opencode SQLite) are read — never PTY text — and normalized into structured events carrying the herdr identity observed at index time. Incremental indexing uses a byte-offset cursor plus an FNV-1a rewrite guard. Read surfaces are history, search, usage, and show; skipped transcripts and stale bindings are reported explicitly, never fabricated.</desc>
   <defs>
     <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/>
     </marker>
   </defs>
-  <rect x="0.5" y="0.5" width="759" height="359" rx="12" fill="#0d1117" stroke="#30363d"/>
-  <text x="28" y="36" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.2" fill="#8b949e">PROVIDER TRANSCRIPTS → NORMALIZED EVENTS → READ SURFACES</text>
-
-  <!-- sources -->
-  <text x="28" y="62" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#58a6ff">TRANSCRIPT SOURCES</text>
-  <text x="28" y="76" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#6e7681">provider-owned files, never PTY scrollback</text>
-  <g font-family="ui-monospace,Menlo,monospace" font-size="10.5" fill="#e6edf3">
-    <rect x="28" y="88" width="212" height="34" rx="6" fill="#161b22" stroke="#58a6ff"/><text x="40" y="109">claude · ~/.claude/projects</text>
-    <rect x="28" y="130" width="212" height="34" rx="6" fill="#161b22" stroke="#58a6ff"/><text x="40" y="151">codex · $CODEX_HOME/sessions</text>
-    <rect x="28" y="172" width="212" height="34" rx="6" fill="#161b22" stroke="#58a6ff"/><text x="40" y="193">opencode · opencode.db (ro)</text>
-  </g>
-  <text x="28" y="226" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#6e7681">resolution: agent_session id + pane cwd</text>
-  <text x="28" y="240" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#6e7681">+ provider-known dirs (T3 reader model)</text>
-
-  <!-- index -->
-  <line x1="258" y1="172" x2="292" y2="172" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <rect x="300" y="120" width="220" height="104" rx="10" fill="#161b22" stroke="#3fb950"/>
-  <text x="316" y="142" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#3fb950">index / refresh</text>
-  <text x="316" y="160" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">byte-offset cursor</text>
-  <text x="316" y="175" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">+ FNV-1a rewrite guard</text>
-  <text x="316" y="190" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">newline-terminated lines only</text>
-  <text x="316" y="210" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#8b949e">state: HERDR_PLUGIN_STATE_DIR</text>
-
-  <!-- events -->
-  <line x1="528" y1="172" x2="552" y2="172" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <rect x="556" y="112" width="176" height="122" rx="10" fill="#161b22" stroke="#d29922"/>
-  <text x="572" y="134" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#d29922">normalized events</text>
-  <text x="572" y="152" font-family="ui-monospace,Menlo,monospace" font-size="9" fill="#e6edf3">+ host/session/pane identity</text>
-  <text x="572" y="166" font-family="ui-monospace,Menlo,monospace" font-size="9" fill="#e6edf3">+ agent_session</text>
-  <text x="572" y="180" font-family="ui-monospace,Menlo,monospace" font-size="9" fill="#e6edf3">+ state_change_seq</text>
-  <text x="572" y="194" font-family="ui-monospace,Menlo,monospace" font-size="9" fill="#e6edf3">+ turn_index · model · usage</text>
-  <text x="572" y="216" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9" fill="#8b949e">append-only event log</text>
-
-  <!-- read surfaces -->
-  <line x1="644" y1="234" x2="644" y2="244" stroke="#8b949e" stroke-width="1.5"/>
-  <line x1="113" y1="244" x2="653" y2="244" stroke="#8b949e" stroke-width="1.5"/>
-  <line x1="113" y1="244" x2="113" y2="254" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="295" y1="244" x2="295" y2="254" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="477" y1="244" x2="477" y2="254" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <line x1="653" y1="244" x2="653" y2="254" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <g font-family="ui-monospace,Menlo,monospace" font-size="10.5" fill="#e6edf3">
-    <rect x="28" y="258" width="170" height="34" rx="6" fill="#161b22" stroke="#8b949e"/><text x="40" y="279">history · paged</text>
-    <rect x="210" y="258" width="170" height="34" rx="6" fill="#161b22" stroke="#8b949e"/><text x="222" y="279">search · substring</text>
-    <rect x="392" y="258" width="170" height="34" rx="6" fill="#161b22" stroke="#8b949e"/><text x="404" y="279">usage · events</text>
-    <rect x="574" y="258" width="158" height="34" rx="6" fill="#161b22" stroke="#8b949e"/><text x="586" y="279">show · by id</text>
-  </g>
-  <text x="28" y="318" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#6e7681">TUI browser: sessions / history / search / gated reindex (open is read-only)</text>
-
-  <!-- honesty strip -->
-  <rect x="28" y="330" width="704" height="22" rx="6" fill="#1c1408" stroke="#9e6a03"/>
-  <text x="42" y="345" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#d29922">skipped transcripts report explicit reasons · stale agent_session reuse → stale · missing data is never fabricated</text>
+  <rect x="0.5" y="0.5" width="439" height="482" rx="12" fill="#0d1117" stroke="#30363d"/>
+  <text x="28" y="38" font-size="15" fill="#e6edf3" font-weight="700">rebuildup.conversations — transcripts become searchable data</text>
+  <text x="28" y="56" font-size="11.5" fill="#8b949e">provider-owned files in, normalized events out — never PTY text</text>
+  <line x1="220" y1="171" x2="220" y2="177" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="220" y1="250" x2="220" y2="256" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="220" y1="329" x2="220" y2="335" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <text x="28" y="92" font-size="11" fill="#58a6ff" font-weight="700" letter-spacing="1.5">TRANSCRIPT SOURCES — provider-owned, never scrollback</text>
+  <rect x="28" y="102" width="384" height="67" rx="8" fill="#161b22" stroke="#58a6ff"/>
+  <text x="40" y="124" font-size="13" fill="#e6edf3" font-weight="700">claude · codex · opencode</text>
+  <text x="40" y="142" font-size="11.5" fill="#e6edf3">JSONL projects · rollout JSONL · opencode.db (ro)</text>
+  <text x="40" y="157" font-size="11.5" fill="#e6edf3">resolution: agent_session id + pane cwd</text>
+  <rect x="28" y="181" width="384" height="67" rx="8" fill="#161b22" stroke="#3fb950"/>
+  <text x="40" y="203" font-size="13" fill="#e6edf3" font-weight="700">index / refresh</text>
+  <text x="40" y="221" font-size="11.5" fill="#e6edf3">byte-offset cursor + FNV-1a rewrite guard</text>
+  <text x="40" y="236" font-size="11.5" fill="#e6edf3">newline-terminated lines only</text>
+  <rect x="28" y="260" width="384" height="67" rx="8" fill="#161b22" stroke="#d29922"/>
+  <text x="40" y="282" font-size="13" fill="#e6edf3" font-weight="700">normalized events — append-only log</text>
+  <text x="40" y="300" font-size="11.5" fill="#e6edf3">host/session/pane identity · agent_session · state_change_seq</text>
+  <text x="40" y="315" font-size="11.5" fill="#e6edf3">turn_index · model · usage</text>
+  <rect x="28" y="339" width="186" height="52" rx="8" fill="#161b22" stroke="#8b949e"/>
+  <text x="40" y="361" font-size="13" fill="#e6edf3" font-weight="700">history · paged</text>
+  <text x="40" y="379" font-size="11.5" fill="#e6edf3">browse events</text>
+  <rect x="226" y="339" width="186" height="52" rx="8" fill="#161b22" stroke="#8b949e"/>
+  <text x="238" y="361" font-size="13" fill="#e6edf3" font-weight="700">search · usage · show</text>
+  <text x="238" y="379" font-size="11.5" fill="#e6edf3">substring · sums · by id</text>
+  <rect x="28" y="403" width="384" height="56" rx="8" fill="#161b22" stroke="#8b949e"/>
+  <text x="40" y="425" font-size="11" fill="#8b949e">skipped transcripts report explicit reasons · stale agent_session → stale · missing data never fabricated</text>
+  <text x="40" y="441" font-size="11" fill="#8b949e">TUI browser: sessions / history / search / gated reindex (open is read-only)</text>
 </svg>

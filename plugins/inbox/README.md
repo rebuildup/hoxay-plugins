@@ -46,6 +46,17 @@ has a contract-defined wake condition.*
 Full command reference: `docs/contracts/inbox-v1.md`,
 `docs/specs/inbox.md`.
 
+## See it running
+
+Real TUI capture of the organize actions menu — settle, snooze,
+restore, archive, pin/order — on an isolated herdr session
+(`spikes/inbox-tui` evidence):
+
+![inbox TUI — actions menu](../../docs/readme-assets/inbox/tui-actions.png)
+
+*Every menu action is confirm-gated in the TUI and revalidates agent
+generation before writing organize state.*
+
 ## Surfaces
 
 - **Interactive TUI**: `rebuildup.inbox.open` opens an inbox browser

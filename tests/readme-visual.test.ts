@@ -99,6 +99,18 @@ describe("readme-visual-v1 scoped check", () => {
     }
     expect(failures).toEqual([]);
   });
+
+  test("rendered evidence manifest is bound to final inputs", () => {
+    // docs/contracts/readme-visual-v1.md: a stale capture is not proof.
+    // The manifest records sha256 of every README + referenced asset at
+    // capture time; --verify fails on any drift (offline, no Chrome).
+    const manifest = path.join(ROOT, "docs", "readme-assets", "rendered", "manifest.json");
+    expect(existsSync(manifest)).toBe(true);
+    const res = Bun.spawnSync(["bun", "scripts/capture-readme-evidence.ts", "--verify"], {
+      cwd: ROOT,
+    });
+    expect(res.exitCode).toBe(0);
+  });
 });
 
 describe("readme-visual-v1 fixtures", () => {

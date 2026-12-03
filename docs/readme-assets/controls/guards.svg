@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 340" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 381" role="img" aria-labelledby="t d">
   <title id="t">rebuildup.controls — guarded agent.* commands</title>
   <desc id="d">Every controls command resolves a pane or agent name through agent.get, echoes the full identity, and applies optional generation guards — expect-pane, expect-state-seq, expect-agent-session — that abort with stale_generation before any mutation. Sends to a blocked agent fail requires_interactive_input; interrupt and read are labeled PTY-level fallbacks because herdr exposes no structured dialog or interrupt API.</desc>
   <defs>
@@ -6,39 +6,24 @@
       <path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/>
     </marker>
   </defs>
-  <rect x="0.5" y="0.5" width="759" height="339" rx="12" fill="#0d1117" stroke="#30363d"/>
-  <text x="28" y="36" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.2" fill="#8b949e">COMMAND → IDENTITY + GENERATION GUARDS → agent.* API</text>
-
-  <!-- commands -->
-  <text x="28" y="64" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#58a6ff">COMMANDS</text>
-  <text x="28" y="78" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#6e7681">thin stateless wrappers, one JSON doc on stdout</text>
-  <g font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#e6edf3">
-    <rect x="28" y="92" width="150" height="52" rx="6" fill="#161b22" stroke="#58a6ff"/><text x="40" y="112" font-weight="700">send</text><text x="40" y="127" font-size="9" fill="#8b949e">prompt · --wait*</text>
-    <rect x="190" y="92" width="150" height="52" rx="6" fill="#161b22" stroke="#58a6ff"/><text x="202" y="112" font-weight="700">command</text><text x="202" y="127" font-size="9" fill="#8b949e">slash passthrough</text>
-    <rect x="352" y="92" width="150" height="52" rx="6" fill="#161b22" stroke="#58a6ff"/><text x="364" y="112" font-weight="700">wait · interrupt</text><text x="364" y="127" font-size="9" fill="#8b949e">status · PTY keys</text>
-    <rect x="514" y="92" width="150" height="52" rx="6" fill="#161b22" stroke="#58a6ff"/><text x="526" y="112" font-weight="700">read · rename</text><text x="526" y="127" font-size="9" fill="#8b949e">scrollback · name</text>
-    <rect x="676" y="92" width="56" height="52" rx="6" fill="#161b22" stroke="#58a6ff"/><text x="688" y="112" font-weight="700">start</text><text x="688" y="127" font-size="9" fill="#8b949e">launch</text>
-  </g>
-  <text x="28" y="164" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#6e7681">start: --model --reasoning --permission-mode --resume --arg (denylist)</text>
-
-  <!-- guards -->
-  <line x1="380" y1="156" x2="380" y2="188" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <rect x="250" y="196" width="260" height="86" rx="10" fill="#161b22" stroke="#d29922"/>
-  <text x="266" y="218" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#d29922">resolve + guard</text>
-  <text x="266" y="236" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">agent.get → full identity echo</text>
-  <text x="266" y="251" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">--expect-pane / --expect-state-seq</text>
-  <text x="266" y="263" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">--expect-agent-session</text>
-  <text x="266" y="276" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9" fill="#f85149">mismatch → stale_generation, before any mutation</text>
-
-  <!-- herdr api -->
-  <line x1="530" y1="239" x2="566" y2="239" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
-  <rect x="574" y="196" width="158" height="86" rx="10" fill="#161b22" stroke="#3fb950"/>
-  <text x="590" y="218" font-family="-apple-system,'Segoe UI',sans-serif" font-size="11" font-weight="700" fill="#3fb950">herdr agent.* socket</text>
-  <text x="590" y="238" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">prompt·wait·send_keys</text>
-  <text x="590" y="253" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#e6edf3">read · rename · start</text>
-  <text x="590" y="273" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9" fill="#8b949e">herdr stays sole authority</text>
-
-  <!-- honesty strip -->
-  <rect x="28" y="300" width="704" height="30" rx="8" fill="#1c0f0f" stroke="#f85149"/>
-  <text x="44" y="319" font-family="-apple-system,'Segoe UI',sans-serif" font-size="10" fill="#e6edf3">blocked → send fails <tspan font-family="ui-monospace,Menlo,monospace">requires_interactive_input</tspan>, never sent · interrupt/read are labeled PTY fallbacks (no dialog API, ADR-0019)</text>
+  <rect x="0.5" y="0.5" width="439" height="380" rx="12" fill="#0d1117" stroke="#30363d"/>
+  <text x="28" y="38" font-size="15" fill="#e6edf3" font-weight="700">rebuildup.controls — guarded agent.* commands</text>
+  <text x="28" y="56" font-size="11.5" fill="#8b949e">identity echo + generation guards before any mutation</text>
+  <line x1="220" y1="133" x2="220" y2="139" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="220" y1="227" x2="220" y2="233" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+  <rect x="28" y="64" width="384" height="67" rx="8" fill="#161b22" stroke="#58a6ff"/>
+  <text x="40" y="86" font-size="13" fill="#e6edf3" font-weight="700">command</text>
+  <text x="40" y="104" font-size="11.5" fill="#e6edf3">send · command · wait · interrupt · read · rename · start</text>
+  <text x="40" y="119" font-size="11.5" fill="#e6edf3">thin stateless wrappers, one JSON doc on stdout</text>
+  <rect x="28" y="143" width="384" height="82" rx="8" fill="#161b22" stroke="#d29922"/>
+  <text x="40" y="165" font-size="13" fill="#e6edf3" font-weight="700">resolve + guard</text>
+  <text x="40" y="183" font-size="11.5" fill="#e6edf3">agent.get → full identity echo</text>
+  <text x="40" y="198" font-size="11.5" fill="#e6edf3">--expect-pane / --expect-state-seq / --expect-agent-session</text>
+  <text x="40" y="213" font-size="11.5" fill="#e6edf3">mismatch → stale_generation, BEFORE any mutation</text>
+  <rect x="28" y="237" width="384" height="52" rx="8" fill="#161b22" stroke="#3fb950"/>
+  <text x="40" y="259" font-size="13" fill="#e6edf3" font-weight="700">herdr agent.* socket</text>
+  <text x="40" y="277" font-size="11.5" fill="#e6edf3">prompt · wait · send_keys · read · rename · start</text>
+  <rect x="28" y="301" width="384" height="56" rx="8" fill="#161b22" stroke="#f85149"/>
+  <text x="40" y="323" font-size="11" fill="#f85149">blocked agent → send fails requires_interactive_input, never sent</text>
+  <text x="40" y="339" font-size="11" fill="#8b949e">interrupt/read are labeled PTY fallbacks — no dialog API (ADR-0019)</text>
 </svg>
