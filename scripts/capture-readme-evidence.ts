@@ -6,6 +6,7 @@
  *
  * Usage: bun scripts/capture-readme-evidence.ts [--dark] [--narrow]
  *        [--only <substr>] [--branch <name>] [--verify]
+ *        [--manifest-only]
  *
  * Output: docs/readme-assets/rendered/<slug>-<width><-dark>.png
  * plus rendered/manifest.json binding every capture to the sha256 of
@@ -22,7 +23,6 @@ import path from "node:path";
 const ROOT = path.resolve(import.meta.dir, "..");
 const OUT = path.join(ROOT, "docs", "readme-assets", "rendered");
 const MANIFEST = path.join(OUT, "manifest.json");
-const SELF = path.relative(ROOT, path.join(import.meta.dir, "capture-readme-evidence.ts"));
 const RAW_BASE = "https://raw.githubusercontent.com/rebuildup/hoxay-plugins";
 const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
@@ -30,13 +30,15 @@ const args = process.argv.slice(2);
 const WANT_DARK = args.includes("--dark");
 const WANT_NARROW = args.includes("--narrow");
 const VERIFY = args.includes("--verify");
+const MANIFEST_ONLY = args.includes("--manifest-only");
 const ONLY = args.includes("--only") ? args[args.indexOf("--only") + 1] : null;
-const BRANCH = args.includes("--branch")
-  ? args[args.indexOf("--branch") + 1]
-  : execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], {
-      cwd: ROOT,
-      encoding: "utf8",
-    }).trim();
+const branchArg = args.includes("--branch") ? args[args.indexOf("--branch") + 1] : undefined;
+const BRANCH =
+  branchArg ??
+  execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], {
+    cwd: ROOT,
+    encoding: "utf8",
+  }).trim();
 const RAW = `${RAW_BASE}/${BRANCH}`;
 
 const CSS = `
@@ -107,13 +109,12 @@ function readmeInputs(readmePath: string): Record<string, string> {
   const md = readFileSync(readmePath, "utf8");
   const inputs: Record<string, string> = {
     [path.relative(ROOT, readmePath)]: sha256(readmePath),
-    [SELF]: sha256(path.join(ROOT, SELF)),
   };
   const dir = path.dirname(readmePath);
   for (const m of md.matchAll(LINK_RE)) {
     const href = m[1];
     if (!href || /^(https?:|mailto:|#)/.test(href)) continue;
-    const abs = path.resolve(dir, href.split("#")[0]);
+    const abs = path.resolve(dir, href.split("#")[0] ?? "");
     if (!existsSync(abs) || !statSync(abs).isFile()) continue;
     const rel = path.relative(ROOT, abs);
     if (rel.startsWith("..")) continue;
@@ -175,6 +176,7 @@ mkdirSync(OUT, { recursive: true });
 
 for (const { slug, file } of scopedReadmes()) {
   if (ONLY && !slug.includes(ONLY) && !file.includes(ONLY)) continue;
+  if (MANIFEST_ONLY) break;
   const html = renderHtml(file, WANT_DARK);
   let page = `/tmp/readme-${slug}-${suffix}.html`;
   if (WANT_NARROW) {
@@ -239,4 +241,6 @@ manifest.captures = readdirSync(OUT)
   .filter((f) => f.endsWith(".png"))
   .sort();
 writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2) + "\n");
-console.log(`manifest: ${Object.keys(manifest.inputs).length} READMEs, ${manifest.captures.length} captures`);
+console.log(
+  `manifest: ${Object.keys(manifest.inputs).length} READMEs, ${manifest.captures.length} captures`,
+);
