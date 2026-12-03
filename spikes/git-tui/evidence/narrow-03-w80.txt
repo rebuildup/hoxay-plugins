@@ -1,0 +1,29 @@
+# scenario=narrow step=03-w80 size=80x28 bg_rows=[3]
+git-tui-repo  ⎇ main   +0 ~3 ?1                                         refresh
+ changes  commit  history  compare  sync                      1-5 · tab · r · ?
+ unstaged (3)                                                         stage all
+  M src/auth/session.ts +2 −1  modified · unstaged                          diff
+  M src/auth/token.rs +1 −1  modified · unstaged                            diff
+  M src/ui/dialog.tsx +2 −1  modified · unstaged                            diff
+ untracked (1)                                                        stage all
+ ?? src/auth/oauth.rs  untracked · not in index                             diff
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ git-tui-repo main (no upstream) j/k · s stage · u unstage · d/Enter diff…

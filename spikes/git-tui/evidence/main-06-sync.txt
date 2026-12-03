@@ -1,13 +1,13 @@
-# scenario=main step=06-sync size=110x32 bg_rows=[]
-git-tui-repo  ⎇ main                                                                                     [ ⟳ ]
- +0 ~1 ?1
+# scenario=main step=06-sync size=110x32 bg_rows=[5]
+git-tui-repo  ⎇ main   +0 ~3 ?1                                                                       refresh
  changes  commit  history  compare  sync                                                    1-5 · tab · r · ?
 current  ⎇ main
-[ fetch ] [ push ] [ remotes ] [ new branch ]
+ fetch   push   remotes   new branch
 branches (1)
-▸ ● main  185e08f
-[ set upstream ]
+● main  84bed48
+ set upstream
 j/k · Enter=switch · n=new · u=upstream · f=fetch · p=push
+
 
 
 

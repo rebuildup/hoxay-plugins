@@ -1,10 +1,10 @@
-# scenario=main step=03-history size=110x32 bg_rows=[]
-git-tui-repo  ⎇ main                                                                                     [ ⟳ ]
- +0 ~1 ?1
+# scenario=main step=03-history size=110x32 bg_rows=[3]
+git-tui-repo  ⎇ main   +0 ~3 ?1                                                                       refresh
  changes  commit  history  compare  sync                                                    1-5 · tab · r · ?
-filter:   (edit)
-▸  185e08f initial commit  t
+filter: author or subject
+ 84bed48 initial commit  t
 / filter · j/k · Enter=show · m=more
+
 
 
 
