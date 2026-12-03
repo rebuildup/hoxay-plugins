@@ -1,4 +1,4 @@
-# rebuildup.checkpoints
+# checkpoints
 
 Snapshot a worktree and come back — safely. `rebuildup.checkpoints`
 captures tracked modifications, staged content, and untracked files

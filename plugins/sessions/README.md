@@ -1,4 +1,4 @@
-# rebuildup.sessions
+# sessions
 
 Keep working on the same task when the harness, worker, or machine
 changes. `rebuildup.sessions` gives every logical task a durable `ses_`

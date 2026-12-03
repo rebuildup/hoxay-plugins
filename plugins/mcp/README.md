@@ -1,4 +1,4 @@
-# rebuildup.mcp
+# mcp
 
 Let agents that herdr did not start — terminal Claude Code, IDE
 agents, bots — work with your herdr sessions. `rebuildup.mcp` is a

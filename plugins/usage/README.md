@@ -1,4 +1,4 @@
-# rebuildup.usage
+# usage
 
 See what your agents actually cost — in tokens, quota windows, and
 honestly-labeled estimates. `rebuildup.usage` aggregates the

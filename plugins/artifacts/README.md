@@ -1,4 +1,4 @@
-# rebuildup.artifacts
+# artifacts
 
 Give generated files a durable, findable identity. `rebuildup.
 artifacts` registers references to files agents and scripts produce —

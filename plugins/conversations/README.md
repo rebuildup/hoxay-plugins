@@ -1,4 +1,4 @@
-# rebuildup.conversations
+# conversations
 
 Turn provider transcripts into searchable conversation data — without
 touching PTY text. `rebuildup.conversations` indexes the transcripts

@@ -65,7 +65,7 @@
     <line x1="484" y1="151" x2="540" y2="185" marker-end="url(#arr)"/>
   </g>
   <text x="246" y="80" text-anchor="middle" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#6e7681">mark</text>
-  <text x="512" y="103" text-anchor="middle" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#6e7681">decides</text>
+  <text x="512" y="216" text-anchor="middle" font-family="-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#6e7681">decides</text>
 
   <!-- right: resulting inbox -->
   <g font-family="-apple-system,'Segoe UI',sans-serif">

@@ -1,4 +1,4 @@
-# rebuildup.machines
+# machines
 
 Know your remote fleet before you delegate to it.
 `rebuildup.machines` answers "which saved machines exist, are they

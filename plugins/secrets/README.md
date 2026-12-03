@@ -1,4 +1,4 @@
-# rebuildup.secrets
+# secrets
 
 Give agents the secrets they need — without ever seeing them in logs,
 argv, or plugin state. `rebuildup.secrets` resolves declared bindings

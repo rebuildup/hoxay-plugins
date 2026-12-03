@@ -23,12 +23,12 @@ GROUPS = {
     "cli-07-history": ["04-history.txt"],
 }
 
-FONT = 18
-CHAR_W = 10.8
-LINE_H = 29.0
+FONT = 22
+CHAR_W = 13.2
+LINE_H = 35.0
 PAD_X = 44
 PAD_Y = 36
-MAX_W = 1500
+MAX_W = 1400
 
 CSS = f"""
 * {{ margin:0; padding:0; box-sizing:border-box; }}

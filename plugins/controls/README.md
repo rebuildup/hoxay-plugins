@@ -1,4 +1,4 @@
-# rebuildup.controls
+# controls
 
 Drive herdr agents from scripts and other plugins — safely. 
 `rebuildup.controls` is the thin, stateless wrapper over herdr's

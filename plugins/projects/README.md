@@ -1,4 +1,4 @@
-# rebuildup.projects
+# projects
 
 Group repos into projects and run their scripts — with run records
 you can trust. `rebuildup.projects` is the project registry for herdr

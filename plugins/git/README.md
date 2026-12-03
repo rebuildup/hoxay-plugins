@@ -1,4 +1,4 @@
-# rebuildup.git
+# git
 
 Ask a pane's repository anything — and change it safely. `rebuildup.git`
 answers "what is the state of the repo this agent is working in?" with

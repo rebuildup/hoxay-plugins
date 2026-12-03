@@ -1,4 +1,4 @@
-# rebuildup.textgen
+# textgen
 
 Generate candidate text for six agent tasks — titles, branch names,
 commit messages, PR content, review guides, next prompts — and let the

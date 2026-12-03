@@ -1,4 +1,4 @@
-# rebuildup.inbox
+# inbox
 
 Keep the agent-pane list focused on what needs you — without closing,
 stopping, or losing anything. `rebuildup.inbox` is the work-inbox

@@ -1,4 +1,4 @@
-# rebuildup.automations
+# automations
 
 Run agents on a schedule or on herdr events — without a daemon.
 `rebuildup.automations` holds no clock: external schedulers and herdr

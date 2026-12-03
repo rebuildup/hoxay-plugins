@@ -1,4 +1,4 @@
-# rebuildup.handoff
+# handoff
 
 Move work between agents without losing context — as a recorded,
 auditable transfer, not a copy-paste. `rebuildup.handoff` creates
