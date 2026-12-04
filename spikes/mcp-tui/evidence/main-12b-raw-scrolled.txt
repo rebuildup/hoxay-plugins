@@ -1,0 +1,33 @@
+# scenario=main step=12b-raw-scrolled size=110x32 bg_rows=[]
+ raw capability document (JSON)
+{   "contract": "herdr-plugins.mcp/v1",   "contract_status": "stable",   "surfaces": {     "read": "stable",
+"mutation": "stable",     "events": "stable"   },   "plugin": "rebuildup.mcp",   "version": "0.7.0",
+"build": {     "git_sha": "efa28944a1381b6b3df7326214134ea7165f7655",     "rustc": "rustc 1.100.1 (20ddd0171
+2026-11-25)"   },   "commands": [     "capability",     "serve",     "help"   ],   "actions": [],   "events":
+[],   "startup": [],   "state_file": null,   "config_dir": "/Use…
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ j/k/pgup/pgdn scroll · esc back                                                                          1/5
+

@@ -1,0 +1,19 @@
+# scenario=narrow step=02-w80 size=80x18 bg_rows=[2]
+ mcp — no pinned target 30/…    kind:all   overview   reference   raw   refresh
+ ▸ tool herdr_capability — read · implemented · access read-only · backs onto c…
+▌ tool herdr_capability                                              implemented
+  tool session_snapshot                                              implemented
+  tool agent_list                                                    implemented
+  tool agent_get                                                     implemented
+  tool agent_read                                                    implemented
+  tool workspace_list                                                implemented
+  tool pane_list                                                     implemented
+  tool conversations_search                                          implemented
+  tool conversations_show                                            implemented
+  tool git_status                                                    implemented
+  tool git_files                                                     implemented
+  tool git_log                                                       implemented
+  tool projects_list                                                 implemented
+                                                                            1/30
+ enter detail · o/i/v views · f kind · / filter · r reload · ? help · q quit
+
