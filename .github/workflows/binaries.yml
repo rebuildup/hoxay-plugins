@@ -40,7 +40,11 @@ jobs:
             name=$(basename "$p")
             bin="target/${{ matrix.target }}/release/$name"
             [ -x "$bin" ] || { echo "missing $bin"; exit 1; }
-            "$bin" capability | grep -q '"contract"'
+            # Buffer the output first: `grep -q` closes the pipe on the
+            # first match and the writer can die with SIGPIPE (141)
+            # under pipefail even though the smoke check passed.
+            "$bin" capability > /tmp/capability.json
+            grep -q '"contract"' /tmp/capability.json
           done
       - name: package payloads
         shell: bash
