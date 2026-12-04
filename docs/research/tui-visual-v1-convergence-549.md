@@ -280,3 +280,53 @@ captures (codex `gpt-6.2-sol`, same reviewer class as round 3) reported:
   and are recorded here as follow-up candidates rather than README
   evidence regressions. SVG fine print scales with the diagram; the
   wake-condition meaning is also carried by the prose caption.
+
+## Round 5 — maintainer review at `4477560` (Git/Inbox IA + theme residuals)
+
+The maintainer's latest review narrowed scope to the Git and Inbox
+information architecture plus shared-theme residuals, and required
+wallpaper-free real-terminal proof (the round-3/4 captures ran under a
+Ghostty `background-image` profile, so they could not prove true
+surface contrast).
+
+### Changes (payloads rebuilt for all committed targets)
+
+- Scoped legibility pass (`legible_theme()` in each plugin's TUI
+  entry): on dark color terminals `muted`/`disabled` rise to
+  `Indexed(245)` so footer hints, secondary labels, and disabled
+  actions keep contrast. Light/monochrome themes and the shared
+  `crates/tui` palette are untouched — other plugins' payloads stay
+  fresh.
+- Git changes list: the per-file action is now a composed `diff`
+  button (same affordance as group bulk actions); the redundant
+  `modified·staged` detail text was removed because the group header
+  and XY tag already encode the state.
+- Inbox header: session label resolves payload session name → env
+  session → socket parent directory; the raw socket path is never
+  shown as header text.
+- Inbox rows: muted tail shows `agent · status` plus a short project
+  label (cwd basename) instead of the absolute path (full path stays
+  in the detail view); pane-id fallbacks render muted so an opaque
+  identifier never reads as a title.
+- Inbox status hint now truncates at `·` group boundaries like the
+  git surface — no more mid-word clips (`/ fi`).
+
+### Clean-profile real-pixel evidence
+
+All round-5 captures ran in dedicated Ghostty instances launched with
+`XDG_CONFIG_HOME=/tmp/ghostty-xdg` (config: `background = #1e1e2e`, no
+`background-image`), verified opaque by pixel sampling — the user's
+wallpaper profile was not modified:
+
+- `real-pixels/git-main-clean.png` — git changes console, new IA.
+- `real-pixels/inbox-main-clean.png` — inbox console on isolated
+  session `tui549` (7 panes; agent states via `pane report-agent`,
+  titles via `pane report-metadata`, organize state via inbox CLI).
+- `real-pixels/opencode-main-clean.png` — OpenCode 2.4.4 reference.
+- `real-pixels/herdr/split-clean.png` — inbox + git plugin panes in
+  actual split placement inside the real herdr TUI
+  (`plugin pane open --placement split` on `tui549`).
+
+Method note appended to `real-pixels/README.md`; fixture/provenance
+recorded there. Perf validation remains deferred to #298 per ticket
+scope; no perf-relevant paths changed.
