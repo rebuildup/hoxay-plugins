@@ -1,6 +1,6 @@
 # scenario=mouse step=05-limit-menu-click size=120x32 bg_rows=[0, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
  checkpoints — no pinned target · all repos · pend:?                    refresh   capture   save group   groups   maint
- repo: x     group: (all)     [ limit 500 ]
+ repo: x     group: (all)     limit 500
   mx7z1jkk [manual] nightly pair group:grp-mx7z — 2026-12-03T19:52:29.012Z
   mx7z1ji3 [manual] nightly pair group:grp-mx7z — 2026-12-03T19:52:28.923Z
   mx7yxgoq [manual] repo2 checkpoint — 2026-12-03T19:49:18.650Z

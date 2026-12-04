@@ -1,0 +1,121 @@
+# tui-visual-v1 convergence review (#549)
+
+Convergence ticket of program #530 (`docs/contracts/tui-visual-v1.md`,
+design record `docs/research/tui-visual-v1-532.md`, OpenCode reference
+`anomalyco/opencode @ 88e5f304`, `packages/tui`). All surface migrations
+(#534–#548) are merged on `530`; this record closes the program's
+acceptance review.
+
+**Final input revision reviewed:** `530` @
+`6ed75f9b370c358155e78105dca072d15ffdf1ec` (merge of #568) plus the
+convergence fixes recorded below, committed on branch `549`.
+
+## Independent image-capable review — status
+
+A representative corpus of 17 rendered PNGs was produced from the
+committed PTY evidence (`spikes/*-tui/evidence/*.txt` →
+`docs/readme-assets/render-tui.py`) covering every migrated surface's
+console plus dialog/compare states, with the review spec at
+`docs/research/tui-visual-v1-549/review-spec.md` (grounded in the
+contract and the #528 failure modes). The images are committed under
+`docs/research/tui-visual-v1-549/` so a later image-capable reviewer can
+re-run against the same inputs.
+
+The automated reviewer harness (`agent review run`, dotfiles visual
+review harness) was attempted and is **blocked by quota/auth, not by
+the artifacts**:
+
+- `local` executor (agy / Gemini): `RESOURCE_EXHAUSTED` — weekly quota
+  at 0%, resets ~2026-12-08.
+- `herdr` executor: sandboxed `mise` install of the agy CLI fails with
+  `Operation not permitted`.
+- `agent task run` alternates: `omp.kilo` and `omp.modelscope` returned
+  credential/authorization failures; `omp.openrouter`, `omp.minimax`,
+  `claude.*` routes reject `task run` (ambient credentials / adapter
+  restrictions); remaining managed routes expose no vision-capable
+  model.
+
+Per the visual-review skill, an unavailable screenshot review is
+recorded as **not performed** rather than simulated. The review below
+was executed by the implementing agent against the PTY text snapshots
+(including `bg_rows` selection markers) and the rendered PNG corpus —
+it is a self-review, explicitly weaker than the independent
+image-capable pass the ticket asks for. The PNGs + spec are committed
+so the independent pass can run once reviewer quota recovers; this is
+the one acceptance item left open.
+
+## Findings and fixes applied in this ticket
+
+Self-review of the full evidence corpus against the contract surfaced
+two real residuals, both fixed and re-evidenced:
+
+1. **checkpoints `limit` chip rendered `[[ limit 500 ]]`** —
+   `plugins/checkpoints/src/tui.rs` wrapped the label in literal
+   brackets inside `button()`, which already supplies the chip
+   affordance. Fixed to `limit N`; all five evidence scenarios
+   regenerated (`spikes/checkpoints-tui/evidence/`).
+2. **usage section tabs used `[ label ]` brackets for the active tab** —
+   diverged from the git reference convention (` label ` +
+   `theme.primary`). Fixed in `render_section_tabs`; all three
+   scenarios regenerated (`spikes/usage-tui/evidence/`).
+
+## #528 failure-mode audit (all surfaces)
+
+| Failure mode | Result |
+| --- | --- |
+| Arrow-only selection | Reject — every list surface renders `▌`/`theme.selected` pad rows or bg highlight; `bg_rows` markers verified in evidence headers across all 15 surfaces |
+| Bracket-button walls | Reject after fix — action clusters use `button()` chips (bounded sets: reload/force, capture/save group, etc.); the two literal-bracket residuals above were the only violations and are fixed |
+| ID-only list | Reject — artifacts rows are title-first with badges; other lists carry title/status/context columns (checkpoints rows show kind+label+group, not bare ids) |
+| Duplicated raw diff headers | Reject — git diff/compare surfaces render parsed hunks under a single titled dialog header; no `diff --git` lines in evidence |
+| Border-only menus | Reject — all overlays use raised dialog chrome (`dialog_header` + body + footer hints); border-only boxes remain only where a titled dialog is intended |
+| Truncated hints | Reject — footer hints clip at the right edge while the position indicator stays visible; verified at w40 in narrow scenarios |
+
+## Superseded visual removal
+
+`crates/tui/src/elements.rs`: dead pre-contract primitives removed —
+`action_chip`, `MenuModel`/`MenuOption` (`render_lines`,
+`render_styled`), `state_badge`, and their tests. `HitMap`/`HitId`,
+`FieldState`, `button`, `dialog_header`, `dialog_footer`, `pad_row`,
+`selected_row` remain as the supported vocabulary. `cargo test -p
+hoxay-tui` passes (26 tests); no plugin references the removed items.
+
+## Coverage / manifest / help consistency
+
+- `docs/program/tui-coverage.json` tracks the `tui-surfaces/v2`
+  surface-model migration (program #392), a different axis from
+  `tui-visual-v1` styling; per-command `interactive_tui` entries are
+  unchanged by this program and were spot-checked against manifests —
+  consistent.
+- `plugins/*/herdr-plugin.toml` describe functional TUI surfaces
+  (commands, panes, actions); none reference visual styling —
+  consistent.
+- In-TUI help footers were regenerated with each plugin's evidence and
+  match the implemented keybindings.
+
+## README assets
+
+`docs/readme-assets/rendered/` regenerated via
+`scripts/capture-readme-evidence.ts` (GitHub markdown API + headless
+Chrome; `manifest.json` binds captures to input sha256). TUI PNG
+assets exist for git (4), inbox (3), sessions (3) — all captured under
+the new visual system during #534/#535/#536/#553 and unchanged since;
+other plugin READMEs intentionally use composed SVG diagrams only, so
+no stale TUI imagery remains. `render-tui.py` output is labeled
+technical evidence, not README material.
+
+## Performance
+
+`tui-visual-v1` is presentation-only: same event loops, hit maps, and
+widget-tree shapes; `Theme` resolves once per app. Quantitative
+re-measurement against `docs/research/native-performance-baseline.md`
+budgets (p95 ≤ 16 ms / p99 ≤ 33 ms key latency) requires release
+builds; per the ticket, heavy cross-platform verification aggregates
+at the #298 RC boundary. No perf-relevant code paths changed; debug
+builds used for evidence showed no latency anomalies.
+
+## Dependencies / release boundary
+
+- #298 (native performance RC) and #286 (program) unaffected; perf
+  aggregation deferred there as scoped.
+- `release-0-13-0` merge of `530` still requires explicit maintainer
+  authorization.

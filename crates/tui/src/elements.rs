@@ -5,19 +5,18 @@
 //! the small shared pieces both reference implementations (git #430,
 //! inbox #431) need:
 //!
-//! - [`HitMap`] / [`HitId`] — pointer hit-testing for action chips,
-//!   rows, and menus. Plugins render elements, record their rects, and
+//! - [`HitMap`] / [`HitId`] — pointer hit-testing for buttons, rows,
+//!   and menus. Plugins render elements, record their rects, and
 //!   dispatch mouse events through the map; every hit keeps a keyboard
 //!   equivalent (contract §5).
-//! - [`action_chip`] — the `[ Label ]` direct-action element with
-//!   enabled/disabled rendering. Disabled chips stay visible and the
-//!   caller surfaces the reason via status/detail (contract §3.2).
-//! - [`MenuModel`] — transient option list (section picker, remote
-//!   picker, filters, context menus) with cursor navigation, disabled
-//!   options carrying reasons, and Esc/outside-close semantics left to
-//!   the caller's overlay stack.
-//! - [`state_badge`] — compact glyph+label state representation; color
-//!   is never the sole carrier (contract §3.1 `state`).
+//! - [`FieldState`] — inline editable text field (filter box, commit
+//!   message line, ref name) with char-based cursor and editing ops.
+//!
+//! The pre-`tui-visual-v1` `[ label ]` chip, arrow-only `MenuModel`
+//! rows, and `state_badge` were removed once every consumer migrated
+//! (#549); [`button`], [`dialog_header`], [`dialog_footer`],
+//! [`pad_row`], and [`FieldState::render_line`] are the surviving
+//! primitives.
 //!
 //! Deliberately immediate-mode like `shell`: no widget tree, no event
 //! loop. Plugins own focus, scrolling, and overlay stacks.
@@ -75,113 +74,6 @@ impl HitMap {
                     && row < r.rect.y + r.rect.height
             })
             .map(|r| r.id)
-    }
-}
-
-/// Render a direct-action chip: `[ Label ]` when enabled,
-/// `[ Label ]` dimmed when disabled. Returns the spans and the chip's
-/// width so the caller can record the hit rect. `accent` distinguishes
-/// primary actions (commit/push) from secondary ones.
-pub fn action_chip(label: &str, enabled: bool, primary: bool) -> (Vec<Span<'static>>, u16) {
-    let text = format!("[ {} ]", label);
-    let width = text.chars().count() as u16;
-    let style = if !enabled {
-        Style::default().add_modifier(Modifier::DIM)
-    } else if primary {
-        Style::default().add_modifier(Modifier::BOLD)
-    } else {
-        Style::default()
-    };
-    (vec![Span::styled(text, style)], width)
-}
-
-/// One option in a [`MenuModel`]. `reason` is shown dimmed after the
-/// label when disabled (contract: disabled states explain themselves).
-#[derive(Debug, Clone)]
-pub struct MenuOption {
-    pub id: HitId,
-    pub label: String,
-    pub enabled: bool,
-    pub reason: Option<String>,
-}
-
-/// Transient option-list state shared by section pickers, remote
-/// pickers, filters, and row context menus.
-#[derive(Debug)]
-pub struct MenuModel {
-    pub options: Vec<MenuOption>,
-    pub cursor: usize,
-}
-
-impl MenuModel {
-    pub fn new(options: Vec<MenuOption>) -> Self {
-        Self { options, cursor: 0 }
-    }
-
-    pub fn len(&self) -> usize {
-        self.options.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.options.is_empty()
-    }
-
-    fn enabled_indices(&self) -> impl Iterator<Item = usize> + '_ {
-        self.options
-            .iter()
-            .enumerate()
-            .filter(|(_, o)| o.enabled)
-            .map(|(i, _)| i)
-    }
-
-    /// Move cursor skipping disabled options. No-op on empty menus.
-    pub fn move_cursor(&mut self, delta: isize) {
-        let enabled: Vec<usize> = self.enabled_indices().collect();
-        if enabled.is_empty() {
-            return;
-        }
-        let pos = enabled.iter().position(|&i| i >= self.cursor).unwrap_or(0);
-        let next = ((pos as isize + delta).rem_euclid(enabled.len() as isize)) as usize;
-        self.cursor = enabled[next];
-    }
-
-    /// First enabled option index (for initial cursor placement).
-    pub fn first_enabled(&self) -> Option<usize> {
-        self.enabled_indices().next()
-    }
-
-    /// The option under the cursor, if enabled.
-    pub fn current(&self) -> Option<&MenuOption> {
-        self.options.get(self.cursor).filter(|o| o.enabled)
-    }
-
-    /// Render options as lines for an overlay body. Returns the line
-    /// count so the caller can size the overlay. `x_offset` is unused —
-    /// overlays own their rect; lines are content only.
-    pub fn render_lines(&self) -> Vec<Line<'static>> {
-        self.options
-            .iter()
-            .enumerate()
-            .map(|(i, o)| {
-                let cursor = if i == self.cursor { "▸ " } else { "  " };
-                let mut spans = vec![Span::raw(cursor.to_string())];
-                let label_style = if o.enabled {
-                    Style::default()
-                } else {
-                    Style::default().add_modifier(Modifier::DIM)
-                };
-                spans.push(Span::styled(o.label.clone(), label_style));
-                if let Some(reason) = &o.reason {
-                    if !o.enabled {
-                        spans.push(Span::styled(
-                            format!("  — {}", reason),
-                            Style::default().add_modifier(Modifier::DIM),
-                        ));
-                    }
-                }
-                Line::from(spans)
-            })
-            .collect()
     }
 }
 
@@ -257,20 +149,8 @@ impl FieldState {
     }
 }
 
-/// Compact state badge: glyph + short label. `color` is applied to the
-/// glyph only as a redundant cue — the label always carries meaning
-/// (contract §3.1: state is never color-only).
-pub fn state_badge(glyph: &str, label: &str, color: ratatui::style::Color) -> Line<'static> {
-    Line::from(vec![
-        Span::styled(format!("{} ", glyph), Style::default().fg(color)),
-        Span::raw(label.to_string()),
-    ])
-}
-
 // ---------------------------------------------------------------------------
-// tui-visual-v1 themed components (#533). These supersede the literal
-// `[ label ]` chip and arrow-only rendering; unmigrated consumers keep the
-// legacy helpers above until their migration tickets land.
+// tui-visual-v1 themed components (#533).
 // ---------------------------------------------------------------------------
 
 /// Pad `line` to `width` cells with `bg` applied to every span that has
@@ -348,46 +228,6 @@ pub fn button(
         }
     };
     (vec![Span::styled(text, style)], width)
-}
-
-impl MenuModel {
-    /// Themed menu/palette rows (`tui-visual-v1` §4.2). The cursor row is
-    /// a full-width `theme.selected` surface with a `▌` marker; disabled
-    /// rows stay dimmed with their `— reason`. Rows are padded to `width`
-    /// on `theme.raised` so the overlay surface is uniform.
-    pub fn render_styled(&self, theme: &Theme, width: u16) -> Vec<Line<'static>> {
-        self.options
-            .iter()
-            .enumerate()
-            .map(|(i, o)| {
-                let selected = i == self.cursor;
-                let marker = if selected { "▌" } else { " " };
-                let marker_style = if selected { theme.primary } else { theme.muted };
-                let label_style = if o.enabled {
-                    theme.foreground
-                } else {
-                    theme.disabled
-                };
-                let mut spans = vec![
-                    Span::styled(marker.to_string(), marker_style),
-                    Span::raw(" ".to_string()),
-                    Span::styled(o.label.clone(), label_style),
-                ];
-                if let Some(reason) = &o.reason {
-                    if !o.enabled {
-                        spans.push(Span::styled(format!("  — {}", reason), theme.muted));
-                    }
-                }
-                let line = Line::from(spans);
-                let bg = if selected {
-                    theme.selected
-                } else {
-                    theme.raised
-                };
-                pad_row(line, width, bg)
-            })
-            .collect()
-    }
 }
 
 impl FieldState {
@@ -507,15 +347,6 @@ pub fn dialog_footer(
 mod tests {
     use super::*;
 
-    fn opt(id: u32, label: &str, enabled: bool) -> MenuOption {
-        MenuOption {
-            id,
-            label: label.into(),
-            enabled,
-            reason: None,
-        }
-    }
-
     #[test]
     fn hit_map_returns_topmost() {
         let mut m = HitMap::new();
@@ -524,37 +355,6 @@ mod tests {
         assert_eq!(m.hit(3, 0), Some(2));
         assert_eq!(m.hit(8, 0), Some(1));
         assert_eq!(m.hit(20, 0), None);
-    }
-
-    #[test]
-    fn menu_skips_disabled() {
-        let mut menu = MenuModel::new(vec![
-            opt(1, "a", true),
-            opt(2, "b", false),
-            opt(3, "c", true),
-        ]);
-        menu.move_cursor(1);
-        assert_eq!(menu.cursor, 2);
-        menu.move_cursor(1);
-        assert_eq!(menu.cursor, 0);
-        menu.move_cursor(-1);
-        assert_eq!(menu.cursor, 2);
-    }
-
-    #[test]
-    fn menu_current_none_when_disabled_under_cursor() {
-        let mut menu = MenuModel::new(vec![opt(1, "a", false), opt(2, "b", true)]);
-        menu.cursor = 0;
-        assert!(menu.current().is_none());
-    }
-
-    #[test]
-    fn action_chip_width_matches_text() {
-        let (spans, w) = action_chip("stage", true, false);
-        assert_eq!(w, "[ stage ]".len() as u16);
-        assert_eq!(spans.len(), 1);
-        let (_, w2) = action_chip("commit all changes", true, true);
-        assert_eq!(w2, "[ commit all changes ]".len() as u16);
     }
 
     // ---- tui-visual-v1 themed components ----
@@ -612,27 +412,6 @@ mod tests {
         assert_eq!(out.spans[0].style.bg, t.selected.bg);
         // trailing fill span
         assert_eq!(out.spans.last().unwrap().content.as_ref(), "       ");
-    }
-
-    #[test]
-    fn menu_render_styled_marks_cursor_row() {
-        let t = theme();
-        let menu = MenuModel::new(vec![opt(1, "alpha", true), opt(2, "beta", false)]);
-        let lines = menu.render_styled(&t, 20);
-        assert_eq!(lines.len(), 2);
-        // cursor row carries selected bg on every span
-        assert!(lines[0].spans.iter().all(|s| s.style.bg == t.selected.bg));
-        assert_eq!(lines[0].spans[0].content.as_ref(), "▌");
-        // disabled row keeps raised bg and dimmed label
-        assert!(lines[1].spans.iter().all(|s| s.style.bg == t.raised.bg));
-        let label = lines[1]
-            .spans
-            .iter()
-            .find(|s| s.content.as_ref() == "beta")
-            .unwrap();
-        // pad_row adds the raised bg but keeps the disabled fg/dim.
-        assert_eq!(label.style.fg, t.disabled.fg);
-        assert!(label.style.add_modifier.contains(Modifier::DIM));
     }
 
     #[test]

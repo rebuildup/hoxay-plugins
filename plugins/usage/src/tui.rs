@@ -1968,18 +1968,10 @@ fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, body: R
         if x + w > tab_limit {
             break;
         }
-        let text = if active {
-            format!("[ {} ]", label)
-        } else {
-            format!(" {} ", label)
-        };
+        let text = format!(" {} ", label);
         spans.push(Span::styled(
             text,
-            if active {
-                theme.foreground.add_modifier(Modifier::BOLD)
-            } else {
-                theme.muted
-            },
+            if active { theme.primary } else { theme.muted },
         ));
         app.hits
             .push(HIT_TAB_BASE + i as u32, Rect::new(x, y, w, 1));
