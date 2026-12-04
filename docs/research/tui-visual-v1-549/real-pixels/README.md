@@ -44,6 +44,7 @@ backgrounds or surface treatment.
 | File | Surface / state |
 | --- | --- |
 | `git-main.png` | git repo lane console (changes tab) |
+| `git-main-clean.png` | git repo lane console, **clean opaque profile** — round-5 review fix evidence: `diff` row actions as composed buttons, no redundant per-row state text, brighter muted/disabled roles. Captured 2026-12-05 in a dedicated Ghostty instance launched with `XDG_CONFIG_HOME=/tmp/ghostty-xdg` (background `#1e1e2e`, no `background-image`), same `/tmp/git-fixture-549` fixture, binaries at the round-5 source commit |
 | `git-selection.png` | cursor moved — full-row selection surface |
 | `git-diff-check.png` | worktree diff pager |
 | `git-commit-edit.png` | commit tab, subject field being edited |
