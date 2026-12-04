@@ -12,8 +12,13 @@ backgrounds or surface treatment.
 ## Provenance
 
 - **Capture date:** 2026-12-04
-- **Binaries:** `plugins/{git,inbox}/bin/<name>` at commit `98eb60d`
-  (payloads refreshed for the #549 review fixes in `22aa86c`)
+- **Binaries:** `plugins/{git,inbox,usage}/bin/<name>` at commit
+  `627d43f` (payloads refreshed for the round-3 review fixes:
+  `selected_muted`, inbox filter copy, git Enter hint, confirm-footer
+  contrast, usage footer hints). README-bound assets and all
+  new-design captures are from this revision; `*-old-*.png` are
+  historical by definition and `opencode-main.png`/`herdr/*` predate
+  the fg-only `selected_muted` change (noted, not re-captured).
 - **Launcher/toolkit:** `/tmp/tui-capture/cap.py` (Ghostty AppleScript +
   `screencapture`); not committed — method described here is sufficient
   to reproduce
@@ -49,7 +54,7 @@ backgrounds or surface treatment.
 | `git-old-main.png` | pre-redesign git TUI (comparison baseline) |
 | `inbox-main.png` | inbox console |
 | `inbox-selection.png` | cursor on second row |
-| `inbox-filter-edit.png` | filter `attention` applied — filtered result state |
+| `inbox-filter-edit.png` | filter `attention` with zero matches — "no panes match the filter" empty state |
 | `inbox-actions.png` | actions menu dialog |
 | `inbox-detail.png` | item detail canvas |
 | `inbox-settle-outcome.png` | settle confirm dialog (pre-apply) |

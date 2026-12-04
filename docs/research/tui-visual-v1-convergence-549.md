@@ -221,7 +221,7 @@ unchanged — the fix is fg-only on selected rows).
    console/selection/filter/actions/detail/settle-confirm, herdr
    split+tab contexts, real selection, editing, action outcome,
    honest fixture labels, old/new + OpenCode comparison). Provenance
-   bound to payloads @ `98eb60d`+; corpus under
+   bound to payloads @ `627d43f`; corpus under
    `docs/research/tui-visual-v1-549/real-pixels/`.
 2. **Transcript renders are not pixel proof** — acknowledged above;
    `docs/research/tui-visual-v1-549/` relabeled as technical
