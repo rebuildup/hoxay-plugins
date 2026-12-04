@@ -1,0 +1,40 @@
+ machines v0.1.0 — session rc298w · ws w1 · pane w1:p1 · cwd /home/ba…     [ info ] [ probe ] [ probe all ] [ refresh ]
+ no machines in inventory — `herdr machine add` (CLI)
+  no saved machines — add via `herdr machine add` (CLI)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter detail · p probe · a probe all · i info · / filter · R refresh · ? help · q quit
+no saved machines

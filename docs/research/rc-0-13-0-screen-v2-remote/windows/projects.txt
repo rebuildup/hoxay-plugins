@@ -1,0 +1,39 @@
+ projects 0/0
+[ register ]  [ discover ]  [ archived ]  [ refresh ]
+ no project selected
+  registry empty — n register · d discover from session
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter open · / filter · j/k move · n register · d discover · a archived · r refresh · q quit

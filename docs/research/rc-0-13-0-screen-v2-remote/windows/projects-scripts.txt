@@ -1,0 +1,39 @@
+ choose target 2/2
+[ refresh ]
+ repo path… — explicit git repo
+❯ repo path…
+  all runs
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter open · / filter · j/k move · x run · R runs · r refresh · q quit

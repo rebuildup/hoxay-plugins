@@ -1,0 +1,39 @@
+ automations — ws w1 · pane w1:p1 · cwd C:\Users\rebui\D…     [ actions ] [ drivers ] [ new ] [ reconcile ] [ refresh ]
+ j/k select · enter detail · a actions
+  no automation tasks — n create · d drivers
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+enter detail · a actions · n new · H runs · d drivers · c reconcile · r reload · j/k move · / filter
