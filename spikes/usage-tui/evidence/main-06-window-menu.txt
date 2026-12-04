@@ -1,4 +1,31 @@
-# scenario=main step=06-window-menu size=120x36 bg_rows=[]
+# scenario=main step=06-window-menu size=120x36 bg_rows=[12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
+ usage — usage scroll 2/25                                                                                       reload
+[ usage ] quota  cost  divergence                                                                provider:    all time
+totals:
+  events=7 · sessions_with_usage=2
+  tokens: in=8,518 out=2,218 cache_read=56,000 cache_write=2,800 total=69,536
+  provider-reported cost: $0.0258 over 7 event(s) — not a bill
+
+cache tokens:
+  claude: reported · read=48,000 write=2,400
+  codex: reported · read=8,000 write=400
+  opencode: reported · read=0 write=0
+
+coverage: sessio┌──────────────────────────────────────────────────────────────────────────────────────┐
+  providers:    │window                                                                             esc│
+    claude: stat│                                                                                      │
+    codex: statu│▌ all time  no --from bound                                                           │
+    opencode: st│  last 24h  bounded window                                                            │
+                │  last 7d  bounded window                                                             │
+breakdowns:     │  last 30d  bounded window                                                            │
+  by_provider:  │                                                                                      │
+    claude      │                                                                                      │34
+    codex       │                                                                                      │2400
+  by_model:     └──────────────────────────────────────────────────────────────────────────────────────┘
+    (none)                       ev=      7 in=     8,518 out=     2,218 total=      69,536 · cost $0.0258
+
+sessions contributing: 2
+source: rebuildup.conversations via override · pages=1 complete=true
 
 
 
@@ -7,31 +34,4 @@
 
 
 
-
-
-
-
-
-                        ┌ window ──────────────────────────────────────────────────────────────┐
-                        │▸ all time  no --from bound                                           │
-                        │  last 24h  bounded window                                            │
-                        │  last 7d  bounded window                                             │
-                        │  last 30d  bounded window                                            │
-                        │                                                                      │
-                        │                                                                      │
-                        │                                                                      │
-                        └──────────────────────────────────────────────────────────────────────┘
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ 1-4 sections · tab cycle · p provider · w window · b breakdowns · r reload · j/k move · enter detail

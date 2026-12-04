@@ -1,34 +1,34 @@
 # scenario=main step=13-cost size=120x36 bg_rows=[]
- cost estimate — cost scroll 1/26                                                                  [ reload ] [ force ]
- usage  quota [ cost ] divergence                                                         provider: codex  [ all time ]
+ cost estimate — cost scroll 1/28                                                                        reload   force
+ usage  quota [ cost ] divergence                                                           provider: codex   all time
 totals:
-  events=4 · sessions_with_usage=1
-  tokens: in=8,300 out=2,950 cache_read=5,500 cache_write=1,200 total=17,950 (thinking=640)
-  provider-reported cost: $0.1700 over 4 event(s) — not a bill
+  events=7 · sessions_with_usage=2
+  tokens: in=8,518 out=2,218 cache_read=56,000 cache_write=2,800 total=69,536
+  provider-reported cost: $0.0258 over 7 event(s) — not a bill
 
 cost (ESTIMATE — list-price math, never a bill):
-  estimated_cost_usd: $0.0753
-  estimate_complete: true
-  priced_models=1 · unpriced_models=0
+  estimated_cost_usd: (not reported)
+  estimate_complete: false
+  priced_models=0 · unpriced_models=1
   pricing: ok · source=https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json · kno
   estimated_cost_usd is a list-price ESTIMATE computed from the model pricing table (LiteLLM snapshot or user modelPrice
 
 coverage: sessions=5 ok=2 issues=3 stale=0 events_missing=3
   providers:
     claude: status=supported sessions=3 ok=1 issues=2 usage_events=1
-    codex: status=supported sessions=1 ok=1 issues=0 usage_events=0
+    codex: status=supported sessions=1 ok=1 issues=0 usage_events=1
     opencode: status=supported sessions=1 ok=0 issues=1 usage_events=0
 
 breakdowns:
   by_provider:
-    claude                       ev=      4 in=     8,300 out=     2,950 total=      17,950 · cost $0.1700
+    claude                       ev=      6 in=     7,314 out=     1,914 total=      59,628 · cost $0.0234
+    codex                        ev=      1 in=     1,204 out=       304 total=       9,908 · cost $0.002400
   by_model:
-    claude-sonnet-4-5            ev=      4 in=     8,300 out=     2,950 total=      17,950 · cost $0.1700
+    (none)                       ev=      7 in=     8,518 out=     2,218 total=      69,536 · cost $0.0258
 
-sessions contributing: 1
+sessions contributing: 2
 source: rebuildup.conversations via override · pages=1 complete=true
-
-
+warning: unpriced_models
 
 
 

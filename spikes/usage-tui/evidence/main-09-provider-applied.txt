@@ -1,30 +1,30 @@
 # scenario=main step=09-provider-applied size=120x36 bg_rows=[]
- usage — usage scroll 1/16                                                                                   [ reload ]
-[ usage ] quota  cost  divergence                                                         provider: codex  [ last 24h ]
+ usage — usage scroll 1/24                                                                                       reload
+[ usage ] quota  cost  divergence                                                           provider: codex   last 24h
 totals:
-  events=0 · sessions_with_usage=0
-  tokens: in=0 out=0 cache_read=0 cache_write=0 total=0
-  provider-reported cost: (not reported) over 0 event(s) — not a bill
+  events=1 · sessions_with_usage=1
+  tokens: in=1,204 out=304 cache_read=8,000 cache_write=400 total=9,908
+  provider-reported cost: $0.002400 over 1 event(s) — not a bill
 
 cache tokens:
+  codex: reported · read=8,000 write=400
   claude: reported · read=0 write=0
-  codex: reported · read=0 write=0
   opencode: reported · read=0 write=0
 
 coverage: sessions=1 ok=1 issues=0 stale=0 events_missing=0
   providers:
+    codex: status=supported sessions=1 ok=1 issues=0 usage_events=1
     claude: status=supported sessions=0 ok=0 issues=0 usage_events=0
-    codex: status=supported sessions=1 ok=1 issues=0 usage_events=0
     opencode: status=supported sessions=0 ok=0 issues=0 usage_events=0
+
+breakdowns:
+  by_provider:
+    codex                        ev=      1 in=     1,204 out=       304 total=       9,908 · cost $0.002400
+  by_model:
+    (none)                       ev=      1 in=     1,204 out=       304 total=       9,908 · cost $0.002400
+
+sessions contributing: 1
 source: rebuildup.conversations via override · pages=1 complete=true
-
-
-
-
-
-
-
-
 
 
 
