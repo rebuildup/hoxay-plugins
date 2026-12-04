@@ -43,6 +43,7 @@ use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use ratatui::Terminal;
+use unicode_width::UnicodeWidthStr;
 
 use hoxay_herdr_client::commands::{self, CallOptions};
 use hoxay_herdr_client::snapshot::SessionSnapshot;
@@ -3019,7 +3020,10 @@ fn state_strip_lines(app: &mut GitTui, area: Rect) -> Vec<Line<'static>> {
     // not a `[ ⟳ ]` chip.
     let interactive = matches!(app.stack.last(), Some(Screen::Surface(_)));
     let (btn_spans, btn_w) = button("refresh", ButtonKind::Secondary, true, false, &theme);
-    let used: usize = spans.iter().map(|s| s.content.chars().count()).sum();
+    let used: usize = spans
+        .iter()
+        .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
+        .sum();
     if (used as u16) + btn_w + 2 <= width {
         let pad = width - used as u16 - btn_w;
         spans.push(Span::raw(" ".repeat(pad as usize)));
@@ -3320,7 +3324,13 @@ fn file_row(app: &GitTui, idx: usize, width: u16) -> BodyRow {
     let mut hits = Vec::new();
     hits.push((GitHit::FileRow(idx), 0, width));
     let (bspans, bw) = button("diff", ButtonKind::Secondary, true, false, theme);
-    let used: usize = spans.iter().map(|s| s.content.chars().count()).sum();
+    // Cell width, not char count: `ellipsize` clips by display cells,
+    // so wide (e.g. CJK) paths would otherwise push the button and its
+    // hit region off the row (Devin Review on #573).
+    let used: usize = spans
+        .iter()
+        .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
+        .sum();
     if width >= 48 && (used as u16) + bw + 4 <= width {
         let pad = width - used as u16 - bw;
         spans.push(Span::raw(" ".repeat(pad as usize)));
@@ -3550,7 +3560,10 @@ fn sync_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
                 // `switch` affordance right-aligned, dropped when narrow
                 let label = "switch";
                 let lw = label.chars().count() as u16;
-                let used: usize = spans.iter().map(|s| s.content.chars().count()).sum();
+                let used: usize = spans
+                    .iter()
+                    .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
+                    .sum();
                 if width >= 56 && (used as u16) + lw + 2 <= width {
                     let pad = width - used as u16 - lw;
                     spans.push(Span::raw(" ".repeat(pad as usize)));
