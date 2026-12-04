@@ -1,8 +1,8 @@
-# scenario=main step=04-filtered size=100x30 bg_rows=[]
- textgen — 1 tasks                                                          [ generate ] [ refresh ]
+# scenario=main step=11-filtered size=100x30 bg_rows=[3]
+ textgen — 1 tasks                                                               generate   refresh
  ▸ review_guide · OPT-IN (expensive) — Read-only multi-step review guide for a checkout/PR (agent …
 /guide
-❯ review_guide · OPT-IN (expensive)
+▌ review_guide · OPT-IN (expensive)
 
 
 

@@ -1,0 +1,31 @@
+# scenario=main step=06-result-under-prompt size=100x30 bg_rows=[11, 12, 13, 14, 15, 16, 17]
+ git context preview
+────────────────────────────────────────────────────────────────────────────────────────────────────
+git-context — task commit_message · pane w1:p2
+repo: /private/tmp/textgen-tui547-repo · branch: main
+
+collected input fields (explicit --input values override these):
+
+sources:
+[object Object]
+[object Object]
+[object Object]
+                    ┌──────────────────────────────────────────────────────────┐
+                    │diff (required) — value or @/path/to/file              esc│
+                    │                                                          │
+                    │▏                                                         │
+                    │                                                          │
+                    │enter submit · esc cancel                                 │
+                    └──────────────────────────────────────────────────────────┘
+
+
+
+
+
+
+
+
+read-only preview — collect via rebuildup.git git-v1; nothing was generated
+                                                                                                 1/9
+
+
