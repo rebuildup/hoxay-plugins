@@ -1,5 +1,9 @@
 # TUI visual and interaction design contract v1
 
+> **Superseded by `tui-visual-v2.md`.** v1 governed the first
+> migration (#532–#548); its OpenCode study (§1 of the #532 research
+> record) remains the reference evidence. New work implements v2.
+
 Normative for all interactive hoxay-plugins terminal surfaces. Complements tui-surfaces/v2 and tui/v1: placement, execution ownership, public contracts, key reservations and safety remain authoritative there. This contract supersedes the bracket-chip / arrow-cursor examples as visual defaults, not their interaction semantics.
 
 ## Design goal
