@@ -195,6 +195,11 @@ transcript renders:
   said `Enter done`); the hint now reads `Enter=done` in edit mode.
 - **Fixed — inbox confirm cancel contrast:** `no`/key hints used
   `muted` on the `raised_high` footer band; now `foreground`.
+- **Usage console pixel review:** the report surfaces have no
+  selectable row by design (`bg_rows=[]`; they scroll). The shared
+  footer advertised `enter detail` on non-list views — report views
+  now show `j/k scroll`. Sparse fixture data (`events=0`) is honest;
+  `cache: reported · read=0` reflects provider-reported zeros.
 - **Accepted/deferred (documented):** forge PR-detail second footer
   row repeats operations as dim text labels (minor, consistent with
   the actions-row convention); narrow herdr-split panes degrade
@@ -228,8 +233,9 @@ unchanged — the fix is fg-only on selected rows).
    still need the pane ID (accepted — identity requires it, and the
    detail canvas surfaces full context). Git console keeps files and
    actions in one column flow per the reference layout; no genuine-
-   pixel defect confirmed. Usage console was not pixel-captured;
-   its PTY evidence shows the same themed list+detail structure as
-   the reviewed surfaces — recorded as a coverage note, not a pass.
+   pixel defect confirmed. Usage console was pixel-captured
+   (`real-pixels/usage-main.png`) and reviewed — report surfaces are
+   scroll-only by design; the only confirmed gap (inapplicable
+   `enter detail` hint) is fixed above.
 4. **Quantitative perf non-regression** — still deferred to #298 RC
    aggregation per ticket scope; no perf-relevant paths changed.
