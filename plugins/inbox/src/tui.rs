@@ -2585,7 +2585,13 @@ fn render_confirm_overlay(
     // Footer buttons are real `button()` spans so hit regions match
     // the rendered cells: `no`+`n` left, `y`+`yes` right.
     let inner_w = shell::DialogWidth::Medium.cols().saturating_sub(2);
+    // `muted` is illegible on the `raised_high` footer band; the cancel
+    // affordance and its key hint use `foreground` instead.
     let (no_spans, no_w) = button("no", ButtonKind::Secondary, true, false, &theme);
+    let no_spans: Vec<Span> = no_spans
+        .into_iter()
+        .map(|s| Span::styled(s.content, theme.foreground))
+        .collect();
     let (yes_kind, yes_label) = if mutation.danger {
         (ButtonKind::Primary, "confirm")
     } else {
@@ -2596,9 +2602,9 @@ fn render_confirm_overlay(
     let right_w = 2 + yes_w; // "y " + " yes "
     let gap = (inner_w as usize).saturating_sub(left_w as usize + right_w as usize);
     let mut footer: Vec<Span> = no_spans;
-    footer.push(Span::styled(" n".to_string(), theme.muted));
+    footer.push(Span::styled(" n".to_string(), theme.foreground));
     footer.push(Span::raw(" ".repeat(gap)));
-    footer.push(Span::styled("y ".to_string(), theme.muted));
+    footer.push(Span::styled("y ".to_string(), theme.foreground));
     footer.extend(yes_spans);
     let area = render_dialog(
         app,
