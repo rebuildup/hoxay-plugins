@@ -239,3 +239,40 @@ unchanged — the fix is fg-only on selected rows).
    `enter detail` hint) is fixed above.
 4. **Quantitative perf non-regression** — still deferred to #298 RC
    aggregation per ticket scope; no perf-relevant paths changed.
+
+## Rendered README evidence refresh (round 4)
+
+Devin Review on the merged candidate flagged that
+`docs/readme-assets/rendered/inbox-800.png` was still byte-identical to
+the pre-redesign capture — `--verify` bound input hashes but never
+checked that a rendered capture existed or that theme pairs agreed.
+
+- All 64 rendered captures (16 READMEs × 800/375 × light/dark) were
+  regenerated against the final inputs with
+  `bun scripts/capture-readme-evidence.ts`; `manifest.json` re-bound.
+- `--verify` now fails on a missing rendered capture, a non-PNG
+  capture, or a light/dark dimension mismatch for the same slug — the
+  stale-`inbox-800.png` class of drift can no longer pass silently.
+- Biome `useTemplate` lint in the script fixed; `bunx biome check` and
+  `bun scripts/capture-readme-evidence.ts --verify` pass.
+
+An independent image review of the regenerated inbox/git rendered
+captures (codex `gpt-6.2-sol`, same reviewer class as round 3) reported:
+
+- **Fixed — narrow code-block cutoff:** the inbox `Try it` block could
+  clip `--organize settled` / `restore` at 375px; commands are now
+  split/wrapped, and the git `pr merge` example uses a line
+  continuation.
+- **Fixed — caption overclaims:** the inbox console caption no longer
+  claims pinned/linked badges that the capture does not show, and the
+  forge detail caption no longer names `reviewDecision` (the detail
+  header shows state + mergeable). The `organize.svg` chip text that
+  touched its card border was shortened.
+- **Accepted/documented — TUI-level items, unchanged by this round:**
+  muted secondary text uses the semantic `muted` role (selected rows
+  were already promoted to `selected_muted` in round 3), and the inbox
+  footer advertises a static prioritized hint list rather than git's
+  group-truncated `fit_status_hint`; both predate the rendered-refresh
+  and are recorded here as follow-up candidates rather than README
+  evidence regressions. SVG fine print scales with the diagram; the
+  wake-condition meaning is also carried by the prose caption.

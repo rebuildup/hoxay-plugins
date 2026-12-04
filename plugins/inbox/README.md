@@ -37,10 +37,12 @@ has a contract-defined wake condition.*
 ## Try it
 
 ```bash
-./bin/inbox list --attention --organize settled
+./bin/inbox list --attention
+./bin/inbox list --organize settled
 ./bin/inbox settle <pane_id>
 ./bin/inbox snooze <pane_id> --until +2h
-./bin/inbox archive <pane_id> && ./bin/inbox restore <pane_id>
+./bin/inbox archive <pane_id>
+./bin/inbox restore <pane_id>
 ```
 
 Full command reference: `docs/contracts/inbox-v1.md`,
@@ -54,7 +56,7 @@ CLI, no re-rendering.
 
 ![inbox TUI — console](../../docs/readme-assets/inbox/inbox-main.png)
 
-*Actual — sectioned console with pinned/linked badges, per-row
+*Actual — sectioned console with organize-state badges, per-row
 action chips, and the organize filters.*
 
 ![inbox TUI — actions menu](../../docs/readme-assets/inbox/inbox-actions.png)
