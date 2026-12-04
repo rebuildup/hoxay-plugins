@@ -1743,7 +1743,7 @@ impl MachinesApp {
             let hint = if self.list.is_filtering() {
                 " / filter — enter apply · esc cancel".to_string()
             } else {
-                " enter detail · p probe · a probe all · i info · / filter · R refresh · ? help · q quit"
+                " enter detail · p probe · a probe all · i capability · / filter · R refresh · ? help · q quit"
                     .to_string()
             };
             frame.render_widget(

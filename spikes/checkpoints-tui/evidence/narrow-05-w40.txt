@@ -15,5 +15,5 @@
 
 
 
-enter detail · p plan · d diff · o side
+enter detail · j/k move · / filter · f/F
 

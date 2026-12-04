@@ -3732,7 +3732,7 @@ impl App {
         frame.render_widget(
             Paragraph::new(Line::from(Span::styled(
                 clip(
-                    "enter detail · c create · f filter · r refresh · / filter · esc/q quit",
+                    "enter detail · c create · f status · r refresh · / filter · esc/q quit",
                     width,
                 ),
                 theme.muted,

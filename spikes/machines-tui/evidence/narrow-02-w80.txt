@@ -15,5 +15,5 @@
 
 
 
- enter detail · p probe · a probe all · i info · / filter · R refresh · ? help ·
+ enter detail · p probe · a probe all · i capability · / filter · R refresh · ?
 4 machine(s) — p probe selected · a probe all · i capability

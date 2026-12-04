@@ -30,10 +30,10 @@
     "git": {
       "plugins/git/README.md": "45c59ae1df431a68efbecaf77d89976083cf42bf46adbec89a50d52117b7d6eb",
       "docs/readme-assets/git/lanes.svg": "232b86f4b300323a01d297d49fb3e924905f4062bb3a5a135e06c6353bda9478",
-      "docs/readme-assets/git/git-main.png": "a7439c43f65fc743847dd029b0937fa904be0d640488b860e91b4165084bf14b",
-      "docs/readme-assets/git/git-diff.png": "1321cb814f47d6da5f755b0e2a51eb3dc7be497c7c5027cd25ea9af9ee6726af",
-      "docs/readme-assets/git/git-forge-prlist.png": "ca59d0ba1eb9c5f4f44ab13d80d20bddbcbb3f985a12063deed34c4bd185000e",
-      "docs/readme-assets/git/git-forge-prdetail.png": "c4355e32dddbb1d2e734a3629a97e146ad360630a766f3f16fe224118ecb16b0"
+      "docs/readme-assets/git/git-main.png": "abe50853a1c39b3774639b5d5e35e2e1d7f15062d936fcad96a25bdc3cb67722",
+      "docs/readme-assets/git/git-diff.png": "6b5bc5d82695af9fe7fe52c00b7448aa8f3a48db682d7acd398bef37a3db6ab1",
+      "docs/readme-assets/git/git-forge-prlist.png": "82ae2e2b24b8abd307cf543154c2e69679ffbb94943a3ff79d924f432253c880",
+      "docs/readme-assets/git/git-forge-prdetail.png": "553512df05f9d6d7b2efa7c436a14551a6f8a508b11cc1ff92ad0b610de4708c"
     },
     "handoff": {
       "plugins/handoff/README.md": "708e2b1c147f9e040d96da3f6abed85914f914449221a4d0d56d3d6625dca587",
@@ -42,8 +42,8 @@
     "inbox": {
       "plugins/inbox/README.md": "55c51a42096791d300f5411f50eef3ca86115801ca6a0eccea340a3cdf3ec131",
       "docs/readme-assets/inbox/organize.svg": "ba1718b674375650dfabc70c3165383dfd53643b8e7db7b54faf0762d5ad3ba5",
-      "docs/readme-assets/inbox/inbox-main.png": "5739c5eb0a970cbacc6512025807ecc3f32e38eed971fe0b48ef07805cea892d",
-      "docs/readme-assets/inbox/inbox-actions.png": "18cca60289794a865645ae498b2489f2e0a9b78521582a077f1e405501763d8a"
+      "docs/readme-assets/inbox/inbox-main.png": "19826d9afd43de77946badb05b788f632bf63ca66db924492c869f588cc57ca6",
+      "docs/readme-assets/inbox/inbox-actions.png": "9bb65f3b72a545bde0c98ced2189019ce29e4ae5fbd8bd006224b7b8d02a9723"
     },
     "machines": {
       "plugins/machines/README.md": "f435fdd08abf368d55a28090bc432825e32c6bab744d9b709dee512095aaccf8",

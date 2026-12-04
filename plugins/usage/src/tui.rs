@@ -1983,7 +1983,12 @@ fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, body: R
     );
 
     // Right side: provider field + window chip.
-    let field_text = format!(" provider: {}", app.provider.text);
+    let provider_display = if app.provider.text.is_empty() && !app.provider_focus {
+        "(all)".to_string()
+    } else {
+        app.provider.text.clone()
+    };
+    let field_text = format!(" provider: {}", provider_display);
     let field_w =
         UnicodeWidthStr::width(field_text.as_str()) as u16 + u16::from(app.provider_focus);
     let windowed = app.view_ref().map(|v| v.windowed).unwrap_or(false);
@@ -2002,7 +2007,7 @@ fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, body: R
         let mut line_spans = vec![
             Span::styled(" provider: ", theme.muted),
             Span::styled(
-                app.provider.text.clone(),
+                provider_display,
                 if app.provider_focus {
                     theme.foreground
                 } else {
@@ -2046,8 +2051,14 @@ fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, body: R
         );
     }
 
-    // Status line.
-    let hints = "1-4 sections · tab cycle · p provider · w window · b breakdowns · r reload · j/k move · enter detail";
+    // Status line. Report views scroll rather than select, so they do
+    // not advertise `enter detail`.
+    let list_mode = app.view_ref().map(|v| v.list_mode()).unwrap_or(false);
+    let hints = if list_mode {
+        "1-4 sections · tab cycle · p provider · w window · b breakdowns · r reload · j/k move · enter detail"
+    } else {
+        "1-4 sections · tab cycle · p provider · w window · b breakdowns · r reload · j/k scroll"
+    };
     frame.render_widget(
         Paragraph::new(Line::from(Span::styled(
             format!(" {}", clip(hints, width as usize)),

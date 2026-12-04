@@ -16,4 +16,4 @@
 
 
 
-  · ? help · q quit
+j/k move · enter open · / filter · s sea

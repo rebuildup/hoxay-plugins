@@ -2,7 +2,7 @@
  quota — quota 3 items                                                                                   reload   force
  usage  quota  cost  divergence                                                                         provider: codex
 ▌ claude  credential_expired · Claude OAuth token expired at 2026-11-…
-  codex  ok · Session 59%, Weekly 49%
+  codex  ok · Session 12%, Weekly 54%
   opencode  unsupported · opencode auth.json stores per-provider API ke…
 
 

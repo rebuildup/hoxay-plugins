@@ -3023,7 +3023,7 @@ impl App {
 
         // --- footer hint --------------------------------------------------
         if body_h >= 2 {
-            let hint = "enter detail · p plan · d diff · o side · r restore · x delete · c/w/s/g/m/a · f repo · F group · l limit · j/k move · / filter";
+            let hint = "enter detail · j/k move · / filter · f/F fields · l limit · r reload · c/w new · s group · g groups · m maint · a drain";
             frame.render_widget(
                 Paragraph::new(Line::from(Span::styled(clip(hint, width), theme.muted))),
                 Rect::new(area.x, area.y + area.height - 1, area.width, 1),

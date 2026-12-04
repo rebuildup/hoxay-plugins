@@ -2,36 +2,36 @@
  codex                                                                                                         esc close
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 {
-  "cache": {
-    "age_seconds": null,
-    "hit": false,
-    "ttl_seconds": 300
-  },
-  "checked_at": "2026-12-04T02:13:53.763Z",
-  "detail": null,
-  "fetched_at": "2026-12-04T02:13:52.629Z",
-  "plan": "Plus",
   "provider": "codex",
-  "reset_credits_available": 1.0,
-  "stale": false,
-  "stale_reason": null,
   "status": "ok",
+  "detail": null,
+  "plan": "Plus",
   "windows": [
     {
       "id": "primary",
-      "kind": "session",
       "label": "Session",
-      "resets_at": "2026-12-04T04:10:57.000Z",
-      "used_percent": 59.0,
+      "kind": "session",
+      "used_percent": 12.0,
+      "resets_at": "2026-12-04T09:39:51.000Z",
       "window_duration_mins": 300.0
     },
     {
       "id": "secondary",
-      "kind": "weekly",
       "label": "Weekly",
+      "kind": "weekly",
+      "used_percent": 54.0,
       "resets_at": "2026-12-10T07:48:36.000Z",
-      "used_percent": 49.0,
       "window_duration_mins": 10080.0
     }
+  ],
+  "checked_at": "2026-12-04T04:56:40.598Z",
+  "fetched_at": "2026-12-04T04:56:39.116Z",
+  "stale": false,
+  "stale_reason": null,
+  "reset_credits_available": 1.0,
+  "cache": {
+    "hit": false,
+    "age_seconds": null,
+    "ttl_seconds": 300
  j/k scroll · esc close                                                                                             1/34
 

@@ -1,6 +1,6 @@
 # scenario=mouse step=01-before-click size=100x30 bg_rows=[0, 2]
  controls v0.6.0 — no pinned target 3/3                                             start   refresh
- ▸ w1:p3  codex  blocked · pane: w1:p3
+ ▸ w1:p3  codex  blocked · cwd: /Users/rebui/work/herdr-plugin
 ▌ w1:p3  codex  blocked
   w1:p2  claude  working
   w1:p4  pi  idle

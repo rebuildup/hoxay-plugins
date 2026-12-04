@@ -4,28 +4,28 @@
 
 verify summary — total 7 · ok 6 · corrupt 0 · missing 1
 art-125d3315348203868fa7ab44 — ok
-  mime_match: unknown
   payload_exists: unknown
   sha256_match: unknown
   size_match: unknown
+  mime_match: unknown
 art-2607902e22370a933c7240f6 — ok
-  mime_match: unknown
   payload_exists: unknown
   sha256_match: unknown
   size_match: unknown
+  mime_match: unknown
 art-7e0a976b73b3be541c35fe23 — ok
-  mime_match: unknown
   payload_exists: unknown
   sha256_match: unknown
   size_match: unknown
+  mime_match: unknown
 art-87b4dd6052507bf8743c3718 — ok
-  mime_match: unknown
   payload_exists: unknown
   sha256_match: unknown
   size_match: unknown
-art-ab2b3114a86a13e1fa341f03 — ok
   mime_match: unknown
+art-ab2b3114a86a13e1fa341f03 — ok
   payload_exists: unknown
   sha256_match: unknown
+  size_match: unknown
  j/k scroll · esc back                                                                         1/38
 

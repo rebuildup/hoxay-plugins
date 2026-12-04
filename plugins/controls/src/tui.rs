@@ -1704,7 +1704,14 @@ impl App {
                 match self.current_agent_item() {
                     Some(item) => {
                         let mut s = format!(" ▸ {}", sanitize_display(&ellipsize(&item.label, 70)));
-                        if let Some(first) = item.detail.lines().next() {
+                        // The label already carries pane/agent/status;
+                        // surface the cwd line instead of repeating them.
+                        let extra = item
+                            .detail
+                            .lines()
+                            .find(|l| l.starts_with("cwd: "))
+                            .or_else(|| item.detail.lines().next());
+                        if let Some(first) = extra {
                             s.push_str(&format!(" · {}", sanitize_display(&ellipsize(first, 50))));
                         }
                         s

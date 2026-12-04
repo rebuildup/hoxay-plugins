@@ -96,12 +96,21 @@ hoxay-tui` passes (26 tests); no plugin references the removed items.
 
 `docs/readme-assets/rendered/` regenerated via
 `scripts/capture-readme-evidence.ts` (GitHub markdown API + headless
-Chrome; `manifest.json` binds captures to input sha256). TUI PNG
-assets exist for git (4), inbox (3), sessions (3) — all captured under
-the new visual system during #534/#535/#536/#553 and unchanged since;
-other plugin READMEs intentionally use composed SVG diagrams only, so
-no stale TUI imagery remains. `render-tui.py` output is labeled
-technical evidence, not README material.
+Chrome; `manifest.json` binds captures to input sha256).
+
+**Correction (maintainer review, candidate `23a9946`):** the earlier
+claim that git/inbox TUI PNGs were captured under the new visual
+system was wrong. `git-main.png` and `inbox-main.png` are
+byte-identical to pre-redesign commit `b72fea0` — the #528 captures
+(`ca9231a`) predate the tui-visual-v1 migrations. The rendered
+Markdown captures do not establish UI capture freshness. Genuine
+pixel recapture of the final binaries is required (see below).
+
+Other plugin READMEs intentionally use composed SVG diagrams only.
+`render-tui.py` output and the `docs/research/tui-visual-v1-549/`
+PNGs are transcript illustrations — they cannot establish semantic
+backgrounds/selection/surface treatment and are not screenshot
+proof.
 
 ## Performance
 
@@ -119,3 +128,114 @@ builds used for evidence showed no latency anomalies.
   aggregation deferred there as scoped.
 - `release-0-13-0` merge of `530` still requires explicit maintainer
   authorization.
+
+## Independent image review — round 2
+
+The provider-quota-blocked independent review was substituted by a
+vision-capable CLI reviewer (codex, gpt-6.2-sol) run against the
+committed PNG corpus + `review-spec.md`. Findings and dispositions:
+
+- **Fixed (7):** conversations/handoff/machines/checkpoints footer
+  hints completed to full contextual key lists; controls summary row
+  prefers the `cwd:` detail line (no duplicated label fields);
+  artifacts list gained a shared right-aligned size column (badge
+  removed from the rotating cluster); usage provider field renders
+  `(all)` when empty, matching the checkpoints convention.
+- **Accepted as design (documented):** `secrets ?` missing-data
+  state is honest by design; git-forge `pane:` shows the effective
+  pane (settable via `p`), distinct from the pinned origin pane.
+- **False positives of the flattening renderer:** ANSI background
+  flattening hides selection surfaces (proven by `bg_rows` +
+  typescript `48;5;*` spans), tab-strip primary color, and dialog
+  borders — recorded so they are not re-flagged.
+
+`review-spec.md` was corrected per maintainer review: selection now
+requires the canonical full-row surface treatment (leading ▌ marker
+alone is insufficient; `bg_rows` in companion `.txt` snapshots is
+the ground truth), and footer hints allow contextual prioritization.
+
+## Real-pixel capture and README assets (round 3)
+
+Genuine terminal pixels were captured with `screencapture -l` against
+real Ghostty 1.4.0 windows running the committed `plugins/*/bin/*`
+payloads (AppleScript `text:` keystroke injection; fixtures: scratch
+repo `/tmp/git-fixture-549`, isolated herdr session `tui394`,
+`spikes/git-tui/gh-stub`; pre-redesign binaries from `697bf9a^1` for
+old/new comparison; OpenCode 2.4.3 reference). Corpus + per-image
+provenance: `docs/research/tui-visual-v1-549/real-pixels/`.
+
+Captured states: git repo lane console/selection/diff/commit-edit/
+stage-outcome, forge home/PR list/PR detail, inbox console/selection/
+filter/actions menu/detail/settle-confirm, plugin panes inside the
+herdr TUI (split coexistence + dedicated tab), old-design git+inbox,
+and the OpenCode reference. `docs/readme-assets/git/*.png` and
+`docs/readme-assets/inbox/*.png` were replaced with these captures —
+the byte-identical-to-`b72fea0` assets are gone. Other plugin READMEs
+use composed SVG diagrams only (verified: only git/inbox/sessions
+embed PNGs; sessions assets are CLI/GUI captures unrelated to this
+program).
+
+## Independent pixel review — round 3
+
+The same vision-capable reviewer (codex, gpt-6.2-sol) ran against the
+real-pixel corpus. It confirmed both redesigns are clear improvements
+with genuine full-row selection, and reported findings invisible to
+transcript renders:
+
+- **Fixed — selected-row secondary contrast (major, all surfaces):**
+  `muted` (DarkGray) secondary text nearly disappeared on the
+  `selected` fill. `Theme` gained `selected_muted`; `selected_row`
+  now promotes muted spans (dimmed/disabled spans keep their
+  treatment). One shared fix covers every plugin.
+- **Fixed — inbox filter-empty copy:** a filter with zero matches
+  claimed "inbox is clear — nothing needs attention" while attention
+  items existed; now "no panes match the filter".
+- **Fixed — git commit Enter ambiguity:** the section hint read
+  `Enter=commit` while a field was being edited (footer correctly
+  said `Enter done`); the hint now reads `Enter=done` in edit mode.
+- **Fixed — inbox confirm cancel contrast:** `no`/key hints used
+  `muted` on the `raised_high` footer band; now `foreground`.
+- **Usage console pixel review:** the report surfaces have no
+  selectable row by design (`bg_rows=[]`; they scroll). The shared
+  footer advertised `enter detail` on non-list views — report views
+  now show `j/k scroll`. Sparse fixture data (`events=0`) is honest;
+  `cache: reported · read=0` reflects provider-reported zeros.
+- **Accepted/deferred (documented):** forge PR-detail second footer
+  row repeats operations as dim text labels (minor, consistent with
+  the actions-row convention); narrow herdr-split panes degrade
+  footers by design (contextual prioritization); remaining items are
+  `[suggestion]` notes, not defects.
+
+Honest limits recorded in `real-pixels/README.md`: macOS/Ghostty
+pixels only; the settle-confirm shot is pre-apply; herdr-context
+shots prove coexistence, not plugin internals. Spike `.typescript`
+evidence for plugins other than git/inbox carries pre-`selected_muted`
+fg codes (the `.txt` snapshots and all rendered review PNGs are
+unchanged — the fix is fg-only on selected rows).
+
+## Maintainer review findings (candidate `23a9946`) — disposition
+
+1. **Stale README pixel assets** — *Done:* genuine Ghostty pixel
+   captures of the final payloads replace all git/inbox README PNGs
+   (repo lane, worktree diff, forge home/PR list/PR detail, inbox
+   console/selection/filter/actions/detail/settle-confirm, herdr
+   split+tab contexts, real selection, editing, action outcome,
+   honest fixture labels, old/new + OpenCode comparison). Provenance
+   bound to payloads @ `627d43f`; corpus under
+   `docs/research/tui-visual-v1-549/real-pixels/`.
+2. **Transcript renders are not pixel proof** — acknowledged above;
+   `docs/research/tui-visual-v1-549/` relabeled as technical
+   evidence, canonical acceptance criteria restored in
+   `review-spec.md`, and the authoritative review now runs on the
+   real-pixel corpus (round 3 above).
+3. **IA findings in genuine pixels** — inbox rows lead with pane ID +
+   state glyph + cwd context; the reviewer noted panes sharing a cwd
+   still need the pane ID (accepted — identity requires it, and the
+   detail canvas surfaces full context). Git console keeps files and
+   actions in one column flow per the reference layout; no genuine-
+   pixel defect confirmed. Usage console was pixel-captured
+   (`real-pixels/usage-main.png`) and reviewed — report surfaces are
+   scroll-only by design; the only confirmed gap (inapplicable
+   `enter detail` hint) is fixed above.
+4. **Quantitative perf non-regression** — still deferred to #298 RC
+   aggregation per ticket scope; no perf-relevant paths changed.

@@ -29,5 +29,5 @@
 
 
 
-enter detail · p plan · d diff · o side · r restore · x delete · c/w/s/g/m/a · f repo · F group · l limit · j/k move · /
+enter detail · j/k move · / filter · f/F fields · l limit · r reload · c/w new · s group · g groups · m maint · a drain
 

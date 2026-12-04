@@ -178,7 +178,34 @@ pub fn pad_row(line: Line<'static>, width: u16, bg: Style) -> Line<'static> {
 }
 
 /// Selected-row treatment: full-width `theme.selected` surface.
+/// Secondary text painted with `theme.muted` is promoted to
+/// `theme.selected_muted` so it stays legible on the selection fill;
+/// dimmed/disabled spans keep their treatment.
 pub fn selected_row(line: Line<'static>, width: u16, theme: &Theme) -> Line<'static> {
+    let promote = theme.muted.fg.is_some()
+        && theme
+            .selected_muted
+            .fg
+            .is_some_and(|c| Some(c) != theme.muted.fg);
+    let line = if promote {
+        Line::from(
+            line.spans
+                .into_iter()
+                .map(|s| {
+                    let is_muted = s.style.fg == theme.muted.fg
+                        && !s.style.add_modifier.contains(Modifier::DIM)
+                        && !s.style.sub_modifier.contains(Modifier::DIM);
+                    if is_muted {
+                        Span::styled(s.content, s.style.fg(theme.selected_muted.fg.unwrap()))
+                    } else {
+                        s
+                    }
+                })
+                .collect::<Vec<_>>(),
+        )
+    } else {
+        line
+    };
     pad_row(line, width, theme.selected)
 }
 

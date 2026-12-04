@@ -23,5 +23,5 @@
 
 
 
-enter detail · p plan · d diff · o side · r restore · x delete · c/w/s/g/m/a · f
+enter detail · j/k move · / filter · f/F fields · l limit · r reload · c/w new ·
 
