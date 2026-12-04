@@ -39,7 +39,7 @@ use crossterm::event::{
     self, Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use ratatui::layout::Rect;
-use ratatui::style::{Modifier, Style};
+use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use ratatui::Terminal;
@@ -59,7 +59,7 @@ use crate::git::{
     StatusReport,
 };
 use crate::tui_model::{
-    self, describe_error, file_detail, format_branch_line, short_sha7, PinnedTarget, TuiError,
+    self, describe_error, format_branch_line, short_sha7, PinnedTarget, TuiError,
     TuiTargetSpec,
 };
 
@@ -72,6 +72,22 @@ fn git_opts(timeout_ms: u64) -> RunOptions {
         timeout_ms: Some(timeout_ms),
         ..Default::default()
     }
+}
+
+/// Local legibility pass over the shared theme (tui-visual-v1 review,
+/// #549): `muted`/`disabled` stay subordinate but rise above the
+/// near-black canvas so footer hints and secondary actions keep
+/// contrast. Scoped to this surface — the shared palette is unchanged
+/// for other plugins. Light and monochrome themes are untouched.
+pub(crate) fn legible_theme() -> Theme {
+    let mut t = Theme::for_terminal();
+    if !t.monochrome && t.foreground.fg == Some(Color::White) {
+        t.muted = Style::default().fg(Color::Indexed(245));
+        t.disabled = Style::default()
+            .fg(Color::Indexed(245))
+            .add_modifier(Modifier::DIM);
+    }
+    t
 }
 
 // ---------------------------------------------------------------------------
@@ -776,7 +792,7 @@ impl GitTui {
             status_left: "Git".to_string(),
             status_right: String::new(),
             hits: HitMap::new(),
-            theme: Theme::for_terminal(),
+            theme: legible_theme(),
         }
     }
 
@@ -3284,7 +3300,6 @@ fn file_row(app: &GitTui, idx: usize, width: u16) -> BodyRow {
         Some(old) => format!("{} -> {}", ellipsize(old, 24), f.path),
         None => f.path.clone(),
     };
-    let detail = file_detail(f);
     let theme = &app.theme;
     let mut spans = vec![
         Span::styled(format!(" {} ", tag), tag_style(g, theme)),
@@ -3298,28 +3313,20 @@ fn file_row(app: &GitTui, idx: usize, width: u16) -> BodyRow {
             spans.push(Span::styled(format!(" −{}", d), theme.diff_del));
         }
     }
-    if width >= 72 && !detail.is_empty() {
-        spans.push(Span::styled(
-            format!("  {}", ellipsize(&detail, 28)),
-            theme.muted,
-        ));
-    }
-    // one frequent action, right-aligned: `diff` (Enter does the same).
-    // Dropped entirely on narrow rows rather than clipped.
+    // one frequent action, right-aligned as a composed button (Enter
+    // does the same). Dropped entirely on narrow rows rather than
+    // clipped. Group header + XY tag already carry the change state,
+    // so no redundant "modified·staged" text is repeated per row.
     let mut hits = Vec::new();
     hits.push((GitHit::FileRow(idx), 0, width));
-    let diff_label = "diff";
-    let dw = diff_label.chars().count() as u16;
+    let (bspans, bw) = button("diff", ButtonKind::Secondary, true, false, theme);
     let used: usize = spans.iter().map(|s| s.content.chars().count()).sum();
-    if width >= 48 && (used as u16) + dw + 4 <= width {
-        let pad = width - used as u16 - dw;
+    if width >= 48 && (used as u16) + bw + 4 <= width {
+        let pad = width - used as u16 - bw;
         spans.push(Span::raw(" ".repeat(pad as usize)));
-        let dx = width - dw;
-        spans.push(Span::styled(
-            diff_label.to_string(),
-            theme.muted.add_modifier(Modifier::UNDERLINED),
-        ));
-        hits.push((GitHit::FileAction(idx, 2), dx, dw));
+        let dx = width - bw;
+        spans.extend(bspans);
+        hits.push((GitHit::FileAction(idx, 2), dx, bw));
     }
     BodyRow::file(Line::from(spans), idx, hits)
 }

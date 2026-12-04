@@ -166,7 +166,7 @@ impl ForgeTui {
             global_prompt: None,
             pending_label_prompt: false,
             hits: HitMap::new(),
-            theme: Theme::for_terminal(),
+            theme: crate::tui::legible_theme(),
         }
     }
 
