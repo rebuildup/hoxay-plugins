@@ -1,0 +1,31 @@
+# scenario=main step=10-filter-draft size=100x30 bg_rows=[3]
+ textgen — 1 tasks                                                               generate   refresh
+ ▸ review_guide · OPT-IN (expensive) — Read-only multi-step review guide for a checkout/PR (agent …
+/guide▏
+▌ review_guide · OPT-IN (expensive)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter generate · / filter · r refresh · c copy · esc/q quit
+
