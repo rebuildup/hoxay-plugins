@@ -43,7 +43,7 @@
   <text x="66" y="322" font-size="13" fill="#8b949e">rank · unhide · clear all marks</text>
   <rect x="348" y="284" width="260" height="44" rx="8" fill="#1f242c" stroke="#d29922" stroke-opacity="0.7"/>
   <text x="362" y="304" font-size="15" font-weight="700" fill="#d29922">settle · snooze · archive</text>
-  <text x="362" y="322" font-size="13" fill="#8b949e">hide from inbox view until a wake condition</text>
+  <text x="362" y="322" font-size="13" fill="#8b949e">hidden until a wake condition</text>
 
   <!-- arrows to the two zones -->
   <line x1="192" y1="384" x2="192" y2="410" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>

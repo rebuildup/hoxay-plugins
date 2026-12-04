@@ -1,10 +1,10 @@
-# scenario=mouse step=02-after-click-row size=100x30 bg_rows=[]
- controls v0.6.0 — no pinned target 4/4                                        [ start ] [ refresh ]
- ▸ w1:p2  claude  working · pane: w1:p2
-  w1:p1  claude  blocked
-❯ w1:p2  claude  working
-  w1:p3  codex  idle
-  w1:p4  claude  idle
+# scenario=mouse step=02-after-click-row size=100x30 bg_rows=[0, 2]
+ controls v0.6.0 — no pinned target 3/3                                             start   refresh
+ ▸ w1:p3  codex  blocked · cwd: /Users/rebui/work/herdr-plugin
+▌ w1:p3  codex  blocked
+  w1:p2  claude  working
+  w1:p4  pi  idle
+
 
 
 

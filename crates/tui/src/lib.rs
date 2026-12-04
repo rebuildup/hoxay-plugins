@@ -30,3 +30,4 @@ pub mod elements;
 pub mod safety;
 pub mod shell;
 pub mod text;
+pub mod theme;

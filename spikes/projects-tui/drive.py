@@ -50,6 +50,14 @@ def child_env():
     env["TERM"] = "xterm-256color"
     env["HERDR_PLUGIN_STATE_DIR"] = STATE
     env["HERDR_PLUGIN_CONFIG_DIR"] = CONFIG
+    # Pin the socket to the isolated tui542 session so `discover`
+    # reads honest isolated workspaces, never the live session.
+    # PROJECTS_TUI_HERDR_SOCKET overrides (e.g. a missing path to
+    # exercise the disconnected path).
+    env["HERDR_SOCKET_PATH"] = os.environ.get(
+        "PROJECTS_TUI_HERDR_SOCKET",
+        "/tmp/herdr-iso-tui542/xdg-config/herdr/sessions/tui542/herdr.sock",
+    )
     return env
 
 
@@ -99,6 +107,43 @@ class Session:
     def send(self, s, settle=0.25):
         os.write(self.master, s.encode())
         self.pump(settle)
+
+    def mouse(self, button, col, row, settle=0.25):
+        """SGR mouse event: button 0=left press, 64/65=wheel up/down.
+        A left click is press+release; wheel events have no release."""
+        self.send(f"\x1b[<{button};{col};{row}M", settle)
+        if button == 0:
+            self.send(f"\x1b[<{button};{col};{row}m", settle)
+
+    def find_text(self, needle, row=None):
+        """(x, y) of the first cell whose row text contains `needle`.
+        `row` restricts the search to one screen row."""
+        rows = [row] if row is not None else range(self.screen.lines)
+        for y in rows:
+            text = "".join(
+                self.screen.buffer[y][x].data or " " for x in range(self.screen.columns)
+            )
+            idx = text.find(needle)
+            if idx >= 0:
+                return idx, y
+        return None
+
+    def find_text_last(self, needle):
+        """(x, y) of the LAST row containing `needle` (bottom-up)."""
+        for y in range(self.screen.lines - 1, -1, -1):
+            pos = self.find_text(needle, row=y)
+            if pos:
+                return pos
+        return None
+
+    def click_text(self, needle, row=None, settle=0.3):
+        """Left-click the center of the first `needle` occurrence."""
+        pos = self.find_text(needle, row)
+        if pos is None:
+            raise RuntimeError(f"click_text: {needle!r} not found")
+        x, y = pos
+        # SGR mouse coords are 1-based; pyte buffer cells are 0-based.
+        self.mouse(0, x + max(1, len(needle) // 2) + 1, y + 1, settle=settle)
 
     def display_lines(self):
         # pyte's Screen.display crashes on wide-char trailing cells; build
@@ -163,7 +208,7 @@ def main():
         s.send("j")
         s.snap("02-selection-moved")
         s.send("/")
-        s.send("alp", settle=0.3)
+        s.send("hox", settle=0.3)
         s.snap("03-filtered")
         s.send("\r", settle=0.3)  # Enter commits filter
         s.snap("04-filtered-committed")
@@ -208,44 +253,60 @@ def main():
         s.quit()
 
     elif sc == "narrow":
-        # v2: console stays a single column at narrow widths; chips
-        # degrade by clipping, no sheet/panel split exists.
+        # tui-visual-v1 §5.8 width matrix: 120/80/60/40 — the console
+        # stays a single column; chips degrade by clipping.
         s = Session("narrow")
-        s.set_size(70, 32)
         s.pump(1.2)
-        s.snap("01-narrow-console")
-        s.send("j", settle=0.2)
+        s.snap("01-wide-console")
+        s.set_size(80, 32)
+        s.pump(0.4)
+        s.snap("02-w80-console")
+        s.set_size(60, 32)
+        s.pump(0.4)
+        s.snap("03-w60-console")
+        s.set_size(40, 32)
+        s.pump(0.4)
+        s.snap("04-w40-console")
         s.send("\r", settle=1.0)
-        s.snap("02-narrow-detail")
+        # Wrapped detail exceeds the short viewport — scroll honestly.
+        s.send("\x1b[6~", settle=0.3)
+        s.send("\x1b[6~", settle=0.3)
+        s.snap("05-w40-detail")
         s.send("\x1b", settle=0.4)
         s.set_size(120, 32)
-        s.pump(0.5)
-        s.snap("03-wide-console")
+        s.pump(0.4)
+        s.snap("06-wide-console")
         s.quit()
 
     elif sc == "mouse":
-        # v2 §5: SGR mouse — click selects a row, wheel scrolls the
-        # expanded overlay, clicks hit chips and modal buttons.
+        # tui-visual-v1 §5 + tui-surfaces/v2 §5: SGR mouse — clicks hit
+        # rows/chips by text, wheel scrolls the expanded canvas.
         s = Session("mouse")
         s.pump(1.2)
         s.snap("01-console")
-        # Item rows start at screen row 4 (title=1, chips=2,
-        # summary=3, list=4..; SGR rows are 1-based).
-        s.send("\x1b[<0;10;5M\x1b[<0;10;5m", settle=0.3)
+        # Click the "Marketing site refresh" item row.
+        s.click_text("Marketing site refresh", settle=0.4)
         s.snap("02-after-row-click")
-        # Wheel down on the console scrolls the list cursor.
-        s.send("\x1b[<65;10;8M", settle=0.2)
-        s.send("\x1b[<65;10;8M", settle=0.2)
+        # Wheel down on the console moves the list cursor.
+        pos = s.find_text("hoxay-plugins")
+        assert pos, "hoxay row not found"
+        s.mouse(65, pos[0] + 2, pos[1] + 1, settle=0.2)
+        s.mouse(65, pos[0] + 2, pos[1] + 1, settle=0.2)
         s.snap("03-after-wheel")
-        # Enter → detail overlay; wheel scrolls its body.
+        # Enter → expanded detail canvas; shrink the viewport so the
+        # wrapped body actually scrolls, then wheel it.
         s.send("\r", settle=1.0)
+        s.set_size(100, 14)
+        s.pump(0.4)
         s.snap("04-detail")
-        s.send("\x1b[<65;10;10M", settle=0.2)
-        s.send("\x1b[<65;10;10M", settle=0.2)
+        pos = s.find_text("repos")
+        s.mouse(65, (pos[0] if pos else 10) + 2, 10, settle=0.2)
+        s.mouse(65, (pos[0] if pos else 10) + 2, 10, settle=0.2)
         s.snap("05-detail-scrolled")
-        # Click the [ settings ] chip inside the overlay: border is
-        # SGR row 1, chips SGR row 2; [ settings ] ~cols 68-79.
-        s.send("\x1b[<0;74;2M\x1b[<0;74;2m", settle=1.0)
+        s.set_size(120, 32)
+        s.pump(0.4)
+        # Click the settings chip (button affordance ` settings `).
+        s.click_text(" settings ", settle=1.0)
         s.snap("06-settings-via-chip")
         s.send("\x1b", settle=0.4)
         s.send("\x1b", settle=0.4)

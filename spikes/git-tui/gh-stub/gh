@@ -26,7 +26,15 @@ fi
 cmd="$1 $2"
 case "$cmd" in
   "repo view") cat "$DIR/repo-view.txt" ;;
-  "pr list") cat "$DIR/pr-list.json" ;;
+  "pr list")
+    # Honor --state like gh does: pr-list.json is the `all` fixture,
+    # per-state files hold the matching subsets.
+    st=$(printf '%s' "$*" | sed -n 's/.*--state \([a-z]*\).*/\1/p')
+    case "$st" in
+      open|closed|merged) cat "$DIR/pr-list-$st.json" ;;
+      *) cat "$DIR/pr-list.json" ;;
+    esac
+    ;;
   "pr view")
     # `pr view N`: echo the requested number into the fixture.
     n=$(printf '%s' "$3" | sed -n 's/[0-9][0-9]*/\0/p')

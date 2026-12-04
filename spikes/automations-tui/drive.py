@@ -101,6 +101,41 @@ class Session:
         os.write(self.master, s.encode())
         self.pump(settle)
 
+    def find_text(self, needle, row=None):
+        """(x, y) of the first cell whose row text contains `needle`.
+        `row` restricts the search to one screen row."""
+        rows = [row] if row is not None else range(self.screen.lines)
+        for y in rows:
+            text = "".join(
+                self.screen.buffer[y][x].data or " " for x in range(self.screen.columns)
+            )
+            idx = text.find(needle)
+            if idx >= 0:
+                return idx, y
+        return None
+
+    def find_text_last(self, needle):
+        """(x, y) of the LAST row containing `needle` (bottom-up)."""
+        for y in range(self.screen.lines - 1, -1, -1):
+            pos = self.find_text(needle, row=y)
+            if pos:
+                return pos
+        return None
+
+    def click_text(self, needle, row=None, settle=0.3):
+        """Left-click the center of the first `needle` occurrence.
+        SGR mouse coords are 1-based; pyte buffer cells are 0-based."""
+        pos = self.find_text(needle, row)
+        if pos is None:
+            raise RuntimeError(f"click_text: {needle!r} not found")
+        x, y = pos
+        self.mouse(0, x + max(1, len(needle) // 2) + 1, y + 1, settle=settle)
+
+    def mouse(self, button, col, row, settle=0.2):
+        self.send(f"\x1b[<{button};{col};{row}M", settle)
+        if button == 0:
+            self.send(f"\x1b[<{button};{col};{row}m", settle)
+
     def display_lines(self):
         # pyte's Screen.display crashes on wide-char trailing cells; build
         # lines from buffer cells directly.
@@ -197,44 +232,70 @@ def main():
         s.quit()
 
     elif sc == "narrow":
-        # v2: chips degrade by width; console stays honest at 40 cols.
+        # tui-visual-v1 §5.8: the console degrades across the contract
+        # width matrix (40/60/80/120); header buttons drop
+        # right-to-left and rows clip honestly.
         s = Session("narrow")
-        s.set_size(70, 24)
+        s.set_size(120, 32)
         s.pump(1.5)
-        s.snap("01-w70-console")
-        s.set_size(48, 24)
+        s.snap("01-w120")
+        s.set_size(80, 26)
         s.pump(0.6)
-        s.snap("02-w48-console")
-        s.set_size(40, 20)
+        s.snap("02-w80")
+        s.set_size(60, 22)
         s.pump(0.6)
-        s.snap("03-w40-console")
+        s.snap("03-w60")
+        s.send("\r", settle=1.2)  # task detail canvas at 60 cols
+        s.snap("04-w60-detail")
+        s.send("\x1b", settle=0.5)
+        s.set_size(40, 18)
+        s.pump(0.6)
+        s.snap("05-w40")
+        s.send("a", settle=0.5)  # actions dialog clamped at 40 cols
+        s.snap("06-w40-actions")
+        s.send("\x1b", settle=0.4)
         s.set_size(120, 32)
         s.pump(0.6)
-        s.snap("04-wide-again")
+        s.snap("07-wide-again")
         s.quit()
 
     elif sc == "mouse":
-        # v2 §5: click row selects, wheel scrolls, chip clicks open
-        # menus, modal rows are clickable.
+        # tui-surfaces/v2 §5 + tui-visual-v1: click selects rows, wheel
+        # nudges the selection, header buttons and dialog rows are
+        # clickable. Clicks are text-driven — the layout carries no
+        # fixed row offsets.
         s = Session("mouse")
         s.pump(1.5)
         s.snap("01-console")
-        # Click the 2nd task row (header=1, controls=2, list starts ~3).
-        s.send("\x1b[<0;10;5M\x1b[<0;10;5m", settle=0.4)
+        # Click the "standup digest" task row → selects it. The name
+        # also appears in the summary row above, so take the LAST
+        # occurrence (the list row).
+        pos = s.find_text_last("standup digest")
+        assert pos, "standup digest row missing"
+        s.mouse(0, pos[0] + 5, pos[1] + 1, settle=0.4)
         s.snap("02-after-row-click")
-        # Wheel down moves the selection.
-        s.send("\x1b[<65;10;8M", settle=0.2)
-        s.send("\x1b[<65;10;8M", settle=0.2)
+        # Wheel down over the list → cursor nudge.
+        s.mouse(65, 10, 8)
+        s.mouse(65, 10, 8)
         s.snap("03-after-wheel")
-        # Click the [ actions ] chip — right side of the header row.
-        s.send("a", settle=0.4)  # keyboard first to learn the menu
+        # Click the actions header button → actions dialog.
+        s.click_text(" actions ", row=0, settle=0.5)
         s.snap("04-actions-menu")
-        s.send("\x1b", settle=0.3)
-        # Click a menu row directly: reopen via 'a', click 2nd item.
-        s.send("a", settle=0.4)
-        s.send("\x1b[<0;30;10M\x1b[<0;30;10m", settle=0.4)
-        s.snap("05-after-menu-click")
-        s.send("\x1b", settle=0.3)
+        # Click the "run now" row directly → confirm dialog.
+        s.click_text("run now", settle=0.5)
+        s.snap("05-run-now-confirm")
+        s.send("\x1b", settle=0.4)  # cancel — nothing submitted
+        # (cancelling the confirm drops the whole modal stack — the
+        # actions menu does not reopen; back at the console.)
+        # Keyboard path to the detail canvas, then wheel-scroll it.
+        pos = s.find_text_last("nightly review")
+        s.mouse(0, pos[0] + 5, pos[1] + 1, settle=0.3)
+        s.send("\r", settle=1.0)
+        s.snap("06-detail-canvas")
+        s.mouse(65, 40, 20)
+        s.mouse(65, 40, 21)
+        s.snap("07-detail-scrolled")
+        s.send("\x1b", settle=0.5)
         s.quit()
 
     else:

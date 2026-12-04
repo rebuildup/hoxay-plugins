@@ -1,10 +1,10 @@
-# scenario=mouse step=02-after-row-click size=120x32 bg_rows=[]
+# scenario=mouse step=02-after-row-click size=120x32 bg_rows=[3]
  choose target 5/5
-[ refresh ]
- beta — Beta CLI Tools
-  Alpha Web App (alpha) [pinned]
-❯ Beta CLI Tools (beta)
-  Gamma Data Pipeline (gamma) [archived]
+ refresh
+ hoxay — hoxay-plugins
+▌ hoxay-plugins (hoxay) [pinned]
+  Legacy billing import (legacy) [archived]
+  Marketing site refresh (web)
   repo path…
   all runs
 

@@ -1,8 +1,8 @@
-# scenario=subviews step=03-settings-selection size=120x32 bg_rows=[]
- settings — alpha 6/6
+# scenario=subviews step=03-settings-selection size=120x32 bg_rows=[3]
+ settings — hoxay 6/6
  defaultThreadEnvMode = (unset)
   defaultProjectScripts
-❯ defaultThreadEnvMode
+▌ defaultThreadEnvMode
   display.iconPath
   display.title
   worktreeCleanup

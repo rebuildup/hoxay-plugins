@@ -1,7 +1,7 @@
-# scenario=mouse step=06-settings-via-chip size=120x32 bg_rows=[]
- settings — beta 6/6
+# scenario=mouse step=06-settings-via-chip size=120x32 bg_rows=[2]
+ settings — web 6/6
  defaultProjectScripts = (unset)
-❯ defaultProjectScripts
+▌ defaultProjectScripts
   defaultThreadEnvMode
   display.iconPath
   display.title

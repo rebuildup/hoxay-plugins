@@ -1,0 +1,31 @@
+# scenario=mouse step=08-detail-expanded size=100x30 bg_rows=[]
+ binding db-password
+────────────────────────────────────────────────────────────────────────────────────────────────────
+binding db-password
+env name: DB_PASSWORD
+ref: infisical:prod:/app/db:password
+
+secret values are NEVER displayed, logged, or placed in argv
+(ADR-0027). Only the name/env/ref metadata above is rendered.
+
+r resolve preview · n run w/ env · i inject into surface
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+? — help · r resolve · n run · i inject · esc — back                                             1/8
+config --init failed: config_error: config already exists: /tmp/secrets-tui-config/config.json

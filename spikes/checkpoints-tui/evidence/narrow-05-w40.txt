@@ -1,0 +1,19 @@
+# scenario=narrow step=05-w40 size=40x18 bg_rows=[0, 2]
+ checkpoints — …      refresh   capture
+
+▌ mx7z1jkk [manual] nightly pair grou…
+  mx7z1ji3 [manual] nightly pair grou…
+  mx7yxgoq [manual] repo2 checkpoint …
+  mx7yxd2n [manual] — 2026-12-03T19:4…
+  mx7yxc5b [manual] second checkpoint…
+  mx7yxb87 [manual] first checkpoint …
+
+
+
+
+
+
+
+
+enter detail · j/k move · / filter · f/F
+

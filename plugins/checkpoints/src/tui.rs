@@ -44,7 +44,7 @@ use crossterm::event::{
     MouseEventKind,
 };
 use ratatui::layout::Rect;
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use ratatui::Terminal;
@@ -53,17 +53,19 @@ use unicode_width::UnicodeWidthStr;
 
 use hoxay_herdr_client::socket;
 use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions};
+use hoxay_tui::elements::{
+    button, dialog_footer, dialog_header, pad_row, ButtonKind, FieldState, HitMap,
+};
 use hoxay_tui::safety::sanitize_display;
-use hoxay_tui::elements::{action_chip, FieldState, HitMap};
 use hoxay_tui::shell;
 use hoxay_tui::text::{clip, ellipsize, pad_end, pad_start, wrap_text};
+use hoxay_tui::theme::Theme;
 
 use crate::cli::{self, CliFailure};
 use crate::state::{load_state, session_key_for, CheckpointEntry, PLUGIN_ID};
 
 const PLUGIN_VERSION: &str = "0.4.0";
 const LIST_LIMIT: usize = 500;
-
 
 // --- pinned target identity -------------------------------------------------
 
@@ -117,8 +119,8 @@ fn resolve_pinned_target() -> PinnedTarget {
         .cloned()
         .unwrap_or_default();
 
-    let workspace_id = env_str("HERDR_TUI_WORKSPACE_ID")
-        .or_else(|| jstr(context.get("workspace_id")));
+    let workspace_id =
+        env_str("HERDR_TUI_WORKSPACE_ID").or_else(|| jstr(context.get("workspace_id")));
     let tab_id = env_str("HERDR_TUI_TAB_ID").or_else(|| jstr(context.get("tab_id")));
     let origin_pane_id = env_str("HERDR_TUI_PANE_ID")
         .or_else(|| jstr(context.get("focused_pane_id")))
@@ -202,7 +204,11 @@ fn checkpoint_kind(entry: &CheckpointEntry) -> &str {
 
 /// Short id label: first 8 chars of the checkpoint id.
 fn short_id(id: &str) -> &str {
-    if id.len() > 8 { &id[..8] } else { id }
+    if id.len() > 8 {
+        &id[..8]
+    } else {
+        id
+    }
 }
 
 fn repo_basename(repo_root: &str) -> String {
@@ -232,10 +238,7 @@ fn as_checkpoints(payload: &Value) -> Vec<CheckpointEntry> {
 /// Select-list row for one checkpoint entry.
 fn checkpoint_select_item(entry: &CheckpointEntry) -> SelectItem<CheckpointEntry> {
     let kind = checkpoint_kind(entry);
-    let mut label_parts = vec![
-        short_id(&entry.id).to_string(),
-        format!("[{kind}]"),
-    ];
+    let mut label_parts = vec![short_id(&entry.id).to_string(), format!("[{kind}]")];
     if let Some(label) = entry.label.as_deref().filter(|l| !l.is_empty()) {
         label_parts.push(label.to_string());
     }
@@ -507,7 +510,11 @@ fn format_gc_payload(payload: &Value, command: &str) -> Vec<String> {
             };
             let ids: Vec<String> = evict
                 .and_then(Value::as_array)
-                .map(|a| a.iter().map(|v| v.to_string().trim_matches('"').to_string()).collect())
+                .map(|a| {
+                    a.iter()
+                        .map(|v| v.to_string().trim_matches('"').to_string())
+                        .collect()
+                })
                 .unwrap_or_default();
             lines.push(format!(
                 "  {}: {}",
@@ -599,7 +606,9 @@ fn format_gc_payload(payload: &Value, command: &str) -> Vec<String> {
             .map(|(k, v)| {
                 format!(
                     "{k}={}",
-                    v.as_array().map(|a| a.len().to_string()).unwrap_or_else(|| fmt_value(Some(v)))
+                    v.as_array()
+                        .map(|a| a.len().to_string())
+                        .unwrap_or_else(|| fmt_value(Some(v)))
                 )
             })
             .collect();
@@ -649,7 +658,11 @@ fn format_auto_captures(payload: &Value) -> Option<Vec<String>> {
     let captured: Vec<String> = report
         .get("captured")
         .and_then(Value::as_array)
-        .map(|a| a.iter().map(|v| v.as_str().unwrap_or("").to_string()).collect())
+        .map(|a| {
+            a.iter()
+                .map(|v| v.as_str().unwrap_or("").to_string())
+                .collect()
+        })
         .unwrap_or_default();
     let skipped = as_array_records(report.get("skipped"));
     lines.push(format!(
@@ -679,10 +692,7 @@ fn format_auto_captures(payload: &Value) -> Option<Vec<String>> {
 fn format_mutation_payload(payload: &Value) -> Vec<String> {
     let mut lines = Vec::new();
     let command = fmt_value(payload.get("command"));
-    lines.push(format!(
-        "{command} — ok: {}",
-        fmt_value(payload.get("ok"))
-    ));
+    lines.push(format!("{command} — ok: {}", fmt_value(payload.get("ok"))));
     if let Some(group) = payload.get("group").and_then(Value::as_str) {
         lines.push(format!("group: {group}"));
     }
@@ -701,7 +711,11 @@ fn format_mutation_payload(payload: &Value) -> Vec<String> {
         let sharing: Vec<String> = payload
             .get("sharing_panes")
             .and_then(Value::as_array)
-            .map(|a| a.iter().map(|v| v.as_str().unwrap_or("").to_string()).collect())
+            .map(|a| {
+                a.iter()
+                    .map(|v| v.as_str().unwrap_or("").to_string())
+                    .collect()
+            })
             .unwrap_or_default();
         if !sharing.is_empty() {
             lines.push(format!("sharing panes: {}", sharing.join(", ")));
@@ -847,12 +861,7 @@ fn pending_auto_capture_count() -> Option<usize> {
     )
     .ok()?;
     let entries = state.auto.as_ref()?.get(&session_key)?;
-    Some(
-        entries
-            .values()
-            .filter(|e| e.pending.is_some())
-            .count(),
-    )
+    Some(entries.values().filter(|e| e.pending.is_some()).count())
 }
 
 // --- `open` action helper -------------------------------------------------------
@@ -1037,11 +1046,7 @@ impl<T: Clone> SelectList<T> {
             .iter()
             .enumerate()
             .filter(|(_, c)| {
-                let hay = format!(
-                    "{} {}",
-                    c.label.to_lowercase(),
-                    c.detail.to_lowercase()
-                );
+                let hay = format!("{} {}", c.label.to_lowercase(), c.detail.to_lowercase());
                 terms.iter().all(|t| hay.contains(t))
             })
             .map(|(i, _)| i)
@@ -1213,15 +1218,20 @@ impl<T: Clone> SelectList<T> {
     }
 
     /// Render the list into styled lines for `width`×`height`.
-    fn render(&mut self, width: usize, height: usize) -> Vec<Line<'static>> {
-        self.render_impl(width, height, true)
+    fn render(&mut self, width: usize, height: usize, theme: &Theme) -> Vec<Line<'static>> {
+        self.render_impl(width, height, true, theme)
     }
 
     /// Render only the list column — no trailing detail pane. Used by
     /// `tui-surfaces/v1` primary panels, where the `context` panel
     /// carries the selection detail instead.
-    fn render_list_only(&mut self, width: usize, height: usize) -> Vec<Line<'static>> {
-        self.render_impl(width, height, false)
+    fn render_list_only(
+        &mut self,
+        width: usize,
+        height: usize,
+        theme: &Theme,
+    ) -> Vec<Line<'static>> {
+        self.render_impl(width, height, false, theme)
     }
 
     fn render_impl(
@@ -1229,6 +1239,7 @@ impl<T: Clone> SelectList<T> {
         width: usize,
         height: usize,
         allow_detail: bool,
+        theme: &Theme,
     ) -> Vec<Line<'static>> {
         let f = self.filtered_indices();
         let list_len = f.len();
@@ -1254,48 +1265,48 @@ impl<T: Clone> SelectList<T> {
         self.scroll_top = self.scroll_top.min(list_len.saturating_sub(visible));
 
         let mut rows: Vec<Line<'static>> = Vec::new();
+        // Index (into `rows`) of the selected item row — its list-column
+        // surface is `theme.selected`.
+        let mut sel_row: Option<usize> = None;
         if self.filter_active || !self.committed_filter.is_empty() {
             let q = self.filter_query();
             let mut spans = vec![
-                Span::styled("/", Style::default().add_modifier(Modifier::BOLD)),
+                Span::styled("/", theme.primary),
                 Span::styled(
                     clip(&sanitize_display(&q), list_w.saturating_sub(2)),
                     if self.filter_active {
-                        Style::default()
+                        theme.foreground
                     } else {
-                        Style::default().add_modifier(Modifier::DIM)
+                        theme.muted
                     },
                 ),
             ];
             if self.filter_active {
-                spans.push(Span::styled(
-                    "▌",
-                    Style::default().add_modifier(Modifier::REVERSED),
-                ));
+                spans.push(Span::styled("▏", theme.foreground));
             }
             rows.push(Line::from(spans));
         }
         if list_len == 0 {
             rows.push(Line::from(Span::styled(
                 format!("  {}", self.empty_text),
-                Style::default().add_modifier(Modifier::DIM),
+                theme.muted,
             )));
         } else {
             for i in 0..visible.min(list_len.saturating_sub(self.scroll_top)) {
                 let row_idx = f[self.scroll_top + i];
                 let item = &self.items[row_idx];
                 let is_sel = row_idx == self.cursor;
-                let style = if is_sel {
-                    Style::default()
-                        .fg(Color::Cyan)
-                        .add_modifier(Modifier::BOLD)
-                } else {
-                    Style::default()
-                };
+                if is_sel {
+                    sel_row = Some(rows.len());
+                }
+                let style = theme.foreground;
                 let label_w = list_w.saturating_sub(4);
                 let shown = ellipsize(&sanitize_display(&item.label), label_w);
                 rows.push(Line::from(vec![
-                    Span::styled(if is_sel { "❯ " } else { "  " }, style),
+                    Span::styled(
+                        if is_sel { "▌ " } else { "  " },
+                        if is_sel { theme.primary } else { theme.muted },
+                    ),
                     Span::styled(pad_end(&shown, label_w), style),
                 ]));
             }
@@ -1303,7 +1314,7 @@ impl<T: Clone> SelectList<T> {
                 let pos_text = format!("{}/{}", self.filtered_position() + 1, list_len);
                 rows.push(Line::from(Span::styled(
                     pad_start(&pos_text, list_w),
-                    Style::default().add_modifier(Modifier::DIM),
+                    theme.muted,
                 )));
             }
         }
@@ -1324,34 +1335,24 @@ impl<T: Clone> SelectList<T> {
         };
         let filter_offset = usize::from(self.filter_active || !self.committed_filter.is_empty());
         let mut out: Vec<Line<'static>> = Vec::new();
-        for r in 0..height {
-            let mut spans: Vec<Span<'static>> = match rows.get(r) {
-                Some(base) => {
-                    let base_w: usize = base
-                        .spans
-                        .iter()
-                        .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
-                        .sum();
-                    let mut s = base.spans.clone();
-                    s.push(Span::raw(" ".repeat(list_w.saturating_sub(base_w))));
-                    s
-                }
-                None => vec![Span::raw(" ".repeat(list_w))],
+        for (r, base) in rows.iter().enumerate().take(height) {
+            let bg = if Some(r) == sel_row {
+                theme.selected
+            } else {
+                Style::default()
             };
             if !use_detail {
-                out.push(Line::from(spans));
+                out.push(pad_row(base.clone(), list_w as u16, bg));
                 continue;
             }
-            spans.push(Span::styled(
-                "│",
-                Style::default().add_modifier(Modifier::DIM),
-            ));
+            let mut spans = pad_row(base.clone(), list_w as u16, bg).spans;
+            spans.push(Span::styled("│", theme.border));
             spans.push(Span::raw(" "));
             let detail_row_idx = r as isize - filter_offset as isize;
             let (d_text, d_style) = if detail_row_idx == 0 {
                 (
                     detail_title.clone(),
-                    Style::default().add_modifier(Modifier::BOLD),
+                    theme.foreground.add_modifier(Modifier::BOLD),
                 )
             } else if detail_row_idx > 0 {
                 let idx = (detail_row_idx - 1) as usize;
@@ -1360,7 +1361,7 @@ impl<T: Clone> SelectList<T> {
                     .map(|l| {
                         (
                             clip(&sanitize_display(l), detail_w.saturating_sub(1)),
-                            Style::default().add_modifier(Modifier::DIM),
+                            theme.muted,
                         )
                     })
                     .unwrap_or_else(|| (String::new(), Style::default()))
@@ -1450,7 +1451,7 @@ struct ListScreen {
     /// Inline `group:` filter field.
     group_field: FieldState,
     field_focus: FieldFocus,
-    /// Index into `LIMIT_OPTIONS` for the `[ limit N ]` chip.
+    /// Index into `LIMIT_OPTIONS` for the `limit N` chip.
     limit_index: usize,
 }
 
@@ -1676,9 +1677,15 @@ enum TaskDone {
     ScreenLoad,
     /// Push a formatted plan detail view; then reload the screen beneath
     /// it (the mutation initiator) when `reload_initiator`.
-    PushPlan { title: String, reload_initiator: bool },
+    PushPlan {
+        title: String,
+        reload_initiator: bool,
+    },
     /// Push a mutation-result detail (formatMutationPayload + auto lines).
-    PushMutationDetail { title: String, reload_initiator: bool },
+    PushMutationDetail {
+        title: String,
+        reload_initiator: bool,
+    },
     /// Status summary + reload the root list (create).
     CreateStatus,
     /// Pop the initiator screen + status (delete).
@@ -1773,7 +1780,7 @@ enum SelectPurpose {
     },
     /// `[ capture ]` chip target picker: "pane" | "repo".
     CaptureTarget,
-    /// `[ limit N ]` chip picker: one of `LIMIT_OPTIONS` as a string.
+    /// `limit N` chip picker: one of `LIMIT_OPTIONS` as a string.
     Limit,
     /// `[ maint ]` chip picker: "gc" | "prune" dry-run entry points.
     Maintenance,
@@ -1829,6 +1836,8 @@ struct App {
     /// expanded-screen, and modal regions share the map — modal
     /// regions are pushed last so they win overlaps.
     hits: HitMap,
+    /// Semantic theme resolved once at startup (tui-visual-v1).
+    theme: Theme,
 }
 
 impl App {
@@ -1846,6 +1855,7 @@ impl App {
             pending_restore_id: None,
             pending_delete_id: None,
             hits: HitMap::new(),
+            theme: Theme::for_terminal(),
         }
     }
 
@@ -1997,7 +2007,8 @@ impl App {
             TaskKind::ListLoad => {
                 if let Screen::List(s) = self.top_mut() {
                     s.entries = as_checkpoints(payload);
-                    s.list.set_items(s.entries.iter().map(checkpoint_select_item).collect());
+                    s.list
+                        .set_items(s.entries.iter().map(checkpoint_select_item).collect());
                     s.phase = Phase::Ready;
                     s.error_text.clear();
                     s.pending_count = pending_auto_capture_count();
@@ -2041,7 +2052,8 @@ impl App {
             TaskKind::GroupListLoad => {
                 if let Screen::GroupList(s) = self.top_mut() {
                     let groups = summarize_groups(&as_checkpoints(payload));
-                    s.list.set_items(groups.iter().map(group_select_item).collect());
+                    s.list
+                        .set_items(groups.iter().map(group_select_item).collect());
                     s.phase = Phase::Ready;
                     s.error_text.clear();
                 }
@@ -2049,9 +2061,8 @@ impl App {
             TaskKind::GroupDetailLoad => {
                 if let Screen::GroupDetail(s) = self.top_mut() {
                     s.members = as_checkpoints(payload);
-                    s.list.set_items(
-                        s.members.iter().map(checkpoint_select_item).collect(),
-                    );
+                    s.list
+                        .set_items(s.members.iter().map(checkpoint_select_item).collect());
                     s.phase = Phase::Ready;
                     s.error_text.clear();
                 }
@@ -2061,7 +2072,11 @@ impl App {
                     let applied = matches!(done, TaskDone::RetentionApply);
                     s.payload = Some(payload.clone());
                     s.source_lines = format_gc_payload(payload, s.mode.command());
-                    s.phase = if applied { Phase::Applied } else { Phase::Ready };
+                    s.phase = if applied {
+                        Phase::Applied
+                    } else {
+                        Phase::Ready
+                    };
                     s.error_text.clear();
                     if applied {
                         s.title = format!("{} — applied", s.mode.command());
@@ -2247,11 +2262,7 @@ impl App {
     fn confirm_accepted(&mut self, action: ConfirmAction) {
         self.modal = None;
         match action {
-            ConfirmAction::Run {
-                args,
-                label,
-                done,
-            } => {
+            ConfirmAction::Run { args, label, done } => {
                 self.start_task(TaskKind::Op, &label, args, done);
             }
             ConfirmAction::RunLabeled(run) => {
@@ -2377,9 +2388,9 @@ impl App {
         }
         let cwd = self.target.origin_cwd.clone();
         let target_label = format_target_label(&self.target);
-        let mut target_lines = vec![
-            format!("pane: {pane_id} (pinned at launch — NOT the TUI pane)"),
-        ];
+        let mut target_lines = vec![format!(
+            "pane: {pane_id} (pinned at launch — NOT the TUI pane)"
+        )];
         if let Some(c) = &cwd {
             target_lines.push(format!("pane cwd: {c}"));
         }
@@ -2410,7 +2421,11 @@ impl App {
                 String::new(),
                 h.clone(),
             ),
-            None => ("Repo path to capture".to_string(), String::new(), String::new()),
+            None => (
+                "Repo path to capture".to_string(),
+                String::new(),
+                String::new(),
+            ),
         };
         // TS order: repo-path prompt → confirm → label prompt.
         self.open_prompt(PromptKind::CreateRepoPath, &label, &placeholder, &draft);
@@ -2426,9 +2441,13 @@ impl App {
         let target_label = format_target_label(&self.target);
         let target_lines = vec![
             if discovered {
-                "repos: live discovery — EVERY distinct repo reachable from session pane cwds".to_string()
+                "repos: live discovery — EVERY distinct repo reachable from session pane cwds"
+                    .to_string()
             } else {
-                format!("pane: {} (pinned at launch — its repo only)", pane_id.as_deref().unwrap_or(""))
+                format!(
+                    "pane: {} (pinned at launch — its repo only)",
+                    pane_id.as_deref().unwrap_or("")
+                )
             },
             format!("target: {target_label}"),
         ];
@@ -2505,12 +2524,7 @@ impl App {
     }
 
     /// Diff view `o` — re-pick side B, excluding both current sides.
-    fn pick_other_side_from_diff(
-        &mut self,
-        side_a: &str,
-        side_b: &str,
-        repo_root: Option<String>,
-    ) {
+    fn pick_other_side_from_diff(&mut self, side_a: &str, side_b: &str, repo_root: Option<String>) {
         self.pick_diff_side(side_a, repo_root, Some(side_b.to_string()));
     }
 
@@ -2542,12 +2556,7 @@ impl App {
         // Stale-generation gate: re-read `show <id>` before mutating.
         let args = read_args(&["show", &entry.id]);
         self.pending_restore_id = Some(entry.id.clone());
-        self.start_task(
-            TaskKind::Op,
-            "revalidate",
-            args,
-            TaskDone::Revalidate,
-        );
+        self.start_task(TaskKind::Op, "revalidate", args, TaskDone::Revalidate);
     }
 
     /// `x` — delete the hidden ref + state entry.
@@ -2557,12 +2566,7 @@ impl App {
         }
         let args = read_args(&["show", &entry.id]);
         self.pending_delete_id = Some(entry.id.clone());
-        self.start_task(
-            TaskKind::Op,
-            "revalidate",
-            args,
-            TaskDone::Revalidate,
-        );
+        self.start_task(TaskKind::Op, "revalidate", args, TaskDone::Revalidate);
     }
 
     /// Group detail `r` — restore every member repo.
@@ -2628,15 +2632,22 @@ impl App {
             .map(|a| a.len());
         let target_label = format_target_label(&self.target);
         let target_lines = vec![
-            format!("mode: {} (all checkpoint repos known to state)", mode.command()),
+            format!(
+                "mode: {} (all checkpoint repos known to state)",
+                mode.command()
+            ),
             format!(
                 "would delete: {} entr{}",
-                would_delete.map(|n| n.to_string()).unwrap_or_else(|| "unknown".to_string()),
+                would_delete
+                    .map(|n| n.to_string())
+                    .unwrap_or_else(|| "unknown".to_string()),
                 "ies"
             ),
             format!(
                 "repos evaluated: {}",
-                repos.map(|n| n.to_string()).unwrap_or_else(|| "unknown".to_string())
+                repos
+                    .map(|n| n.to_string())
+                    .unwrap_or_else(|| "unknown".to_string())
             ),
             format!("target: {target_label}"),
         ];
@@ -2750,18 +2761,16 @@ impl App {
             ratatui::layout::Constraint::Length(1),
         ])
         .split(area);
-        // The console (root `List` screen) always renders; pushed
-        // screens float above it as `expanded` overlays
-        // (tui-surfaces/v2 §3.1).
-        self.render_console(frame, chunks[0]);
-        if !matches!(self.top(), Screen::List(_)) {
-            let rect = shell::overlay_rect(
-                chunks[0],
-                chunks[0].width.saturating_sub(4),
-                chunks[0].height.saturating_sub(2),
-            );
-            frame.render_widget(Clear, rect);
-            self.render_screen(frame, rect);
+        // The console (root `List` screen) renders only while it is
+        // the top screen; pushed screens replace it as chromeless
+        // canvas surfaces (tui-visual-v1 §5). Skipping the console
+        // render also keeps its hit regions from leaking clicks
+        // through the covering surface.
+        if matches!(self.top(), Screen::List(_)) {
+            self.render_console(frame, chunks[0]);
+        } else {
+            frame.render_widget(Clear, chunks[0]);
+            self.render_screen(frame, chunks[0]);
         }
         // Status line.
         let status = format!(
@@ -2774,12 +2783,14 @@ impl App {
             self.status_right,
         );
         frame.render_widget(
-            Paragraph::new(clip(&status, chunks[1].width as usize))
-                .style(Style::default().add_modifier(Modifier::DIM)),
+            Paragraph::new(Line::from(Span::styled(
+                clip(&status, chunks[1].width as usize),
+                self.theme.muted,
+            ))),
             chunks[1],
         );
         if self.modal.is_some() {
-            self.render_modal(frame, area);
+            self.render_modal(frame, chunks[0]);
         }
     }
 
@@ -2788,6 +2799,7 @@ impl App {
     /// recorded hit regions. Mirrors `CheckpointsSurface.tsx`'s
     /// operations row + browser list.
     fn render_console(&mut self, frame: &mut ratatui::Frame, area: Rect) {
+        let theme = self.theme.clone();
         let Screen::List(s) = &mut self.stack[0] else {
             return;
         };
@@ -2805,6 +2817,7 @@ impl App {
                 width,
                 height,
                 "R — retry",
+                &theme,
             );
             frame.render_widget(Paragraph::new(lines), area);
             return;
@@ -2815,39 +2828,46 @@ impl App {
         let can_save = mutation_allowed(self.capability.as_ref(), "save").allowed;
         let target_label = format_target_label(&self.target);
 
-        // --- header row: title/state left, action chips right -----------
+        // --- header row: title/state left, action buttons right -------
         let pending = match s.pending_count {
             None => "pend:?".to_string(),
             Some(0) => "pend:0".to_string(),
             Some(n) => format!("pend:{n}"),
         };
-        // Chips right-aligned; narrower widths drop secondary chips
-        // first (keys remain live at every width). Placement is
-        // simulated first so the title can ellipsize before the chip
-        // zone instead of being overdrawn.
-        let mut chips: Vec<(u32, String, bool, u16)> = vec![
-            (HIT_REFRESH, "refresh".to_string(), true, 0),
-            (HIT_CAPTURE, "capture".to_string(), can_create, 0),
-            (HIT_SAVE_GROUP, "save group".to_string(), can_save, 56),
-            (HIT_GROUPS, "groups".to_string(), true, 56),
-            (HIT_MAINT, "maint".to_string(), true, 72),
+        // Buttons right-aligned; narrower widths drop secondary
+        // buttons first (keys remain live at every width). Placement
+        // is simulated first so the title can clip before the button
+        // zone instead of being overdrawn. Vec order = left-to-right
+        // display; `capture` is the primary action.
+        let mut buttons: Vec<(u32, &str, ButtonKind, bool, u16)> = vec![
+            (HIT_REFRESH, "refresh", ButtonKind::Secondary, true, 0),
+            (HIT_CAPTURE, "capture", ButtonKind::Primary, can_create, 0),
+            (
+                HIT_SAVE_GROUP,
+                "save group",
+                ButtonKind::Secondary,
+                can_save,
+                56,
+            ),
+            (HIT_GROUPS, "groups", ButtonKind::Secondary, true, 56),
+            (HIT_MAINT, "maint", ButtonKind::Secondary, true, 72),
         ];
         if matches!(s.pending_count, Some(n) if n > 0) {
-            chips.push((HIT_DRAIN, format!("drain {}", s.pending_count.unwrap_or(0)), true, 72));
+            buttons.push((HIT_DRAIN, "drain", ButtonKind::Secondary, true, 72));
         }
-        // Right-to-left placement simulation → leftmost chip x.
-        let mut cx = area.x + area.width;
-        let mut chip_zone = area.x + area.width;
-        for (id, label, enabled, min_w) in chips.iter().rev() {
-            let (_, w) = action_chip(label, *enabled, *id == HIT_CAPTURE);
+        // Right-to-left placement simulation → leftmost button x.
+        let mut bx = area.x + area.width;
+        let mut button_zone = area.x + area.width;
+        for (_, label, kind, enabled, min_w) in buttons.iter().rev() {
+            let (_, w) = button(label, *kind, *enabled, false, &theme);
             if area.width < *min_w {
                 continue;
             }
-            if cx < area.x + w + 8 {
+            if bx < area.x + w + 8 {
                 continue;
             }
-            cx = cx.saturating_sub(w + 1);
-            chip_zone = cx;
+            bx = bx.saturating_sub(w + 1);
+            button_zone = bx;
         }
         let left = format!(
             " checkpoints — {} · {} · {} ",
@@ -2858,36 +2878,32 @@ impl App {
                 .unwrap_or_else(|| "all repos".to_string()),
             pending,
         );
-        let left_max = (chip_zone - area.x).saturating_sub(4) as usize;
+        let left_max = (button_zone - area.x).saturating_sub(4) as usize;
         frame.render_widget(
             Paragraph::new(Line::from(Span::styled(
                 ellipsize(&left, left_max.max(8)),
-                Style::default().add_modifier(Modifier::BOLD),
+                theme.foreground.add_modifier(Modifier::BOLD),
             ))),
             Rect::new(area.x, area.y, area.width, 1),
         );
 
-        // Real pass: draw + record hits for the chips that fit.
-        let mut cx = area.x + area.width;
-        let mut placed: Vec<(u32, u16, u16)> = Vec::new();
-        for (id, label, enabled, min_w) in chips.iter().rev() {
-            let (spans, w) = action_chip(label, *enabled, *id == HIT_CAPTURE);
+        // Real pass: draw + record hits for the buttons that fit.
+        let mut bx = area.x + area.width;
+        for (id, label, kind, enabled, min_w) in buttons.iter().rev() {
+            let (spans, w) = button(label, *kind, *enabled, false, &theme);
             if area.width < *min_w {
                 continue;
             }
-            if cx.saturating_sub(w) < chip_zone {
+            if bx.saturating_sub(w) < button_zone {
                 continue;
             }
-            cx = cx.saturating_sub(w);
+            bx = bx.saturating_sub(w);
             frame.render_widget(
                 Paragraph::new(Line::from(spans)),
-                Rect::new(cx, area.y, w, 1),
+                Rect::new(bx, area.y, w, 1),
             );
-            placed.push((*id, cx, w));
-            cx = cx.saturating_sub(1);
-        }
-        for (id, x, w) in placed {
-            self.hits.push(id, Rect::new(x, area.y, w, 1));
+            self.hits.push(*id, Rect::new(bx, area.y, w, 1));
+            bx = bx.saturating_sub(1);
         }
 
         // --- controls row: repo/group fields + limit chip ---------------
@@ -2907,16 +2923,20 @@ impl App {
         if area.width >= 44 {
             frame.render_widget(
                 Paragraph::new(Line::from(vec![
-                    Span::styled(" repo: ", Style::default().add_modifier(Modifier::DIM)),
+                    Span::styled(" repo: ", theme.muted),
                     Span::styled(
                         repo_text,
                         if s.field_focus == FieldFocus::Repo {
-                            Style::default()
+                            theme.foreground
                         } else {
-                            Style::default().add_modifier(Modifier::DIM)
+                            theme.muted
                         },
                     ),
-                    Span::raw(if s.field_focus == FieldFocus::Repo { "▏" } else { "" }),
+                    Span::raw(if s.field_focus == FieldFocus::Repo {
+                        "▏"
+                    } else {
+                        ""
+                    }),
                 ])),
                 Rect::new(x, cy, repo_w.min(area.width), 1),
             );
@@ -2926,8 +2946,7 @@ impl App {
         }
         // group field (hidden <56 cols; `F` still works)
         if area.width >= 56 {
-            let group_text = if s.group_field.text.is_empty()
-                && s.field_focus != FieldFocus::Group
+            let group_text = if s.group_field.text.is_empty() && s.field_focus != FieldFocus::Group
             {
                 "(all)".to_string()
             } else {
@@ -2938,16 +2957,20 @@ impl App {
             if x + group_w + 10 < area.x + area.width {
                 frame.render_widget(
                     Paragraph::new(Line::from(vec![
-                        Span::styled(" group: ", Style::default().add_modifier(Modifier::DIM)),
+                        Span::styled(" group: ", theme.muted),
                         Span::styled(
                             group_text,
                             if s.field_focus == FieldFocus::Group {
-                                Style::default()
+                                theme.foreground
                             } else {
-                                Style::default().add_modifier(Modifier::DIM)
+                                theme.muted
                             },
                         ),
-                        Span::raw(if s.field_focus == FieldFocus::Group { "▏" } else { "" }),
+                        Span::raw(if s.field_focus == FieldFocus::Group {
+                            "▏"
+                        } else {
+                            ""
+                        }),
                     ])),
                     Rect::new(x, cy, group_w, 1),
                 );
@@ -2956,15 +2979,15 @@ impl App {
                 x += group_w + 2;
             }
             // limit chip
-            let limit_label = format!("[ limit {} ]", LIMIT_OPTIONS[s.limit_index]);
-            let limit_w = limit_label.chars().count() as u16;
+            let limit_label = format!("limit {}", LIMIT_OPTIONS[s.limit_index]);
+            let (limit_spans, limit_w) =
+                button(&limit_label, ButtonKind::Secondary, true, false, &theme);
             if x + limit_w + 4 < area.x + area.width {
                 frame.render_widget(
-                    Paragraph::new(Span::styled(limit_label, Style::default())),
+                    Paragraph::new(Line::from(limit_spans)),
                     Rect::new(x, cy, limit_w, 1),
                 );
-                self.hits
-                    .push(HIT_LIMIT, Rect::new(x, cy, limit_w, 1));
+                self.hits.push(HIT_LIMIT, Rect::new(x, cy, limit_w, 1));
             }
         }
 
@@ -2976,7 +2999,7 @@ impl App {
             return;
         }
         let body_area = Rect::new(area.x, body_y, area.width, body_h as u16);
-        let lines = s.list.render_list_only(width, body_h);
+        let lines = s.list.render_list_only(width, body_h, &theme);
         frame.render_widget(Paragraph::new(lines), body_area);
 
         // Row hit geometry mirrors SelectList::render_impl: item rows
@@ -3000,12 +3023,9 @@ impl App {
 
         // --- footer hint --------------------------------------------------
         if body_h >= 2 {
-            let hint = "enter detail · p plan · d diff · o side · r restore · x delete · c/w/s/g/m/a · f repo · F group · l limit · j/k move · / filter";
+            let hint = "enter detail · j/k move · / filter · f/F fields · l limit · r reload · c/w new · s group · g groups · m maint · a drain";
             frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(
-                    clip(hint, width),
-                    Style::default().add_modifier(Modifier::DIM),
-                ))),
+                Paragraph::new(Line::from(Span::styled(clip(hint, width), theme.muted))),
                 Rect::new(area.x, area.y + area.height - 1, area.width, 1),
             );
         }
@@ -3041,6 +3061,7 @@ impl App {
                         width,
                         height,
                         "R — retry · Esc — back",
+                        &self.theme,
                     );
                     frame.render_widget(Paragraph::new(lines), area);
                     return;
@@ -3053,39 +3074,26 @@ impl App {
                     .and_then(|e| e.label.clone())
                     .filter(|l| !l.is_empty())
                     .unwrap_or_else(|| short_id(&s.checkpoint_id).to_string());
-                let block = Block::default()
-                    .borders(Borders::ALL)
-                    .title(format!(" expanded — {} ", sanitize_display(&title)));
-                let inner = block.inner(area);
-                frame.render_widget(block, area);
-                let width = inner.width as usize;
-                let height = inner.height as usize;
-                let header = s
-                    .entry
-                    .as_ref()
-                    .map(checkpoint_header_lines)
-                    .unwrap_or_default();
-                let header_h = header.len() + 1; // + separator
-                let body_h = height.saturating_sub(header_h + 1).max(1);
-                let wrapped = wrap_all(&s.content, width.saturating_sub(2).max(1));
+                let theme = self.theme.clone();
+                let mut lines: Vec<Line> = vec![Line::from(vec![
+                    Span::styled(" checkpoint ".to_string(), theme.primary),
+                    Span::styled(
+                        sanitize_display(&title),
+                        theme.foreground.add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled(
+                        format!(" — {}", sanitize_display(short_id(&s.checkpoint_id))),
+                        theme.muted,
+                    ),
+                ])];
+                lines.push(Line::from(""));
+                let body_top = lines.len();
+                let body_h = height.saturating_sub(body_top + 1).max(1);
+                let wrapped = wrap_all(&s.content, width.saturating_sub(1).max(1));
                 let max_scroll = wrapped.len().saturating_sub(body_h);
                 s.scroll = s.scroll.min(max_scroll);
-                let view: Vec<String> = wrapped
-                    .iter()
-                    .skip(s.scroll)
-                    .take(body_h)
-                    .cloned()
-                    .collect();
-                let mut lines: Vec<Line> = Vec::new();
-                for h in &header {
-                    lines.push(Line::from(clip(h, width)));
-                }
-                lines.push(Line::from(Span::styled(
-                    "─".repeat(width),
-                    Style::default().add_modifier(Modifier::DIM),
-                )));
-                for v in &view {
-                    lines.push(Line::from(clip(v, width)));
+                for v in wrapped.iter().skip(s.scroll).take(body_h) {
+                    lines.push(Line::from(Span::styled(clip(v, width), theme.foreground)));
                 }
                 while lines.len() + 1 < height {
                     lines.push(Line::from(""));
@@ -3095,22 +3103,25 @@ impl App {
                 } else {
                     format!("{}/{}", s.scroll + 1, wrapped.len())
                 };
-                lines.push(Line::from(Span::styled(
-                    clip(
-                        &format!("{pos} · p plan · d diff HEAD · o diff side · r restore · x delete · g group"),
-                        width,
-                    ),
-                    Style::default().add_modifier(Modifier::DIM),
-                )));
+                let hint = "p plan · d diff HEAD · o diff side · r restore · x delete · g group · j/k scroll · esc back";
+                let hint_w = UnicodeWidthStr::width(hint);
+                let pos_w = UnicodeWidthStr::width(pos.as_str());
+                let gap = width.saturating_sub(hint_w + pos_w + 1);
+                lines.push(Line::from(vec![
+                    Span::styled(format!(" {hint} "), theme.muted),
+                    Span::raw(" ".repeat(gap)),
+                    Span::styled(pos, theme.muted),
+                ]));
                 lines.truncate(height);
-                frame.render_widget(Paragraph::new(lines), inner);
+                frame.render_widget(Paragraph::new(lines), area);
             }
             Screen::Diff(s) => {
+                let theme = self.theme.clone();
                 if s.phase == Phase::Loading {
                     frame.render_widget(
                         Paragraph::new(vec![Line::from(Span::styled(
                             "loading diff…",
-                            Style::default().add_modifier(Modifier::DIM),
+                            theme.muted,
                         ))]),
                         area,
                     );
@@ -3125,28 +3136,31 @@ impl App {
                         width,
                         height,
                         "R — retry · esc — back",
+                        &theme,
                     );
                     frame.render_widget(Paragraph::new(lines), area);
                     return;
                 }
-                // `expanded` view: bordered full-body frame
-                // (tui-surfaces/v1 §3).
-                let block = Block::default()
-                    .borders(Borders::ALL)
-                    .title(format!(" expanded — {} ", sanitize_display(&s.title)));
-                let inner = block.inner(area);
-                frame.render_widget(block, area);
-                let lines = render_scroll_body(
-                    &s.title,
+                let header = Line::from(vec![
+                    Span::styled(" diff ".to_string(), theme.primary),
+                    Span::styled(
+                        sanitize_display(&s.title),
+                        theme.foreground.add_modifier(Modifier::BOLD),
+                    ),
+                ]);
+                let lines = canvas_lines(
+                    &theme,
+                    header,
                     &s.source_lines,
                     &mut s.scroll,
-                    inner.width as usize,
-                    inner.height as usize,
-                    "esc back",
+                    width,
+                    height,
+                    "j/k scroll · esc back",
                 );
-                frame.render_widget(Paragraph::new(lines), inner);
+                frame.render_widget(Paragraph::new(lines), area);
             }
             Screen::GroupList(s) => {
+                let theme = self.theme.clone();
                 if s.phase != Phase::Ready {
                     let lines = loading_error_lines(
                         s.phase,
@@ -3156,42 +3170,48 @@ impl App {
                         width,
                         height,
                         "R — retry · esc — back",
+                        &theme,
                     );
                     frame.render_widget(Paragraph::new(lines), area);
                     return;
                 }
-                // `expanded` overlay chrome (tui-surfaces/v2 §3.1).
-                let block = Block::default()
-                    .borders(Borders::ALL)
-                    .title(" groups ");
-                let inner = block.inner(area);
-                frame.render_widget(block, area);
-                let body = s
-                    .list
-                    .render(inner.width as usize, inner.height as usize);
-                frame.render_widget(Paragraph::new(body), inner);
-                // Row hit regions for click-to-select.
+                // Chromeless canvas: themed header + list rows
+                // (tui-visual-v1 §5).
+                let body_h = height.saturating_sub(1).max(1);
+                let body = s.list.render(width, body_h, &theme);
+                let mut lines = vec![Line::from(vec![
+                    Span::styled(" groups ".to_string(), theme.primary),
+                    Span::styled("— named checkpoint sets".to_string(), theme.muted),
+                ])];
+                lines.extend(body);
+                lines.truncate(height);
+                while lines.len() < height {
+                    lines.push(Line::from(""));
+                }
+                frame.render_widget(Paragraph::new(lines), area);
+                // Row hit regions for click-to-select. Geometry
+                // mirrors SelectList::render_impl: header row, then
+                // filter line + item rows.
                 let filter_visible = usize::from(s.list.filter_line_visible());
                 let len = s.list.filtered_len();
                 let chrome_impl = filter_visible + usize::from(len > 0);
-                let visible = (inner.height as usize)
-                    .saturating_sub(chrome_impl + 1)
-                    .max(1);
+                let visible = body_h.saturating_sub(chrome_impl + 1).max(1);
                 let top = s.list.scroll_top();
                 for i in 0..visible.min(len.saturating_sub(top)) {
                     let pos = top + i;
                     self.hits.push(
                         HIT_GROUPLIST_ITEM_BASE + pos as u32,
                         Rect::new(
-                            inner.x,
-                            inner.y + filter_visible as u16 + i as u16,
-                            inner.width,
+                            area.x,
+                            area.y + 1 + filter_visible as u16 + i as u16,
+                            area.width,
                             1,
                         ),
                     );
                 }
             }
             Screen::GroupDetail(s) => {
+                let theme = self.theme.clone();
                 if s.phase != Phase::Ready {
                     let title = format!("loading group {}…", short_id(&s.group_id));
                     let lines = loading_error_lines(
@@ -3202,6 +3222,7 @@ impl App {
                         width,
                         height,
                         "R — retry · esc — back",
+                        &theme,
                     );
                     frame.render_widget(Paragraph::new(lines), area);
                     return;
@@ -3210,56 +3231,54 @@ impl App {
                     s.members.iter().map(|m| m.repo_root.clone()).collect();
                 repos.sort();
                 repos.dedup();
-                let header = format!(
-                    "group {} — {} member(s) · {} repo(s) · r restore-group",
-                    s.group_id,
+                let summary = format!(
+                    "{} member(s) · {} repo(s) · r restore-group",
                     s.members.len(),
                     repos.len()
                 );
-                // `expanded` overlay chrome (tui-surfaces/v2 §3.1).
-                let block = Block::default()
-                    .borders(Borders::ALL)
-                    .title(format!(" group {} ", short_id(&s.group_id)));
-                let inner = block.inner(area);
-                frame.render_widget(block, area);
-                let iw = inner.width as usize;
-                let ih = inner.height as usize;
-                let body_h = ih.saturating_sub(1).max(1);
-                let body = s.list.render(iw, body_h);
-                let mut lines = vec![Line::from(Span::styled(
-                    clip(&header, iw),
-                    Style::default().add_modifier(Modifier::BOLD),
-                ))];
+                // Chromeless canvas: themed header + member rows
+                // (tui-visual-v1 §5).
+                let body_h = height.saturating_sub(1).max(1);
+                let body = s.list.render(width, body_h, &theme);
+                let mut lines = vec![Line::from(vec![
+                    Span::styled(" group ".to_string(), theme.primary),
+                    Span::styled(
+                        sanitize_display(short_id(&s.group_id)),
+                        theme.foreground.add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled(format!(" — {summary}"), theme.muted),
+                ])];
                 lines.extend(body);
-                lines.truncate(ih);
-                while lines.len() < ih {
+                lines.truncate(height);
+                while lines.len() < height {
                     lines.push(Line::from(""));
                 }
-                frame.render_widget(Paragraph::new(lines), inner);
+                frame.render_widget(Paragraph::new(lines), area);
                 let filter_visible = usize::from(s.list.filter_line_visible());
                 let len = s.list.filtered_len();
                 let chrome_impl = filter_visible + usize::from(len > 0);
-                let visible = ih.saturating_sub(chrome_impl + 1).max(1);
+                let visible = body_h.saturating_sub(chrome_impl + 1).max(1);
                 let top = s.list.scroll_top();
                 for i in 0..visible.min(len.saturating_sub(top)) {
                     let pos = top + i;
                     self.hits.push(
                         HIT_GROUPDETAIL_ITEM_BASE + pos as u32,
                         Rect::new(
-                            inner.x,
-                            inner.y + 1 + filter_visible as u16 + i as u16,
-                            inner.width,
+                            area.x,
+                            area.y + 1 + filter_visible as u16 + i as u16,
+                            area.width,
                             1,
                         ),
                     );
                 }
             }
             Screen::Retention(s) => {
+                let theme = self.theme.clone();
                 if s.phase == Phase::Loading {
                     frame.render_widget(
                         Paragraph::new(vec![Line::from(Span::styled(
                             format!("{} dry-run…", s.mode.command()),
-                            Style::default().add_modifier(Modifier::DIM),
+                            theme.muted,
                         ))]),
                         area,
                     );
@@ -3274,49 +3293,53 @@ impl App {
                         width,
                         height,
                         "r — retry dry-run · esc — back",
+                        &theme,
                     );
                     frame.render_widget(Paragraph::new(lines), area);
                     return;
                 }
                 let footer = if s.phase == Phase::Applied {
-                    "a apply again · r re-run dry-run · esc back"
+                    "a apply again · r re-run dry-run · j/k scroll · esc back"
                 } else {
-                    "a apply for real (confirm) · r re-run dry-run · esc back"
+                    "a apply for real (confirm) · r re-run dry-run · j/k scroll · esc back"
                 };
-                // `expanded` view: bordered full-body frame
-                // (tui-surfaces/v1 §3).
-                let block = Block::default()
-                    .borders(Borders::ALL)
-                    .title(format!(" expanded — {} ", sanitize_display(&s.title)));
-                let inner = block.inner(area);
-                frame.render_widget(block, area);
-                let lines = render_scroll_body(
-                    &s.title,
+                let header = Line::from(vec![
+                    Span::styled(" retention ".to_string(), theme.primary),
+                    Span::styled(
+                        sanitize_display(&s.title),
+                        theme.foreground.add_modifier(Modifier::BOLD),
+                    ),
+                ]);
+                let lines = canvas_lines(
+                    &theme,
+                    header,
                     &s.source_lines,
                     &mut s.scroll,
-                    inner.width as usize,
-                    inner.height as usize,
+                    width,
+                    height,
                     footer,
                 );
-                frame.render_widget(Paragraph::new(lines), inner);
+                frame.render_widget(Paragraph::new(lines), area);
             }
             Screen::Scroll(s) => {
-                // `expanded` view: bordered full-body frame
-                // (tui-surfaces/v1 §3).
-                let block = Block::default()
-                    .borders(Borders::ALL)
-                    .title(format!(" expanded — {} ", sanitize_display(&s.title)));
-                let inner = block.inner(area);
-                frame.render_widget(block, area);
-                let lines = render_scroll_body(
-                    &s.title,
+                let theme = self.theme.clone();
+                let header = Line::from(vec![
+                    Span::styled(" ".to_string(), theme.muted),
+                    Span::styled(
+                        sanitize_display(&s.title),
+                        theme.foreground.add_modifier(Modifier::BOLD),
+                    ),
+                ]);
+                let lines = canvas_lines(
+                    &theme,
+                    header,
                     &s.lines,
                     &mut s.scroll,
-                    inner.width as usize,
-                    inner.height as usize,
-                    "esc back",
+                    width,
+                    height,
+                    "j/k scroll · esc back",
                 );
-                frame.render_widget(Paragraph::new(lines), inner);
+                frame.render_widget(Paragraph::new(lines), area);
             }
         }
     }
@@ -3332,43 +3355,35 @@ impl App {
                 placeholder,
                 label,
             } => {
-                let w = (area.width as usize * 3 / 5).clamp(30, 72);
-                let h = 7usize;
-                let x = area.x + (area.width.saturating_sub(w as u16)) / 2;
-                let y = area.y + (area.height.saturating_sub(h as u16)) / 2;
-                let mut lines = vec![
-                    Line::from(Span::styled(
-                        format!(" {label}"),
-                        Style::default().add_modifier(Modifier::BOLD),
-                    )),
-                    Line::from(""),
-                    Line::from(Span::styled(
-                        format!("❯ {draft}▌"),
-                        Style::default().fg(Color::Cyan),
-                    )),
-                    Line::from(Span::styled(
-                        format!("  {placeholder}"),
-                        Style::default().add_modifier(Modifier::DIM),
-                    )),
-                    Line::from(""),
-                    Line::from(Span::styled(
-                        "Enter — submit · Esc — cancel",
-                        Style::default().add_modifier(Modifier::DIM),
-                    )),
+                let theme = self.theme.clone();
+                let mut spans = vec![
+                    Span::styled("  > ".to_string(), theme.muted),
+                    Span::styled(sanitize_display(&draft), theme.foreground),
+                    Span::styled("▏".to_string(), theme.primary),
                 ];
-                lines.truncate(h);
-                // Draw box manually.
-                let mut all: Vec<Line> = vec![Line::from(Span::raw("┌".to_string() + &"─".repeat(w - 2) + "┐"))];
-                for l in &lines {
-                    all.push(Line::from(vec![
-                        Span::raw("│".to_string()),
-                        Span::raw(format!(" {:<width$} ", clip(&l.spans.iter().map(|s| s.content.clone()).collect::<String>(), w - 4), width = w - 4)),
-                        Span::raw("│".to_string()),
-                    ]));
+                if draft.is_empty() && !placeholder.is_empty() {
+                    spans = vec![
+                        Span::styled("  > ".to_string(), theme.muted),
+                        Span::styled(format!("{}▏", sanitize_display(&placeholder)), theme.muted),
+                    ];
                 }
-                all.push(Line::from(Span::raw("└".to_string() + &"─".repeat(w - 2) + "┘")));
-                frame.render_widget(Paragraph::new(all), Rect::new(x, y, w as u16, (h + 2) as u16));
-                // Re-insert the modal (render consumed it).
+                let mut lines = vec![Line::from(spans)];
+                if !placeholder.is_empty() && !draft.is_empty() {
+                    lines.push(Line::from(Span::styled(
+                        format!("hint: {}", sanitize_display(&placeholder)),
+                        theme.muted,
+                    )));
+                }
+                render_dialog(
+                    &theme,
+                    frame,
+                    area,
+                    shell::DialogWidth::Medium,
+                    &label,
+                    &lines,
+                    &[("esc", "cancel")],
+                    &[("enter", "submit")],
+                );
                 self.modal = Some(Modal::Prompt {
                     kind,
                     draft,
@@ -3378,7 +3393,6 @@ impl App {
             }
             Modal::Select(sel) => {
                 self.render_select_modal(frame, area, sel);
-                // restore handled inside
             }
             Modal::Confirm(c) => {
                 self.render_confirm_modal(frame, area, *c);
@@ -3392,137 +3406,135 @@ impl App {
         area: Rect,
         mut sel: SelectModal,
     ) {
-        let w = (area.width as usize * 3 / 5).clamp(30, 80);
-        let h = (area.height as usize * 3 / 5).clamp(8, 20);
-        let x = area.x + (area.width.saturating_sub(w as u16)) / 2;
-        let y = area.y + (area.height.saturating_sub(h as u16)) / 2;
-        let rect = Rect::new(x, y, w as u16, h as u16);
-        frame.render_widget(Clear, rect);
-        let block = Block::default()
-            .borders(Borders::ALL)
-            .title(format!(" {} ", sel.title));
-        let inner = block.inner(rect);
-        frame.render_widget(block, rect);
-        let body = sel.list.render(inner.width as usize, inner.height as usize);
-        frame.render_widget(Paragraph::new(body), inner);
-        // Clickable rows: item k sits at body offset
-        // `filter_line + k` inside the bordered inner rect
-        // (tui-surfaces/v2 §3.1 overlay). Geometry mirrors
-        // SelectList::render_impl.
+        let theme = self.theme.clone();
+        // Dialog width is clamped by dialog_rect; compute the same
+        // effective inner width up front so the list fills it.
+        let dialog_w = shell::DialogWidth::Large
+            .cols()
+            .min(area.width.saturating_sub(2))
+            .max(1);
+        let inner_w = dialog_w.saturating_sub(2);
+        // Size the list to its content (filter line + rows + the
+        // reserved position-indicator row), capped so long lists
+        // scroll inside the dialog.
+        let want = sel.list.filtered_len() + usize::from(sel.list.filter_line_visible()) + 2;
+        let list_h = want
+            .clamp(6, 18)
+            .min(area.height.saturating_sub(8) as usize);
+        let body = sel.list.render(inner_w as usize, list_h, &theme);
+        let dialog = render_dialog(
+            &theme,
+            frame,
+            area,
+            shell::DialogWidth::Large,
+            &sel.title,
+            &body,
+            &[("j/k", "move"), ("enter", "select")],
+            &[("esc", "cancel")],
+        );
+        // Clickable rows: item k sits at header(1) + blank(1) +
+        // filter_line + k inside the dialog's inner rect.
+        // Geometry mirrors SelectList::render_impl.
+        let inner = dialog_inner(dialog);
         let filter_visible = usize::from(sel.list.filter_line_visible());
         let len = sel.list.filtered_len();
         let chrome = filter_visible + usize::from(len > 0);
-        let body_h = inner.height as usize;
-        let visible = body_h.saturating_sub(chrome + 1).max(1);
+        let visible = list_h.saturating_sub(chrome + 1).max(1);
         let top = sel.list.scroll_top();
         for i in 0..visible.min(len.saturating_sub(top)) {
-            self.hits.push(
-                HIT_MODAL_ITEM_BASE + i as u32,
-                Rect::new(
-                    inner.x,
-                    inner.y + filter_visible as u16 + i as u16,
-                    inner.width,
-                    1,
-                ),
-            );
+            let pos = top + i;
+            let ry = inner.y + 2 + filter_visible as u16 + i as u16;
+            if ry < inner.y + inner.height {
+                self.hits.push(
+                    HIT_MODAL_ITEM_BASE + pos as u32,
+                    Rect::new(inner.x, ry, inner.width, 1),
+                );
+            }
         }
         self.modal = Some(Modal::Select(sel));
     }
 
-    fn render_confirm_modal(
-        &mut self,
-        frame: &mut ratatui::Frame,
-        area: Rect,
-        c: ConfirmModal,
-    ) {
-        let w = (area.width as usize * 3 / 5).clamp(30, 76);
-        let content_h = 3 + c.target_lines.len() + 2 + c.consequence.lines().count() + 2;
-        let h = (content_h + 2).min(area.height as usize).max(6);
-        let x = area.x + (area.width.saturating_sub(w as u16)) / 2;
-        let y = area.y + (area.height.saturating_sub(h as u16)) / 2;
-        let mut lines: Vec<Line> = Vec::new();
+    fn render_confirm_modal(&mut self, frame: &mut ratatui::Frame, area: Rect, c: ConfirmModal) {
+        let theme = self.theme.clone();
+        let mut lines: Vec<Line<'static>> = Vec::new();
         lines.push(Line::from(Span::styled(
-            format!(" {}", c.title),
-            Style::default().add_modifier(Modifier::BOLD),
+            sanitize_display(&c.title),
+            (if c.danger {
+                theme.error
+            } else {
+                theme.foreground
+            })
+            .add_modifier(Modifier::BOLD),
         )));
-        lines.push(Line::from(""));
         for t in &c.target_lines {
-            lines.push(Line::from(Span::styled(
-                format!("  {t}"),
-                Style::default(),
-            )));
+            for wrapped in wrap_text(&sanitize_display(t), 72) {
+                lines.push(Line::from(Span::styled(wrapped, theme.foreground)));
+            }
         }
         lines.push(Line::from(""));
         for cl in c.consequence.lines() {
-            lines.push(Line::from(Span::styled(
-                format!("  {cl}"),
-                Style::default().add_modifier(Modifier::DIM),
-            )));
+            for wrapped in wrap_text(&sanitize_display(cl), 72) {
+                lines.push(Line::from(Span::styled(wrapped, theme.muted)));
+            }
         }
         lines.push(Line::from(""));
-        let (yes_style, no_style) = if c.focus_confirm {
-            (
-                Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
-                Style::default().add_modifier(Modifier::DIM),
-            )
-        } else {
-            (
-                Style::default().add_modifier(Modifier::DIM),
-                Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
-            )
-        };
-        let danger_mark = if c.danger { " ⚠" } else { "" };
-        lines.push(Line::from(vec![
-            Span::styled(format!("[{}]", c.confirm_label), yes_style),
-            Span::styled(danger_mark, Style::default().fg(Color::Red)),
-            Span::raw("   "),
-            Span::styled("[Esc] cancel", no_style),
-        ]));
-        // Clickable confirm/cancel buttons (tui-surfaces/v2 §3.1
-        // overlay). The button row is the last content line; record
-        // its rect only when it survives the height clamp.
-        let btn_idx = lines.len() - 1;
-        lines.truncate(h.saturating_sub(1));
-        if btn_idx < h.saturating_sub(1) {
-            let btn_y = y + 1 + btn_idx as u16;
-            let yes_w = (c.confirm_label.chars().count() + 2) as u16;
-            self.hits.push(
-                HIT_MODAL_YES,
-                Rect::new(x + 2, btn_y, yes_w, 1),
-            );
-            let no_x = x + 2 + yes_w + 3;
-            self.hits.push(
-                HIT_MODAL_NO,
-                Rect::new(no_x, btn_y, 12, 1),
-            );
+        let dialog = render_dialog(
+            &theme,
+            frame,
+            area,
+            shell::DialogWidth::Medium,
+            "confirm",
+            &lines,
+            &[],
+            &[],
+        );
+        // Footer buttons are real `button()` spans so hit regions match
+        // the rendered cells: cancel left, confirm right.
+        let inner = dialog_inner(dialog);
+        let inner_w = inner.width as usize;
+        let (no_spans, no_w) = button(
+            "cancel",
+            ButtonKind::Secondary,
+            true,
+            !c.focus_confirm,
+            &theme,
+        );
+        let (yes_spans, yes_w) = button(
+            &c.confirm_label,
+            ButtonKind::Primary,
+            true,
+            c.focus_confirm,
+            &theme,
+        );
+        let mut footer: Vec<Span> = no_spans;
+        footer.push(Span::styled(" n esc ".to_string(), theme.muted));
+        let left_w = no_w as usize + 6;
+        let danger_w = if c.danger { 2usize } else { 0 };
+        let right_w = danger_w + yes_w as usize + 2;
+        let gap = inner_w.saturating_sub(left_w + right_w);
+        footer.push(Span::raw(" ".repeat(gap)));
+        if c.danger {
+            footer.push(Span::styled("⚠ ".to_string(), theme.error));
         }
-        while lines.len() < h.saturating_sub(1) {
-            lines.push(Line::from(""));
-        }
-        // Simple box: title row + body.
-        let mut all: Vec<Line> = vec![Line::from(Span::styled(
-            format!("┌{}┐", "─".repeat(w.saturating_sub(2))),
-            Style::default().add_modifier(Modifier::DIM),
-        ))];
-        for l in &lines {
-            let text: String = l
-                .spans
-                .iter()
-                .map(|s| s.content.clone())
-                .collect();
-            all.push(Line::from(vec![
-                Span::styled("│", Style::default().add_modifier(Modifier::DIM)),
-                Span::raw(format!(" {:<width$} ", clip(&text, w.saturating_sub(4)), width = w.saturating_sub(4))),
-                Span::styled("│", Style::default().add_modifier(Modifier::DIM)),
-            ]));
-        }
-        all.push(Line::from(Span::styled(
-            format!("└{}┘", "─".repeat(w.saturating_sub(2))),
-            Style::default().add_modifier(Modifier::DIM),
-        )));
+        footer.push(Span::styled("y ".to_string(), theme.muted));
+        footer.extend(yes_spans);
+        let fy = inner.y + inner.height.saturating_sub(1);
+        self.hits.push(
+            HIT_MODAL_NO,
+            Rect::new(inner.x, fy, (left_w as u16).min(inner.width), 1),
+        );
+        self.hits.push(
+            HIT_MODAL_YES,
+            Rect::new(
+                inner.x + inner.width.saturating_sub(right_w as u16),
+                fy,
+                (right_w as u16).min(inner.width),
+                1,
+            ),
+        );
         frame.render_widget(
-            Paragraph::new(all),
-            Rect::new(x, y, w as u16, ((h + 2).min(area.height as usize)) as u16),
+            Paragraph::new(Line::from(footer)).style(theme.raised),
+            Rect::new(inner.x, fy, inner.width, 1),
         );
         self.modal = Some(Modal::Confirm(Box::new(c)));
     }
@@ -3566,11 +3578,19 @@ impl App {
         if let Screen::List(s) = self.stack.first_mut().expect("stack never empty") {
             s.repo_filter = {
                 let t = s.repo_field.text.trim().to_string();
-                if t.is_empty() { None } else { Some(t) }
+                if t.is_empty() {
+                    None
+                } else {
+                    Some(t)
+                }
             };
             s.group_filter = {
                 let t = s.group_field.text.trim().to_string();
-                if t.is_empty() { None } else { Some(t) }
+                if t.is_empty() {
+                    None
+                } else {
+                    Some(t)
+                }
             };
             s.field_focus = FieldFocus::None;
         }
@@ -3586,8 +3606,7 @@ impl App {
                     s.repo_field = FieldState::new(s.repo_filter.clone().unwrap_or_default())
                 }
                 FieldFocus::Group => {
-                    s.group_field =
-                        FieldState::new(s.group_filter.clone().unwrap_or_default())
+                    s.group_field = FieldState::new(s.group_filter.clone().unwrap_or_default())
                 }
                 FieldFocus::None => {}
             }
@@ -3616,7 +3635,7 @@ impl App {
         }));
     }
 
-    /// `[ limit N ]` chip menu — GUI limit select.
+    /// `limit N` chip menu — GUI limit select.
     fn open_limit_menu(&mut self) {
         let mut list = SelectList::new("no limits");
         list.set_items(
@@ -3694,9 +3713,7 @@ impl App {
                 match self.stack.last_mut().expect("stack never empty") {
                     Screen::Detail(s) => s.scroll = (s.scroll as isize + delta).max(0) as usize,
                     Screen::Diff(s) => s.scroll = (s.scroll as isize + delta).max(0) as usize,
-                    Screen::Retention(s) => {
-                        s.scroll = (s.scroll as isize + delta).max(0) as usize
-                    }
+                    Screen::Retention(s) => s.scroll = (s.scroll as isize + delta).max(0) as usize,
                     Screen::Scroll(s) => s.scroll = (s.scroll as isize + delta).max(0) as usize,
                     Screen::GroupDetail(s) => {
                         s.list.nudge_clamped(delta);
@@ -3850,9 +3867,7 @@ impl App {
             KeyAct::OpenMaintenanceMenu => self.open_maintenance_menu(),
             KeyAct::PushGroupList => {
                 self.push(Screen::GroupList(GroupListScreen {
-                    list: SelectList::new(
-                        "no checkpoint groups — groups come from `save`",
-                    ),
+                    list: SelectList::new("no checkpoint groups — groups come from `save`"),
                     phase: Phase::Loading,
                     error_text: String::new(),
                 }));
@@ -3883,14 +3898,8 @@ impl App {
                 );
             }
             KeyAct::PlanPreview(id) => self.plan_preview(&id),
-            KeyAct::DiffView {
-                a,
-                b,
-                repo_root,
-            } => self.diff_view(&a, &b, repo_root.as_deref()),
-            KeyAct::PickOtherSide { side_a, repo_root } => {
-                self.pick_other_side(&side_a, repo_root)
-            }
+            KeyAct::DiffView { a, b, repo_root } => self.diff_view(&a, &b, repo_root.as_deref()),
+            KeyAct::PickOtherSide { side_a, repo_root } => self.pick_other_side(&side_a, repo_root),
             KeyAct::PickDiffSide {
                 side_a,
                 side_b,
@@ -3898,9 +3907,7 @@ impl App {
             } => self.pick_other_side_from_diff(&side_a, &side_b, repo_root),
             KeyAct::Restore(entry) => self.restore_flow(&entry),
             KeyAct::Delete(entry) => self.delete_flow(&entry),
-            KeyAct::RestoreGroup { group_id, members } => {
-                self.restore_group(&group_id, &members)
-            }
+            KeyAct::RestoreGroup { group_id, members } => self.restore_group(&group_id, &members),
             KeyAct::RetentionApply(mode) => self.retention_apply(mode),
         }
     }
@@ -4016,8 +4023,7 @@ impl App {
             SelectPurpose::Limit => {
                 if let Ok(n) = value.parse::<usize>() {
                     if let Some(i) = LIMIT_OPTIONS.iter().position(|o| *o == n) {
-                        if let Screen::List(s) =
-                            self.stack.first_mut().expect("stack never empty")
+                        if let Screen::List(s) = self.stack.first_mut().expect("stack never empty")
                         {
                             s.limit = n;
                             s.limit_index = i;
@@ -4439,6 +4445,7 @@ fn wrap_all(lines: &[String], width: usize) -> Vec<String> {
     out
 }
 
+#[allow(clippy::too_many_arguments)]
 fn loading_error_lines(
     phase: Phase,
     loading: &str,
@@ -4447,30 +4454,26 @@ fn loading_error_lines(
     width: usize,
     height: usize,
     hint: &str,
+    theme: &Theme,
 ) -> Vec<Line<'static>> {
     let mut lines: Vec<Line> = Vec::new();
     if phase == Phase::Loading {
+        lines.push(Line::from(Span::styled(loading.to_string(), theme.muted)));
+    } else if phase == Phase::Missing {
         lines.push(Line::from(Span::styled(
-            loading.to_string(),
-            Style::default().add_modifier(Modifier::DIM),
+            error_title.to_string(),
+            theme.error.add_modifier(Modifier::BOLD),
         )));
+        lines.push(Line::from(Span::styled(hint.to_string(), theme.muted)));
     } else {
         lines.push(Line::from(Span::styled(
             error_title.to_string(),
-            Style::default()
-                .fg(Color::Red)
-                .add_modifier(Modifier::BOLD),
+            theme.error.add_modifier(Modifier::BOLD),
         )));
         for l in error_text.lines() {
-            lines.push(Line::from(Span::styled(
-                clip(l, width),
-                Style::default().fg(Color::Red),
-            )));
+            lines.push(Line::from(Span::styled(clip(l, width), theme.error)));
         }
-        lines.push(Line::from(Span::styled(
-            hint.to_string(),
-            Style::default().add_modifier(Modifier::DIM),
-        )));
+        lines.push(Line::from(Span::styled(hint.to_string(), theme.muted)));
     }
     while lines.len() < height {
         lines.push(Line::from(""));
@@ -4479,39 +4482,27 @@ fn loading_error_lines(
     lines
 }
 
-/// Shared scrollable-body renderer (ScrollableTextView port): title,
-/// dim rule, wrapped source lines, position footer.
-fn render_scroll_body(
-    title: &str,
-    source_lines: &[String],
+/// Chromeless scroll canvas (tui-visual-v1 §5 detail surfaces): a
+/// themed header line, wrapped foreground body, and a muted footer
+/// with `hint` left and `n/m` position right. Replaces the legacy
+/// bordered "expanded" frame.
+fn canvas_lines(
+    theme: &Theme,
+    header: Line<'static>,
+    source: &[String],
     scroll: &mut usize,
     width: usize,
     height: usize,
-    footer_hint: &str,
+    hint: &str,
 ) -> Vec<Line<'static>> {
-    let body_h = height.saturating_sub(if title.is_empty() { 1 } else { 3 }).max(1);
-    let wrapped = wrap_all(source_lines, width.saturating_sub(2).max(1));
+    let body_h = height.saturating_sub(2).max(1);
+    let wrapped = wrap_all(source, width.saturating_sub(1).max(1));
     let max_scroll = wrapped.len().saturating_sub(body_h);
     *scroll = (*scroll).min(max_scroll);
-    let view: Vec<String> = wrapped
-        .iter()
-        .skip(*scroll)
-        .take(body_h)
-        .cloned()
-        .collect();
     let mut lines: Vec<Line> = Vec::new();
-    if !title.is_empty() {
-        lines.push(Line::from(Span::styled(
-            clip(title, width),
-            Style::default().add_modifier(Modifier::BOLD),
-        )));
-        lines.push(Line::from(Span::styled(
-            "─".repeat(width),
-            Style::default().add_modifier(Modifier::DIM),
-        )));
-    }
-    for v in &view {
-        lines.push(Line::from(clip(v, width)));
+    lines.push(header);
+    for l in wrapped.iter().skip(*scroll).take(body_h) {
+        lines.push(Line::from(Span::styled(clip(l, width), theme.foreground)));
     }
     while lines.len() + 1 < height {
         lines.push(Line::from(""));
@@ -4519,14 +4510,71 @@ fn render_scroll_body(
     let pos = if wrapped.is_empty() {
         "0/0".to_string()
     } else {
-        format!("{}/{}", (*scroll).min(wrapped.len().saturating_sub(1)) + 1, wrapped.len())
+        format!(
+            "{}/{}",
+            (*scroll).min(wrapped.len().saturating_sub(1)) + 1,
+            wrapped.len()
+        )
     };
-    lines.push(Line::from(Span::styled(
-        clip(&format!("{pos} · {footer_hint}"), width),
-        Style::default().add_modifier(Modifier::DIM),
-    )));
-    lines.truncate(height);
+    let hint = format!(" {hint} ");
+    let hint_w = UnicodeWidthStr::width(hint.as_str());
+    let pos_w = UnicodeWidthStr::width(pos.as_str());
+    let gap = width.saturating_sub(hint_w + pos_w + 1);
+    lines.push(Line::from(vec![
+        Span::styled(hint, theme.muted),
+        Span::raw(" ".repeat(gap)),
+        Span::styled(pos, theme.muted),
+    ]));
+    lines.truncate(height.max(1));
     lines
+}
+
+/// Raised dialog surface (tui-visual-v1 §4.3): `theme.raised` fill,
+/// `theme.border` boundary, `dialog_header` title row,
+/// `dialog_footer` action band. Returns the dialog rect so callers
+/// can place hit regions.
+#[allow(clippy::too_many_arguments)]
+fn render_dialog(
+    theme: &Theme,
+    frame: &mut ratatui::Frame,
+    body: Rect,
+    width: shell::DialogWidth,
+    title: &str,
+    body_lines: &[Line<'static>],
+    footer_secondary: &[(&str, &str)],
+    footer_primary: &[(&str, &str)],
+) -> Rect {
+    let inner_w = width.cols().saturating_sub(2);
+    // header + blank + body + blank + footer must fit the block's
+    // inner height (h - 2 borders), so h = lines + 6.
+    let h = (body_lines.len() as u16 + 6).min(body.height).max(3);
+    let area = shell::dialog_rect(body, width, h);
+    frame.render_widget(Clear, area);
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_style(theme.border)
+        .style(theme.raised);
+    let mut lines = vec![dialog_header(title, "esc", theme, inner_w), Line::from("")];
+    lines.extend(body_lines.iter().cloned());
+    lines.push(Line::from(""));
+    lines.push(dialog_footer(
+        footer_secondary,
+        footer_primary,
+        theme,
+        inner_w,
+    ));
+    frame.render_widget(Paragraph::new(lines).block(block), area);
+    area
+}
+
+/// Inner content rect of a dialog returned by [`render_dialog`].
+fn dialog_inner(area: Rect) -> Rect {
+    Rect::new(
+        area.x + 1,
+        area.y + 1,
+        area.width.saturating_sub(2),
+        area.height.saturating_sub(2),
+    )
 }
 
 // --- entry points -------------------------------------------------------------------
@@ -4564,9 +4612,7 @@ fn tui_main(_args: &[String]) -> i32 {
     }
     let _ = crossterm::execute!(io::stdout(), crossterm::terminal::EnterAlternateScreen);
 
-    let mut terminal = match Terminal::new(ratatui::backend::CrosstermBackend::new(
-        io::stdout(),
-    )) {
+    let mut terminal = match Terminal::new(ratatui::backend::CrosstermBackend::new(io::stdout())) {
         Ok(t) => t,
         Err(e) => {
             let _ = crossterm::execute!(io::stdout(), crossterm::terminal::LeaveAlternateScreen);
@@ -4575,10 +4621,7 @@ fn tui_main(_args: &[String]) -> i32 {
             return 1;
         }
     };
-    let _ = crossterm::execute!(
-        io::stdout(),
-        crossterm::event::EnableMouseCapture
-    );
+    let _ = crossterm::execute!(io::stdout(), crossterm::event::EnableMouseCapture);
     let result = (|| -> io::Result<()> {
         loop {
             terminal.draw(|f| app.render(f, f.area()))?;
@@ -4597,10 +4640,7 @@ fn tui_main(_args: &[String]) -> i32 {
         Ok(())
     })();
 
-    let _ = crossterm::execute!(
-        io::stdout(),
-        crossterm::event::DisableMouseCapture
-    );
+    let _ = crossterm::execute!(io::stdout(), crossterm::event::DisableMouseCapture);
     let _ = crossterm::execute!(io::stdout(), crossterm::terminal::LeaveAlternateScreen);
     crossterm::terminal::disable_raw_mode().ok();
     let _ = writeln!(io::stdout(), "{title}");

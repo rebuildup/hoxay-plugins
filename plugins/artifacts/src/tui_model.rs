@@ -439,7 +439,7 @@ pub fn as_artifacts(value: &Value) -> Vec<ArtifactView> {
         .unwrap_or_default()
 }
 
-fn human_bytes(size: f64) -> String {
+pub(crate) fn human_bytes(size: f64) -> String {
     if size < 1024.0 {
         format!("{} B", crate::registry::fmt_num(size))
     } else if size < 1024.0 * 1024.0 {

@@ -1,24 +1,54 @@
 [
   {
+    "number": 8,
+    "title": "Port git plugin CLI to Rust",
+    "state": "OPEN",
+    "isDraft": true,
+    "author": {
+      "login": "octo"
+    },
+    "headRefName": "292",
+    "baseRefName": "main",
+    "updatedAt": "2025-01-03T00:00:00Z",
+    "url": "https://github.com/octo/repo/pull/8"
+  },
+  {
+    "number": 5,
+    "title": "Ship forge TUI parity fixes",
+    "state": "MERGED",
+    "isDraft": false,
+    "author": {
+      "login": "octo"
+    },
+    "headRefName": "feat/forge-parity",
+    "baseRefName": "main",
+    "updatedAt": "2025-01-04T00:00:00Z",
+    "url": "https://github.com/octo/repo/pull/5"
+  },
+  {
     "number": 7,
     "title": "Add forge TUI parity fixes",
     "state": "OPEN",
     "isDraft": false,
-    "author": { "login": "octo" },
+    "author": {
+      "login": "octo"
+    },
     "headRefName": "feat/forge-parity",
     "baseRefName": "main",
     "updatedAt": "2025-01-02T00:00:00Z",
     "url": "https://github.com/octo/repo/pull/7"
   },
   {
-    "number": 8,
-    "title": "Port git plugin CLI to Rust",
-    "state": "OPEN",
-    "isDraft": true,
-    "author": { "login": "octo" },
-    "headRefName": "292",
+    "number": 3,
+    "title": "Spike: ratatui forge panel",
+    "state": "CLOSED",
+    "isDraft": false,
+    "author": {
+      "login": "octo"
+    },
+    "headRefName": "spike/forge-panel",
     "baseRefName": "main",
-    "updatedAt": "2025-01-03T00:00:00Z",
-    "url": "https://github.com/octo/repo/pull/8"
+    "updatedAt": "2025-01-01T00:00:00Z",
+    "url": "https://github.com/octo/repo/pull/3"
   }
 ]

@@ -1,12 +1,12 @@
 # scenario=mutations step=04-committed size=110x32 bg_rows=[]
-git-tui-repo  ⎇ main                                                                                     [ ⟳ ]
- +0 ~0 ?0  committed 1ae717d
+git-tui-repo  ⎇ main   +0 ~0 ?0                                                                       refresh
+  committed fbb31b0
  changes  commit  history  compare  sync                                                    1-5 · tab · r · ?
 commit
 0 staged file(s) will be committed
-subject: wip  (edit)
+subject: wip
 body: (empty — `B` to edit)
-[ amend ] [ commit ]
+ amend                                                                                               commit
 i subject · B body · a amend · c commit · Enter=commit
 
 

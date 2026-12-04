@@ -596,6 +596,8 @@ mod tests {
             staged,
             unstaged,
             binary: None,
+            adds: None,
+            dels: None,
         }
     }
 

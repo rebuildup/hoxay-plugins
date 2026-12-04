@@ -1,0 +1,25 @@
+# scenario=narrow step=01-w40 size=40x24 bg_rows=[3]
+git-tui-repo  ⎇ main   +0 ~3 ?1
+ chg  cmt  log  cmp  sync
+ unstaged (3)                 stage all
+  M src/auth/session.ts
+  M src/auth/token.rs
+  M src/ui/dialog.tsx
+ untracked (1)                stage all
+ ?? src/auth/oauth.rs
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ git-tui-repo main (no upstream) j/k…

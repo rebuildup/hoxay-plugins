@@ -1,0 +1,31 @@
+# scenario=main step=05-detail-canvas size=100x30 bg_rows=[]
+ event user_message · claude:sess-aaa-ev-012
+type:        user_message
+event_id:    claude:sess-aaa-ev-012
+session:     claude:sess-aaa
+turn:        3
+timestamp:   2026-12-19T14:24:00Z
+
+text:
+please refactor the parser to handle nested templates
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ ↑↓/jk scroll · pgup/pgdn page · esc back                                                       1/8
+

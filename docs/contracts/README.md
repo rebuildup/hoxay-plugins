@@ -15,7 +15,10 @@ supersedes it for new work and migrations: it separates herdr auxiliary
 placement (split beside agent panes, narrow-first) from the in-surface
 IA, which follows the hoxay GUI operation model (direct buttons, input
 fields, menus, state representations) with per-plugin composition —
-program #392 scope revision (ADR-0039).
+program #392 scope revision (ADR-0039). `tui-visual-v2.md` is the
+canonical TUI visual/IA/operation specification: shared console
+grammar, theme contrast floors, and normative per-screen wireframes
+for every plugin surface (supersedes `tui-visual-v1.md`).
 
 ## Shared conventions
 

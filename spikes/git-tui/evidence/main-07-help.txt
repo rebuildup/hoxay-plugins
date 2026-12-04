@@ -1,26 +1,26 @@
-# scenario=main step=07-help size=110x32 bg_rows=[]
-git-tui-repo  ⎇ main                                                                                     [ ⟳ ]
- +0 ~1 ?1
+# scenario=main step=07-help size=110x32 bg_rows=[3, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
+git-tui-repo  ⎇ main   +0 ~3 ?1                                                                       refresh
  changes  commit  history  compare  sync                                                    1-5 · tab · r · ?
- unstaged (1)   [ stage all ]
-▸   M  M modified  a.txt  modified · unstaged   [ stage ] [ unstage ] [ diff ]
- untracked (1)   [ stage all ]
- ?? ?? untracked  c.txt  untracked · not in index   [ stage ] [ unstage ] [ diff ]
+ unstaged (3)                                                                                       stage all
+  M src/auth/session.ts +2 −1  modified · unstaged                                                        diff
+  M src/auth/token.rs +1 −1  modified · unstaged                                                          diff
+  M src/ui/dialog.tsx +2 −1  modified · unstaged                                                          diff
+ untracked (1)                                                                                      stage all
+ ?? src/auth/oauth.rs  untracked · not in index                                                           diff
 
 
 
-
-                           ┌ help ────────────────────────────────────────────────┐
-                           │keys                                                  │
-                           │                                                      │
-                           │1-5 / Tab        switch section                       │
-                           │j/k or ↑/↓       move cursor / scroll                 │
-                           │r                refresh status + section             │
-                           │?                this help                            │
-                           │q / Esc          close overlay / quit at root         │
-                           │                                                      │
-                           │per-section keys are shown in the status line         │
-                           └──────────────────────────────────────────────────────┘
+                         ┌──────────────────────────────────────────────────────────┐
+                         │help                                                   esc│
+                         │                                                          │
+                         │1-5 / Tab        switch section                           │
+                         │j/k or ↑/↓       move cursor / scroll                     │
+                         │r                refresh status + section                 │
+                         │?                this help                                │
+                         │q / Esc          close overlay / quit at root             │
+                         │                                                          │
+                         │per-section keys are shown in the status line             │
+                         └──────────────────────────────────────────────────────────┘
 
 
 

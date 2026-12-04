@@ -1,0 +1,31 @@
+# scenario=main step=08-search-canvas size=100x30 bg_rows=[]
+ events search — "cache" — page 1/1
+  [assistant_message] t0    12-20 11:07 ack: cache_read spiked after the rebuild <claude-opus-4-5>
+  [assistant_message] t1    12-20 17:49 ack: cache_read spiked after the rebuild <claude-opus-4-5>
+  [assistant_message] t3    12-19 15:31 ack: cache_read spiked after the rebuild <claude-opus-4-5>
+  [assistant_message] t4    12-18 13:13 ack: cache_read spiked after the rebuild <claude-opus-4-5>
+  [assistant_message] t6    12-17 11:55 ack: cache_read spiked after the rebuild <claude-opus-4-5>
+  [assistant_message] t7    12-17 17:37 ack: cache_read spiked after the rebuild <claude-opus-4-5>
+  [assistant_message] t9    12-16 15:19 ack: cache_read spiked after the rebuild <claude-opus-4-5>
+  [assistant_message] t0    12-18 11:07 ack: cache_read spiked after the rebuild <gpt-5>
+  [assistant_message] t1    12-18 17:49 ack: cache_read spiked after the rebuild <gpt-5>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ ↑↓/jk scroll · enter detail · n/p page · r reload · esc back                                   1/9
+

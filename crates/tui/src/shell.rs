@@ -79,10 +79,32 @@ pub fn sheet_rect(body: Rect, width: u16) -> Option<Rect> {
     })
 }
 
-/// Centered rect for modal overlays (confirm/prompt/help/command).
-/// Width keeps a 1-cell side margin; height may use the full body so
-/// content-sized overlays are never clipped. `width`/`height` are
-/// desired sizes; the result never exceeds the body.
+/// Bounded dialog width tiers (`tui-visual-v1` §4.3), in columns.
+/// Values follow the OpenCode reference structure (60/88/116) and are
+/// clamped to the body by [`overlay_rect`], so narrow splits degrade
+/// gracefully.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DialogWidth {
+    Medium,
+    Large,
+    XLarge,
+}
+
+impl DialogWidth {
+    pub fn cols(self) -> u16 {
+        match self {
+            DialogWidth::Medium => 60,
+            DialogWidth::Large => 88,
+            DialogWidth::XLarge => 116,
+        }
+    }
+}
+
+/// Centered rect for modal overlays (confirm/prompt/help/command/menu).
+/// `width` is a desired column count — pass [`DialogWidth::cols`] for
+/// the standard tiers — and is clamped so a 1-cell side margin always
+/// remains. Height may use the full body so content-sized overlays are
+/// never clipped.
 pub fn overlay_rect(body: Rect, width: u16, height: u16) -> Rect {
     let w = width.min(body.width.saturating_sub(2)).max(1);
     let h = height.min(body.height).max(1);
@@ -94,6 +116,11 @@ pub fn overlay_rect(body: Rect, width: u16, height: u16) -> Rect {
         width: w,
         height: h,
     }
+}
+
+/// [`overlay_rect`] with a standard [`DialogWidth`] tier.
+pub fn dialog_rect(body: Rect, width: DialogWidth, height: u16) -> Rect {
+    overlay_rect(body, width.cols(), height)
 }
 
 #[cfg(test)]

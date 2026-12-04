@@ -1,0 +1,27 @@
+# scenario=narrow step=02-w80 size=80x26 bg_rows=[2]
+ conversations — 5 sessions                            search   index   refresh
+ ▸ claude:sess-aaa — ok · 40 events · 10 turns · last 12-20 10:30 · /Users/rebu…
+▌ claude:sess-aaa ok · 40 events · 10 turns · last 12-20 10:30 · /Users/rebui/w…
+  claude:sess-bbb ok · 0 events · 0 turns · last 12-19 09:15 · /Users/rebui/wor…
+  codex:sess-ccc ok · 8 events · 2 turns · last 12-18 18:45 · /Users/rebui/work…
+  opencode:sess-ddd ok · 0 events · 0 turns · last 12-17 12:00 · /tmp/scratch
+  claude:sess-eee missing · 0 events · 0 turns · last 12-16 08:20 · (no cwd) · …
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+j/k move · enter open · / filter · s search · i reindex · r reload · ? help · q

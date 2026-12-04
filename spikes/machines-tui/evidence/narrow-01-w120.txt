@@ -1,0 +1,25 @@
+# scenario=narrow step=01-w120 size=120x24 bg_rows=[2]
+ machines v0.1.0 — no pinned target 4/4                                              info   probe   probe all   refresh
+ ▸ Alpha — aa11bb22cc33dd44ee55ff6600011122 → alpha.example.test · session default · enabled, selected · probe: ok · v0…
+▌ Alpha (aa11bb22cc33dd44ee55ff6600011122) [selected]
+  Bravo (bb22cc33dd44ee55ff66000111223344) [probe:unreachable]
+  Charlie (cc33dd44ee55ff660001112233445566) [disabled, probe:disabled]
+  Delta Lab (dd44ee55ff6600112233445566778899)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter detail · p probe · a probe all · i capability · / filter · R refresh · ? help · q quit
+4 machine(s) — p probe selected · a probe all · i capability

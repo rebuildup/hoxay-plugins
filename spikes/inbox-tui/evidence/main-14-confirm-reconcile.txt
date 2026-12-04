@@ -1,6 +1,5 @@
-# scenario=main step=14-confirm-reconcile size=100x30 bg_rows=[]
- inbox — /tmp/herdr-iso-tui394/xdg-config/herdr/sessions/tui394/herdr.sock  2/5                [ ⟳ ]
- as of 2026-12-01T18:25:56.208Z  organized:4 attention:1
+# scenario=main step=14-confirm-reconcile size=100x30 bg_rows=[8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
+ inbox — /tmp/herdr-iso-tui394/xdg-config/herdr/sessions/tui394/herdr.sock  3/4           refresh
  inbox  all  hidden  attention  log                                                         filter:
 
 
@@ -8,24 +7,25 @@
 
 
 
-              ┌inbox — confirm───────────────────────────────────────────────────────┐
-              │Run reconcile now?                                                    │
-              │                                                                      │
-              │session:                                                              │
-              │/tmp/herdr-iso-tui394/xdg-config/herdr/sessions/tui394/herdr.sock     │
-              │cli: inbox reconcile                                                  │
-              │                                                                      │
-              │Resolves expired snoozes and stale generation marks, prunes           │
-              │absent-pane entries, and re-projects pane metadata tokens. This       │
-              │is an explicit mutation — it never runs on open.                      │
-              │  [ yes ]  [ no ]   y/enter · n/esc                                   │
-              │                                                                      │
-              └──────────────────────────────────────────────────────────────────────┘
+                    ┌──────────────────────────────────────────────────────────┐
+                    │confirm                                                esc│
+                    │                                                          │
+                    │Run reconcile now?                                        │
+                    │session:                                                  │
+                    │/tmp/herdr-iso-tui394/xdg-config/herdr/sessions/tui394/her│
+                    │cli: inbox reconcile                                      │
+                    │                                                          │
+                    │Resolves expired snoozes and stale generation marks,      │
+                    │prunes absent-pane entries, and re-projects pane          │
+                    │metadata tokens. This is an explicit mutation — it never  │
+                    │runs on open.                                             │
+                    │                                                          │
+                    │ no  n                                             y  yes │─┘
+                    └──��───────────────────────────────────────────────────────┘             ─┘
 
 
 
 
 
 
-
- settle w1:p4 y/enter apply · n/esc cancel
+ settle w1:p3 y/enter apply · n/esc cancel

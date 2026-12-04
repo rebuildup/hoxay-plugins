@@ -1,7 +1,7 @@
-# scenario=main step=01-console size=100x30 bg_rows=[]
- textgen — 6 tasks                                                          [ generate ] [ refresh ]
+# scenario=main step=01-console size=100x30 bg_rows=[2]
+ textgen — 6 tasks                                                               generate   refresh
  ▸ thread_title — Short title summarizing a conversation/thread context.
-❯ thread_title
+▌ thread_title
   branch_name
   commit_message
   pr_content

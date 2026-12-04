@@ -1,0 +1,31 @@
+# scenario=main step=03-detail-canvas size=100x30 bg_rows=[]
+ handoff ho-mx82kr9k-322fcfc2                            execute   delegate   merge-back   reload
+id: ho-mx82kr9k-322fcfc2 · status: delivered · strategy: portable_context
+source: host mac · session tui542 · ws w1 · tab w1:t1 · pane w1:p1
+provider: unknown · agent_session: none · seq: unknown
+execution: never executed
+children: ho-mx82m9pp-9dde65e4(pending/subagent_spawn)
+transfer_check: ok · target_check: unchecked (not_executed) · remote_check: unknown
+payload refs: unresolved (--no-resolve-refs; press R to resolve)
+
+ops: x execute · d delegate · m merge-back · i resume-info · f focus source · R refresh+refs · s
+reconcile · r reload
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ j/k/pgup/pgdn scroll · x execute · d delegate · m merge · i resume · f focus · R refs · s rec 1/10
+

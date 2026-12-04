@@ -1,33 +1,33 @@
 # scenario=subviews step=01-expanded-detail size=120x32 bg_rows=[]
-┌ expanded — Alpha Web App ────────────────────────────────────────────────────────────────────────────────────────────┐
-│[ edit ]  [ pin ]  [ archive ]  [ +repo ]  [ -repo ]  [ scripts ]  [ settings ]  [ reload ]                           │
-│project Alpha Web App · pinned                                                                                        │
-│id: alpha                                                                                                             │
-│title: Alpha Web App                                                                                                  │
-│pinned: true · archived: false                                                                                        │
-│repos: 2                                                                                                              │
-│created: 2026-11-20T09:00:00Z                                                                                         │
-│updated: 2026-11-28T15:00:00Z                                                                                         │
-│repos:                                                                                                                │
-│/tmp/repos/alpha-web  ← github.com/acme/alpha-web                                                                     │
-│/tmp/repos/alpha-api  ← github.com/acme/alpha-api                                                                     │
-│live repo state:                                                                                                      │
-│/tmp/repos/alpha-web — branch unknown · dirty unknown · worktrees 0                                                   │
-│worktrees unavailable: git_missing                                                                                    │
-│/tmp/repos/alpha-api — branch unknown · dirty unknown · worktrees 0                                                   │
-│worktrees unavailable: git_missing                                                                                    │
-│skipped /tmp/repos/alpha-web — git_missing                                                                            │
-│skipped /tmp/repos/alpha-api — git_missing                                                                            │
-│                                                                                                                      │
-│e edit title · p pin/unpin · c archive · a add repo · r remove repo · w repos+worktrees · s settings · j scripts · R  │
-│refresh                                                                                                               │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│1/20                                                                                                                  │
-└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ project hoxay-plugins
+ edit    pin    archive    +repo    -repo    scripts    settings    reload
+project hoxay-plugins · pinned
+id: hoxay
+title: hoxay-plugins
+pinned: true · archived: false
+repos: 2
+created: 2025-01-10T09:00:00.000Z
+updated: 2025-03-01T12:00:00.000Z
+repos:
+/tmp/projects-tui-repos/hoxay-plugins  ← github.com/rebuildup/hoxay-plugins
+/tmp/projects-tui-repos/api-server  ← github.com/acme/api-server
+live repo state:
+/tmp/projects-tui-repos/hoxay-plugins — branch unknown · dirty unknown · worktrees 0
+worktrees unavailable: not_a_repo
+/tmp/projects-tui-repos/api-server — branch unknown · dirty unknown · worktrees 0
+worktrees unavailable: not_a_repo
+skipped /tmp/projects-tui-repos/hoxay-plugins — git_error
+skipped /tmp/projects-tui-repos/api-server — git_error
+
+e edit title · p pin/unpin · c archive · a add repo · r remove repo · w repos+worktrees · s settings · j scripts · R
+refresh
+
+
+
+
+
+
+
+
+1/20
 

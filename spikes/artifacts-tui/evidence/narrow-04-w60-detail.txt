@@ -1,0 +1,21 @@
+# scenario=narrow step=04-w60-detail size=60x20 bg_rows=[]
+ artifacts    register    gc    verify    search    refresh
+ artifact art-dd372f22b9b1dd89d09b9298 — gone-file
+ file  13 B text/plain ✗ missing
+
+ created 2026-12-03T18:10:11.584Z · mac · default
+ owner pane unknown · by cli
+ storage path_ref
+ sha256 6885e6081020655c1fff8c855b778300ca0e853b92856b542ca
+ path /private/tmp/artifact-gone-537.bin
+
+ ! storage_ref_missing
+ ✗ PAYLOAD MISSING — the resolved path does not exist or is
+
+ metadata only — the plugin never renders payload bytes (ADR
+ open externally (o) for the file content in the OS handler.
+
+ d delete · l deliver · v verify · o open externally · R ref
+
+ open    verify    deliver    delete    refresh        1/16
+

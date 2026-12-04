@@ -1,11 +1,13 @@
-# scenario=main step=01-console size=100x30 bg_rows=[]
-handoffs                                                     [  create  ] [  filter  ] [  refresh  ]
+# scenario=main step=01-console size=100x30 bg_rows=[3]
+handoffs — 6                                                              create   filter   refresh
 all statuses · no pinned target
- ▸ ho-mx4lfbl1-9106f7de  [pending portable_context] — status: pending · strategy: portable_context
-❯ ho-mx4lfbl1-9106f7de  [pending portable_context]
-  ho-mx4lfbkr-cf2a1031  [pending portable_context]
-  ho-mx4lfbke-223c2e6c  [pending portable_context]
-  ho-mx4lfbjt-f672539b  [pending portable_context]
+ ▸ ho-mx82m9pp-9dde65e4  [pending portable_context… — status: pending · strategy: portable_context
+▌ ho-mx82m9pp-9dde65e4  [pending portable_context subagent_spawn→ho-mx82kr9k-322fcfc2]
+  ho-mx82kvrt-4e064547  [pending portable_context]
+  ho-mx82kvrj-2ad46718  [superseded manual]
+  ho-mx82kvra-b9f552a1  [ready checkpoint_ref]
+  ho-mx82kvr1-1819ff72  [failed native_resume]
+  ho-mx82kr9k-322fcfc2  [delivered portable_context children:1]
 
 
 
@@ -25,7 +27,5 @@ all statuses · no pinned target
 
 
 
-
-
-enter detail · c create · f filter · r refresh · / filter · esc/q quit
+enter detail · c create · f status · r refresh · / filter · esc/q quit
 

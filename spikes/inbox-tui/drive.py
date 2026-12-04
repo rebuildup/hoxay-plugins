@@ -196,60 +196,102 @@ def main():
         s.pump(0.2)
         s.snap("17-log-scrolled")
         s.send("1", settle=0.3)
-        # Help overlay.
+        # Help overlay (scrollable keymap).
         s.send("?", settle=0.3)
         s.snap("18-help")
+        s.send("jjjj", settle=0.3)
+        s.snap("18b-help-scrolled")
         s.send("\x1b", settle=0.2)
         s.quit()
 
     elif sc == "mouse":
-        # tui-surfaces/v2 §5: click section tab, item row, action chip,
-        # menu row, confirm buttons; wheel scrolls the list.
+        # tui-visual-v1 §5.7/§6: click section tab, item row, selected-row
+        # action button, menu row, confirm buttons; wheel scrolls list.
+        # Clicks are text-driven because group headers shift row offsets.
+        import re
+
+        def click_text(s, needle, row_pred=None, occurrence=0, col_offset=4):
+            """Click the `occurrence`-th screen line containing `needle`.
+
+            Returns True when a click was sent. `col_offset` is the
+            0-based x inside the match used as the click column."""
+            seen = 0
+            for y, ln in enumerate(s.display_lines()):
+                if row_pred is not None and not row_pred(y, ln):
+                    continue
+                j = ln.find(needle)
+                if j < 0:
+                    continue
+                if seen == occurrence:
+                    col = j + col_offset + 1  # SGR cols are 1-based
+                    s.send(f"\x1b[<0;{col};{y+1}M\x1b[<0;{col};{y+1}m",
+                           settle=0.4)
+                    return True
+                seen += 1
+            return False
+
+        GROUP_RE = re.compile(r"^ (attention|working|inbox|organized) \(\d+\)")
+
+        def body_row(y, ln):
+            # Item rows live in the body band (y >= 2), are not group
+            # headers, and carry real content.
+            return y >= 2 and y < s.screen.lines - 1 and ln.strip() != "" \
+                and not GROUP_RE.match(ln)
+
         s = Session("mouse")
         s.pump(0.8)
         s.snap("01-console")
-        # Click the "all" tab — tab strip is row 2 (0-based), tabs start
-        # at x=1; "all" is the 2nd tab ≈ x=10 (1-based SGR col 10, row 3).
-        s.send("\x1b[<0;10;3M\x1b[<0;10;3m", settle=0.4)
+        # Click the "all" tab on the section strip (0-based row 1).
+        click_text(s, " all ", row_pred=lambda y, ln: y == 1, col_offset=2)
         s.snap("02-tab-all")
         s.send("1", settle=0.2)  # back to inbox section via key
-        # Click the second item row: body starts at 0-based y=3, so the
-        # second row is 0-based y=4 → SGR row 5.
-        s.send("\x1b[<0;20;5M\x1b[<0;20;5m", settle=0.3)
-        s.snap("03-row-click")
-        # Click the [ actions ] chip on the first item row — verifies the
-        # per-row chip hit geometry fixed in #436.
-        for i, ln in enumerate(s.screen.display):
-            j = ln.find("[ actions ]")
-            if j >= 0:
-                col = j + 3
-                s.send(f"\x1b[<0;{col};{i+1}M\x1b[<0;{col};{i+1}m", settle=0.4)
+        # Click the first item row in the body band (col 20 lands on
+        # the title area, clear of the right-edge buttons).
+        for y, ln in enumerate(s.display_lines()):
+            if body_row(y, ln):
+                s.send(f"\x1b[<0;20;{y+1}M\x1b[<0;20;{y+1}m",
+                       settle=0.3)
                 break
+        s.snap("03-row-click")
+        # Click the ` actions ` button on the selected row — composed
+        # button affordance per tui-visual-v1 §4.1. The button sits at
+        # the row's right edge so the needle has no trailing space.
+        click_text(s, " actions", row_pred=lambda y, ln: "▌" in ln,
+                   col_offset=6)
         s.snap("03b-chip-click")
         s.send("\x1b", settle=0.2)  # close the menu it opened
-        # Wheel down once → cursor wraps/moves (2-item inbox list).
+        # Wheel down once → cursor wraps/moves.
         s.send("\x1b[<65;20;6M", settle=0.2)
         s.snap("04-wheel")
-        # Open actions menu via 'm', then click the "snooze" entry:
-        # overlay inner.y=9, entries start inner.y+2 → snooze (idx 2)
-        # sits at 0-based y=13 → SGR row 14.
+        # Open actions menu via 'm', then click the "snooze" entry —
+        # menu rows are `label`-first inside the raised dialog.
         s.send("m", settle=0.3)
         s.snap("05-menu")
-        s.send("\x1b[<0;30;14M\x1b[<0;30;14m", settle=0.4)
+        click_text(s, "snooze", row_pred=lambda y, ln: ln.lstrip("│ ").startswith("snooze"),
+                   col_offset=30)
         s.snap("06-menu-click")
         s.send("\x1b", settle=0.2)  # leave whatever opened; back to list
-        # Confirm overlay: 's' then click the [ yes ] chip. Confirm box
-        # inner.y≈11, button row ≈0-based y=20 → SGR 21; yes chip at
-        # inner.x+2 ≈ 0-based x=17 → SGR col 18.
+        # Confirm overlay: 's' then click the ` yes `/` confirm ` button
+        # on the dialog footer row.
         s.send("s", settle=0.5)
         s.snap("07-confirm")
-        s.send("\x1b[<0;18;20M\x1b[<0;18;20m", settle=0.8)
+        if not click_text(s, " yes ", col_offset=2) \
+                and not click_text(s, " confirm ", col_offset=3):
+            # Fallback: last bordered row of the dialog, right side.
+            lines = s.display_lines()
+            for y in range(len(lines) - 1, -1, -1):
+                if "│" in lines[y] and ("yes" in lines[y] or "confirm" in lines[y]):
+                    j = max(lines[y].rfind("yes"), lines[y].rfind("confirm"))
+                    s.send(f"\x1b[<0;{j+3};{y+1}M\x1b[<0;{j+3};{y+1}m",
+                           settle=0.8)
+                    break
         s.snap("08-after-confirm-click")
         s.quit()
 
     elif sc == "narrow":
-        # v2 degrade: 70 cols — abbreviated tabs, chips reduce to the
-        # actions menu, rows clip gracefully.
+        # tui-visual-v1 §5.8 degrade: 70 cols — abbreviated tabs, row
+        # action buttons drop below 72 cols, badges trim, group headers
+        # stay; 48/36 cols clip titles and compress further.
         s = Session("narrow")
         s.set_size(70, 30)
         s.pump(0.8)

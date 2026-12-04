@@ -1,10 +1,10 @@
-# scenario=main step=08-comments-console size=110x32 bg_rows=[]
-Git Forge v0.7.0 — pane w1:p5
- comments — pr #7 — 2                                       [ pane ] [ repo ] [ reply ] [ filter ] [ refresh ]
-pr: #7
-#201 c1 (conversation) 2025-01-02T02:00:00Z — looks good
-❯ #201 c1 (conversation) 2025-01-02T02:00:00Z
+# scenario=main step=08-comments-console size=110x32 bg_rows=[3]
+ forge pane w1:p1  v0.7.0
+ comments — pr #8 — 2                                                  pane   repo   reply   filter   refresh
+ comments (2)
+▌ #201 c1 (conversation) 2025-01-02T02:00:00Z
   Lunknown unknown — #201 c1 2025-01-02T02:00:00Z
+
 
 
 

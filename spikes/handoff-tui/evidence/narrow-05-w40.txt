@@ -1,0 +1,19 @@
+# scenario=narrow step=05-w40 size=40x18 bg_rows=[8]
+handoffs — 6
+all statuses · no pinned target
+ ▸ ho-mx82kr9k-322fcfc2  [delivered port
+  ho-mx82m9pp-9dde65e4  [pending port…
+  ho-mx82kvrt-4e064547  [pending port…
+  ho-mx82kvrj-2ad46718  [superseded m…
+  ho-mx82kvra-b9f552a1  [ready checkp…
+  ho-mx82kvr1-1819ff72  [failed nativ…
+▌ ho-mx82kr9k-322fcfc2  [delivered po…
+
+
+
+
+
+
+
+enter detail · c create · f status · r r
+

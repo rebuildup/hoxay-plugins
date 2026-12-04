@@ -1,0 +1,31 @@
+# scenario=main step=10-filtered size=100x30 bg_rows=[4]
+handoffs — 2                                                              create   filter   refresh
+all statuses · no pinned target
+ ▸ ho-mx82m9pp-9dde65e4  [pending portable_context… — status: pending · strategy: portable_context
+/pending
+▌ ho-mx82m9pp-9dde65e4  [pending portable_context subagent_spawn→ho-mx82kr9k-322fcfc2]
+  ho-mx82kvrt-4e064547  [pending portable_context]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+enter detail · c create · f status · r refresh · / filter · esc/q quit
+

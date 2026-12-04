@@ -1,12 +1,12 @@
-# scenario=allruns step=01-allruns-selected size=120x32 bg_rows=[]
+# scenario=allruns step=01-allruns-selected size=120x32 bg_rows=[7]
  choose target 5/5
-[ refresh ]
+ refresh
  all runs — every recorded run
-  Alpha Web App (alpha) [pinned]
-  Beta CLI Tools (beta)
-  Gamma Data Pipeline (gamma) [archived]
+  hoxay-plugins (hoxay) [pinned]
+  Legacy billing import (legacy) [archived]
+  Marketing site refresh (web)
   repo path…
-❯ all runs
+▌ all runs
 
 
 

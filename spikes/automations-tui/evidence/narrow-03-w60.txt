@@ -1,0 +1,23 @@
+# scenario=narrow step=03-w60 size=60x22 bg_rows=[0, 2]
+ automations — no       drivers   new   reconcile   refresh
+ ▸ nightly review — every 3600000ms — next 2026-12-03T19:48:
+▌ nightly review (task_9bca954c-ece8-4344-9b99-bd343c8df4…
+  standup digest (task_034db3ab-3982-4c93-ab32-6e5e477b89…
+  one-shot report (task_95be5344-2557-4bfd-923b-613c63ec5…
+  pr watcher (task_cb5648a6-2d2c-4fcf-b3c2-6155f8068f7f)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+enter detail · a actions · n new · H runs · d drivers · c re
+

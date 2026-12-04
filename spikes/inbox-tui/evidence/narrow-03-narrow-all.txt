@@ -1,14 +1,14 @@
-# scenario=narrow step=03-narrow-all size=70x30 bg_rows=[]
+# scenario=narrow step=03-narrow-all size=70x30 bg_rows=[3]
  inbox — /tmp/herdr-iso-tui394/xdg-config/herdr/sessions/tui394/herdr.
- as of 2026-12-01T19:35:06.108Z  organized:1 attention:1
  inbox  all  hidden  attention  log                           filter:
-▸ ! w1:p1                                         [ settle ] [ actions
-settled w1:p2                                   [ settle ] [ actions ]
-w1:p3                                           [ settle ] [ actions ]
-w1:p4                                           [ settle ] [ actions ]
-w1:p5                                           [ settle ] [ actions ]
-w1:p6                                           [ settle ] [ actions ]
-w1:p9                                           [ settle ] [ actions ]
+ attention (1)
+▌ ! w1:p3  blocked  /Users/rebui/work/herdr-plugi ! attention  settled
+ working (1)
+  w1:p2  working  /Users/rebui/work/herdr-plugin pin  settled  links:1
+ inbox (1)
+  w1:p1  /Users/rebui/work/herdr-plugin
+ organized (1)
+  w1:p4  idle  /Users/rebui/work/herd snoozed→2026-12-03T18:55:31.492Z
 
 
 
@@ -28,4 +28,4 @@ w1:p9                                           [ settle ] [ actions ]
 
 
 
- 6 inbox · 1 attention j/k move · enter detail · s settle · n snooze ·
+ 2 inbox · 1 attention j/k move · enter detail · s settle · n snooze ·

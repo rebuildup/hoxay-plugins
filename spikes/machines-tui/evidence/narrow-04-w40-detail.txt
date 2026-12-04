@@ -1,0 +1,19 @@
+# scenario=narrow step=04-w40-detail size=40x18 bg_rows=[]
+ detail Bravo (bb22cc33dd44ee55ff6600…
+machine Bravo
+(bb22cc33dd44ee55ff66000111223344)
+target: bravo.example.test
+session: work
+enabled: true · selected: unknown
+last probe (2026-03-14T08:15:00.000Z):
+  state: unreachable · reachable: false
+  server: unknown · protocol: unknown
+  plugin surface: unknown
+error: remote_timeout — connection
+timed out
+
+p probe this machine · R refresh list
+
+
+ j/k/pgup/pgdn scroll · p probe th 1/13
+4 machine(s) — p probe selected · a prob

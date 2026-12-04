@@ -1,0 +1,31 @@
+# scenario=main step=08-create-dialog size=100x30 bg_rows=[8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+handoffs — 6                                                              create   filter   refresh
+all statuses · no pinned target
+ ▸ ho-mx82kr9k-322fcfc2  [delivered portable_conte… — status: delivered · strategy: portable_context
+  ho-mx82m9pp-9dde65e4  [pending portable_context subagent_spawn→ho-mx82kr9k-322fcfc2]
+  ho-mx82kvrt-4e064547  [pending portable_context]
+  ho-mx82kvrj-2ad46718  [superseded manual]
+  ho-mx82kvra-b9f552a1  [ready checkpoint_ref]
+  ho-mx82kvr1-1819ff72  [failed native_resume]
+▌ ho-mx82kr9k-322fcfc2  [delivered portable_context children:1]
+                    ┌──────────────────────────────────────────────────────────┐
+                    │create handoff — pick source pane                      esc│
+                    │                                                          │
+                    │▌ w1:p1  /private/tmp                                     │
+                    │  w1:p2  /private/tmp/textgen-tui547-repo                 │
+                    │                                                          │
+                    │                                                          │
+                    │                                                          │
+                    │                                                          │
+                    │esc cancel                                   enter select │
+                    └──────────────────────────────────────────────────────────┘
+
+
+
+
+
+
+
+
+enter detail · c create · f status · r refresh · / filter · esc/q quit
+

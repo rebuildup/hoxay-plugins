@@ -1,10 +1,10 @@
-# scenario=main step=02-selected size=100x30 bg_rows=[]
- machines v0.1.0 — no pinned target 4/4                 [ info ] [ probe ] [ probe all ] [ refresh ]
- ▸ Bravo — bb22cc33dd44ee55ff66001122334455 → bravo.lan · session work · enabled · probe: unreachabl
-  Alpha (aa11bb22cc33dd44ee55ff6600112233) [probe:reachable]
-❯ Bravo (bb22cc33dd44ee55ff66001122334455) [probe:unreachable]
-  Charlie (cc33dd44ee55ff660011223344556677) [disabled, probe:disabled]
-  Delta Lab (dd44ee55ff6600112233445566778899) [probe:reachable]
+# scenario=main step=02-selected size=100x30 bg_rows=[3]
+ machines v0.1.0 — no pinned target 4/4                          info   probe   probe all   refresh
+ ▸ Bravo — bb22cc33dd44ee55ff66000111223344 → bravo.example.test · session work · enabled · probe: …
+  Alpha (aa11bb22cc33dd44ee55ff6600011122) [selected]
+▌ Bravo (bb22cc33dd44ee55ff66000111223344) [probe:unreachable]
+  Charlie (cc33dd44ee55ff660001112233445566) [disabled, probe:disabled]
+  Delta Lab (dd44ee55ff6600112233445566778899)
 
 
 
@@ -27,5 +27,5 @@
 
 
 
- enter detail · p probe · a probe all · i info · / filter · R refresh · ? help · q quit
+ enter detail · p probe · a probe all · i capability · / filter · R refresh · ? help · q quit
 4 machine(s) — p probe selected · a probe all · i capability

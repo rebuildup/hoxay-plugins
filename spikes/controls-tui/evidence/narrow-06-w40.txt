@@ -1,0 +1,19 @@
+# scenario=narrow step=06-w40 size=40x18 bg_rows=[2]
+ controls v0.6.0 — no pin…      refresh
+ ▸ w1:p3  codex  blocked · cwd: /Users/…
+▌ w1:p3  codex  blocked
+  w1:p2  claude  working
+  w1:p4  pi  idle
+
+
+
+
+
+
+
+
+
+
+
+ enter detail · / filter · s start · r …
+running: read…

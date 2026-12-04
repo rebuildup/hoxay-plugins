@@ -1,0 +1,33 @@
+# scenario=main step=11-reference-canvas size=110x32 bg_rows=[]
+ reference error model & upstream gaps
+session resolution:
+  --socket > --session/HERDR_SESSION > HERDR_SOCKET_PATH > default; pane env ignored
+
+error codes:
+  capability_denied
+  not_found
+  stale_generation
+  session_unreachable
+  unsupported
+  plugin_unavailable
+  invalid_params
+  upstream_gap
+  internal
+
+upstream gaps:
+remote-mcp-http-oauth — herdr has no inbound HTTP server, tunnel, or OAuth/pairing mechanism; remote/hosted
+MCP clients cannot reach a session
+    v1: excluded — local stdio only · tracking: herdrdev/herdr#6199
+saved-machine-mcp-targeting — herdr --machine SSH bridge exists for CLI use; exposing remote sessions through
+MCP is deferred post-v1
+    v1: excluded · tracking: hoxay-plugins#135 ADR-0025
+
+remote:
+  no inbound HTTP/OAuth in herdr; local stdio only, no bespoke public server
+
+surface note:
+  diagnostics only — `serve` and tool invocation
+  stay on the stdio MCP path (ADR-0025/0033).
+
+ j/k/pgup/pgdn scroll · esc back                                                                         1/28
+

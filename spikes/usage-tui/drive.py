@@ -118,6 +118,44 @@ class Session:
         if button == 0:
             self.send(f"\x1b[<{button};{col};{row}m", settle)
 
+    def find_text(self, needle, row=None):
+        """(x, y) of the first cell whose row text contains `needle`.
+        `row` restricts the search to one screen row."""
+        rows = [row] if row is not None else range(self.screen.lines)
+        for y in rows:
+            text = "".join(
+                self.screen.buffer[y][x].data or " " for x in range(self.screen.columns)
+            )
+            idx = text.find(needle)
+            if idx >= 0:
+                return idx, y
+        return None
+
+    def find_text_last(self, needle):
+        """(x, y) of the LAST row containing `needle` (bottom-up) —
+        used to hit dialog rows that overlap console rows."""
+        for y in range(self.screen.lines - 1, -1, -1):
+            pos = self.find_text(needle, row=y)
+            if pos:
+                return pos
+        return None
+
+    def click_text(self, needle, row=None, settle=0.3, last=False):
+        """Left-click the center of the first `needle` occurrence
+        (or the last row's occurrence with `last=True`)."""
+        pos = self.find_text_last(needle) if last else self.find_text(needle, row)
+        if pos is None:
+            raise RuntimeError(f"click_text: {needle!r} not found")
+        x, y = pos
+        # SGR mouse coords are 1-based; pyte buffer cells are 0-based.
+        self.mouse(0, x + max(1, len(needle) // 2) + 1, y + 1, settle=settle)
+
+    def wheel(self, delta, settle=0.25):
+        """Wheel event: positive delta scrolls down (button 65),
+        negative up (button 64)."""
+        for _ in range(abs(delta)):
+            self.mouse(65 if delta > 0 else 64, 10, 10, settle=settle)
+
     def display_lines(self):
         # pyte's Screen.display crashes on wide-char trailing cells; build
         # lines from buffer cells directly.
@@ -170,7 +208,8 @@ def main():
     sc = sys.argv[1] if len(sys.argv) > 1 else "main"
 
     if sc == "main":
-        # tui-surfaces/v2: sectioned console — tabs, fields, chips, menus.
+        # tui-visual-v1: state strip + tab strip console, raised select
+        # dialogs, chromeless detail canvas.
         s = Session("main")
         s.pump(1.0)
         s.pump(5.0)  # first usage load
@@ -181,8 +220,8 @@ def main():
         s.snap("03-breakdown-menu")
         s.send("\r", settle=0.5)  # first dim → rows menu
         s.snap("04-breakdown-rows")
-        s.send("\r", settle=0.5)  # first row → detail pager
-        s.snap("05-detail")
+        s.send("\r", settle=0.5)  # first row → detail canvas
+        s.snap("05-detail-canvas")
         s.send("\x1b", settle=0.3)  # detail → console (menus consumed on choose)
         s.send("w", settle=0.5)  # window preset menu
         s.snap("06-window-menu")
@@ -201,7 +240,7 @@ def main():
         s.snap("10-quota")
         s.send("j", settle=0.3)
         s.snap("11-quota-selected")
-        s.send("\r", settle=0.5)  # detail pager
+        s.send("\r", settle=0.5)  # detail canvas
         s.snap("12-quota-detail")
         s.send("\x1b", settle=0.3)
         s.send("3", settle=0.5)  # cost tab
@@ -214,24 +253,28 @@ def main():
         s.quit()
 
     elif sc == "narrow":
-        # v2 §6 width modes: abbreviated chrome, clipped rows, no
-        # partially-visible controls.
-        s = Session("narrow", cols=70, rows=ROWS)
+        # tui-visual-v1 §5.8 width matrix: 120/80/60/40 degradation —
+        # provider/window cluster hides below 56 cols, chips drop,
+        # dialogs clamp to the viewport.
+        s = Session("narrow", cols=120, rows=ROWS)
         s.pump(1.0)
         s.pump(5.0)
-        s.snap("01-w70-usage")
-        s.send("2", settle=0.5)
-        s.pump(8.0)
-        s.snap("02-w70-quota")
-        s.set_size(48, 24)
+        s.snap("01-w120-usage")
+        s.set_size(80, ROWS)
         s.pump(0.8)
-        s.snap("03-w48")
-        s.set_size(40, 20)
+        s.snap("02-w80")
+        s.set_size(60, ROWS)
+        s.pump(0.8)
+        s.snap("03-w60")
+        s.set_size(40, 24)
         s.pump(0.8)
         s.snap("04-w40")
-        s.set_size(120, 36)
+        s.send("b", settle=0.5)  # breakdown dialog at 40 cols
+        s.snap("05-w40-breakdown-menu")
+        s.send("\x1b", settle=0.3)
+        s.set_size(120, ROWS)
         s.pump(0.8)
-        s.snap("05-wide-again")
+        s.snap("06-wide-again")
         s.quit()
 
     elif sc == "mouse":
@@ -239,27 +282,26 @@ def main():
         s.pump(1.0)
         s.pump(5.0)
         s.snap("01-console")
-        # Click the "quota" tab — tabs sit on strip row 2 (0-based),
-        # "quota" is the 2nd tab ≈ col 10.
-        s.mouse(0, 10, 2, settle=0.5)
+        # Click the "quota" tab on the tab strip (row 1).
+        s.click_text("quota", row=1, settle=0.5)
         s.pump(8.0)
         s.snap("02-tab-click-quota")
-        # Click first item row (body starts 0-based y=3 → SGR row 4).
-        s.mouse(0, 10, 4, settle=0.6)
+        # Click the first provider row → detail canvas.
+        s.click_text("claude", row=2, settle=0.6)
         s.snap("03-row-click-detail")
         s.send("\x1b", settle=0.3)
         # Wheel down moves the list selection.
-        s.mouse(65, 10, 5, settle=0.3)
+        s.wheel(1, settle=0.3)
         s.snap("04-wheel")
-        # Click the provider field (right side of strip row) then type.
-        s.mouse(0, 100, 2, settle=0.3)
+        # Click the provider field on the tab strip, then type + commit.
+        s.click_text("provider:", row=1, settle=0.3)
         s.send("claude", settle=0.3)
         s.snap("05-provider-edit")
         s.send("\r", settle=0.3)
         s.pump(4.0)
         s.snap("06-provider-applied")
-        # Click [ reload ] chip on the state strip (top-right).
-        s.mouse(0, 100, 1, settle=0.5)
+        # Click the ` reload ` chip on the state strip (row 0).
+        s.click_text("reload", row=0, settle=0.5)
         s.snap("07-reload-click")
         s.quit()
 

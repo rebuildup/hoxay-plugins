@@ -1,28 +1,28 @@
-# scenario=main step=08-confirm-or-next size=100x30 bg_rows=[]
- secrets — no pinned target …     [ resolve ] [ run ] [ inject ] [ capability ] [ init ] [ refresh ]
+# scenario=main step=08-confirm-or-next size=100x30 bg_rows=[6, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+ secrets — no pinned target 2/8                resolve   run   inject   capability   init   refresh
 config: /tmp/secrets-tui-config/config.json
 warning: invalid binding bad-ref: ref "op://vault/item/field" is not a valid infisical:<env>:<path>:
 warning: invalid binding herdr-env: env name "HERDR_FOO" collides with the reserved HERDR_* prefix
  ▸ api-token · API_TOKEN → infisical:prod:/app/api:token
 /api
-❯ api-token → API_TO┌──────────────────────────────────────────────────────────┐
-  openai-key → OPENA│Write starter secrets config?                             │
+▌ api-token → API_TOKEN
+  openai-key → OPENAI_API_KEY
+
+                    ┌──────────────────────────────────────────────────────────┐
+                    │confirm                                                esc│
                     │                                                          │
+                    │Write starter secrets config?                             │
                     │config.json under the plugin config dir                   │
                     │                                                          │
                     │creates a template config with an empty bindings array —  │
                     │edit it to declare bindings; no secret values are involved│
                     │                                                          │
-                    │                                                          │
-                    │                                                          │
-                    │                                                          │
-                    │                                                          │
-                    │                                                          │
-                    │                                                          │
-                    │                                                          │
-                    │[Write config]   Cancel                                   │
-                    │tab — switch · enter/space — activate · y/n · esc — cancel│
+                    │ Cancel  n esc                             y  Write config│
                     └──────────────────────────────────────────────────────────┘
+
+
+
+
 
 
 
