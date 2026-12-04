@@ -1983,7 +1983,12 @@ fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, body: R
     );
 
     // Right side: provider field + window chip.
-    let field_text = format!(" provider: {}", app.provider.text);
+    let provider_display = if app.provider.text.is_empty() && !app.provider_focus {
+        "(all)".to_string()
+    } else {
+        app.provider.text.clone()
+    };
+    let field_text = format!(" provider: {}", provider_display);
     let field_w =
         UnicodeWidthStr::width(field_text.as_str()) as u16 + u16::from(app.provider_focus);
     let windowed = app.view_ref().map(|v| v.windowed).unwrap_or(false);
@@ -2002,7 +2007,7 @@ fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, body: R
         let mut line_spans = vec![
             Span::styled(" provider: ", theme.muted),
             Span::styled(
-                app.provider.text.clone(),
+                provider_display,
                 if app.provider_focus {
                     theme.foreground
                 } else {

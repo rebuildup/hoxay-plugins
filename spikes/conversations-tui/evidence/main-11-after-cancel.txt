@@ -28,4 +28,4 @@
 
 
 
- cancelled · ? help · q quit
+cancelled · j/k move · enter open · / filter · s search · i reindex · r reload · ? help · q quit

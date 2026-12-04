@@ -2,12 +2,12 @@ Review these terminal UI (TUI) screenshots from a Rust ratatui plugin suite and 
 
 Each image is one plugin console or dialog. Look for:
 
-- Selection/active-row failures: the selected row must be visually distinguishable (background highlight or a leading marker such as ▌). Rows that are all identical with no visible cursor fail.
+- Selection/active-row failures: per the canonical contract, the selected row must have a visible full-row surface treatment (background highlight). A leading marker such as ▌ alone is NOT sufficient. Where the flattened render makes the background ambiguous, cross-check the companion `.txt` snapshot's `bg_rows` markers, which record the actual selected rows; a surface whose only selection cue is the marker fails this criterion.
 - Bracket-button walls: rows or footers crammed with many `[ label ]` chips that read as decoration rather than a small set of real actions. Legitimate action buttons use a filled/subtle button style, not literal square brackets.
 - ID-only lists: list rows that show only opaque identifiers with no human-readable title, status, or context.
 - Duplicated raw headers: the same header line (e.g. a diff/file/path header) repeated verbatim in adjacent rows.
 - Border-only menus: dialogs that are just a box outline with unstructured text; proper dialogs have a clear title/header, body, and footer hints.
-- Truncated hints: footer keybinding hints clipped mid-word or overlapping the position/scroll indicator; essential hints must remain readable.
+- Truncated hints: footer keybinding hints clipped mid-word or overlapping the position/scroll indicator. Contextual prioritization (showing the keys relevant to the current surface/state) is expected and acceptable; flag only when essential hints are lost or unreadable.
 - Layout structure: dead regions, unbalanced columns, content that ignores available width, rows that overflow or wrap awkwardly.
 - Readability: cramped type, poor hierarchy, muted text used for essential information, state (error/warning/success) not differentiated.
 - Alignment: elements that do not share left/right key lines; jagged columns.

@@ -911,6 +911,12 @@ impl App {
                 body,
             );
         } else {
+            let size_col_w = self
+                .items
+                .iter()
+                .map(|i| text_w(&human_bytes(i.artifact.size)))
+                .max()
+                .unwrap_or(0);
             for (view_pos, &item_idx) in filtered
                 .iter()
                 .skip(self.scroll_top)
@@ -919,7 +925,13 @@ impl App {
             {
                 let item = &self.items[item_idx];
                 let is_sel = self.scroll_top + view_pos == self.cursor;
-                let line = item_row(&self.theme, &item.artifact, is_sel, area.width);
+                let line = item_row(
+                    &self.theme,
+                    &item.artifact,
+                    is_sel,
+                    area.width,
+                    size_col_w,
+                );
                 // Full-row click target first — later hits win via
                 // topmost resolution.
                 let ry = y + view_pos as u16;
@@ -2685,15 +2697,25 @@ fn short_artifact_id(id: &str) -> String {
 /// short-id suffix muted, size/health badges right-aligned, selected
 /// row a full-width `theme.selected` surface. Badges shed by
 /// priority, then the primary text clips.
-fn item_row(theme: &Theme, a: &ArtifactView, is_sel: bool, width: u16) -> Line<'static> {
+fn item_row(
+    theme: &Theme,
+    a: &ArtifactView,
+    is_sel: bool,
+    width: u16,
+    size_col_w: usize,
+) -> Line<'static> {
     let w = width as usize;
     let marker = if is_sel { "▌ " } else { "  " };
     let marker_style = if is_sel { theme.primary } else { theme.muted };
 
+    // Size renders in a shared right-aligned column so byte counts
+    // line up across rows; the remaining badges trail it.
     let mut badges = item_badges(theme, a);
+    badges.remove(0);
+    let size_text = human_bytes(a.size);
     // Reserve marker + gap + a sliver of primary text; shed until the
     // cluster fits, then let the text absorb what remains.
-    while badge_cluster_w(&badges) + 8 > w && !badges.is_empty() {
+    while badge_cluster_w(&badges) + size_col_w + 10 > w && !badges.is_empty() {
         let pos = badges
             .iter()
             .enumerate()
@@ -2715,7 +2737,9 @@ fn item_row(theme: &Theme, a: &ArtifactView, is_sel: bool, width: u16) -> Line<'
         }
     }
     let cw = badge_cluster_w(&badges);
-    let cluster_reserve = if cw > 0 { cw + 2 } else { 0 };
+    let show_size = size_col_w > 0 && w >= size_col_w + 16;
+    let size_cell_w = if show_size { size_col_w } else { 0 };
+    let cluster_reserve = size_cell_w + cw + usize::from(show_size && cw > 0);
     let content_budget = w.saturating_sub(cluster_reserve).saturating_sub(2);
 
     let primary_style = if is_sel {
@@ -2754,13 +2778,20 @@ fn item_row(theme: &Theme, a: &ArtifactView, is_sel: bool, width: u16) -> Line<'
     }
 
     let mut line = Line::from(spans);
-    if cw > 0 {
+    let cluster_w = size_cell_w + cw + usize::from(show_size && cw > 0);
+    if cluster_w > 0 {
         let used: usize = line.spans.iter().map(|s| text_w(&s.content)).sum();
-        let gap = w.saturating_sub(used + cw);
+        let gap = w.saturating_sub(used + cluster_w);
         let mut spans = line.spans;
         spans.push(Span::raw(" ".repeat(gap)));
+        if show_size {
+            spans.push(Span::styled(
+                format!("{:>width$}", size_text, width = size_cell_w),
+                theme.muted,
+            ));
+        }
         for (i, b) in badges.iter().enumerate() {
-            if i > 0 {
+            if show_size || i > 0 {
                 spans.push(Span::raw(" ".to_string()));
             }
             spans.push(Span::styled(b.text.clone(), b.style));

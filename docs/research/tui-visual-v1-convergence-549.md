@@ -96,12 +96,21 @@ hoxay-tui` passes (26 tests); no plugin references the removed items.
 
 `docs/readme-assets/rendered/` regenerated via
 `scripts/capture-readme-evidence.ts` (GitHub markdown API + headless
-Chrome; `manifest.json` binds captures to input sha256). TUI PNG
-assets exist for git (4), inbox (3), sessions (3) — all captured under
-the new visual system during #534/#535/#536/#553 and unchanged since;
-other plugin READMEs intentionally use composed SVG diagrams only, so
-no stale TUI imagery remains. `render-tui.py` output is labeled
-technical evidence, not README material.
+Chrome; `manifest.json` binds captures to input sha256).
+
+**Correction (maintainer review, candidate `23a9946`):** the earlier
+claim that git/inbox TUI PNGs were captured under the new visual
+system was wrong. `git-main.png` and `inbox-main.png` are
+byte-identical to pre-redesign commit `b72fea0` — the #528 captures
+(`ca9231a`) predate the tui-visual-v1 migrations. The rendered
+Markdown captures do not establish UI capture freshness. Genuine
+pixel recapture of the final binaries is required (see below).
+
+Other plugin READMEs intentionally use composed SVG diagrams only.
+`render-tui.py` output and the `docs/research/tui-visual-v1-549/`
+PNGs are transcript illustrations — they cannot establish semantic
+backgrounds/selection/surface treatment and are not screenshot
+proof.
 
 ## Performance
 
@@ -119,3 +128,51 @@ builds used for evidence showed no latency anomalies.
   aggregation deferred there as scoped.
 - `release-0-13-0` merge of `530` still requires explicit maintainer
   authorization.
+
+## Independent image review — round 2
+
+The provider-quota-blocked independent review was substituted by a
+vision-capable CLI reviewer (codex, gpt-6.2-sol) run against the
+committed PNG corpus + `review-spec.md`. Findings and dispositions:
+
+- **Fixed (7):** conversations/handoff/machines/checkpoints footer
+  hints completed to full contextual key lists; controls summary row
+  prefers the `cwd:` detail line (no duplicated label fields);
+  artifacts list gained a shared right-aligned size column (badge
+  removed from the rotating cluster); usage provider field renders
+  `(all)` when empty, matching the checkpoints convention.
+- **Accepted as design (documented):** `secrets ?` missing-data
+  state is honest by design; git-forge `pane:` shows the effective
+  pane (settable via `p`), distinct from the pinned origin pane.
+- **False positives of the flattening renderer:** ANSI background
+  flattening hides selection surfaces (proven by `bg_rows` +
+  typescript `48;5;*` spans), tab-strip primary color, and dialog
+  borders — recorded so they are not re-flagged.
+
+`review-spec.md` was corrected per maintainer review: selection now
+requires the canonical full-row surface treatment (leading ▌ marker
+alone is insufficient; `bg_rows` in companion `.txt` snapshots is
+the ground truth), and footer hints allow contextual prioritization.
+
+## Maintainer review findings (candidate `23a9946`) — disposition
+
+1. **Stale README pixel assets** — `git-main.png`/`inbox-main.png`
+   byte-identical to pre-redesign `b72fea0`; diff/actions images
+   still show old brackets/arrow selection/duplicated headers.
+   *Action:* recapture genuine terminal pixels of the final binaries
+   (Terminal.app + `screencapture -l`, per #528 method) for
+   representative Git/Inbox workflows — repo lane, worktree diff,
+   forge PR list/detail, inbox console/actions/detail — including
+   herdr split and tab contexts, real selection, menus, editing,
+   operation outcome, honest fixture labels, and old/new/OpenCode
+   comparison. Provenance bound to final payloads.
+2. **Transcript renders are not pixel proof** — acknowledged above;
+   `docs/research/tui-visual-v1-549/` relabeled as technical
+   evidence, canonical acceptance criteria restored in
+   `review-spec.md`.
+3. **IA findings to verify in genuine pixels** — usage console
+   report-likeness, inbox pane-ID/path priority, git console
+   files↔actions gap. *Action:* inspect the new captures; fix layout
+   only where the genuine render confirms a defect.
+4. **Quantitative perf non-regression** — still deferred to #298 RC
+   aggregation per ticket scope; no perf-relevant paths changed.

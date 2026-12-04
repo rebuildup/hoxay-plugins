@@ -4,10 +4,10 @@
 
 verify summary — total 1 · ok 1 · corrupt 0 · missing 0
 art-125d3315348203868fa7ab44 — ok
-  mime_match: unknown
   payload_exists: unknown
   sha256_match: unknown
   size_match: unknown
+  mime_match: unknown
 
 
 

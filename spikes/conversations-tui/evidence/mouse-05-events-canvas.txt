@@ -1,4 +1,4 @@
-# scenario=mouse step=05-events-canvas size=100x30 bg_rows=[17]
+# scenario=mouse step=05-events-canvas size=100x30 bg_rows=[]
  events history — claude:sess-aaa — page 1/1
   [user_message]     t0    12-20 10:00 please refactor the parser to handle nested templates
   [assistant_message] t0    12-20 11:07 ack: cache_read spiked after the rebuild <claude-opus-4-5>
@@ -16,7 +16,7 @@
   [assistant_message] t3    12-19 15:31 ack: cache_read spiked after the rebuild <claude-opus-4-5>
   [tool_use]         t3    12-19 16:38 [tool:Edit]
   [tool_result]      t3    12-19 17:45 test result: ok. 12 passed [tool:Bash]
-  [turn_end]         t4    12-18 10:52 claude:sess-aaa-ev-016                   ─┘
+  [turn_end]         t4    12-18 10:52 claude:sess-aaa-ev-016
   [system]           t4    12-18 11:59 claude:sess-aaa-ev-017
   [user_message]     t4    12-18 12:06 please refactor the parser to handle nested templates
   [assistant_message] t4    12-18 13:13 ack: cache_read spiked after the rebuild <claude-opus-4-5>

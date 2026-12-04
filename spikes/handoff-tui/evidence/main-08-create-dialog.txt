@@ -12,7 +12,7 @@ all statuses · no pinned target
                     │create handoff — pick source pane                      esc│
                     │                                                          │
                     │▌ w1:p1  /private/tmp                                     │
-                    │  w1:p2  /private/tmp                                     │
+                    │  w1:p2  /private/tmp/textgen-tui547-repo                 │
                     │                                                          │
                     │                                                          │
                     │                                                          │
@@ -27,5 +27,5 @@ all statuses · no pinned target
 
 
 
-enter detail · c create · f filter · r refresh · / filter · esc/q quit
+enter detail · c create · f status · r refresh · / filter · esc/q quit
 

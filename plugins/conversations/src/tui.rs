@@ -1200,7 +1200,14 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
             } else {
                 app.notice.clone()
             };
-            format!(" {} · ? help · q quit", sanitize_display(&status))
+            let status = sanitize_display(&status);
+            let keys =
+                "j/k move · enter open · / filter · s search · i reindex · r reload · ? help · q quit";
+            if status.is_empty() {
+                keys.to_string()
+            } else {
+                format!("{} · {}", status, keys)
+            }
         }
     };
     if hint.is_empty() && matches!(app.screen, Screen::Sessions) && !app.query.is_empty() {

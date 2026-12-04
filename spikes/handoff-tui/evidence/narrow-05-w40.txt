@@ -15,5 +15,5 @@ all statuses · no pinned target
 
 
 
-enter detail · c create · f filter · r r
+enter detail · c create · f status · r r
 
