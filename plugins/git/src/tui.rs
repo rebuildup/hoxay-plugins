@@ -3387,10 +3387,12 @@ fn commit_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
         hits.push((GitHit::CommitRun, cx, commit_w));
     }
     rows.push(BodyRow::with_hits(Line::from(spans), hits));
-    rows.push(dim_row(
-        app,
-        "i subject · B body · a amend · c commit · Enter=commit",
-    ));
+    let hint = if s.field_focus == FieldFocus::None {
+        "i subject · B body · a amend · c commit · Enter=commit"
+    } else {
+        "i subject · B body · a amend · c commit · Enter=done"
+    };
+    rows.push(dim_row(app, hint));
 }
 
 fn history_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {

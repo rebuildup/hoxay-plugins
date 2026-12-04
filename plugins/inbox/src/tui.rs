@@ -1846,12 +1846,16 @@ fn render_surface_body(app: &mut App, frame: &mut ratatui::Frame, body: Rect) {
     }
     let items = app.filtered();
     if items.is_empty() {
-        let empty = match app.section {
-            Section::Inbox => "inbox is clear — nothing needs attention",
-            Section::All => "no panes in this session",
-            Section::Hidden => "no organized/hidden panes",
-            Section::Attention => "no panes flagged for attention",
-            Section::Log => unreachable!(),
+        let empty = if !app.filter.text.trim().is_empty() {
+            "no panes match the filter"
+        } else {
+            match app.section {
+                Section::Inbox => "inbox is clear — nothing needs attention",
+                Section::All => "no panes in this session",
+                Section::Hidden => "no organized/hidden panes",
+                Section::Attention => "no panes flagged for attention",
+                Section::Log => unreachable!(),
+            }
         };
         frame.render_widget(
             Paragraph::new(Line::from(Span::styled(

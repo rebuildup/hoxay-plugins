@@ -36,6 +36,10 @@ pub struct Theme {
     pub muted: Style,
     pub disabled: Style,
     pub selected: Style,
+    /// Legible secondary text on the `selected` fill. `muted` alone is
+    /// too dim against the selection background; components promoting
+    /// rows through [`crate::elements::selected_row`] get this role.
+    pub selected_muted: Style,
     pub raised: Style,
     pub raised_high: Style,
     pub primary: Style,
@@ -67,6 +71,7 @@ fn dark() -> Theme {
         muted: fg(Color::DarkGray),
         disabled: fg(Color::DarkGray).add_modifier(Modifier::DIM),
         selected: Style::default().bg(Color::Indexed(59)).fg(Color::White),
+        selected_muted: fg(Color::Gray),
         raised: Style::default().bg(Color::Indexed(234)),
         raised_high: Style::default().bg(Color::Indexed(238)),
         primary: fg(Color::Cyan).add_modifier(Modifier::BOLD),
@@ -92,6 +97,7 @@ fn light() -> Theme {
         muted: fg(Color::DarkGray),
         disabled: fg(Color::Gray).add_modifier(Modifier::DIM),
         selected: Style::default().bg(Color::Indexed(153)).fg(Color::Black),
+        selected_muted: fg(Color::DarkGray),
         raised: Style::default().bg(Color::Indexed(255)),
         raised_high: Style::default().bg(Color::Indexed(254)),
         primary: fg(Color::Blue).add_modifier(Modifier::BOLD),
@@ -122,6 +128,7 @@ fn ascii() -> Theme {
         muted: base(Modifier::DIM),
         disabled: base(Modifier::DIM),
         selected: base(Modifier::REVERSED),
+        selected_muted: Style::default(),
         raised: Style::default(),
         raised_high: base(Modifier::REVERSED),
         primary: base(Modifier::BOLD | Modifier::REVERSED),
