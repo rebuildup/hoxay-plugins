@@ -45,7 +45,7 @@ use crossterm::event::{
     self, Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use ratatui::layout::Rect;
-use ratatui::style::{Modifier, Style};
+use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use ratatui::Terminal;
@@ -404,6 +404,25 @@ struct App {
     hits: HitMap,
     /// Semantic theme resolved once at startup (tui-visual-v1).
     theme: Theme,
+    /// Session display name reported by the last `list` payload —
+    /// the human label for the header, never a socket path.
+    session_name: Option<String>,
+}
+
+/// Local legibility pass over the shared theme (tui-visual-v1 review,
+/// #549): `muted`/`disabled` stay subordinate but rise above the
+/// near-black canvas so footer hints and secondary actions keep
+/// contrast. Scoped to this surface — the shared palette is unchanged
+/// for other plugins. Light and monochrome themes are untouched.
+fn legible_theme() -> Theme {
+    let mut t = Theme::for_terminal();
+    if !t.monochrome && t.foreground.fg == Some(Color::White) {
+        t.muted = Style::default().fg(Color::Indexed(245));
+        t.disabled = Style::default()
+            .fg(Color::Indexed(245))
+            .add_modifier(Modifier::DIM);
+    }
+    t
 }
 
 impl App {
@@ -426,16 +445,34 @@ impl App {
             log_loading: false,
             log_scroll: 0,
             hits: HitMap::new(),
-            theme: Theme::for_terminal(),
+            theme: legible_theme(),
+            session_name: None,
         }
     }
 
+    /// Human-readable session label for the header (tui-visual-v1
+    /// review, #549): the payload's session name first, then the
+    /// pinned env session, then the socket's parent directory (the
+    /// herdr sessions dir layout makes that the session name). The
+    /// raw socket path is an internal identifier — diagnostics only,
+    /// never header text.
     fn session_label(&self) -> String {
-        self.ctx
-            .session
-            .clone()
-            .or_else(|| self.ctx.socket_path.clone())
-            .unwrap_or_else(|| "unknown session".to_string())
+        if let Some(name) = &self.session_name {
+            return name.clone();
+        }
+        if let Some(session) = &self.ctx.session {
+            return session.clone();
+        }
+        if let Some(sock) = &self.ctx.socket_path {
+            if let Some(dir) = std::path::Path::new(sock)
+                .parent()
+                .and_then(|p| p.file_name())
+                .and_then(|n| n.to_str())
+            {
+                return dir.to_string();
+            }
+        }
+        "unknown session".to_string()
     }
 
     fn filtered(&self) -> Vec<TuiItem> {
@@ -472,6 +509,10 @@ impl App {
                 self.status = "list failed — R to retry".to_string();
             }
             ListOutcome::Ok { payload } => {
+                self.session_name = payload
+                    .session
+                    .as_ref()
+                    .and_then(|s| s.name.clone());
                 self.items = payload.items.unwrap_or_default();
                 self.generated_at = payload.generated_at;
                 self.state = ViewState::Ready;
@@ -1667,13 +1708,17 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
     }
     app.screen = screen;
 
-    let hint = status_hint(app);
+    let status_text = format!(" {} ", sanitize_display(&app.status));
+    // Fit the hint into the remaining width, cutting at a `·` group
+    // boundary so a label is never sliced mid-word (tui-visual-v1
+    // §5.2 — same rule as the git surface).
+    let hint_avail = area
+        .width
+        .saturating_sub(status_text.chars().count() as u16);
+    let hint = fit_status_hint(&status_hint(app), hint_avail);
     frame.render_widget(
         Paragraph::new(Line::from(vec![
-            Span::styled(
-                format!(" {} ", sanitize_display(&app.status)),
-                app.theme.muted,
-            ),
+            Span::styled(status_text, app.theme.muted),
             Span::styled(hint, app.theme.muted),
         ])),
         Rect {
@@ -2070,6 +2115,24 @@ fn inbox_item_badges(item: &TuiItem, theme: &Theme) -> Vec<(String, Style)> {
     out
 }
 
+/// Short project label for the row's muted tail: the cwd's final
+/// component (the checkout/project directory name). The full absolute
+/// path stays in the detail view — paths are diagnostics, not scan
+/// text (tui-visual-v1 review, #549).
+fn item_project_label(item: &TuiItem) -> Option<String> {
+    let cwd = item.cwd.as_deref()?;
+    let name = cwd
+        .trim_end_matches(['/', '\\'])
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or("");
+    if name.is_empty() {
+        None
+    } else {
+        Some(sanitize_display(name))
+    }
+}
+
 /// `agent · status` secondary text (tui-visual-v1 §5.7) — honest
 /// fallback to nothing when the pane has no agent info.
 fn item_agent_status(item: &TuiItem) -> String {
@@ -2164,20 +2227,27 @@ fn item_row(
     if item.attention {
         spans.push(Span::styled("! ", theme.warning));
     }
+    // Title is the human label; a pane-id fallback renders muted so an
+    // opaque identifier never masquerades as a title (tui-visual-v1
+    // review, #549).
+    let has_title = item.title.is_some();
     let title = item_title(item);
-    let title_style = if item.attention {
+    let title_style = if !has_title {
+        theme.muted
+    } else if item.attention {
         theme.foreground.add_modifier(Modifier::BOLD)
     } else {
         theme.foreground
     };
     spans.push(Span::styled(clip(&title, title_budget), title_style));
-    // `agent · status` and workspace/cwd share one muted tail segment.
+    // `agent · status` and the project label share one muted tail
+    // segment; the absolute cwd stays in the detail view.
     let mut secondary = item_agent_status(item);
-    if let Some(cwd) = &item.cwd {
+    if let Some(project) = item_project_label(item) {
         if !secondary.is_empty() {
             secondary.push_str("  ");
         }
-        secondary.push_str(&sanitize_display(cwd));
+        secondary.push_str(&project);
     }
     let used: usize = spans
         .iter()
@@ -2494,6 +2564,21 @@ fn danger_style(danger: bool, theme: &Theme) -> Style {
         theme.error
     } else {
         theme.foreground
+    }
+}
+
+/// Fit the status hint into the remaining width, cutting at a `·`
+/// group boundary so a label is never sliced mid-word (tui-visual-v1
+/// §5.2: hints truncate as a group).
+fn fit_status_hint(hint: &str, avail: u16) -> String {
+    let avail = avail as usize;
+    if hint.chars().count() <= avail {
+        return hint.to_string();
+    }
+    let cut: String = hint.chars().take(avail).collect();
+    match cut.rfind(" · ") {
+        Some(pos) if pos > 0 => format!("{}…", &cut[..pos]),
+        _ => cut,
     }
 }
 
@@ -2937,5 +3022,27 @@ fn tui_main(args: &[String]) -> i32 {
             eprintln!("inbox tui failed: {}", err);
             1
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fit_status_hint;
+
+    #[test]
+    fn hint_fits_without_truncation() {
+        assert_eq!(fit_status_hint("esc quit", 80), "esc quit");
+    }
+
+    #[test]
+    fn hint_truncates_at_group_boundary() {
+        let hint = "j/k move · enter detail · s settle · n snooze · r restore · p pin · a archive · m actions · / filter · ? help";
+        let out = fit_status_hint(hint, 40);
+        assert!(out.ends_with('…'));
+        assert!(out.chars().count() <= 41);
+        // The cut lands on a `·` group boundary — never mid-word.
+        let body = out.trim_end_matches('…');
+        assert!(body.ends_with(|c: char| c.is_alphanumeric()));
+        assert!(!body.ends_with(" f"));
     }
 }
