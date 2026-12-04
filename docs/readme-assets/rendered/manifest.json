@@ -28,7 +28,7 @@
       "docs/readme-assets/conversations/pipeline.svg": "3dd52dde9c7db71ef63531081894e0c7f62be4b6e7e06aff5d349088d428a787"
     },
     "git": {
-      "plugins/git/README.md": "45c59ae1df431a68efbecaf77d89976083cf42bf46adbec89a50d52117b7d6eb",
+      "plugins/git/README.md": "7e48f3f739c7368e79b471fe97bf4e161ea27cda0787d358ecfb8f5bb552339b",
       "docs/readme-assets/git/lanes.svg": "232b86f4b300323a01d297d49fb3e924905f4062bb3a5a135e06c6353bda9478",
       "docs/readme-assets/git/git-main.png": "abe50853a1c39b3774639b5d5e35e2e1d7f15062d936fcad96a25bdc3cb67722",
       "docs/readme-assets/git/git-diff.png": "6b5bc5d82695af9fe7fe52c00b7448aa8f3a48db682d7acd398bef37a3db6ab1",
@@ -40,8 +40,8 @@
       "docs/readme-assets/handoff/lifecycle.svg": "2353e3d62b6fb31830c5e67aa7c135c14358e503f9eaed22695674773faea8b3"
     },
     "inbox": {
-      "plugins/inbox/README.md": "55c51a42096791d300f5411f50eef3ca86115801ca6a0eccea340a3cdf3ec131",
-      "docs/readme-assets/inbox/organize.svg": "ba1718b674375650dfabc70c3165383dfd53643b8e7db7b54faf0762d5ad3ba5",
+      "plugins/inbox/README.md": "a165ce441113786e8a2d7c8950e23b8af600de3918fbb95bd8d3f1b3120fb228",
+      "docs/readme-assets/inbox/organize.svg": "dbce7adecfb36777f4872d2455274922e1d1eae616363bd97877ba0b9b33aac7",
       "docs/readme-assets/inbox/inbox-main.png": "19826d9afd43de77946badb05b788f632bf63ca66db924492c869f588cc57ca6",
       "docs/readme-assets/inbox/inbox-actions.png": "9bb65f3b72a545bde0c98ced2189019ce29e4ae5fbd8bd006224b7b8d02a9723"
     },

@@ -43,7 +43,8 @@ applying.*
 ./bin/git diff <pane_id> --stat
 ./bin/git commit <pane_id> -m "msg"
 ./bin/git pr view <pane_id> 12 --repo owner/name
-./bin/git pr merge <pane_id> 12 --squash --expect-head <sha>
+./bin/git pr merge <pane_id> 12 \
+  --squash --expect-head <sha>
 ```
 
 Full command reference: `docs/contracts/git-v1.md`,
@@ -75,8 +76,8 @@ real product surface, the PR data is fixture:
 
 ![git-forge TUI — PR detail](../../docs/readme-assets/git/git-forge-prdetail.png)
 
-*Actual UI, fixture forge data — PR state, mergeable/reviewDecision,
-and the guarded action chips.*
+*Actual UI, fixture forge data — PR state, checks/mergeability, and
+the guarded action chips.*
 
 Earlier terminal transcript illustrations of the same surfaces
 (re-rendered PTY recordings, not pixel screenshots) remain as

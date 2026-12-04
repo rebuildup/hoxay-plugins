@@ -10,9 +10,10 @@
  *
  * Output: docs/readme-assets/rendered/<slug>-<width><-dark>.png
  * plus rendered/manifest.json binding every capture to the sha256 of
- * its final inputs (README + referenced assets + this script), so a
- * stale capture cannot pass as evidence. `--verify` re-hashes current
- * inputs and fails on any drift — no Chrome or network needed.
+ * its final inputs (README + referenced assets). `--verify` re-hashes
+ * current inputs, checks the four theme/width captures exist, and
+ * fails on any drift or light/dark dimension mismatch — no Chrome or
+ * network needed.
  * Requires: gh auth (markdown API), Google Chrome on PATH.
  */
 import { execFileSync } from "node:child_process";
@@ -85,7 +86,7 @@ function renderHtml(mdPath: string, dark: boolean): string {
   const fixed = html.replace(
     /(src|href)="((?:\.\.?\/|docs\/|plugins\/)[^"#]+)(#[^"]*)?"/g,
     (_m, attr: string, rel: string, hash: string | undefined) => {
-      const abs = path.resolve(dir, rel).replace(ROOT + "/", "");
+      const abs = path.resolve(dir, rel).replace(`${ROOT}/`, "");
       return `${attr}="${RAW}/${abs}${hash ?? ""}"`;
     },
   );
@@ -100,6 +101,18 @@ function chrome(args: string[]): string {
 
 function sha256(file: string): string {
   return createHash("sha256").update(readFileSync(file)).digest("hex");
+}
+
+function pngSize(file: string): { width: number; height: number } | null {
+  const buf = readFileSync(file);
+  if (
+    buf.length < 24 ||
+    buf.toString("hex", 0, 8) !== "89504e470d0a1a0a" ||
+    buf.toString("ascii", 12, 16) !== "IHDR"
+  ) {
+    return null;
+  }
+  return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
 }
 
 const LINK_RE = /!?\[[^\]]*\]\(([^)\s]+)[^)]*\)/g;
@@ -153,6 +166,32 @@ function verify(): number {
     for (const p of Object.keys(recorded)) {
       if (!(p in current)) failures.push(`${slug}: input ${p} no longer referenced`);
     }
+    const sizes = new Map<string, { width: number; height: number } | null>();
+    for (const name of [
+      `${slug}-800.png`,
+      `${slug}-800-dark.png`,
+      `${slug}-375.png`,
+      `${slug}-375-dark.png`,
+    ]) {
+      const capture = path.join(OUT, name);
+      if (!existsSync(capture)) {
+        failures.push(`${slug}: missing rendered capture ${name}`);
+        continue;
+      }
+      const size = pngSize(capture);
+      if (!size) failures.push(`${slug}: rendered capture ${name} is not a PNG`);
+      sizes.set(name, size);
+    }
+    for (const [light, dark] of [
+      [`${slug}-800.png`, `${slug}-800-dark.png`],
+      [`${slug}-375.png`, `${slug}-375-dark.png`],
+    ] as const) {
+      const a = sizes.get(light);
+      const b = sizes.get(dark);
+      if (a && b && (a.width !== b.width || a.height !== b.height)) {
+        failures.push(`${slug}: rendered captures ${light} and ${dark} have different dimensions`);
+      }
+    }
   }
   if (!ONLY) {
     for (const slug of Object.keys(manifest.inputs)) {
@@ -160,7 +199,7 @@ function verify(): number {
     }
   }
   if (failures.length) {
-    console.error("stale rendered evidence:\n" + failures.map((f) => `  ${f}`).join("\n"));
+    console.error(`stale rendered evidence:\n${failures.map((f) => `  ${f}`).join("\n")}`);
     return 1;
   }
   console.log(`manifest OK — ${Object.keys(manifest.inputs).length} READMEs bound to final inputs`);
@@ -241,7 +280,7 @@ for (const { slug, file } of scopedReadmes()) {
 manifest.captures = readdirSync(OUT)
   .filter((f) => f.endsWith(".png"))
   .sort();
-writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2) + "\n");
+writeFileSync(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`);
 console.log(
   `manifest: ${Object.keys(manifest.inputs).length} READMEs, ${manifest.captures.length} captures`,
 );
