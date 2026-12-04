@@ -154,25 +154,82 @@ requires the canonical full-row surface treatment (leading ▌ marker
 alone is insufficient; `bg_rows` in companion `.txt` snapshots is
 the ground truth), and footer hints allow contextual prioritization.
 
+## Real-pixel capture and README assets (round 3)
+
+Genuine terminal pixels were captured with `screencapture -l` against
+real Ghostty 1.4.0 windows running the committed `plugins/*/bin/*`
+payloads (AppleScript `text:` keystroke injection; fixtures: scratch
+repo `/tmp/git-fixture-549`, isolated herdr session `tui394`,
+`spikes/git-tui/gh-stub`; pre-redesign binaries from `697bf9a^1` for
+old/new comparison; OpenCode 2.4.3 reference). Corpus + per-image
+provenance: `docs/research/tui-visual-v1-549/real-pixels/`.
+
+Captured states: git repo lane console/selection/diff/commit-edit/
+stage-outcome, forge home/PR list/PR detail, inbox console/selection/
+filter/actions menu/detail/settle-confirm, plugin panes inside the
+herdr TUI (split coexistence + dedicated tab), old-design git+inbox,
+and the OpenCode reference. `docs/readme-assets/git/*.png` and
+`docs/readme-assets/inbox/*.png` were replaced with these captures —
+the byte-identical-to-`b72fea0` assets are gone. Other plugin READMEs
+use composed SVG diagrams only (verified: only git/inbox/sessions
+embed PNGs; sessions assets are CLI/GUI captures unrelated to this
+program).
+
+## Independent pixel review — round 3
+
+The same vision-capable reviewer (codex, gpt-6.2-sol) ran against the
+real-pixel corpus. It confirmed both redesigns are clear improvements
+with genuine full-row selection, and reported findings invisible to
+transcript renders:
+
+- **Fixed — selected-row secondary contrast (major, all surfaces):**
+  `muted` (DarkGray) secondary text nearly disappeared on the
+  `selected` fill. `Theme` gained `selected_muted`; `selected_row`
+  now promotes muted spans (dimmed/disabled spans keep their
+  treatment). One shared fix covers every plugin.
+- **Fixed — inbox filter-empty copy:** a filter with zero matches
+  claimed "inbox is clear — nothing needs attention" while attention
+  items existed; now "no panes match the filter".
+- **Fixed — git commit Enter ambiguity:** the section hint read
+  `Enter=commit` while a field was being edited (footer correctly
+  said `Enter done`); the hint now reads `Enter=done` in edit mode.
+- **Fixed — inbox confirm cancel contrast:** `no`/key hints used
+  `muted` on the `raised_high` footer band; now `foreground`.
+- **Accepted/deferred (documented):** forge PR-detail second footer
+  row repeats operations as dim text labels (minor, consistent with
+  the actions-row convention); narrow herdr-split panes degrade
+  footers by design (contextual prioritization); remaining items are
+  `[suggestion]` notes, not defects.
+
+Honest limits recorded in `real-pixels/README.md`: macOS/Ghostty
+pixels only; the settle-confirm shot is pre-apply; herdr-context
+shots prove coexistence, not plugin internals. Spike `.typescript`
+evidence for plugins other than git/inbox carries pre-`selected_muted`
+fg codes (the `.txt` snapshots and all rendered review PNGs are
+unchanged — the fix is fg-only on selected rows).
+
 ## Maintainer review findings (candidate `23a9946`) — disposition
 
-1. **Stale README pixel assets** — `git-main.png`/`inbox-main.png`
-   byte-identical to pre-redesign `b72fea0`; diff/actions images
-   still show old brackets/arrow selection/duplicated headers.
-   *Action:* recapture genuine terminal pixels of the final binaries
-   (Terminal.app + `screencapture -l`, per #528 method) for
-   representative Git/Inbox workflows — repo lane, worktree diff,
-   forge PR list/detail, inbox console/actions/detail — including
-   herdr split and tab contexts, real selection, menus, editing,
-   operation outcome, honest fixture labels, and old/new/OpenCode
-   comparison. Provenance bound to final payloads.
+1. **Stale README pixel assets** — *Done:* genuine Ghostty pixel
+   captures of the final payloads replace all git/inbox README PNGs
+   (repo lane, worktree diff, forge home/PR list/PR detail, inbox
+   console/selection/filter/actions/detail/settle-confirm, herdr
+   split+tab contexts, real selection, editing, action outcome,
+   honest fixture labels, old/new + OpenCode comparison). Provenance
+   bound to payloads @ `98eb60d`+; corpus under
+   `docs/research/tui-visual-v1-549/real-pixels/`.
 2. **Transcript renders are not pixel proof** — acknowledged above;
    `docs/research/tui-visual-v1-549/` relabeled as technical
    evidence, canonical acceptance criteria restored in
-   `review-spec.md`.
-3. **IA findings to verify in genuine pixels** — usage console
-   report-likeness, inbox pane-ID/path priority, git console
-   files↔actions gap. *Action:* inspect the new captures; fix layout
-   only where the genuine render confirms a defect.
+   `review-spec.md`, and the authoritative review now runs on the
+   real-pixel corpus (round 3 above).
+3. **IA findings in genuine pixels** — inbox rows lead with pane ID +
+   state glyph + cwd context; the reviewer noted panes sharing a cwd
+   still need the pane ID (accepted — identity requires it, and the
+   detail canvas surfaces full context). Git console keeps files and
+   actions in one column flow per the reference layout; no genuine-
+   pixel defect confirmed. Usage console was not pixel-captured;
+   its PTY evidence shows the same themed list+detail structure as
+   the reviewed surfaces — recorded as a coverage note, not a pass.
 4. **Quantitative perf non-regression** — still deferred to #298 RC
    aggregation per ticket scope; no perf-relevant paths changed.

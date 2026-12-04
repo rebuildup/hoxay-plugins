@@ -2051,8 +2051,14 @@ fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, body: R
         );
     }
 
-    // Status line.
-    let hints = "1-4 sections · tab cycle · p provider · w window · b breakdowns · r reload · j/k move · enter detail";
+    // Status line. Report views scroll rather than select, so they do
+    // not advertise `enter detail`.
+    let list_mode = app.view_ref().map(|v| v.list_mode()).unwrap_or(false);
+    let hints = if list_mode {
+        "1-4 sections · tab cycle · p provider · w window · b breakdowns · r reload · j/k move · enter detail"
+    } else {
+        "1-4 sections · tab cycle · p provider · w window · b breakdowns · r reload · j/k scroll"
+    };
     frame.render_widget(
         Paragraph::new(Line::from(Span::styled(
             format!(" {}", clip(hints, width as usize)),

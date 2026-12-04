@@ -55,6 +55,7 @@ backgrounds or surface treatment.
 | `inbox-settle-outcome.png` | settle confirm dialog (pre-apply) |
 | `inbox-old-main.png` | pre-redesign inbox TUI (comparison baseline) |
 | `opencode-main.png` | OpenCode 2.4.3 reference TUI |
+| `usage-main.png` | usage console (totals/providers/coverage; sparse fixture data — `events=0`, honest empty metrics) |
 | `herdr/split-coexist.png` | plugin panes alongside agent panes, unzoomed |
 | `herdr/inbox-tab.png` | inbox TUI as a dedicated herdr tab |
 
