@@ -1,7 +1,7 @@
-# scenario=mouse step=07-reload-click size=120x36 bg_rows=[]
- quota — quota 1 items                                                                             [ reload ] [ force ]
- usage [ quota ] cost  divergence                                                        provider: claude  [ all time ]
-▸ claude  credential_expired · Claude OAuth token expired at 2026-11-…
+# scenario=mouse step=07-reload-click size=120x36 bg_rows=[2]
+ quota — quota 1 items                                                                                   reload   force
+ usage [ quota ] cost  divergence                                                                      provider: claude
+▌ claude  credential_expired · Claude OAuth token expired at 2026-11-…
 
 
 
