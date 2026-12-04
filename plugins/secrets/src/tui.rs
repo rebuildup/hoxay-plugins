@@ -38,7 +38,7 @@ use crossterm::event::{
     MouseEventKind, DisableMouseCapture, EnableMouseCapture,
 };
 use ratatui::layout::Rect;
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use ratatui::Terminal;
@@ -47,9 +47,11 @@ use unicode_width::UnicodeWidthStr;
 
 use hoxay_herdr_client::socket;
 use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions};
+use hoxay_tui::elements::{button, dialog_header, pad_row, ButtonKind, HitId, HitMap};
 use hoxay_tui::safety::sanitize_display;
-use hoxay_tui::elements::{action_chip, HitId, HitMap};
+use hoxay_tui::shell::{self, DialogWidth};
 use hoxay_tui::text::{clip, ellipsize, pad_end, pad_start, wrap_text};
+use hoxay_tui::theme::Theme;
 
 use crate::cli::{self, CliFailure};
 use crate::model::PLUGIN_ID;
@@ -883,8 +885,8 @@ impl<T: Clone> SelectList<T> {
     }
 
     /// Render the list into styled lines for `width`×`height`.
-    fn render(&mut self, width: usize, height: usize) -> Vec<Line<'static>> {
-        self.render_impl(width, height, true).0
+    fn render(&mut self, theme: &Theme, width: usize, height: usize) -> Vec<Line<'static>> {
+        self.render_impl(theme, width, height, true).0
     }
 
     /// List-only render for the `primary` panel — no inline detail
@@ -893,10 +895,11 @@ impl<T: Clone> SelectList<T> {
     /// three describe the item-row hit-test geometry.
     fn render_panel(
         &mut self,
+        theme: &Theme,
         width: usize,
         height: usize,
     ) -> (Vec<Line<'static>>, usize, usize, usize) {
-        self.render_impl(width, height, false)
+        self.render_impl(theme, width, height, false)
     }
 
     /// Wheel-style cursor move (clamped through the filtered,
@@ -923,16 +926,25 @@ impl<T: Clone> SelectList<T> {
     /// legacy two-pane list (and the select modal).
     fn render_impl(
         &mut self,
+        theme: &Theme,
         width: usize,
         height: usize,
         show_detail: bool,
     ) -> (Vec<Line<'static>>, usize, usize, usize) {
         let f = self.filtered_indices();
         let list_len = f.len();
+        // `use_detail` is the inline detail column used by the select
+        // modal — the highlighted item shows its detail even when
+        // disabled.
+        let sel_item = self
+            .filtered_indices()
+            .iter()
+            .position(|&r| r == self.cursor)
+            .and_then(|p| f.get(p))
+            .and_then(|&i| self.items.get(i));
         let use_detail = show_detail
             && width >= 60
-            && self
-                .selected()
+            && sel_item
                 .map(|i| !i.detail.is_empty())
                 .unwrap_or(false);
         let list_w = if use_detail { width * 55 / 100 } else { width };
@@ -954,69 +966,64 @@ impl<T: Clone> SelectList<T> {
         if self.filter_active || !self.committed_filter.is_empty() {
             let q = self.filter_query();
             let mut spans = vec![
-                Span::styled("/", Style::default().add_modifier(Modifier::BOLD)),
+                Span::styled("/", theme.primary),
                 Span::styled(
                     clip(&sanitize_display(&q), list_w.saturating_sub(2)),
                     if self.filter_active {
-                        Style::default()
+                        theme.foreground
                     } else {
-                        Style::default().add_modifier(Modifier::DIM)
+                        theme.muted
                     },
                 ),
             ];
             if self.filter_active {
-                spans.push(Span::styled(
-                    "▌",
-                    Style::default().add_modifier(Modifier::REVERSED),
-                ));
+                spans.push(Span::styled("▏", theme.primary));
             }
             rows.push(Line::from(spans));
         }
         if list_len == 0 {
             rows.push(Line::from(Span::styled(
                 format!("  {}", self.empty_text),
-                Style::default().add_modifier(Modifier::DIM),
+                theme.muted,
             )));
         } else {
             for i in 0..visible.min(list_len.saturating_sub(self.scroll_top)) {
                 let row_idx = f[self.scroll_top + i];
                 let item = &self.items[row_idx];
                 let is_sel = row_idx == self.cursor;
-                let mut style = if is_sel {
-                    Style::default()
-                        .fg(Color::Cyan)
-                        .add_modifier(Modifier::BOLD)
+                let marker_style = if is_sel { theme.primary } else { theme.muted };
+                let label_style = if item.disabled {
+                    theme.disabled
                 } else {
-                    Style::default()
+                    theme.foreground
                 };
-                if item.disabled {
-                    style = style.add_modifier(Modifier::DIM);
-                }
                 let label_w = list_w.saturating_sub(4);
                 let shown = ellipsize(&sanitize_display(&item.label), label_w);
-                rows.push(Line::from(vec![
-                    Span::styled(if is_sel { "❯ " } else { "  " }, style),
-                    Span::styled(pad_end(&shown, label_w), style),
-                ]));
+                let line = Line::from(vec![
+                    Span::styled(if is_sel { "▌ " } else { "  " }, marker_style),
+                    Span::styled(pad_end(&shown, label_w), label_style),
+                ]);
+                let bg = if is_sel { theme.selected } else { Style::default() };
+                rows.push(pad_row(line, list_w as u16, bg));
             }
             if list_len > visible {
                 let pos_text = format!("{}/{}", self.filtered_position() + 1, list_len);
                 rows.push(Line::from(Span::styled(
                     pad_start(&pos_text, list_w),
-                    Style::default().add_modifier(Modifier::DIM),
+                    theme.muted,
                 )));
             }
         }
 
         let detail_lines: Vec<String> = if use_detail {
-            self.selected()
+            sel_item
                 .map(|i| wrap_text(&i.detail, detail_w.saturating_sub(2).max(8)))
                 .unwrap_or_default()
         } else {
             Vec::new()
         };
         let detail_title = if use_detail {
-            self.selected()
+            sel_item
                 .map(|i| clip(&sanitize_display(&i.label), detail_w))
                 .unwrap_or_default()
         } else {
@@ -1024,28 +1031,31 @@ impl<T: Clone> SelectList<T> {
         };
         let filter_offset = usize::from(self.filter_active || !self.committed_filter.is_empty());
         let mut out: Vec<Line<'static>> = Vec::new();
-        for (r, base) in rows.iter().enumerate().take(height) {
-            let base_w: usize = base
-                .spans
-                .iter()
-                .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
-                .sum();
-            let mut spans = base.spans.clone();
-            spans.push(Span::raw(" ".repeat(list_w.saturating_sub(base_w))));
+        for r in 0..height {
+            let mut spans: Vec<Span<'static>> = match rows.get(r) {
+                Some(base) => {
+                    let base_w: usize = base
+                        .spans
+                        .iter()
+                        .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
+                        .sum();
+                    let mut s = base.spans.clone();
+                    s.push(Span::raw(" ".repeat(list_w.saturating_sub(base_w))));
+                    s
+                }
+                None => vec![Span::raw(" ".repeat(list_w))],
+            };
             if !use_detail {
                 out.push(Line::from(spans));
                 continue;
             }
-            spans.push(Span::styled(
-                "│",
-                Style::default().add_modifier(Modifier::DIM),
-            ));
+            spans.push(Span::styled("│", theme.border));
             spans.push(Span::raw(" "));
             let detail_row_idx = r as isize - filter_offset as isize;
             let (d_text, d_style) = if detail_row_idx == 0 {
                 (
                     detail_title.clone(),
-                    Style::default().add_modifier(Modifier::BOLD),
+                    theme.foreground.add_modifier(Modifier::BOLD),
                 )
             } else if detail_row_idx > 0 {
                 let idx = (detail_row_idx - 1) as usize;
@@ -1054,7 +1064,7 @@ impl<T: Clone> SelectList<T> {
                     .map(|l| {
                         (
                             clip(&sanitize_display(l), detail_w.saturating_sub(1)),
-                            Style::default().add_modifier(Modifier::DIM),
+                            theme.muted,
                         )
                     })
                     .unwrap_or_else(|| (String::new(), Style::default()))
@@ -1258,6 +1268,8 @@ struct App {
     warnings: Vec<String>,
     /// Pointer hit regions recorded during the last render (v2 §5).
     hits: HitMap,
+    /// Semantic theme (`tui-visual-v1`) resolved at launch.
+    theme: Theme,
 }
 
 impl App {
@@ -1283,6 +1295,7 @@ impl App {
             config_file: None,
             warnings: Vec::new(),
             hits: HitMap::new(),
+            theme: Theme::for_terminal(),
         };
         app.start_op(OpKind::Load, vec!["config".to_string()], "load");
         app
@@ -2053,10 +2066,11 @@ impl App {
             ),
             (HIT_REFRESH, "refresh".to_string(), true, 0),
         ];
+        let theme = self.theme.clone();
         let mut cx = area.x + area.width;
         let mut chip_zone = area.x + area.width;
         for (_, label, enabled, min_w) in chips.iter().rev() {
-            let (_, w) = action_chip(label, *enabled, false);
+            let (_, w) = button(label, ButtonKind::Secondary, *enabled, false, &theme);
             if area.width < *min_w {
                 continue;
             }
@@ -2077,13 +2091,13 @@ impl App {
         frame.render_widget(
             Paragraph::new(Line::from(Span::styled(
                 ellipsize(&left, left_max.max(8)),
-                Style::default().add_modifier(Modifier::BOLD),
+                theme.foreground.add_modifier(Modifier::BOLD),
             ))),
             Rect::new(area.x, area.y, area.width, 1),
         );
         let mut cx = area.x + area.width;
         for (id, label, enabled, min_w) in chips.iter().rev() {
-            let (spans, w) = action_chip(label, *enabled, false);
+            let (spans, w) = button(label, ButtonKind::Secondary, *enabled, false, &theme);
             if area.width < *min_w {
                 continue;
             }
@@ -2120,7 +2134,7 @@ impl App {
             frame.render_widget(
                 Paragraph::new(Line::from(Span::styled(
                     clip(&m, width),
-                    Style::default().add_modifier(Modifier::DIM),
+                    self.theme.muted,
                 ))),
                 Rect::new(area.x, y, area.width, 1),
             );
@@ -2152,7 +2166,7 @@ impl App {
             frame.render_widget(
                 Paragraph::new(Line::from(Span::styled(
                     clip(&summary, width),
-                    Style::default().add_modifier(Modifier::DIM),
+                    self.theme.muted,
                 ))),
                 Rect::new(area.x, y, area.width, 1),
             );
@@ -2170,22 +2184,22 @@ impl App {
             match self.phase {
                 Phase::Loading => lines.push(Line::from(Span::styled(
                     "loading bindings…",
-                    Style::default().add_modifier(Modifier::DIM),
+                    self.theme.muted,
                 ))),
                 Phase::Error => {
                     lines.push(Line::from(Span::styled(
                         "failed to load secrets config",
-                        Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
+                        self.theme.error.add_modifier(Modifier::BOLD),
                     )));
                     for l in self.error_text.lines() {
                         lines.push(Line::from(Span::styled(
                             clip(&sanitize_display(l), width),
-                            Style::default().fg(Color::Red),
+                            self.theme.error,
                         )));
                     }
                     lines.push(Line::from(Span::styled(
                         "R — retry · esc — close",
-                        Style::default().add_modifier(Modifier::DIM),
+                        self.theme.muted,
                     )));
                 }
                 Phase::Ready => {}
@@ -2196,7 +2210,8 @@ impl App {
 
         // SelectList renders its own `/` filter row; the returned
         // geometry locates item rows for pointer hits.
-        let (lines, top, chrome, rows) = self.list.render_panel(width, body_h);
+        let (lines, top, chrome, rows) =
+            self.list.render_panel(&self.theme, width, body_h);
         frame.render_widget(Paragraph::new(lines), body);
         for i in 0..rows {
             let ry = y + chrome as u16 + i as u16;
@@ -2219,7 +2234,7 @@ impl App {
             frame.render_widget(
                 Paragraph::new(Line::from(Span::styled(
                     clip(&hint, width),
-                    Style::default().add_modifier(Modifier::DIM),
+                    self.theme.muted,
                 ))),
                 Rect::new(area.x, footer_y, area.width, 1),
             );
@@ -2656,25 +2671,13 @@ impl App {
         // Paragraph writes only its text cells — clear first so borders
         // from a previous overlay frame cannot leave stale glyphs.
         frame.render_widget(Clear, body);
-        // The console always renders; pushed ScrollViews float above
-        // it as a full-width `expanded` overlay under the header row,
-        // and the active modal renders as a centered `overlay` box.
-        self.render_console(frame, body);
+        // A pushed ScrollView replaces the console with a chromeless
+        // canvas (tui-visual-v1 §4.5); the active modal renders as a
+        // centered `raised` dialog over the body.
         if self.modal.is_none() && !self.views.is_empty() {
-            let title = self.views.last().map(|v| v.title.clone()).unwrap_or_default();
-            let rect = Rect::new(
-                body.x,
-                body.y.saturating_add(1),
-                body.width,
-                body.height.saturating_sub(1),
-            );
-            frame.render_widget(Clear, rect);
-            let block = Block::default()
-                .borders(Borders::ALL)
-                .title(format!(" {} ", sanitize_display(&title)));
-            let inner = block.inner(rect);
-            frame.render_widget(block, rect);
-            self.render_view(frame, inner);
+            self.render_view(frame, body);
+        } else {
+            self.render_console(frame, body);
         }
         let mut status = if self.task_rx.is_some() {
             format!(
@@ -2691,7 +2694,7 @@ impl App {
         frame.render_widget(
             Paragraph::new(Line::from(Span::styled(
                 pad_end(&clip(&status, chunks[1].width as usize), chunks[1].width as usize),
-                Style::default().add_modifier(Modifier::DIM),
+                self.theme.muted,
             ))),
             chunks[1],
         );
@@ -2700,17 +2703,40 @@ impl App {
         }
     }
 
+    /// Chromeless scroll canvas for pushed views (tui-visual-v1 §4.5):
+    /// bold title, border-colored rule, wrapped body, and a footer row
+    /// carrying the key hint left and the `n/m` position right.
     fn render_view(&self, frame: &mut ratatui::Frame, area: Rect) {
         let Some(view) = self.views.last() else { return };
-        let title = view.title.clone();
-        let is_detail = title.starts_with("binding ");
-        // The `expanded —` border carries the title; the body fills the
-        // frame minus the footer row.
-        let body_area = Rect {
-            height: area.height.saturating_sub(1),
-            ..area
-        };
-        let wrapped = wrap_view_lines_pub(&view.lines, area.width as usize);
+        let width = area.width as usize;
+        if width == 0 || area.height == 0 {
+            return;
+        }
+        let theme = &self.theme;
+        let is_detail = view.title.starts_with("binding ");
+        frame.render_widget(
+            Paragraph::new(Line::from(Span::styled(
+                format!(" {}", clip(&sanitize_display(&view.title), width.saturating_sub(1))),
+                theme.foreground.add_modifier(Modifier::BOLD),
+            ))),
+            Rect::new(area.x, area.y, area.width, 1),
+        );
+        if area.height > 1 {
+            frame.render_widget(
+                Paragraph::new(Line::from(Span::styled(
+                    "─".repeat(width),
+                    theme.border,
+                ))),
+                Rect::new(area.x, area.y + 1, area.width, 1),
+            );
+        }
+        let body_area = Rect::new(
+            area.x,
+            area.y + 2,
+            area.width,
+            area.height.saturating_sub(3),
+        );
+        let wrapped = wrap_view_lines_pub(&view.lines, width);
         let body_h = body_area.height as usize;
         let max_scroll = wrapped.len().saturating_sub(body_h);
         let scroll = view.scroll.min(max_scroll);
@@ -2718,116 +2744,118 @@ impl App {
             .iter()
             .skip(scroll)
             .take(body_h)
-            .enumerate()
-            .map(|(i, l)| {
-                let style = if is_detail && i == 0 {
-                    Style::default().add_modifier(Modifier::BOLD)
-                } else {
-                    Style::default()
-                };
+            .map(|l| {
                 Line::from(Span::styled(
-                    clip(&sanitize_display(l), area.width as usize),
-                    style,
+                    clip(&sanitize_display(l), width),
+                    theme.foreground,
                 ))
             })
             .collect();
         frame.render_widget(Paragraph::new(window), body_area);
-        // Footer hint (TS BindingDetailView footer / generic back hint).
-        let footer = if is_detail {
+        // Footer hint (TS BindingDetailView footer / generic back hint)
+        // left, scroll position right.
+        let hint = if is_detail {
             "? — help · r resolve · n run · i inject · esc — back"
         } else {
             "esc — back"
         };
-        frame.render_widget(
-            Paragraph::new(Line::from(Span::styled(
-                pad_start(&clip(footer, area.width as usize), area.width as usize),
-                Style::default().add_modifier(Modifier::DIM),
-            ))),
-            Rect {
-                y: area.y + area.height.saturating_sub(1),
-                height: 1,
-                ..area
-            },
+        let pos = format!(
+            "{}/{}",
+            (scroll + 1).min(wrapped.len().max(1)),
+            wrapped.len()
         );
-        let pos = format!("{}/{}", (scroll + 1).min(wrapped.len().max(1)), wrapped.len());
-        // Position indicator shares the footer row right side — keep the
-        // footer left-aligned and skip the pos line for simplicity.
-        let _ = pos;
+        let pos_w = UnicodeWidthStr::width(pos.as_str());
+        let hint_text = clip(hint, width.saturating_sub(pos_w + 2));
+        let pad = width.saturating_sub(UnicodeWidthStr::width(hint_text.as_str()) + pos_w);
+        frame.render_widget(
+            Paragraph::new(Line::from(vec![
+                Span::styled(hint_text, theme.muted),
+                Span::raw(" ".repeat(pad)),
+                Span::styled(pos, theme.muted),
+            ])),
+            Rect::new(
+                area.x,
+                area.y + area.height.saturating_sub(1),
+                area.width,
+                1,
+            ),
+        );
     }
 
+    /// Centered `raised` dialogs (tui-visual-v1 §4.2–§4.4): prompt and
+    /// confirm use content-sized Medium dialogs; the select picker is a
+    /// Large dialog filled by the themed SelectList. Hit rects for
+    /// select rows and confirm buttons are recorded for the pointer.
     fn render_modal(&mut self, frame: &mut ratatui::Frame, area: Rect) {
-        let Some(modal) = self.modal.as_mut() else { return };
-        // Centered box, max 80 cols / 60% height.
-        let w = (area.width as usize * 3 / 5).clamp(30, 80).min(area.width as usize);
-        let h = (area.height as usize * 3 / 5).clamp(8, 30).min(area.height as usize);
-        let rect = Rect {
-            x: area.x + (area.width.saturating_sub(w as u16)) / 2,
-            y: area.y + (area.height.saturating_sub(h as u16)) / 2,
-            width: w as u16,
-            height: h as u16,
-        };
-        frame.render_widget(ratatui::widgets::Clear, rect);
-        let block = ratatui::widgets::Block::default()
-            .borders(ratatui::widgets::Borders::ALL)
-            .border_style(Style::default().fg(Color::DarkGray));
-        let inner = block.inner(rect);
-        frame.render_widget(block, rect);
-        let mut modal_hits: Vec<(HitId, Rect)> = Vec::new();
-        match modal {
-            Modal::Prompt {
-                kind: _,
+        let theme = self.theme.clone();
+        match self.modal.take() {
+            Some(Modal::Prompt {
+                kind,
                 draft,
                 placeholder,
-                label: _,
-            } => {
-                let text = if draft.is_empty() {
-                    Span::styled(
-                        clip(placeholder, inner.width as usize),
-                        Style::default().add_modifier(Modifier::DIM),
-                    )
-                } else {
-                    Span::raw(clip(&sanitize_display(draft), inner.width as usize))
-                };
-                let mut lines = vec![Line::from(vec![
-                    Span::styled("> ", Style::default().add_modifier(Modifier::BOLD)),
-                    text,
-                    Span::styled(
-                        "▌",
-                        Style::default().add_modifier(Modifier::REVERSED),
-                    ),
-                ])];
-                lines.push(Line::from(Span::styled(
-                    "enter — submit · esc — cancel",
-                    Style::default().add_modifier(Modifier::DIM),
-                )));
-                frame.render_widget(Paragraph::new(lines), inner);
+                label,
+            }) => {
+                render_prompt_box(frame, area, &label, &draft, &placeholder, &theme);
+                self.modal = Some(Modal::Prompt {
+                    kind,
+                    draft,
+                    placeholder,
+                    label,
+                });
             }
-            Modal::Select { purpose: _, list, title } => {
-                let header = Line::from(Span::styled(
-                    clip(&sanitize_display(title), inner.width as usize),
-                    Style::default().add_modifier(Modifier::BOLD),
-                ));
-                let body_h = inner.height.saturating_sub(1) as usize;
-                let w = inner.width as usize;
+            Some(Modal::Select {
+                purpose,
+                mut list,
+                title,
+            }) => {
+                // Compact raised dialog sized to the filtered list
+                // (header + blank + items + 2 borders).
+                let want = list.filtered_len()
+                    + usize::from(list.filter_active || !list.committed_filter.is_empty())
+                    + 3;
+                let list_h = want.clamp(6, 18).min(area.height.saturating_sub(8) as usize);
+                let h = (list_h as u16 + 4).min(area.height).max(4);
+                let rect = shell::dialog_rect(area, DialogWidth::Large, h);
+                frame.render_widget(Clear, rect);
+                let block = Block::default()
+                    .borders(Borders::ALL)
+                    .border_style(theme.border)
+                    .style(theme.raised);
+                let inner = Rect::new(
+                    rect.x + 1,
+                    rect.y + 1,
+                    rect.width.saturating_sub(2),
+                    rect.height.saturating_sub(2),
+                );
+                let body_h = inner.height.saturating_sub(2) as usize;
                 // Geometry pass (no detail column) locates item rows;
                 // the display pass keeps the inline detail column —
                 // both compute the same scroll window at w/h.
-                let (_, top, chrome, rows) = list.render_panel(w, body_h);
-                let lines = list.render(w, body_h);
-                let mut all = vec![header];
+                let (_, top, chrome, rows) =
+                    list.render_panel(&theme, inner.width as usize, body_h);
+                let lines = list.render(&theme, inner.width as usize, body_h);
+                let mut all: Vec<Line<'static>> = vec![
+                    dialog_header(&title, "esc", &theme, inner.width),
+                    Line::from(""),
+                ];
                 all.extend(lines);
-                frame.render_widget(Paragraph::new(all), inner);
+                frame.render_widget(Paragraph::new(all).block(block), rect);
                 for i in 0..rows {
-                    let ry = inner.y + 1 + chrome as u16 + i as u16;
+                    let ry = inner.y + 2 + chrome as u16 + i as u16;
                     if ry < inner.y + inner.height {
-                        modal_hits.push((
+                        self.hits.push(
                             HIT_SELECT_BASE + (top + i) as HitId,
                             Rect::new(inner.x, ry, inner.width, 1),
-                        ));
+                        );
                     }
                 }
+                self.modal = Some(Modal::Select {
+                    purpose,
+                    list,
+                    title,
+                });
             }
-            Modal::Confirm {
+            Some(Modal::Confirm {
                 title,
                 target_lines,
                 consequence,
@@ -2835,96 +2863,178 @@ impl App {
                 confirm_label,
                 cancel_label,
                 focus_confirm,
-                action: _,
-            } => {
-                // Body fills all but the last two rows; the button row
-                // and the hint row sit at fixed bottom positions so
-                // their pointer hit regions are stable.
-                let body_h = inner.height.saturating_sub(2);
-                let body_area = Rect {
-                    height: body_h,
-                    ..inner
-                };
-                let mut lines = vec![Line::from(Span::styled(
-                    clip(&sanitize_display(title), inner.width as usize),
-                    Style::default().add_modifier(Modifier::BOLD),
-                ))];
-                lines.push(Line::from(""));
-                for t in target_lines.iter() {
-                    lines.push(Line::from(Span::raw(clip(
-                        &sanitize_display(t),
-                        inner.width as usize,
-                    ))));
-                }
-                lines.push(Line::from(""));
-                for l in wrap_text(consequence, inner.width as usize) {
-                    lines.push(Line::from(Span::styled(
-                        clip(&l, inner.width as usize),
-                        Style::default().add_modifier(Modifier::DIM),
-                    )));
-                }
-                frame.render_widget(Paragraph::new(lines), body_area);
-                let (yes_style, no_style) = if *danger {
-                    (
-                        Style::default().fg(Color::Red),
-                        Style::default(),
-                    )
-                } else {
-                    (Style::default(), Style::default())
-                };
-                let yes_text = if *focus_confirm {
-                    format!("[{confirm_label}]")
-                } else {
-                    format!(" {confirm_label} ")
-                };
-                let no_text = if !*focus_confirm {
-                    format!("[{cancel_label}]")
-                } else {
-                    format!(" {cancel_label} ")
-                };
-                let yes_style = if *focus_confirm {
-                    yes_style.add_modifier(Modifier::REVERSED)
-                } else {
-                    yes_style
-                };
-                let no_style = if !*focus_confirm {
-                    no_style.add_modifier(Modifier::REVERSED)
-                } else {
-                    no_style
-                };
-                let by = inner.y + inner.height.saturating_sub(2);
-                let mut bx = inner.x;
-                let yes_w = UnicodeWidthStr::width(yes_text.as_str()) as u16;
-                frame.render_widget(
-                    Paragraph::new(Line::from(Span::styled(yes_text, yes_style))),
-                    Rect::new(bx, by, yes_w, 1),
+                action,
+            }) => {
+                let (yes, no) = render_confirm_box(
+                    frame,
+                    area,
+                    &title,
+                    &target_lines,
+                    &consequence,
+                    danger,
+                    &confirm_label,
+                    &cancel_label,
+                    focus_confirm,
+                    &theme,
                 );
-                modal_hits.push((HIT_CONFIRM_YES, Rect::new(bx, by, yes_w, 1)));
-                bx = bx.saturating_add(yes_w + 2);
-                let no_w = UnicodeWidthStr::width(no_text.as_str()) as u16;
-                frame.render_widget(
-                    Paragraph::new(Line::from(Span::styled(no_text, no_style))),
-                    Rect::new(bx, by, no_w, 1),
-                );
-                modal_hits.push((HIT_CONFIRM_NO, Rect::new(bx, by, no_w, 1)));
-                frame.render_widget(
-                    Paragraph::new(Line::from(Span::styled(
-                        "tab — switch · enter/space — activate · y/n · esc — cancel",
-                        Style::default().add_modifier(Modifier::DIM),
-                    ))),
-                    Rect::new(
-                        inner.x,
-                        inner.y + inner.height.saturating_sub(1),
-                        inner.width,
-                        1,
-                    ),
-                );
+                self.hits.push(HIT_CONFIRM_YES, yes);
+                self.hits.push(HIT_CONFIRM_NO, no);
+                self.modal = Some(Modal::Confirm {
+                    title,
+                    target_lines,
+                    consequence,
+                    danger,
+                    confirm_label,
+                    cancel_label,
+                    focus_confirm,
+                    action,
+                });
             }
-        }
-        for (id, r) in modal_hits {
-            self.hits.push(id, r);
+            None => {}
         }
     }
+}
+
+/// Centered raised confirm dialog (tui-visual-v1 §4.3): title /
+/// target lines / consequence on the `theme.raised` surface, real
+/// `button()` affordances for cancel/confirm. Returns absolute hit
+/// rects for the two buttons.
+#[allow(clippy::too_many_arguments)]
+fn render_confirm_box(
+    frame: &mut ratatui::Frame,
+    area: Rect,
+    title: &str,
+    target_lines: &[String],
+    consequence: &str,
+    danger: bool,
+    confirm_label: &str,
+    cancel_label: &str,
+    focus_confirm: bool,
+    theme: &Theme,
+) -> (Rect, Rect) {
+    let inner_w = DialogWidth::Medium.cols().saturating_sub(2);
+    let wrap_w = inner_w as usize;
+    let mut lines: Vec<Line<'static>> = Vec::new();
+    lines.push(Line::from(Span::styled(
+        sanitize_display(title),
+        (if danger { theme.error } else { theme.foreground })
+            .add_modifier(Modifier::BOLD),
+    )));
+    for t in target_lines {
+        for wrapped in wrap_text(&sanitize_display(t), wrap_w) {
+            lines.push(Line::from(Span::styled(wrapped, theme.foreground)));
+        }
+    }
+    if !consequence.is_empty() {
+        lines.push(Line::from(""));
+        for cl in consequence.lines() {
+            for wrapped in wrap_text(&sanitize_display(cl), wrap_w) {
+                lines.push(Line::from(Span::styled(wrapped, theme.muted)));
+            }
+        }
+    }
+    lines.push(Line::from(""));
+    // Footer row: cancel left, confirm right — real `button()` spans
+    // so the hit rects match the rendered cells.
+    let (no_spans, no_w) = button(cancel_label, ButtonKind::Secondary, true, !focus_confirm, theme);
+    let (yes_spans, yes_w) = button(confirm_label, ButtonKind::Primary, true, focus_confirm, theme);
+    let mut footer: Vec<Span<'static>> = no_spans;
+    footer.push(Span::styled(" n esc ".to_string(), theme.muted));
+    let left_w = no_w as usize + 6;
+    let danger_w = if danger { 2usize } else { 0 };
+    let right_w = danger_w + yes_w as usize + 2;
+    let gap = (inner_w as usize).saturating_sub(left_w + right_w);
+    footer.push(Span::raw(" ".repeat(gap)));
+    if danger {
+        footer.push(Span::styled("⚠ ".to_string(), theme.error));
+    }
+    footer.push(Span::styled("y ".to_string(), theme.muted));
+    footer.extend(yes_spans);
+    lines.push(Line::from(footer));
+    // header + blank + body + footer inside the bordered block.
+    let h = (lines.len() as u16 + 4).min(area.height).max(4);
+    let rect = shell::dialog_rect(area, DialogWidth::Medium, h);
+    frame.render_widget(Clear, rect);
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_style(theme.border)
+        .style(theme.raised);
+    let inner = Rect::new(
+        rect.x + 1,
+        rect.y + 1,
+        rect.width.saturating_sub(2),
+        rect.height.saturating_sub(2),
+    );
+    let mut all: Vec<Line<'static>> = vec![
+        dialog_header("confirm", "esc", theme, inner.width),
+        Line::from(""),
+    ];
+    all.extend(lines);
+    frame.render_widget(Paragraph::new(all).block(block), rect);
+    // The button row is the last content line inside the block.
+    // Returns `(confirm, cancel)` absolute rects — confirm sits in the
+    // right group (`y <confirm>`), cancel in the left (`<cancel> n esc`).
+    let fy = inner.y + inner.height.saturating_sub(1);
+    let fx = inner.x;
+    (
+        Rect::new(
+            fx + inner.width.saturating_sub(right_w as u16),
+            fy,
+            (right_w as u16).min(inner.width),
+            1,
+        ),
+        Rect::new(fx, fy, (left_w as u16).min(inner.width), 1),
+    )
+}
+
+/// Centered raised single-line prompt dialog (tui-visual-v1 §4.4):
+/// label row, `draft▏` input line (placeholder muted when empty),
+/// key-hint footer.
+fn render_prompt_box(
+    frame: &mut ratatui::Frame,
+    area: Rect,
+    label: &str,
+    draft: &str,
+    placeholder: &str,
+    theme: &Theme,
+) {
+    let inner_w = DialogWidth::Medium.cols().saturating_sub(2);
+    let input_budget = inner_w as usize;
+    let input_line: Line<'static> = if draft.is_empty() && !placeholder.is_empty() {
+        Line::from(vec![
+            Span::styled("▏".to_string(), theme.primary),
+            Span::styled(
+                clip(&sanitize_display(placeholder), input_budget.saturating_sub(1)),
+                theme.muted,
+            ),
+        ])
+    } else {
+        Line::from(vec![Span::styled(
+            clip(&sanitize_display(&format!("{draft}▏")), input_budget),
+            theme.foreground,
+        )])
+    };
+    let lines = vec![
+        input_line,
+        Line::from(""),
+        Line::from(Span::styled(
+            "enter submit · esc cancel".to_string(),
+            theme.muted,
+        )),
+    ];
+    let h = (lines.len() as u16 + 4).min(area.height).max(4);
+    let rect = shell::dialog_rect(area, DialogWidth::Medium, h);
+    frame.render_widget(Clear, rect);
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_style(theme.border)
+        .style(theme.raised);
+    let mut all: Vec<Line<'static>> = vec![
+        dialog_header(label, "esc", theme, inner_w),
+        Line::from(""),
+    ];
+    all.extend(lines);
+    frame.render_widget(Paragraph::new(all).block(block), rect);
 }
 
 fn wrap_view_lines_pub(lines: &[String], width: usize) -> Vec<String> {

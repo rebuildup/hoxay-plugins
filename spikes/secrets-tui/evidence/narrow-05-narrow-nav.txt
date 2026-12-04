@@ -1,0 +1,11 @@
+# scenario=narrow step=05-narrow-nav size=40x10 bg_rows=[5]
+ secrets — n…      run   init   refresh
+config: /tmp/secrets-tui-config/config.j
+warning: invalid binding bad-ref: ref "o
+warning: invalid binding herdr-env: env
+ ▸ db-password · DB_PASSWORD → infisical
+▌ db-password → DB_PASSWORD
+                                     3/8
+
+ enter detail · / filter · r resolve · n
+8 binding(s) — enter detail · r resolve

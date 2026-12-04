@@ -1,11 +1,11 @@
-# scenario=main step=03-filter-draft size=100x30 bg_rows=[]
- secrets — no pinned target …     [ resolve ] [ run ] [ inject ] [ capability ] [ init ] [ refresh ]
+# scenario=main step=03-filter-draft size=100x30 bg_rows=[6]
+ secrets — no pinned target 2/8                resolve   run   inject   capability   init   refresh
 config: /tmp/secrets-tui-config/config.json
 warning: invalid binding bad-ref: ref "op://vault/item/field" is not a valid infisical:<env>:<path>:
 warning: invalid binding herdr-env: env name "HERDR_FOO" collides with the reserved HERDR_* prefix
  ▸ api-token · API_TOKEN → infisical:prod:/app/api:token
-/api▌
-❯ api-token → API_TOKEN
+/api▏
+▌ api-token → API_TOKEN
   openai-key → OPENAI_API_KEY
 
 

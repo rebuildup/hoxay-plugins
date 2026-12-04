@@ -1,0 +1,15 @@
+# scenario=narrow step=01-wide-120 size=120x14 bg_rows=[5]
+ secrets — no pinned target 8/8                                    resolve   run   inject   capability   init   refresh
+config: /tmp/secrets-tui-config/config.json
+warning: invalid binding bad-ref: ref "op://vault/item/field" is not a valid infisical:<env>:<path>:<secret> reference (
+warning: invalid binding herdr-env: env name "HERDR_FOO" collides with the reserved HERDR_* prefix
+ ▸ api-token · API_TOKEN → infisical:prod:/app/api:token
+▌ api-token → API_TOKEN
+  bad-ref → ?
+  db-password → DB_PASSWORD
+  github-pat → GITHUB_PAT
+  herdr-env → ?
+                                                                                                                     1/8
+
+ enter detail · / filter · r resolve · n run · i inject · c capability · w init · R refresh · ? help · q quit
+8 binding(s) — enter detail · r resolve · n run · i inject · c capability · w init config
