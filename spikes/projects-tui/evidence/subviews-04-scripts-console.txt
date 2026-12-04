@@ -1,11 +1,11 @@
-# scenario=subviews step=04-scripts-console size=120x32 bg_rows=[]
- scripts — alpha 4/4
-[ run ]  [ runs ]
- dev — bun run dev (env-default)
-❯ dev
+# scenario=subviews step=04-scripts-console size=120x32 bg_rows=[3]
+ scripts — hoxay 3/3
+ run    runs
+ check — cargo check --workspace (t3.json)
+▌ check
   test
   build
-  lint
+
 
 
 

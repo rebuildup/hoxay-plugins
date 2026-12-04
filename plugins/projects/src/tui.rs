@@ -44,14 +44,16 @@ use crossterm::event::{
     MouseEventKind,
 };
 use ratatui::layout::Rect;
-use ratatui::style::{Modifier, Style};
+use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use ratatui::Terminal;
 use serde_json::{json, Value};
-use hoxay_tui::elements::{HitId, HitMap};
+use hoxay_tui::elements::{dialog_header, HitId, HitMap};
 use hoxay_tui::safety::sanitize_display;
+use hoxay_tui::shell;
 use hoxay_tui::text::{clip, ellipsize};
+use hoxay_tui::theme::Theme;
 
 use crate::cli;
 use crate::state::{Project, SETTINGS_ALLOW_LIST};
@@ -464,6 +466,8 @@ struct App {
     /// Mouse hit regions recorded during the last render
     /// (tui-surfaces/v2 §5).
     hits: HitMap,
+    /// Semantic theme for `tui-visual-v1` surfaces (#545).
+    theme: Theme,
 }
 
 impl App {
@@ -480,6 +484,7 @@ impl App {
             quit: false,
             pending_revalidate: None,
             hits: HitMap::new(),
+            theme: Theme::for_terminal(),
         }
     }
 
@@ -1755,7 +1760,7 @@ impl App {
         );
         frame.render_widget(
             ratatui::widgets::Paragraph::new(clip(&status, chunks[1].width as usize))
-                .style(Style::default().add_modifier(Modifier::DIM)),
+                .style(self.theme.muted),
             chunks[1],
         );
         if self.modal.is_some() {
@@ -1771,6 +1776,7 @@ impl App {
             self.render_console(frame, area);
             return;
         }
+        let theme = self.theme.clone();
         let width = area.width as usize;
         let height = area.height as usize;
         let mut overlay_hits: Vec<(HitId, Rect)> = Vec::new();
@@ -1786,6 +1792,7 @@ impl App {
                     width,
                     height,
                     "R — retry · Esc — close",
+                    &theme,
                 );
                 frame.render_widget(Paragraph::new(lines), area);
             }
@@ -1809,37 +1816,45 @@ impl App {
                         width,
                         height,
                         "R — retry · Esc — back",
+                        &theme,
                     );
                     if s.phase == Phase::Missing {
                         lines.insert(
                             1,
                             Line::from(Span::styled(
                                 "it may have been removed — go back and refresh",
-                                Style::default().add_modifier(Modifier::DIM),
+                                theme.muted,
                             )),
                         );
                     }
                     frame.render_widget(Paragraph::new(lines), area);
                     return;
                 }
-                // `expanded` view: bordered full-body frame
-                // (tui-surfaces/v1 §3).
+                // Chromeless expanded canvas (tui-visual-v1 §5):
+                // project header, action `button()` chips, wrapped
+                // body, position footer.
                 let title = s
                     .project
                     .as_ref()
                     .map(|p| p.title.clone())
                     .unwrap_or_else(|| s.project_id.clone());
-                let block = Block::default()
-                    .borders(Borders::ALL)
-                    .title(format!(" expanded — {} ", sanitize_display(&title)));
-                let inner = block.inner(area);
-                frame.render_widget(block, area);
+                let mut y = area.y;
+                if area.height > 0 {
+                    let header = Line::from(vec![
+                        Span::styled(" project ".to_string(), theme.primary),
+                        Span::styled(
+                            ellipsize(&sanitize_display(&title), area.width as usize),
+                            theme.foreground.add_modifier(Modifier::BOLD),
+                        ),
+                    ]);
+                    frame.render_widget(Paragraph::new(header), Rect::new(area.x, y, area.width, 1));
+                    y += 1;
+                }
                 // Action chips inside the expanded overlay
                 // (tui-surfaces/v2 §3): direct operations on the
                 // selected project, mirroring the GUI detail pane.
-                let mut body_top = inner.y;
-                if inner.height > 2 {
-                    let chip_area = Rect::new(inner.x, inner.y, inner.width, 1);
+                if area.y + area.height > y {
+                    let chip_area = Rect::new(area.x, y, area.width, 1);
                     let chips: Vec<(HitId, &'static str, bool)> = vec![
                         (HIT_DETAIL_EDIT, "edit", true),
                         (HIT_DETAIL_PIN, "pin", true),
@@ -1850,12 +1865,12 @@ impl App {
                         (HIT_DETAIL_SETTINGS, "settings", true),
                         (HIT_DETAIL_RELOAD, "reload", true),
                     ];
-                    let (line, rects) = chip_row(&chips, chip_area);
+                    let (line, rects) = chip_row(&chips, chip_area, &theme);
                     frame.render_widget(Paragraph::new(line), chip_area);
                     overlay_hits.extend(rects);
-                    body_top += 1;
+                    y += 1;
                 }
-                let body_area = Rect::new(inner.x, body_top, inner.width, inner.y + inner.height - body_top);
+                let body_area = Rect::new(area.x, y, area.width, area.y + area.height - y);
                 let width = body_area.width as usize;
                 let height = body_area.height as usize;
                 let body_lines = project_detail_body(s);
@@ -1869,13 +1884,11 @@ impl App {
                     .cloned()
                     .collect();
                 let mut lines: Vec<Line> = Vec::new();
-                for (i, v) in view.iter().enumerate() {
-                    let style = if i == 0 && s.project.is_some() {
-                        Style::default().add_modifier(Modifier::BOLD)
-                    } else {
-                        Style::default()
-                    };
-                    lines.push(Line::from(Span::styled(clip(v, width), style)));
+                for v in view.iter() {
+                    lines.push(Line::from(Span::styled(
+                        clip(v, width),
+                        theme.foreground,
+                    )));
                 }
                 while lines.len() + 1 < height {
                     lines.push(Line::from(""));
@@ -1887,7 +1900,7 @@ impl App {
                 };
                 lines.push(Line::from(Span::styled(
                     clip(&pos, width),
-                    Style::default().add_modifier(Modifier::DIM),
+                    theme.muted,
                 )));
                 lines.truncate(height);
                 frame.render_widget(Paragraph::new(lines), body_area);
@@ -1906,6 +1919,7 @@ impl App {
                     width,
                     height,
                     "",
+                    &theme,
                 );
                 frame.render_widget(Paragraph::new(lines), area);
             }
@@ -1923,25 +1937,22 @@ impl App {
                     width,
                     height,
                     "",
+                    &theme,
                 );
                 frame.render_widget(Paragraph::new(lines), area);
             }
             Screen::Scroll(s) => {
-                // `expanded` view: bordered full-body frame.
-                let block = Block::default()
-                    .borders(Borders::ALL)
-                    .title(format!(" expanded — {} ", sanitize_display(&s.title)));
-                let inner = block.inner(area);
-                frame.render_widget(block, area);
+                // Chromeless scroll canvas (tui-visual-v1 §5).
                 let lines = render_scroll_body(
                     &s.title,
                     &s.lines,
                     &mut s.scroll,
-                    inner.width as usize,
-                    inner.height as usize,
+                    width,
+                    height,
                     "esc back",
+                    &theme,
                 );
-                frame.render_widget(Paragraph::new(lines), inner);
+                frame.render_widget(Paragraph::new(lines), area);
             }
         }
         for (id, r) in overlay_hits {
@@ -1951,6 +1962,7 @@ impl App {
 
 
     fn render_modal(&mut self, frame: &mut ratatui::Frame, area: Rect) {
+        let theme = self.theme.clone();
         match self.modal.take() {
             Some(Modal::Prompt {
                 kind,
@@ -1958,7 +1970,7 @@ impl App {
                 placeholder,
                 label,
             }) => {
-                tui_support::render_prompt_box(frame, area, &label, &draft, &placeholder);
+                tui_support::render_prompt_box(frame, area, &label, &draft, &placeholder, &theme);
                 self.modal = Some(Modal::Prompt {
                     kind,
                     draft,
@@ -1967,34 +1979,53 @@ impl App {
                 });
             }
             Some(Modal::Select(sel)) => {
-                frame.render_widget(Clear, area);
                 let mut sel = sel;
-                let w = (area.width as usize * 3 / 5).clamp(30, 80);
-                let h = (area.height as usize * 3 / 5).clamp(8, 20);
-                let x = area.x + (area.width.saturating_sub(w as u16)) / 2;
-                let y = area.y + (area.height.saturating_sub(h as u16)) / 2;
-                let rect = Rect::new(x, y, w as u16, h as u16);
+                // Raised dialog chrome (tui-visual-v1 §4.2/§4.3): the
+                // themed SelectList fills the inner rect.
+                let want = sel.list.filtered_len()
+                    + usize::from(sel.list.filter_line_visible())
+                    + 2;
+                let list_h = want.clamp(6, 18).min(area.height.saturating_sub(8) as usize);
+                // header + blank + list + 2 borders.
+                let h = (list_h as u16 + 4).min(area.height).max(4);
+                let rect = shell::dialog_rect(area, shell::DialogWidth::Large, h);
+                frame.render_widget(Clear, rect);
                 let block = Block::default()
                     .borders(Borders::ALL)
-                    .border_style(Style::default().add_modifier(Modifier::DIM))
-                    .title(format!(" {} ", sanitize_display(&sel.title)));
-                let inner = block.inner(rect);
-                frame.render_widget(block, rect);
+                    .border_style(theme.border)
+                    .style(theme.raised);
+                let inner = Rect::new(
+                    rect.x + 1,
+                    rect.y + 1,
+                    rect.width.saturating_sub(2),
+                    rect.height.saturating_sub(2),
+                );
+                let list_h = inner.height.saturating_sub(2) as usize;
                 let (lines, scroll_top, chrome, item_rows) =
-                    sel.list.render_panel(inner.width as usize, inner.height as usize);
-                frame.render_widget(Paragraph::new(lines), inner);
-                // Hit regions: one per visible item row.
+                    sel.list.render_panel(&theme, inner.width as usize, list_h);
+                let mut all: Vec<Line<'static>> = vec![
+                    dialog_header(&sel.title, "esc", &theme, inner.width),
+                    Line::from(""),
+                ];
+                all.extend(lines);
+                frame.render_widget(Paragraph::new(all).block(block), rect);
+                // Hit regions: one per visible item row, offset by the
+                // header + blank rows inside the dialog.
                 for i in 0..item_rows {
                     let pos = scroll_top + i;
                     self.hits.push(
                         HIT_SELECT_BASE + pos as HitId,
-                        Rect::new(inner.x, inner.y + chrome as u16 + i as u16, inner.width, 1),
+                        Rect::new(
+                            inner.x,
+                            inner.y + 2 + chrome as u16 + i as u16,
+                            inner.width,
+                            1,
+                        ),
                     );
                 }
                 self.modal = Some(Modal::Select(sel));
             }
             Some(Modal::Confirm(c)) => {
-                frame.render_widget(Clear, area);
                 let (yes, no) = tui_support::render_confirm_box(
                     frame,
                     area,
@@ -2005,6 +2036,7 @@ impl App {
                     &c.confirm_label,
                     &c.cancel_label,
                     c.focus_confirm,
+                    &theme,
                 );
                 self.hits.push(HIT_CONFIRM_YES, yes);
                 self.hits.push(HIT_CONFIRM_NO, no);
@@ -2035,7 +2067,8 @@ impl App {
         area: Rect,
         chips: &[(HitId, &str, bool)],
     ) -> Rect {
-        let (line, rects) = chip_row(chips, area);
+        let theme = self.theme.clone();
+        let (line, rects) = chip_row(chips, area, &theme);
         frame.render_widget(Paragraph::new(line), area);
         for (id, r) in rects {
             self.hits.push(id, r);
@@ -2047,6 +2080,7 @@ impl App {
     /// chips + selected-item summary + the item list itself.
     fn render_console(&mut self, frame: &mut ratatui::Frame, area: Rect) {
         frame.render_widget(Clear, area);
+        let theme = self.theme.clone();
         let width = area.width as usize;
         let height = area.height as usize;
         if height == 0 || width == 0 {
@@ -2085,11 +2119,11 @@ impl App {
         let title_line = Line::from(vec![
             Span::styled(
                 format!(" {} ", ellipsize(&sanitize_display(&title), width.saturating_sub(24))),
-                Style::default().add_modifier(Modifier::BOLD),
+                theme.foreground.add_modifier(Modifier::BOLD),
             ),
             Span::styled(
                 format!("{}/{}", self.filtered_len_top(), self.total_len_top()),
-                Style::default().add_modifier(Modifier::DIM),
+                theme.muted,
             ),
         ]);
         frame.render_widget(Paragraph::new(title_line), Rect::new(area.x, y, area.width, 1));
@@ -2105,7 +2139,7 @@ impl App {
             frame.render_widget(
                 Paragraph::new(Line::from(Span::styled(
                     format!(" {}", clip(&summary, width.saturating_sub(1))),
-                    Style::default().add_modifier(Modifier::DIM),
+                    theme.muted,
                 ))),
                 Rect::new(area.x, y, area.width, 1),
             );
@@ -2119,9 +2153,9 @@ impl App {
         let lw = list_area.width as usize;
         let lh = list_area.height as usize;
         let (lines, scroll_top, chrome, item_rows) = match self.top_mut() {
-            Screen::ProjectList(s) => s.list.render_panel(lw, lh),
-            Screen::Settings(s) => s.list.render_panel(lw, lh),
-            Screen::Scripts(s) => s.list.render_panel(lw, lh),
+            Screen::ProjectList(s) => s.list.render_panel(&theme, lw, lh),
+            Screen::Settings(s) => s.list.render_panel(&theme, lw, lh),
+            Screen::Scripts(s) => s.list.render_panel(&theme, lw, lh),
             _ => unreachable!(),
         };
         frame.render_widget(Paragraph::new(lines), list_area);
@@ -2141,7 +2175,7 @@ impl App {
             frame.render_widget(
                 Paragraph::new(Line::from(Span::styled(
                     clip(hint, width),
-                    Style::default().add_modifier(Modifier::DIM),
+                    theme.muted,
                 ))),
                 Rect::new(area.x, area.y + area.height - 1, area.width, 1),
             );

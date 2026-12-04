@@ -1,33 +1,15 @@
-# scenario=mouse step=05-detail-scrolled size=120x32 bg_rows=[]
-┌ expanded — Beta CLI Tools ───────────────────────────────────────────────────────────────────────────────────────────┐
-│[ edit ]  [ pin ]  [ archive ]  [ +repo ]  [ -repo ]  [ scripts ]  [ settings ]  [ reload ]                           │
-│project Beta CLI Tools                                                                                                │
-│id: beta                                                                                                              │
-│title: Beta CLI Tools                                                                                                 │
-│pinned: false · archived: false                                                                                       │
-│repos: 1                                                                                                              │
-│created: 2026-11-22T11:00:00Z                                                                                         │
-│updated: 2026-11-25T08:00:00Z                                                                                         │
-│repos:                                                                                                                │
-│/tmp/repos/beta-cli                                                                                                   │
-│live repo state:                                                                                                      │
-│/tmp/repos/beta-cli — branch unknown · dirty unknown · worktrees 0                                                    │
-│worktrees unavailable: git_missing                                                                                    │
-│skipped /tmp/repos/beta-cli — git_missing                                                                             │
-│                                                                                                                      │
-│e edit title · p pin/unpin · c archive · a add repo · r remove repo · w repos+worktrees · s settings · j scripts · R  │
-│refresh                                                                                                               │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│1/16                                                                                                                  │
-└──��───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+# scenario=mouse step=05-detail-scrolled size=100x14 bg_rows=[]
+ project Marketing site refresh
+ edit    pin    archive    +repo    -repo    scripts    settings    reload
+updated: 2025-03-10T15:45:00.000Z
+repos:
+/tmp/projects-tui-repos/docs-site
+live repo state:
+/tmp/projects-tui-repos/docs-site — branch unknown · dirty unknown · worktrees 0
+worktrees unavailable: not_a_repo
+skipped /tmp/projects-tui-repos/docs-site — git_error
+
+e edit title · p pin/unpin · c archive · a add repo · r remove repo · w repos+worktrees · s
+settings · j scripts · R refresh
+7/16
 

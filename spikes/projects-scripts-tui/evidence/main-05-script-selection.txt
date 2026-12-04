@@ -1,0 +1,33 @@
+# scenario=main step=05-script-selection size=120x32 bg_rows=[4]
+ scripts — hoxay-plugins (hoxay) 3/3
+ run    runs    refresh
+ test — cargo test --workspace (t3.json)
+  check
+▌ test
+  build
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter open · / filter · j/k move · x run · R runs · r refresh · q quit
+
