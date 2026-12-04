@@ -253,6 +253,10 @@ checked that a rendered capture existed or that theme pairs agreed.
 - `--verify` now fails on a missing rendered capture, a non-PNG
   capture, or a light/dark dimension mismatch for the same slug — the
   stale-`inbox-800.png` class of drift can no longer pass silently.
+  PNG validation parses the full chunk stream (length/type/CRC, IEND
+  termination) via `scripts/lib/png-size.ts`, so a capture truncated
+  mid-write cannot pass on a surviving IHDR header; a regression test
+  covers the truncated case.
 - Biome `useTemplate` lint in the script fixed; `bunx biome check` and
   `bun scripts/capture-readme-evidence.ts --verify` pass.
 
