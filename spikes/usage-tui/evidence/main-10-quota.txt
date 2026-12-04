@@ -1,8 +1,8 @@
 # scenario=main step=10-quota size=120x36 bg_rows=[2]
  quota — quota 3 items                                                                                   reload   force
- usage [ quota ] cost  divergence                                                                       provider: codex
+ usage  quota  cost  divergence                                                                         provider: codex
 ▌ claude  credential_expired · Claude OAuth token expired at 2026-11-…
-  codex  ok · Session 18%, Weekly 33%
+  codex  ok · Session 59%, Weekly 49%
   opencode  unsupported · opencode auth.json stores per-provider API ke…
 
 

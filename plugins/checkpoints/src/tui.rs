@@ -1451,7 +1451,7 @@ struct ListScreen {
     /// Inline `group:` filter field.
     group_field: FieldState,
     field_focus: FieldFocus,
-    /// Index into `LIMIT_OPTIONS` for the `[ limit N ]` chip.
+    /// Index into `LIMIT_OPTIONS` for the `limit N` chip.
     limit_index: usize,
 }
 
@@ -1780,7 +1780,7 @@ enum SelectPurpose {
     },
     /// `[ capture ]` chip target picker: "pane" | "repo".
     CaptureTarget,
-    /// `[ limit N ]` chip picker: one of `LIMIT_OPTIONS` as a string.
+    /// `limit N` chip picker: one of `LIMIT_OPTIONS` as a string.
     Limit,
     /// `[ maint ]` chip picker: "gc" | "prune" dry-run entry points.
     Maintenance,
@@ -2979,7 +2979,7 @@ impl App {
                 x += group_w + 2;
             }
             // limit chip
-            let limit_label = format!("[ limit {} ]", LIMIT_OPTIONS[s.limit_index]);
+            let limit_label = format!("limit {}", LIMIT_OPTIONS[s.limit_index]);
             let (limit_spans, limit_w) =
                 button(&limit_label, ButtonKind::Secondary, true, false, &theme);
             if x + limit_w + 4 < area.x + area.width {
@@ -3635,7 +3635,7 @@ impl App {
         }));
     }
 
-    /// `[ limit N ]` chip menu — GUI limit select.
+    /// `limit N` chip menu — GUI limit select.
     fn open_limit_menu(&mut self) {
         let mut list = SelectList::new("no limits");
         list.set_items(

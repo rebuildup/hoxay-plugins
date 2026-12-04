@@ -1,6 +1,6 @@
 # scenario=narrow step=03-w60 size=60x36 bg_rows=[]
  usage — usage scroll 1/25                           reload
-[ usage ] quota  cost                provider:    all time
+ usage  quota  cost                  provider:    all time
 totals:
   events=7 · sessions_with_usage=2
   tokens: in=8,518 out=2,218 cache_read=56,000 cache_write=2
