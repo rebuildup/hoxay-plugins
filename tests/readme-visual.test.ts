@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
+import { pngSize } from "../scripts/lib/png-size.ts";
 
 /**
  * Scoped check for docs/contracts/readme-visual-v1.md (#520).
@@ -125,7 +127,7 @@ describe("readme-visual-v1 fixtures", () => {
   });
 
   test("negative: mermaid fence flagged", () => {
-    const bad = GOOD_README + "\n```mermaid\ngraph TD; A-->B\n```\n";
+    const bad = `${GOOD_README}\n\`\`\`mermaid\ngraph TD; A-->B\n\`\`\`\n`;
     expect(readmeImageProblems("/repo/README.md", bad)).toContain("contains mermaid fence");
   });
 
@@ -142,5 +144,16 @@ describe("readme-visual-v1 fixtures", () => {
     expect(svgProblems(`<svg><rect width="1" height="1"/></svg>`)).toContain(
       "missing accessible name (<title> or aria-label)",
     );
+  });
+
+  test("negative: truncated PNG capture is rejected", () => {
+    // --verify must not trust a surviving IHDR header: a capture cut off
+    // mid-stream still reports dimensions but cannot be rendered.
+    const real = path.join(ROOT, "docs", "readme-assets", "rendered", "root-800.png");
+    const dir = mkdtempSync(path.join(tmpdir(), "png-size-"));
+    const truncated = path.join(dir, "truncated.png");
+    writeFileSync(truncated, readFileSync(real).subarray(0, 24));
+    expect(pngSize(truncated)).toBeNull();
+    expect(pngSize(real)).not.toBeNull();
   });
 });

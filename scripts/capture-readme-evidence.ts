@@ -20,6 +20,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { pngSize } from "./lib/png-size.ts";
 
 const ROOT = path.resolve(import.meta.dir, "..");
 const OUT = path.join(ROOT, "docs", "readme-assets", "rendered");
@@ -101,18 +102,6 @@ function chrome(args: string[]): string {
 
 function sha256(file: string): string {
   return createHash("sha256").update(readFileSync(file)).digest("hex");
-}
-
-function pngSize(file: string): { width: number; height: number } | null {
-  const buf = readFileSync(file);
-  if (
-    buf.length < 24 ||
-    buf.toString("hex", 0, 8) !== "89504e470d0a1a0a" ||
-    buf.toString("ascii", 12, 16) !== "IHDR"
-  ) {
-    return null;
-  }
-  return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
 }
 
 const LINK_RE = /!?\[[^\]]*\]\(([^)\s]+)[^)]*\)/g;
