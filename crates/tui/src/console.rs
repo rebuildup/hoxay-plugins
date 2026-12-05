@@ -129,7 +129,7 @@ pub fn fit_hint_text(hints: &str, width: u16) -> String {
     }
     for count in (1..groups.len()).rev() {
         let head = groups[..count].join(" · ");
-        if UnicodeWidthStr::width(head.as_str()) + 1 <= width {
+        if UnicodeWidthStr::width(head.as_str()) < width {
             return format!("{head}…");
         }
     }

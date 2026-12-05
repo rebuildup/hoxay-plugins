@@ -2456,10 +2456,6 @@ fn danger_style(danger: bool, theme: &Theme) -> Style {
     }
 }
 
-/// Fit the status hint into the remaining width, cutting at a `·`
-/// group boundary so a label is never sliced mid-word (tui-visual-v1
-/// §5.2: hints truncate as a group).
-
 fn status_hint(app: &App) -> String {
     match &app.screen {
         Screen::Surface => {
