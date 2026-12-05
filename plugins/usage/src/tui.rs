@@ -40,6 +40,9 @@ use unicode_width::UnicodeWidthStr;
 
 // Shared safety helpers (ADR-0036): every untrusted string that can
 // reach the renderer goes through `sanitize_display` first.
+use hoxay_tui::console::{
+    fit_hint_text as fit_console_hint_text, render_list_row, Badge, ListRow, MeterSpec,
+};
 use hoxay_tui::elements::{button, dialog_header, pad_row, ButtonKind, HitId, HitMap};
 use hoxay_tui::safety::sanitize_display;
 use hoxay_tui::shell::{self, DialogWidth};
@@ -842,6 +845,106 @@ fn window_used(windows: Option<&Value>) -> String {
         })
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+fn first_quota_window(data: &Value) -> Option<&Value> {
+    arr(data.get("windows")).first().copied().or_else(|| {
+        data.get("account")
+            .and_then(|a| arr(a.get("windows")).first().copied())
+    })
+}
+
+fn quota_status(data: &Value) -> String {
+    jstr(data.get("status"))
+        .or_else(|| data.get("account").and_then(|a| jstr(a.get("status"))))
+        .or_else(|| jstr(data.get("hub_status")))
+        .unwrap_or_else(|| "?".to_string())
+}
+
+fn quota_reset_label(window: &Value) -> Option<String> {
+    if let Some(raw) = jstr(window.get("resets_at")) {
+        let parsed = chrono::DateTime::parse_from_rfc3339(&raw).ok()?;
+        let delta = parsed.with_timezone(&chrono::Utc) - chrono::Utc::now();
+        let mins = delta.num_minutes().max(0);
+        return Some(if mins >= 120 {
+            format!("resets {}h", (mins + 30) / 60)
+        } else if mins >= 1 {
+            format!("resets {}m", mins)
+        } else {
+            "resets now".to_string()
+        });
+    }
+    window
+        .get("reset_at")
+        .and_then(|v| v.as_i64())
+        .map(|epoch| {
+            let delta = epoch - chrono::Utc::now().timestamp();
+            if delta >= 7200 {
+                format!("resets {}h", (delta + 1800) / 3600)
+            } else if delta >= 60 {
+                format!("resets {}m", delta / 60)
+            } else {
+                "resets now".to_string()
+            }
+        })
+}
+
+fn quota_row_model(item: &ListItem, width: u16, theme: &Theme) -> ListRow {
+    let mut row = ListRow::new(&item.label);
+    let status = quota_status(&item.data);
+    let normalized = status.to_ascii_lowercase();
+    let (glyph, style, priority) = if normalized == "ok" || normalized == "available" {
+        ("✓", theme.success, 20)
+    } else if normalized.contains("unsupported") || normalized.contains("unavailable") {
+        ("…", theme.info, 10)
+    } else if normalized.contains("expired")
+        || normalized.contains("fail")
+        || normalized.contains("error")
+    {
+        ("✗", theme.error, 0)
+    } else {
+        ("⚠", theme.warning, 5)
+    };
+    row.badges.push(Badge::new(glyph, &status, style, priority));
+
+    if let Some(window) = first_quota_window(&item.data) {
+        if let Some(percent) = window.get("used_percent").and_then(|v| v.as_f64()) {
+            if width >= 56 {
+                let ratio = (percent / 100.0).clamp(0.0, 1.0);
+                let fill = if percent >= 90.0 {
+                    theme.error
+                } else if percent >= 75.0 {
+                    theme.warning
+                } else {
+                    theme.success
+                };
+                row.meter = Some(MeterSpec {
+                    width: if width >= 92 { 10 } else { 8 },
+                    ratio,
+                    fill,
+                    empty: theme.muted,
+                });
+            }
+            let mut metadata = format!(
+                "{} · {:.0}%",
+                jstr(window.get("label"))
+                    .or_else(|| jstr(window.get("id")))
+                    .unwrap_or_else(|| "window".to_string()),
+                percent
+            );
+            if let Some(reset) = quota_reset_label(window) {
+                metadata.push_str(" · ");
+                metadata.push_str(&reset);
+            }
+            row.metadata = metadata;
+        }
+    } else if let Some(detail) = jstr(item.data.get("detail")) {
+        row.metadata = detail;
+    }
+    if jbool(item.data.get("stale")) {
+        row.badges.push(Badge::new("⚠", "stale", theme.warning, 1));
+    }
+    row
 }
 
 /// `divergenceItems` from tui.ts.
@@ -1755,41 +1858,24 @@ impl App {
                 )));
                 return rows;
             }
-            let show_detail = width >= 56;
             for (pos, &idx) in indices.iter().enumerate() {
                 let item = &view.items[idx];
                 let cursor = pos == view.sel;
-                let marker_style = if cursor { theme.primary } else { theme.muted };
-                let label_style = if cursor {
-                    theme.foreground.add_modifier(Modifier::BOLD)
+                let mut row = if matches!(view.kind, ReportKind::Quota) {
+                    quota_row_model(item, width, theme)
                 } else {
-                    theme.foreground
+                    let mut row = ListRow::new(&item.label);
+                    row.metadata = sanitize_display(&item.detail);
+                    row
                 };
-                let mut spans = vec![Span::styled(
+                row.selected = cursor;
+                row.marker = Some((
                     if cursor { "▌ " } else { "  " }.to_string(),
-                    marker_style,
-                )];
-                spans.push(Span::styled(
-                    ellipsize(
-                        &item.label,
-                        (width as usize).saturating_sub(if show_detail { 40 } else { 2 }),
-                    ),
-                    label_style,
+                    if cursor { theme.primary } else { theme.muted },
                 ));
-                if show_detail && !item.detail.is_empty() {
-                    spans.push(Span::styled(
-                        format!("  {}", ellipsize(&sanitize_display(&item.detail), 60)),
-                        theme.muted,
-                    ));
-                }
-                let line = Line::from(spans);
-                let line = if cursor {
-                    pad_row(line, width, theme.selected)
-                } else {
-                    line
-                };
+                let composed = render_list_row(&row, width, theme);
                 rows.push(BodyRow {
-                    line,
+                    line: composed.line,
                     hits: vec![(HIT_ITEM_BASE + pos as u32, 0, width)],
                 });
             }
@@ -2061,7 +2147,7 @@ fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, body: R
     };
     frame.render_widget(
         Paragraph::new(Line::from(Span::styled(
-            format!(" {}", clip(hints, width as usize)),
+            format!(" {}", fit_console_hint_text(hints, width.saturating_sub(1))),
             theme.muted,
         ))),
         Rect::new(area.x, area.y + area.height - 1, width, 1),

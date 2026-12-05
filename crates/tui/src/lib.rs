@@ -26,6 +26,7 @@
 //! safety.ts` so TS and Rust surfaces sanitize identically during
 //! coexistence.
 
+pub mod console;
 pub mod elements;
 pub mod safety;
 pub mod shell;

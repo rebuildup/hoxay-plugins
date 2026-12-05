@@ -25,7 +25,7 @@ struct ForgeTui {
     /// Clickable regions recorded during the last rendered frame
     /// (tui-surfaces/v2).
     hits: HitMap,
-    /// Semantic theme resolved once at startup (tui-visual-v1).
+    /// Semantic theme resolved once at startup (tui-visual-v2).
     theme: Theme,
 }
 
@@ -166,7 +166,7 @@ impl ForgeTui {
             global_prompt: None,
             pending_label_prompt: false,
             hits: HitMap::new(),
-            theme: crate::tui::legible_theme(),
+            theme: Theme::for_terminal(),
         }
     }
 

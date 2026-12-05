@@ -39,7 +39,7 @@ use crossterm::event::{
     self, Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use ratatui::layout::Rect;
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use ratatui::Terminal;
@@ -47,6 +47,10 @@ use unicode_width::UnicodeWidthStr;
 
 use hoxay_herdr_client::commands::{self, CallOptions};
 use hoxay_herdr_client::snapshot::SessionSnapshot;
+use hoxay_tui::console::{
+    fit_hint_text as fit_console_hint_text, group_header as console_group_header, render_list_row,
+    ListRow, RowAction,
+};
 use hoxay_tui::elements::{
     button, dialog_footer, dialog_header, pad_row, selected_row, ButtonKind, FieldState, HitMap,
 };
@@ -60,8 +64,7 @@ use crate::git::{
     StatusReport,
 };
 use crate::tui_model::{
-    self, describe_error, format_branch_line, short_sha7, PinnedTarget, TuiError,
-    TuiTargetSpec,
+    self, describe_error, format_branch_line, short_sha7, PinnedTarget, TuiError, TuiTargetSpec,
 };
 
 const GIT_TIMEOUT_MS: u64 = 10_000;
@@ -73,22 +76,6 @@ fn git_opts(timeout_ms: u64) -> RunOptions {
         timeout_ms: Some(timeout_ms),
         ..Default::default()
     }
-}
-
-/// Local legibility pass over the shared theme (tui-visual-v1 review,
-/// #549): `muted`/`disabled` stay subordinate but rise above the
-/// near-black canvas so footer hints and secondary actions keep
-/// contrast. Scoped to this surface — the shared palette is unchanged
-/// for other plugins. Light and monochrome themes are untouched.
-pub(crate) fn legible_theme() -> Theme {
-    let mut t = Theme::for_terminal();
-    if !t.monochrome && t.foreground.fg == Some(Color::White) {
-        t.muted = Style::default().fg(Color::Indexed(245));
-        t.disabled = Style::default()
-            .fg(Color::Indexed(245))
-            .add_modifier(Modifier::DIM);
-    }
-    t
 }
 
 // ---------------------------------------------------------------------------
@@ -773,7 +760,7 @@ pub struct GitTui {
     status_right: String,
     /// Pointer hit regions collected during the last frame.
     hits: HitMap,
-    /// Semantic theme resolved once at startup (tui-visual-v1).
+    /// Semantic theme resolved once at startup (tui-visual-v2).
     theme: Theme,
 }
 
@@ -793,7 +780,7 @@ impl GitTui {
             status_left: "Git".to_string(),
             status_right: String::new(),
             hits: HitMap::new(),
-            theme: legible_theme(),
+            theme: Theme::for_terminal(),
         }
     }
 
@@ -2936,7 +2923,7 @@ fn render(app: &mut GitTui, frame: &mut ratatui::Frame) {
     let hint_avail = area
         .width
         .saturating_sub(status_left.chars().count() as u16);
-    let hint = fit_status_hint(&status_hint(app), hint_avail);
+    let hint = fit_console_hint_text(&status_hint(app), hint_avail);
     frame.render_widget(
         Paragraph::new(Line::from(vec![
             Span::styled(status_left, app.theme.muted),
@@ -3221,7 +3208,7 @@ fn file_group(f: &FileChange) -> FileGroup {
 }
 
 /// Group-header row: `group (n)` left, bulk action as a right-aligned
-/// secondary button (tui-visual-v1 §5.1 — no chip wall).
+/// secondary button (tui-visual-v2 §3.1.1 — no chip wall).
 fn group_header_row(
     app: &GitTui,
     group: FileGroup,
@@ -3230,26 +3217,20 @@ fn group_header_row(
     bulk: Option<(GitHit, &str)>,
     width: u16,
 ) -> BodyRow {
-    let text = format!(" {} ({})", label, count);
-    let mut spans = vec![Span::styled(
-        text.clone(),
-        match group {
-            FileGroup::Conflicted => app.theme.error.add_modifier(Modifier::BOLD),
-            _ => app.theme.foreground.add_modifier(Modifier::BOLD),
-        },
-    )];
-    let mut hits = Vec::new();
-    if let Some((hit, btn_label)) = bulk {
-        let (bspans, bw) = button(btn_label, ButtonKind::Secondary, true, false, &app.theme);
-        let used = text.chars().count() as u16;
-        if used + bw + 2 <= width {
-            let pad = width - used - bw;
-            spans.push(Span::raw(" ".repeat(pad as usize)));
-            spans.extend(bspans);
-            hits.push((hit, width - bw, bw));
-        }
-    }
-    BodyRow::with_hits(Line::from(spans), hits)
+    let style = match group {
+        FileGroup::Conflicted => app.theme.error.add_modifier(Modifier::BOLD),
+        _ => app.theme.foreground.add_modifier(Modifier::BOLD),
+    };
+    let action = bulk
+        .as_ref()
+        .map(|(_, label)| RowAction::secondary(label, true));
+    let (line, action_rect) =
+        console_group_header(label, count, style, action.as_ref(), width, &app.theme);
+    let hits = match (bulk, action_rect) {
+        (Some((hit, _)), Some((x, w))) => vec![(hit, x, w)],
+        _ => Vec::new(),
+    };
+    BodyRow::with_hits(line, hits)
 }
 
 fn changes_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
@@ -3299,46 +3280,23 @@ fn file_row(app: &GitTui, idx: usize, width: u16) -> BodyRow {
     let f = &app.surface().files[idx];
     let g = file_group(f);
     let tag = tui_model::file_status_tag(f);
-    // path display: rename shows `old -> new`
     let path = match &f.old_path {
         Some(old) => format!("{} -> {}", ellipsize(old, 24), f.path),
         None => f.path.clone(),
     };
     let theme = &app.theme;
-    let mut spans = vec![
-        Span::styled(format!(" {} ", tag), tag_style(g, theme)),
-        Span::raw(ellipsize(&path, 48)),
-    ];
-    // diffstat from numstat (+a −d), muted; drop before the path detail
-    // when the row is narrow.
-    if width >= 56 {
-        if let (Some(a), Some(d)) = (f.adds, f.dels) {
-            spans.push(Span::styled(format!(" +{}", a), theme.diff_add));
-            spans.push(Span::styled(format!(" −{}", d), theme.diff_del));
-        }
+    let mut row = ListRow::new(&path);
+    row.prefix.push((format!(" {} ", tag), tag_style(g, theme)));
+    if let (Some(adds), Some(dels)) = (f.adds, f.dels) {
+        row.metadata = format!("+{} −{}", adds, dels);
     }
-    // one frequent action, right-aligned as a composed button (Enter
-    // does the same). Dropped entirely on narrow rows rather than
-    // clipped. Group header + XY tag already carry the change state,
-    // so no redundant "modified·staged" text is repeated per row.
-    let mut hits = Vec::new();
-    hits.push((GitHit::FileRow(idx), 0, width));
-    let (bspans, bw) = button("diff", ButtonKind::Secondary, true, false, theme);
-    // Cell width, not char count: `ellipsize` clips by display cells,
-    // so wide (e.g. CJK) paths would otherwise push the button and its
-    // hit region off the row (Devin Review on #573).
-    let used: usize = spans
-        .iter()
-        .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
-        .sum();
-    if width >= 48 && (used as u16) + bw + 4 <= width {
-        let pad = width - used as u16 - bw;
-        spans.push(Span::raw(" ".repeat(pad as usize)));
-        let dx = width - bw;
-        spans.extend(bspans);
-        hits.push((GitHit::FileAction(idx, 2), dx, bw));
+    row.action = Some(RowAction::secondary("diff", true));
+    let composed = render_list_row(&row, width, theme);
+    let mut hits = vec![(GitHit::FileRow(idx), 0, width)];
+    if let Some((x, w)) = composed.action_rect {
+        hits.push((GitHit::FileAction(idx, 2), x, w));
     }
-    BodyRow::file(Line::from(spans), idx, hits)
+    BodyRow::file(composed.line, idx, hits)
 }
 
 fn tag_style(g: FileGroup, theme: &Theme) -> Style {
@@ -3441,17 +3399,12 @@ fn history_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
     }
     for (pos, &idx) in visible.iter().enumerate() {
         let c = &s.log[idx];
-        // subject is the primary text; sha + author are muted metadata
-        // (tui-visual-v1 role hierarchy).
-        let line = Line::from(vec![
-            Span::styled(format!(" {} ", short_sha7(&c.sha)), app.theme.muted),
-            Span::raw(ellipsize(&c.subject, (width as usize).saturating_sub(30))),
-            Span::styled(
-                format!("  {}", ellipsize(&c.author_name, 20)),
-                app.theme.muted,
-            ),
-        ]);
-        let mut r = BodyRow::log(line, pos);
+        let mut row = ListRow::new(&c.subject);
+        row.prefix
+            .push((format!(" {} ", short_sha7(&c.sha)), app.theme.muted));
+        row.metadata = c.author_name.clone();
+        let composed = render_list_row(&row, width, &app.theme);
+        let mut r = BodyRow::log(composed.line, pos);
         r.hits.push((GitHit::HistoryRow(pos), 0, width));
         rows.push(r);
     }
@@ -3531,50 +3484,37 @@ fn sync_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
         rows.push(dim_row(app, "no local branches"));
     } else {
         for (i, b) in s.branches.iter().enumerate() {
-            let mut spans = vec![Span::raw(if b.current { "● " } else { "  " }.to_string())];
-            if b.current {
-                // current marker styled with the `current` role
-                spans[0] = Span::styled("● ".to_string(), app.theme.current);
-            }
-            spans.push(Span::styled(
-                b.name.clone(),
+            let mut row = ListRow::new(&b.name);
+            row.marker = Some((
+                if b.current { "● " } else { "  " }.to_string(),
                 if b.current {
-                    app.theme.foreground.add_modifier(Modifier::BOLD)
+                    app.theme.current
                 } else {
-                    app.theme.foreground
+                    app.theme.muted
                 },
             ));
-            spans.push(Span::styled(
-                format!("  {}", short_sha7(&b.sha)),
-                app.theme.muted,
-            ));
-            if let Some(u) = &b.upstream {
-                spans.push(Span::styled(format!("  → {}", u), app.theme.muted));
+            if b.current {
+                row.primary_style = Some(app.theme.foreground.add_modifier(Modifier::BOLD));
             }
-            if let Some(t) = &b.track {
-                spans.push(Span::styled(format!("  {}", t), app.theme.info));
+            let mut metadata = short_sha7(&b.sha);
+            if let Some(upstream) = &b.upstream {
+                metadata.push_str(" → ");
+                metadata.push_str(upstream);
             }
-            let mut hits = Vec::new();
-            hits.push((GitHit::BranchRow(i), 0, width.min(60)));
+            row.metadata = metadata;
+            if let Some(track) = &b.track {
+                row.badges
+                    .push(hoxay_tui::console::Badge::plain(track, app.theme.info, 20));
+            }
             if !b.current {
-                // `switch` affordance right-aligned, dropped when narrow
-                let label = "switch";
-                let lw = label.chars().count() as u16;
-                let used: usize = spans
-                    .iter()
-                    .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
-                    .sum();
-                if width >= 56 && (used as u16) + lw + 2 <= width {
-                    let pad = width - used as u16 - lw;
-                    spans.push(Span::raw(" ".repeat(pad as usize)));
-                    spans.push(Span::styled(
-                        label.to_string(),
-                        app.theme.muted.add_modifier(Modifier::UNDERLINED),
-                    ));
-                    hits.push((GitHit::BranchSwitch(i), width - lw, lw));
-                }
+                row.action = Some(RowAction::secondary("switch", true));
             }
-            rows.push(BodyRow::branch(Line::from(spans), i, hits));
+            let composed = render_list_row(&row, width, &app.theme);
+            let mut hits = vec![(GitHit::BranchRow(i), 0, width)];
+            if let Some((x, w)) = composed.action_rect {
+                hits.push((GitHit::BranchSwitch(i), x, w));
+            }
+            rows.push(BodyRow::branch(composed.line, i, hits));
         }
     }
     rows.push(chips_row(
@@ -3586,21 +3526,6 @@ fn sync_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
         app,
         "j/k · Enter=switch · n=new · u=upstream · f=fetch · p=push",
     ));
-}
-
-/// Fit the status hint into the remaining width, cutting at a `·`
-/// group boundary so a label is never sliced mid-word (tui-visual-v1
-/// §5.2: hints truncate as a group).
-fn fit_status_hint(hint: &str, avail: u16) -> String {
-    let avail = avail as usize;
-    if hint.chars().count() <= avail {
-        return hint.to_string();
-    }
-    let cut: String = hint.chars().take(avail).collect();
-    match cut.rfind(" · ") {
-        Some(pos) if pos > 0 => format!("{}…", &cut[..pos]),
-        _ => cut,
-    }
 }
 
 fn status_hint(app: &GitTui) -> String {

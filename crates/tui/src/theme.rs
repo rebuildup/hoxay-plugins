@@ -1,5 +1,5 @@
-//! Semantic color theme for `tui-visual-v1` surfaces (#533, contract
-//! `docs/contracts/tui-visual-v1.md` §"Visual system").
+//! Semantic color theme for `tui-visual-v2` surfaces (#533/#549,
+//! contract `docs/contracts/tui-visual-v2.md` §2.6).
 //!
 //! One [`Theme`] value carries every role a surface needs; plugins never
 //! hardcode `Color::` for visual meaning. Roles, not palette entries:
@@ -68,25 +68,25 @@ fn fg(color: Color) -> Style {
 fn dark() -> Theme {
     Theme {
         foreground: fg(Color::White),
-        muted: fg(Color::DarkGray),
-        disabled: fg(Color::DarkGray).add_modifier(Modifier::DIM),
+        muted: fg(Color::Indexed(245)),
+        disabled: fg(Color::Indexed(242)).add_modifier(Modifier::DIM),
         selected: Style::default().bg(Color::Indexed(59)).fg(Color::White),
-        selected_muted: fg(Color::Gray),
+        selected_muted: fg(Color::Indexed(250)),
         raised: Style::default().bg(Color::Indexed(234)),
         raised_high: Style::default().bg(Color::Indexed(238)),
-        primary: fg(Color::Cyan).add_modifier(Modifier::BOLD),
+        primary: fg(Color::Indexed(38)).add_modifier(Modifier::BOLD),
         primary_bg: Color::Indexed(24),
         on_primary: Color::White,
-        current: fg(Color::Blue),
-        success: fg(Color::Green),
-        warning: fg(Color::Yellow),
-        error: fg(Color::Red),
-        info: fg(Color::Blue),
-        diff_add: fg(Color::Green),
-        diff_del: fg(Color::Red),
+        current: fg(Color::Indexed(32)),
+        success: fg(Color::Indexed(34)),
+        warning: fg(Color::Indexed(172)),
+        error: fg(Color::Indexed(167)),
+        info: fg(Color::Indexed(32)),
+        diff_add: fg(Color::Indexed(34)),
+        diff_del: fg(Color::Indexed(167)),
         diff_add_bg: Style::default().bg(Color::Indexed(22)),
         diff_del_bg: Style::default().bg(Color::Indexed(52)),
-        border: fg(Color::DarkGray),
+        border: fg(Color::Indexed(242)),
         monochrome: false,
     }
 }
@@ -94,25 +94,25 @@ fn dark() -> Theme {
 fn light() -> Theme {
     Theme {
         foreground: fg(Color::Black),
-        muted: fg(Color::DarkGray),
-        disabled: fg(Color::Gray).add_modifier(Modifier::DIM),
+        muted: fg(Color::Indexed(240)),
+        disabled: fg(Color::Indexed(244)).add_modifier(Modifier::DIM),
         selected: Style::default().bg(Color::Indexed(153)).fg(Color::Black),
-        selected_muted: fg(Color::DarkGray),
+        selected_muted: fg(Color::Indexed(240)),
         raised: Style::default().bg(Color::Indexed(255)),
         raised_high: Style::default().bg(Color::Indexed(254)),
-        primary: fg(Color::Blue).add_modifier(Modifier::BOLD),
+        primary: fg(Color::Indexed(25)).add_modifier(Modifier::BOLD),
         primary_bg: Color::Indexed(153),
         on_primary: Color::Black,
-        current: fg(Color::Blue),
-        success: fg(Color::Green),
-        warning: fg(Color::Yellow),
-        error: fg(Color::Red),
-        info: fg(Color::Blue),
-        diff_add: fg(Color::Green),
-        diff_del: fg(Color::Red),
+        current: fg(Color::Indexed(25)),
+        success: fg(Color::Indexed(28)),
+        warning: fg(Color::Indexed(94)),
+        error: fg(Color::Indexed(124)),
+        info: fg(Color::Indexed(25)),
+        diff_add: fg(Color::Indexed(28)),
+        diff_del: fg(Color::Indexed(124)),
         diff_add_bg: Style::default().bg(Color::Indexed(194)),
         diff_del_bg: Style::default().bg(Color::Indexed(209)),
-        border: fg(Color::Gray),
+        border: fg(Color::Indexed(244)),
         monochrome: false,
     }
 }
@@ -231,5 +231,82 @@ mod tests {
         let t = Theme::from_env(env(&[]));
         assert!(!t.monochrome);
         assert_eq!(t.selected.bg, Some(Color::Indexed(59)));
+    }
+    fn indexed_rgb(index: u8) -> (u8, u8, u8) {
+        if index >= 232 {
+            let level = 8 + 10 * (index - 232);
+            return (level, level, level);
+        }
+        let levels = [0, 95, 135, 175, 215, 255];
+        let n = index - 16;
+        (
+            levels[(n / 36) as usize],
+            levels[((n / 6) % 6) as usize],
+            levels[(n % 6) as usize],
+        )
+    }
+
+    fn luminance(rgb: (u8, u8, u8)) -> f64 {
+        fn channel(v: u8) -> f64 {
+            let c = v as f64 / 255.0;
+            if c <= 0.04045 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
+        }
+        0.2126 * channel(rgb.0) + 0.7152 * channel(rgb.1) + 0.0722 * channel(rgb.2)
+    }
+
+    fn contrast(a: (u8, u8, u8), b: (u8, u8, u8)) -> f64 {
+        let la = luminance(a);
+        let lb = luminance(b);
+        let (hi, lo) = if la >= lb { (la, lb) } else { (lb, la) };
+        (hi + 0.05) / (lo + 0.05)
+    }
+
+    fn indexed(color: Color) -> u8 {
+        match color {
+            Color::Indexed(i) => i,
+            other => panic!("expected indexed color, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn dark_theme_text_roles_meet_contrast_floors() {
+        let t = Theme::dark();
+        // The clean dark reference canvas used for capture is #1e1e2e;
+        // black is the harder conservative case for most dark palettes.
+        for canvas in [(30, 30, 46), (0, 0, 0)] {
+            assert!(contrast(indexed_rgb(indexed(t.muted.fg.unwrap())), canvas) >= 4.5);
+            assert!(contrast(indexed_rgb(indexed(t.disabled.fg.unwrap())), canvas) >= 3.0);
+            for role in [t.success, t.warning, t.error, t.info] {
+                assert!(contrast(indexed_rgb(indexed(role.fg.unwrap())), canvas) >= 3.0);
+            }
+        }
+    }
+
+    #[test]
+    fn light_theme_text_roles_meet_contrast_floors() {
+        let t = Theme::light();
+        let canvas = (255, 255, 255);
+        assert!(contrast(indexed_rgb(indexed(t.muted.fg.unwrap())), canvas) >= 4.5);
+        assert!(contrast(indexed_rgb(indexed(t.disabled.fg.unwrap())), canvas) >= 3.0);
+        for role in [t.success, t.warning, t.error, t.info] {
+            assert!(contrast(indexed_rgb(indexed(role.fg.unwrap())), canvas) >= 3.0);
+        }
+    }
+
+    #[test]
+    fn selected_surfaces_keep_foreground_legible() {
+        let dark = Theme::dark();
+        assert!(
+            contrast(
+                (255, 255, 255),
+                indexed_rgb(indexed(dark.selected.bg.unwrap()))
+            ) >= 4.5
+        );
+        let light = Theme::light();
+        assert!(contrast((0, 0, 0), indexed_rgb(indexed(light.selected.bg.unwrap()))) >= 4.5);
     }
 }
