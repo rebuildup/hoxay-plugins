@@ -1,19 +1,19 @@
 # scenario=narrow step=02-w60 size=60x18 bg_rows=[2]
- mcp — no pinned ta…    kind:all   overview   raw   refresh
- ▸ tool herdr_capability — read · implemented · access read…
-▌ tool herdr_capability                          implemented
-  tool session_snapshot                          implemented
-  tool agent_list                                implemented
-  tool agent_get                                 implemented
-  tool agent_read                                implemented
-  tool workspace_list                            implemented
-  tool pane_list                                 implemented
-  tool conversations_search                      implemented
-  tool conversations_show                        implemented
-  tool git_status                                implemented
-  tool git_files                                 implemented
-  tool git_log                                   implemented
-  tool projects_list                             implemented
-                                                        1/30
- enter detail · o/i/v views · f kind · / filter · r reload ·
+ ✓ mcp — no pinned target 30/…   overview   reference   raw
+ kind:all
+▌ tool herdr_capability  read · implemented…   ✓ implemented
+  tool session_snapshot  read · implemented…   ✓ implemented
+  tool agent_list  read · implemented…         ✓ implemented
+  tool agent_get  read · implemented…          ✓ implemented
+  tool agent_read  read · implemented…         ✓ implemented
+  tool workspace_list  read · implemented…     ✓ implemented
+  tool pane_list  read · implemented…          ✓ implemented
+  tool conversations_sea…  read · implemented… ✓ implemented
+  tool conversations_show  read · implemented… ✓ implemented
+  tool git_status  read · implemented…         ✓ implemented
+  tool git_files  read · implemented…          ✓ implemented
+  tool git_log  read · implemented…            ✓ implemented
+  tool projects_list  read · implemented…      ✓ implemented
+  tool usage_report  read · implemented…       ✓ implemented
+ enter detail · o/i/v views · f kind · / filter · r reload…
 

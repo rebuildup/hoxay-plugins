@@ -4,8 +4,8 @@ contract: herdr-plugins.mcp/v1 (stable)
 plugin: rebuildup.mcp v0.7.0
 surfaces: read stable · mutation stable · events stable
 session: reachable
-socket: /tmp/herdr-iso-tui542/xdg-config/herdr/sessions/tui542/herdr.sock
-resolved via: env-socket
+socket: /Users/rebui/.config/herdr/herdr.sock
+resolved via: default
 access levels: read-only < supervised < full (default read-only)
 negotiated: read-only
 tools: 24 declared (24 implemented)

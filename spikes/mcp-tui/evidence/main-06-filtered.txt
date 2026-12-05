@@ -1,7 +1,7 @@
 # scenario=main step=06-filtered size=110x32 bg_rows=[2]
- mcp — no pinned target 1/30 · /herdr                         kind:all   overview   reference   raw   refresh
- ▸ tool herdr_capability — read · implemented · access read-only · backs onto contract + session.snapshot liv…
-▌ tool herdr_capability                                                                            implemented
+ ✓ mcp — no pinned target 1/30 · /herdr                                  overview   reference   raw   refresh
+ kind:all  filter: herdr
+tool herdr_capability  read · implemented · access read-only · back…                             ✓ implemented
 
 
 
@@ -29,5 +29,5 @@
 
 
 
- enter detail · o/i/v views · f kind · / filter · r reload · ? help · q quit
+ enter detail · o/i/v views · f kind · / filter · r reload · ? help
 

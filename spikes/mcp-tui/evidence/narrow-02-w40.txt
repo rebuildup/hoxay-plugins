@@ -1,19 +1,19 @@
 # scenario=narrow step=02-w40 size=40x18 bg_rows=[2]
- mcp — no pinned target 30/…    refresh
- ▸ tool herdr_capability — read · imple…
-▌ tool herdr_capability      implemented
-  tool session_snapshot      implemented
-  tool agent_list            implemented
-  tool agent_get             implemented
-  tool agent_read            implemented
-  tool workspace_list        implemented
-  tool pane_list             implemented
-  tool conversations_search  implemented
-  tool conversations_show    implemented
-  tool git_status            implemented
-  tool git_files             implemented
-  tool git_log               implemented
-  tool projects_list         implemented
-                                    1/30
- enter detail · o/i/v views · f kind · /
+ ✓ mcp — …   overview   reference   raw
+ kind:all
+▌ tool herdr_c…  read · i… ✓ implemented
+  tool session…  read · i… ✓ implemented
+  tool agent_l…  read · i… ✓ implemented
+  tool agent_g…  read · i… ✓ implemented
+  tool agent_r…  read · i… ✓ implemented
+  tool workspa…  read · i… ✓ implemented
+  tool pane_li…  read · i… ✓ implemented
+  tool convers…  read · i… ✓ implemented
+  tool convers…  read · i… ✓ implemented
+  tool git_sta…  read · i… ✓ implemented
+  tool git_fil…  read · i… ✓ implemented
+  tool git_log  read · i…  ✓ implemented
+  tool project…  read · i… ✓ implemented
+  tool usage_r…  read · i… ✓ implemented
+ enter detail · o/i/v views · f kind…
 
