@@ -1130,6 +1130,10 @@ pub struct LogRequest {
     pub since: Option<String>,
     pub until: Option<String>,
     pub pathspec: Vec<String>,
+    /// Revision range (e.g. `@{upstream}..HEAD`) for internal callers
+    /// such as the sync section's unpushed list. The CLI never sets
+    /// this; values are git-arg-safe by construction (internal only).
+    pub range: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -1174,6 +1178,9 @@ pub fn collect_log(
     }
     if let Some(until) = &request.until {
         args.push(format!("--until={until}"));
+    }
+    if let Some(range) = &request.range {
+        args.push(range.clone());
     }
     if !request.pathspec.is_empty() {
         args.push("--".into());
@@ -1246,6 +1253,9 @@ pub struct CompareResult {
     pub ahead: i64,
     pub behind: i64,
     pub files: Vec<NameStatusEntry>,
+    /// Per-path `+adds −dels` from `git diff --numstat -z`; binary
+    /// paths are absent (rendered without a diffstat).
+    pub stats: HashMap<String, (i64, i64)>,
     pub stat: String,
     pub patch: DiffResult,
 }
@@ -1309,6 +1319,18 @@ pub fn collect_compare(
         ],
         opts,
     )?;
+    let numstat = git_ok(
+        repo_root,
+        &[
+            "diff".into(),
+            "--numstat".into(),
+            "-z".into(),
+            merge_base.clone(),
+            head.clone(),
+        ],
+        opts,
+    )?;
+    let (_, stats) = parse_numstat_z(&numstat);
     let stat = git_ok(
         repo_root,
         &[
@@ -1335,6 +1357,7 @@ pub fn collect_compare(
         ahead,
         behind,
         files: parse_name_status_z(&name_status),
+        stats,
         stat: stat.trim_end().to_string(),
         patch,
     })

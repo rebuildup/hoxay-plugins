@@ -54,7 +54,8 @@ use serde_json::Value;
 // Shared safety helpers (ADR-0036): every untrusted string that can
 // reach the renderer goes through `sanitize_display` first.
 use hoxay_tui::console::{
-    fit_hint_text as fit_console_hint_text, render_list_row, Badge, ListRow, RowAction,
+    fit_hint_text as fit_console_hint_text, group_header as console_group_header,
+    render_list_row, Badge, ListRow, RowAction,
 };
 use hoxay_tui::elements::{
     button, dialog_footer, dialog_header, pad_row, ButtonKind, FieldState, HitMap,
@@ -518,8 +519,14 @@ impl App {
     fn show_detail(&mut self, item: &TuiItem) {
         let lines = item_detail_lines(item, self.generated_at.as_deref());
         self.expanded_scroll = 0;
+        // tui-visual-v2 §3.3.2: `pane <id> — <title>`; the pane id is
+        // the identity badge, the title is the human label.
+        let title = match &item.title {
+            Some(t) => format!("pane {} — {}", item.pane_id, t),
+            None => format!("pane {}", item.pane_id),
+        };
         self.screen = Screen::Detail {
-            title: format!("Inbox item — {}", item.pane_id),
+            title,
             lines,
             item: Some(Box::new(item.clone())),
         };
@@ -1941,14 +1948,16 @@ fn render_surface_body(app: &mut App, frame: &mut ratatui::Frame, body: Rect) {
         }
         match &plan[app.scroll_top + i] {
             PlanRow::Group { label, count } => {
+                let (line, _) = console_group_header(
+                    label,
+                    *count,
+                    app.theme.foreground.add_modifier(Modifier::BOLD),
+                    None,
+                    body.width,
+                    &app.theme,
+                );
                 frame.render_widget(
-                    Paragraph::new(Line::from(vec![
-                        Span::styled(
-                            format!(" {label}"),
-                            app.theme.foreground.add_modifier(Modifier::BOLD),
-                        ),
-                        Span::styled(format!(" ({count})"), app.theme.muted),
-                    ])),
+                    Paragraph::new(line),
                     Rect::new(body.x, row_y, body.width, 1),
                 );
             }

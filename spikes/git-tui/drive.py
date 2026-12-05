@@ -170,13 +170,18 @@ def main():
         s.send("?", settle=0.3)
         s.snap("07-help")
         s.send("\x1b", settle=0.2)
+        # tier-2 actions menu (tui-visual-v2 §2.8): grouped entries with
+        # disabled reasons; esc closes.
+        s.send("a", settle=0.4)
+        s.snap("08-actions-menu")
+        s.send("\x1b", settle=0.2)
         s.quit()
 
     elif sc == "mutations":
         # Confirm-gated mutations end to end: stage all -> commit.
         s = Session("mutations")
         s.pump(1.5)
-        s.send("a", settle=0.5)   # stage all -> confirm overlay
+        s.send("S", settle=0.5)   # stage all -> confirm overlay
         s.snap("01-stage-confirm")
         s.send("y", settle=0.9)
         s.snap("02-staged")
@@ -230,7 +235,7 @@ def main():
                 break
         s.snap("03-file-diff-click")
         s.send("\x1b", settle=0.4)
-        s.send("a", settle=0.4)   # keyboard stage-all -> confirm
+        s.send("S", settle=0.4)   # keyboard stage-all -> confirm
         s.snap("04-confirm")
         # click the confirm button: locate the footer line carrying
         # `cancel`/`confirm` and aim inside the confirm word.

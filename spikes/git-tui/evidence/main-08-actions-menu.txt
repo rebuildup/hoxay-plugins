@@ -1,0 +1,33 @@
+# scenario=main step=08-actions-menu size=110x32 bg_rows=[]
+gitv2-fixture  ⎇ main · 2 changes                                                                     refresh
+ changes  commit  history  compare  sync
+ staged (1)                                                                                       unstage all
+ A  src/extra.rs  +1 −0                                                                                  diff
+ unstaged (1)                                                                                       stage all
+  M src/main.rs  +1 −1                                                                                   diff
+
+
+
+
+
+           ┌──────────────────────────────────────────────────────────────────────────────────────┐
+           │actions — changes                                                                  esc│
+           │                                                                                      │
+           │▌ diff selected file  src/extra.rs                                                    │
+           │  stage selected file  src/extra.rs  — already staged                                 │
+           │  unstage selected file  src/extra.rs                                                 │
+           │  stage all  stage every change (1 + 0)                                               │
+           │  unstage all  unstage every staged change (1)                                        │
+           │  diff whole tree  all changes in one pager                                           │
+           │  go to commit  write the commit message                                              │
+           └──────────────────────────────────────────────────────────────────────────────────────┘
+
+
+
+
+
+
+
+
+
+ Git j/k select · enter diff · s/u stage · unstage · S/U all · c commit · a actions · ? help

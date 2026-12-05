@@ -1,8 +1,8 @@
-# scenario=main step=03-history size=110x32 bg_rows=[3]
-git-tui-repo  ⎇ main   +0 ~3 ?1                                                                       refresh
- changes  commit  history  compare  sync                                                    1-5 · tab · r · ?
+# scenario=main step=03-history size=110x32 bg_rows=[]
+gitv2-fixture  ⎇ main · 2 changes                                                                     refresh
+ changes  commit  history  compare  sync
 filter: author or subject
- 84bed48 initial commit  t
+ 689a7f2 init  t
 / filter · j/k · Enter=show · m=more
 
 
@@ -30,4 +30,4 @@ filter: author or subject
 
 
 
- git-tui-repo main (no upstream) / filter · j/k · Enter show · m more
+ Git j/k select · enter show · d diff vs parent · b branches · / filter · ? help

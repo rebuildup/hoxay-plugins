@@ -113,12 +113,14 @@ pub fn fit_hint_groups(groups: &[&str], width: u16) -> String {
     out
 }
 
-/// Boundary-safe variant for existing `a · b · c` hint strings. When
-/// groups are dropped, the row explicitly says more help exists by
-/// ending in `…`; a group is still never cut in the middle.
+/// Boundary-safe variant for existing `a · b · c` hint strings. Groups
+/// are separated by a *spaced* middle dot (` · `); a compact
+/// `stage·unstage` inside one group is preserved verbatim. When groups
+/// are dropped, the row explicitly says more help exists by ending in
+/// `…`; a group is still never cut in the middle.
 pub fn fit_hint_text(hints: &str, width: u16) -> String {
     let groups: Vec<&str> = hints
-        .split('·')
+        .split(" · ")
         .map(str::trim)
         .filter(|g| !g.is_empty())
         .collect();
@@ -586,6 +588,14 @@ mod tests {
     fn legacy_hint_text_splits_at_dot_boundaries() {
         let out = fit_hint_text("j/k move · enter detail · ? help", 18);
         assert_eq!(out, "j/k move…");
+    }
+
+    #[test]
+    fn compact_intra_group_dots_stay_in_one_group() {
+        // `stage·unstage` is one hint unit; only spaced ` · ` separates
+        // groups, so the pair is never split when truncating.
+        let out = fit_hint_text("s/u stage·unstage · S/U all · a actions", 20);
+        assert_eq!(out, "s/u stage·unstage…");
     }
 
     #[test]
