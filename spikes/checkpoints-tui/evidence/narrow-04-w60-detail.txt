@@ -1,23 +1,23 @@
 # scenario=narrow step=04-w60-detail size=60x22 bg_rows=[]
- checkpoint nightly pair — mx7z1jkk
+ checkpoint nightly pair — mxb96kti
 
-id: mx7z1jkk-c7fec989
-kind: manual · group: grp-mx7z1jhm-27722c8e
+id: mxb96kti-a00663c4
+kind: manual · group: grp-mxb96jna-c3aa2cc2
 repo: /private/tmp/ckpt-seed/repo2
 ref:
-refs/herdr-plugins/checkpoints/a38db2e5e24081f8/mx7z1jkk-c7f
-commit: f3fcb471e87cc9d6781565033840f5027b913bb7
-head: 64a59936a13ea94b790247327f9dc4f23dff4d1f · branch:
+refs/herdr-plugins/checkpoints/a38db2e5e24081f8/mxb96kti-a00
+commit: 3ec36a8c23b31628e69c7ecbc608a08bc9599a98
+head: 7b0e56630d20a5de2e5fcad9c74862b7c7bac8a5 · branch:
 main
-created: 2026-12-03T19:52:29.012Z
+created: 2026-12-06T02:59:38.598Z
 label: nightly pair
-files: Mb.txt
+files: AP2.txt
+Ab.txt
 
 ref
-refs/herdr-plugins/checkpoints/a38db2e5e24081f8/mx7z1jkk-c7f
-exists (f3fcb471e87cc9d6781565033840f5027b913bb7)
+refs/herdr-plugins/checkpoints/a38db2e5e24081f8/mxb96kti-a00
+exists (3ec36a8c23b31628e69c7ecbc608a08bc9599a98)
 --- git show ---
-commit f3fcb471e87cc9d6781565033840f5027b913bb7
-Author: herdr checkpoints
+commit 3ec36a8c23b31628e69c7ecbc608a08bc9599a98
  p plan · d diff HEAD · o diff side · r restore · x delete ·
 

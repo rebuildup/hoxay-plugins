@@ -53,6 +53,10 @@ use unicode_width::UnicodeWidthStr;
 
 use hoxay_herdr_client::socket;
 use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions};
+use hoxay_tui::console::{
+    console_bands, context_strip, fit_hint_text as fit_console_hint_text, render_list_row,
+    resize_hint, Badge, ListRow, RowAction,
+};
 use hoxay_tui::elements::{
     button, dialog_footer, dialog_header, pad_row, ButtonKind, FieldState, HitMap,
 };
@@ -290,6 +294,64 @@ fn checkpoint_select_item(entry: &CheckpointEntry) -> SelectItem<CheckpointEntry
         label: format!("{badges} — {}", entry.created_at),
         detail: detail_lines.join("\n"),
     }
+}
+
+/// Compact relative age for list metadata (`created_at` is ISO-8601;
+/// unparseable values fall back to the raw timestamp tail).
+fn age_label(created_at: &str) -> String {
+    let Ok(ts) = chrono::DateTime::parse_from_rfc3339(created_at) else {
+        return created_at.chars().take(10).collect();
+    };
+    let secs = (chrono::Utc::now() - ts.with_timezone(&chrono::Utc)).num_seconds().max(0);
+    if secs < 60 {
+        "now".to_string()
+    } else if secs < 3600 {
+        format!("{}m", secs / 60)
+    } else if secs < 86_400 {
+        format!("{}h", secs / 3600)
+    } else if secs < 86_400 * 30 {
+        format!("{}d", secs / 86_400)
+    } else {
+        format!("{}mo", secs / (86_400 * 30))
+    }
+}
+
+/// §3.5 console row: `short-id label` primary, `repo · branch ·
+/// commit · age` muted metadata, kind/group badges.
+fn checkpoint_list_row(
+    item: &SelectItem<CheckpointEntry>,
+    is_sel: bool,
+    theme: &Theme,
+) -> ListRow {
+    let e = &item.value;
+    let kind = checkpoint_kind(e);
+    let primary = match e.label.as_deref().filter(|l| !l.is_empty()) {
+        Some(label) => format!("{} {}", short_id(&e.id), label),
+        None => short_id(&e.id).to_string(),
+    };
+    let mut row = ListRow::new(&primary);
+    row.marker = Some((
+        if is_sel { "▌ " } else { "  " }.to_string(),
+        if is_sel { theme.primary } else { theme.muted },
+    ));
+    row.metadata = format!(
+        "{} · {} · {} · {}",
+        repo_basename(&e.repo_root),
+        e.branch.as_deref().unwrap_or("detached"),
+        e.commit.chars().take(7).collect::<String>(),
+        age_label(&e.created_at),
+    );
+    if kind != "manual" {
+        row.badges.push(Badge::plain(kind, theme.muted, 8));
+    }
+    if let Some(group) = &e.group_id {
+        row.badges
+            .push(Badge::plain(&format!("group:{}", short_id(group)), theme.primary, 20));
+    }
+    if e.files_summary_truncated == Some(true) {
+        row.badges.push(Badge::plain("trunc", theme.muted, 4));
+    }
+    row
 }
 
 /// Header lines describing one checkpoint (detail view top section).
@@ -1104,6 +1166,57 @@ impl<T: Clone> SelectList<T> {
         self.scroll_top
     }
 
+    /// Render filtered rows through the v2 `ListRow` anatomy
+    /// (tui-visual-v2 §2.3). Returns styled lines, `(filtered_pos,
+    /// line_index)` hit pairs for mouse dispatch, and the post-render
+    /// `scroll_top`.
+    fn render_rows(
+        &mut self,
+        width: u16,
+        height: usize,
+        theme: &Theme,
+        make_row: impl Fn(&SelectItem<T>, bool, &Theme) -> ListRow,
+    ) -> (Vec<Line<'static>>, Vec<(usize, usize)>, usize) {
+        let f = self.filtered_indices();
+        let list_len = f.len();
+        let visible = height.max(1);
+        let pos = self.filtered_position();
+        if pos < self.scroll_top {
+            self.scroll_top = pos;
+        }
+        if pos >= self.scroll_top + visible {
+            self.scroll_top = pos + 1 - visible;
+        }
+        if list_len > visible {
+            self.scroll_top = self.scroll_top.min(list_len.saturating_sub(visible));
+        }
+
+        let mut lines: Vec<Line<'static>> = Vec::new();
+        let mut hits: Vec<(usize, usize)> = Vec::new();
+        if list_len == 0 {
+            lines.push(Line::from(Span::styled(
+                format!("  {}", self.empty_text),
+                theme.muted,
+            )));
+        } else {
+            for i in 0..visible.min(list_len.saturating_sub(self.scroll_top)) {
+                let filtered_pos = self.scroll_top + i;
+                let row_idx = f[filtered_pos];
+                let item = &self.items[row_idx];
+                let is_sel = row_idx == self.cursor;
+                let mut row = make_row(item, is_sel, theme);
+                row.selected = is_sel;
+                hits.push((filtered_pos, lines.len()));
+                lines.push(render_list_row(&row, width, theme).line);
+            }
+        }
+        while lines.len() < height {
+            lines.push(Line::from(""));
+        }
+        lines.truncate(height);
+        (lines, hits, self.scroll_top)
+    }
+
     /// Move the cursor to a filtered-view position (mouse click).
     fn set_cursor_filtered(&mut self, pos: usize) {
         let f = self.filtered_indices();
@@ -1220,18 +1333,6 @@ impl<T: Clone> SelectList<T> {
     /// Render the list into styled lines for `width`×`height`.
     fn render(&mut self, width: usize, height: usize, theme: &Theme) -> Vec<Line<'static>> {
         self.render_impl(width, height, true, theme)
-    }
-
-    /// Render only the list column — no trailing detail pane. Used by
-    /// `tui-surfaces/v1` primary panels, where the `context` panel
-    /// carries the selection detail instead.
-    fn render_list_only(
-        &mut self,
-        width: usize,
-        height: usize,
-        theme: &Theme,
-    ) -> Vec<Line<'static>> {
-        self.render_impl(width, height, false, theme)
     }
 
     fn render_impl(
@@ -2794,28 +2895,28 @@ impl App {
         }
     }
 
-    /// v2 console (`tui-surfaces/v2` §3): header action chips, inline
-    /// filter fields + limit chip, scrollable checkpoint rows with
-    /// recorded hit regions. Mirrors `CheckpointsSurface.tsx`'s
-    /// operations row + browser list.
+    /// v2 console (`tui-visual-v2` §3.5): context strip with surface
+    /// actions, scope strip with inline repo/group fields + limit
+    /// chip + `/` filter, `ListRow` checkpoint rows, and a status
+    /// strip carrying key hints + scroll position.
     fn render_console(&mut self, frame: &mut ratatui::Frame, area: Rect) {
         let theme = self.theme.clone();
+        let Some(bands) = console_bands(area) else {
+            frame.render_widget(Paragraph::new(resize_hint(area, &theme)), area);
+            return;
+        };
+        let width = bands.context.width;
         let Screen::List(s) = &mut self.stack[0] else {
             return;
         };
-        let width = area.width as usize;
-        let height = area.height as usize;
-        if height == 0 {
-            return;
-        }
         if s.phase != Phase::Ready {
             let lines = loading_error_lines(
                 s.phase,
                 "loading checkpoints…",
                 "failed to load checkpoints",
                 &s.error_text,
-                width,
-                height,
+                area.width as usize,
+                area.height as usize,
                 "R — retry",
                 &theme,
             );
@@ -2827,209 +2928,208 @@ impl App {
         let can_create = mutation_allowed(self.capability.as_ref(), "create").allowed;
         let can_save = mutation_allowed(self.capability.as_ref(), "save").allowed;
         let target_label = format_target_label(&self.target);
-
-        // --- header row: title/state left, action buttons right -------
         let pending = match s.pending_count {
             None => "pend:?".to_string(),
             Some(0) => "pend:0".to_string(),
             Some(n) => format!("pend:{n}"),
         };
-        // Buttons right-aligned; narrower widths drop secondary
-        // buttons first (keys remain live at every width). Placement
-        // is simulated first so the title can clip before the button
-        // zone instead of being overdrawn. Vec order = left-to-right
-        // display; `capture` is the primary action.
-        let mut buttons: Vec<(u32, &str, ButtonKind, bool, u16)> = vec![
-            (HIT_REFRESH, "refresh", ButtonKind::Secondary, true, 0),
-            (HIT_CAPTURE, "capture", ButtonKind::Primary, can_create, 0),
-            (
-                HIT_SAVE_GROUP,
-                "save group",
-                ButtonKind::Secondary,
-                can_save,
-                56,
+
+        // --- context strip: identity · state + surface actions --------
+        let mut left = vec![Span::styled(
+            format!(" checkpoints — {} · ", sanitize_display(&target_label)),
+            theme.foreground.add_modifier(Modifier::BOLD),
+        )];
+        left.push(Span::styled(
+            format!(
+                "{} · {} · ",
+                s.repo_filter
+                    .as_deref()
+                    .map(|r| format!("repo {r}"))
+                    .unwrap_or_else(|| "all repos".to_string()),
+                pending,
             ),
-            (HIT_GROUPS, "groups", ButtonKind::Secondary, true, 56),
-            (HIT_MAINT, "maint", ButtonKind::Secondary, true, 72),
+            theme.muted,
+        ));
+        let mut actions = vec![
+            RowAction::primary("capture", can_create),
+            RowAction::secondary("save group", can_save),
+            RowAction::secondary("groups", true),
+            RowAction::secondary("maint", true),
         ];
+        let mut ctx_hits = vec![HIT_CAPTURE, HIT_SAVE_GROUP, HIT_GROUPS, HIT_MAINT];
         if matches!(s.pending_count, Some(n) if n > 0) {
-            buttons.push((HIT_DRAIN, "drain", ButtonKind::Secondary, true, 72));
+            actions.push(RowAction::secondary("drain", true));
+            ctx_hits.push(HIT_DRAIN);
         }
-        // Right-to-left placement simulation → leftmost button x.
-        let mut bx = area.x + area.width;
-        let mut button_zone = area.x + area.width;
-        for (_, label, kind, enabled, min_w) in buttons.iter().rev() {
-            let (_, w) = button(label, *kind, *enabled, false, &theme);
-            if area.width < *min_w {
-                continue;
-            }
-            if bx < area.x + w + 8 {
-                continue;
-            }
-            bx = bx.saturating_sub(w + 1);
-            button_zone = bx;
-        }
-        let left = format!(
-            " checkpoints — {} · {} · {} ",
-            sanitize_display(&target_label),
-            s.repo_filter
-                .as_deref()
-                .map(|r| format!("repo {r}"))
-                .unwrap_or_else(|| "all repos".to_string()),
-            pending,
-        );
-        let left_max = (button_zone - area.x).saturating_sub(4) as usize;
-        frame.render_widget(
-            Paragraph::new(Line::from(Span::styled(
-                ellipsize(&left, left_max.max(8)),
-                theme.foreground.add_modifier(Modifier::BOLD),
-            ))),
-            Rect::new(area.x, area.y, area.width, 1),
-        );
-
-        // Real pass: draw + record hits for the buttons that fit.
-        let mut bx = area.x + area.width;
-        for (id, label, kind, enabled, min_w) in buttons.iter().rev() {
-            let (spans, w) = button(label, *kind, *enabled, false, &theme);
-            if area.width < *min_w {
-                continue;
-            }
-            if bx.saturating_sub(w) < button_zone {
-                continue;
-            }
-            bx = bx.saturating_sub(w);
-            frame.render_widget(
-                Paragraph::new(Line::from(spans)),
-                Rect::new(bx, area.y, w, 1),
+        actions.push(RowAction::secondary("refresh", true));
+        ctx_hits.push(HIT_REFRESH);
+        let (strip, rects) = context_strip(left, &actions, width, &theme);
+        frame.render_widget(Paragraph::new(strip), bands.context);
+        for ((x, w), id) in rects.iter().zip(ctx_hits.iter()) {
+            self.hits.push(
+                *id,
+                Rect::new(bands.context.x + x, bands.context.y, *w, 1),
             );
-            self.hits.push(*id, Rect::new(bx, area.y, w, 1));
-            bx = bx.saturating_sub(1);
         }
 
-        // --- controls row: repo/group fields + limit chip ---------------
-        let cy = area.y + 1;
-        if cy >= area.y + area.height {
-            return;
-        }
-        let mut x = area.x;
-        // repo field
+        // --- scope strip: inline fields + limit chip + `/` filter -----
+        let scope_right = bands.scope.x.saturating_add(bands.scope.width);
+        let scope_w = bands.scope.width;
+        let mut spans: Vec<Span<'static>> = Vec::new();
+        let mut x = bands.scope.x;
+
+        // repo field — always composed; the hit region is only
+        // recorded when it fits (f/F keep it reachable at any width).
         let repo_text = if s.repo_field.text.is_empty() && s.field_focus != FieldFocus::Repo {
             "(all)".to_string()
         } else {
             s.repo_field.text.clone()
         };
-        let repo_label = format!(" repo: {repo_text}");
-        let repo_w = (repo_label.chars().count() + 2) as u16;
-        if area.width >= 44 {
-            frame.render_widget(
-                Paragraph::new(Line::from(vec![
-                    Span::styled(" repo: ", theme.muted),
-                    Span::styled(
-                        repo_text,
-                        if s.field_focus == FieldFocus::Repo {
-                            theme.foreground
-                        } else {
-                            theme.muted
-                        },
-                    ),
-                    Span::raw(if s.field_focus == FieldFocus::Repo {
-                        "▏"
-                    } else {
-                        ""
-                    }),
-                ])),
-                Rect::new(x, cy, repo_w.min(area.width), 1),
-            );
+        let repo_focused = s.field_focus == FieldFocus::Repo;
+        let repo_clip = clip(&sanitize_display(&repo_text), 24);
+        let repo_w = 6 + UnicodeWidthStr::width(repo_clip.as_str()) as u16
+            + u16::from(repo_focused);
+        if scope_w >= 16 && x + repo_w <= scope_right {
+            spans.push(Span::styled(" repo: ", theme.muted));
+            spans.push(Span::styled(
+                repo_clip,
+                if repo_focused {
+                    theme.foreground
+                } else {
+                    theme.muted
+                },
+            ));
+            if repo_focused {
+                spans.push(Span::styled("▏", theme.foreground));
+            }
             self.hits
-                .push(HIT_REPO_FIELD, Rect::new(x, cy, repo_w.min(area.width), 1));
-            x += repo_w + 2;
+                .push(HIT_REPO_FIELD, Rect::new(x, bands.scope.y, repo_w, 1));
+            x += repo_w;
+            spans.push(Span::raw(" "));
+            x += 1;
         }
-        // group field (hidden <56 cols; `F` still works)
-        if area.width >= 56 {
-            let group_text = if s.group_field.text.is_empty() && s.field_focus != FieldFocus::Group
+
+        // group field + limit chip (shed together below 56 cols, as in
+        // the v1 controls row; keys stay live at every width).
+        if scope_w >= 56 {
+            let group_text = if s.group_field.text.is_empty()
+                && s.field_focus != FieldFocus::Group
             {
                 "(all)".to_string()
             } else {
                 s.group_field.text.clone()
             };
-            let group_label = format!(" group: {group_text}");
-            let group_w = (group_label.chars().count() + 2) as u16;
-            if x + group_w + 10 < area.x + area.width {
-                frame.render_widget(
-                    Paragraph::new(Line::from(vec![
-                        Span::styled(" group: ", theme.muted),
-                        Span::styled(
-                            group_text,
-                            if s.field_focus == FieldFocus::Group {
-                                theme.foreground
-                            } else {
-                                theme.muted
-                            },
-                        ),
-                        Span::raw(if s.field_focus == FieldFocus::Group {
-                            "▏"
-                        } else {
-                            ""
-                        }),
-                    ])),
-                    Rect::new(x, cy, group_w, 1),
+            let group_focused = s.field_focus == FieldFocus::Group;
+            let group_clip = clip(&sanitize_display(&group_text), 20);
+            let group_w = 8 + UnicodeWidthStr::width(group_clip.as_str()) as u16
+                + u16::from(group_focused);
+            if x + group_w + 8 <= scope_right {
+                spans.push(Span::styled(" group: ", theme.muted));
+                spans.push(Span::styled(
+                    group_clip,
+                    if group_focused {
+                        theme.foreground
+                    } else {
+                        theme.muted
+                    },
+                ));
+                if group_focused {
+                    spans.push(Span::styled("▏", theme.foreground));
+                }
+                self.hits.push(
+                    HIT_GROUP_FIELD,
+                    Rect::new(x, bands.scope.y, group_w, 1),
                 );
-                self.hits
-                    .push(HIT_GROUP_FIELD, Rect::new(x, cy, group_w, 1));
-                x += group_w + 2;
+                x += group_w;
+                spans.push(Span::raw(" "));
+                x += 1;
             }
-            // limit chip
             let limit_label = format!("limit {}", LIMIT_OPTIONS[s.limit_index]);
             let (limit_spans, limit_w) =
                 button(&limit_label, ButtonKind::Secondary, true, false, &theme);
-            if x + limit_w + 4 < area.x + area.width {
-                frame.render_widget(
-                    Paragraph::new(Line::from(limit_spans)),
-                    Rect::new(x, cy, limit_w, 1),
-                );
-                self.hits.push(HIT_LIMIT, Rect::new(x, cy, limit_w, 1));
+            if x + limit_w + 4 <= scope_right {
+                spans.extend(limit_spans);
+                self.hits
+                    .push(HIT_LIMIT, Rect::new(x, bands.scope.y, limit_w, 1));
+                x += limit_w;
+                spans.push(Span::raw(" "));
+                x += 1;
             }
         }
 
-        // --- body: SelectList rows ---------------------------------------
-        let body_y = cy + 1;
-        // Reserve the last row for the hint line.
-        let body_h = (area.y + area.height).saturating_sub(body_y + 1) as usize;
+        // `/` filter state trails the fields (editing draft or the
+        // committed query); keyboard `/` works regardless of width.
+        if s.list.filter_line_visible() {
+            let q = s.list.filter_query();
+            let draft = if s.list.filter_active {
+                format!("{}▏", sanitize_display(&q))
+            } else {
+                sanitize_display(&q)
+            };
+            let ftext = format!(" / {draft}");
+            let avail = scope_right.saturating_sub(x) as usize;
+            if avail > 0 {
+                spans.push(Span::styled(
+                    clip(&ftext, avail),
+                    theme.primary,
+                ));
+            }
+        }
+        frame.render_widget(Paragraph::new(Line::from(spans)), bands.scope);
+
+        // --- body: v2 list rows ---------------------------------------
+        let body = bands.body;
+        let body_h = body.height as usize;
         if body_h == 0 {
             return;
         }
-        let body_area = Rect::new(area.x, body_y, area.width, body_h as u16);
-        let lines = s.list.render_list_only(width, body_h, &theme);
-        frame.render_widget(Paragraph::new(lines), body_area);
-
-        // Row hit geometry mirrors SelectList::render_impl: item rows
-        // start after the `/` filter line; each item is one row.
-        let filter_visible = usize::from(s.list.filter_line_visible());
-        let len = s.list.filtered_len();
-        let chrome_impl = filter_visible + usize::from(len > 0);
-        let visible = (body_h as u16)
-            .saturating_sub(chrome_impl as u16 + 1)
-            .max(1) as usize;
-        let top = s.list.scroll_top();
-        let rendered = visible.min(len.saturating_sub(top));
-        for i in 0..rendered {
-            let pos = top + i;
-            let ry = body_y + filter_visible as u16 + i as u16;
+        let (lines, item_hits, scroll_pos) = {
+            let (ls, hits, _top) = s.list.render_rows(
+                body.width,
+                body_h,
+                &theme,
+                checkpoint_list_row,
+            );
+            (
+                ls,
+                hits,
+                (
+                    s.list.filtered_position(),
+                    s.list.filtered_len(),
+                    s.list.scroll_top(),
+                ),
+            )
+        };
+        frame.render_widget(Paragraph::new(lines), body);
+        for (pos, ly) in item_hits {
             self.hits.push(
                 HIT_ITEM_BASE + pos as u32,
-                Rect::new(area.x, ry, area.width, 1),
+                Rect::new(body.x, body.y + ly as u16, body.width, 1),
             );
         }
 
-        // --- footer hint --------------------------------------------------
-        if body_h >= 2 {
-            let hint = "enter detail · j/k move · / filter · f/F fields · l limit · r reload · c/w new · s group · g groups · m maint · a drain";
-            frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(clip(hint, width), theme.muted))),
-                Rect::new(area.x, area.y + area.height - 1, area.width, 1),
-            );
+        // --- status strip: hints + scroll position --------------------
+        let hint_src = "enter detail · j/k move · / filter · f/F fields · l limit · c/w new · s group · g groups · m maint · a drain · r reload · ? help · q quit";
+        let pos = if scroll_pos.1 > body_h {
+            format!(" {}/{} ", scroll_pos.0 + 1, scroll_pos.1)
+        } else {
+            String::new()
+        };
+        let hint_budget = (bands.status.width as usize).saturating_sub(pos.len() + 1);
+        let fitted = fit_console_hint_text(hint_src, hint_budget.max(10) as u16);
+        let mut fspans = vec![Span::styled(format!(" {fitted}"), theme.muted)];
+        if !pos.is_empty() {
+            let used: usize = fspans
+                .iter()
+                .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
+                .sum();
+            let gap = (bands.status.width as usize).saturating_sub(used + pos.len());
+            fspans.push(Span::raw(" ".repeat(gap)));
+            fspans.push(Span::styled(pos, theme.muted));
         }
+        frame.render_widget(Paragraph::new(Line::from(fspans)), bands.status);
     }
+
 
     /// `expanded` overlay bodies for every pushed screen
     /// (`tui-surfaces/v2` §3.1). The root `List` console is rendered

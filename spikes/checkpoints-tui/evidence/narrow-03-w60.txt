@@ -1,12 +1,12 @@
-# scenario=narrow step=03-w60 size=60x22 bg_rows=[0, 2]
- checkpoints …      refresh   capture   save group   groups
- repo: (all)     group: (all)     limit 500
-▌ mx7z1jkk [manual] nightly pair group:grp-mx7z — 2026-12…
-  mx7z1ji3 [manual] nightly pair group:grp-mx7z — 2026-12…
-  mx7yxgoq [manual] repo2 checkpoint — 2026-12-03T19:49:1…
-  mx7yxd2n [manual] — 2026-12-03T19:49:13.967Z
-  mx7yxc5b [manual] second checkpoint — 2026-12-03T19:49:…
-  mx7yxb87 [manual] first checkpoint — 2026-12-03T19:49:1…
+# scenario=narrow step=03-w60 size=60x22 bg_rows=[2]
+ checkpoints — no pinned target · all repos · pend:? ·
+ repo: (all)  group: (all)  limit 500
+▌ mxb96kti nightly pa…  repo2 · main · 3ec36… group:grp-mxb9
+  mxb96jv5 nightly pa…  repo1 · main · d9475… group:grp-mxb9
+  mxb96bk2 repo2 checkpoint  repo2 · main · 1292ed0 · 6m
+  mxb96a4s  repo1 · main · fd19df8 · 6m
+  mxb9664z second checkpoint  repo1 · main · 3cac8f3 · 6m
+  mxb9626x first checkpoint  repo1 · main · eba1436 · 6m
 
 
 
@@ -19,5 +19,5 @@
 
 
 
-enter detail · j/k move · / filter · f/F fields · l limit ·
+ enter detail · j/k move · / filter · f/F fields · l limit…
 
