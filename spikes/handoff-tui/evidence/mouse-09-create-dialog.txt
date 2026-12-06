@@ -1,18 +1,21 @@
-# scenario=mouse step=09-create-dialog size=100x30 bg_rows=[8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
-handoffs — 6                                                              create   filter   refresh
-all statuses · no pinned target
- ▸ ho-mx82kr9k-322fcfc2  [delivered portable_conte… — status: delivered · strategy: portable_context
-  ho-mx82m9pp-9dde65e4  [pending portable_context subagent_spawn→ho-mx82kr9k-322fcfc2]
-  ho-mx82kvrt-4e064547  [pending portable_context]
-  ho-mx82kvrj-2ad46718  [superseded manual]
-  ho-mx82kvra-b9f552a1  [ready checkpoint_ref]
-  ho-mx82kvr1-1819ff72  [failed native_resume]
-▌ ho-mx82kr9k-322fcfc2  [delivered portable_context children:1]
-                    ┌──────────────────────────────────────────────────────────┐
+# scenario=mouse step=09-create-dialog size=100x30 bg_rows=[7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
+ handoffs — 6 records · all statuses · no pinned target                   create   status   refresh
+ ▸ f001ffcc portable context — delivered
+  30ca5153 native resume  created 38m · src w1:p3                   pending  subagent_spawn→085493ee
+  085493ee portable context  created 2h · src w1:p2                                        ready  +1
+  7d51848d manual  created 1d · src w1:p4 → dst w1:p5                                           done
+  07952fa4 checkpoint ref  created 3d · src w1:p3                                         superseded
+  e0f273c2 native resume  created 4d · src w1:p2 → dst w1:p6                                  failed
+▌ f001ffcc portable ┌──────────────────────────────────────────────────────────┐           delivered
                     │create handoff — pick source pane                      esc│
                     │                                                          │
-                    │▌ w1:p1  /private/tmp                                     │
-                    │  w1:p2  /private/tmp/textgen-tui547-repo                 │
+                    │▌ w1:p1  api service  /tmp/handoff-seed/api-svc           │
+                    │  w1:p2  Fix flaky retry test  /tmp/handoff-seed/api-svc  │
+                    │  w1:p3  permission prompt needed  /tmp/handoff-seed/ho…  │
+                    │  w1:p4  docs sweep  /tmp/handoff-seed/docs               │
+                    │  w1:p5  review queue  /tmp/handoff-seed/review           │
+                    │  w1:p6  release notes  /tmp/handoff-seed/relnotes        │
+                    │  w2:p1  scratch pad  /tmp/handoff-seed/scratch           │
                     │                                                          │
                     │                                                          │
                     │                                                          │
@@ -24,8 +27,5 @@ all statuses · no pinned target
 
 
 
-
-
-
-enter detail · c create · f status · r refresh · / filter · esc/q quit
+ enter detail · c create · f status · r refresh · / filter · ? help · q quit
 

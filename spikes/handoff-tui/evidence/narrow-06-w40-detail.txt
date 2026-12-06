@@ -1,19 +1,19 @@
 # scenario=narrow step=06-w40-detail size=40x18 bg_rows=[]
- handoff ho-mx82kv… delegate   reload
-id: ho-mx82kvr1-1819ff72 · status:
+ handoff ho-mxba9s… delegate   reload
+id: ho-mxba9sez-e0f273c2 · status:
 failed · strategy: native_resume
-source: host mac · session tui542 · ws
+source: host mac · session tui549 · ws
 w1 · tab w1:t1 · pane w1:p2
-provider: unknown · agent_session: none
-· seq: unknown
-target hint: provider codex
-execution: never executed
-transfer_check: ok · target_check:
-unchecked (not_executed) ·
+provider: claude · agent_session:
+sess-claude-1 · seq: 41.0
+execution: native_resume (claude) →
+w1:p6 agent claude/claude
+exec error @prompt: target pane exited
+before prompt delivery
+transfer_check: ok · target_check: ok ·
 remote_check: unknown
 payload refs: unresolved
 (--no-resolve-refs; press R to resolve)
 
-ops: x execute · d delegate · m
- j/k/pgup/pgdn scroll · x execute  1/18
+ j/k/pgup/pgdn scroll · x execute  1/19
 

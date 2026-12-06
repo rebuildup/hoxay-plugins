@@ -1,14 +1,14 @@
 # scenario=narrow step=04-w60-detail size=60x22 bg_rows=[]
- handoff ho-mx82kr9k-322fcfc2         merge-back   reload
-id: ho-mx82kr9k-322fcfc2 · status: delivered · strategy:
+ handoff ho-mxba9sam-f001ffcc         merge-back   reload
+id: ho-mxba9sam-f001ffcc · status: delivered · strategy:
 portable_context
-source: host mac · session tui542 · ws w1 · tab w1:t1 ·
+source: host mac · session tui549 · ws w1 · tab w1:t1 ·
 pane w1:p1
 provider: unknown · agent_session: none · seq: unknown
-execution: never executed
-children: ho-mx82m9pp-9dde65e4(pending/subagent_spawn)
-transfer_check: ok · target_check: unchecked (not_executed)
-· remote_check: unknown
+execution: portable_context (claude) → w1:p6 agent
+claude/claude
+transfer_check: ok · target_check: ok · remote_check:
+unknown
 payload refs: unresolved (--no-resolve-refs; press R to
 resolve)
 

@@ -1,10 +1,7 @@
-# scenario=main step=10-filtered size=100x30 bg_rows=[4]
-handoffs — 2                                                              create   filter   refresh
-all statuses · no pinned target
- ▸ ho-mx82m9pp-9dde65e4  [pending portable_context… — status: pending · strategy: portable_context
-/pending
-▌ ho-mx82m9pp-9dde65e4  [pending portable_context subagent_spawn→ho-mx82kr9k-322fcfc2]
-  ho-mx82kvrt-4e064547  [pending portable_context]
+# scenario=main step=10-filtered size=100x30 bg_rows=[2]
+ handoffs — 1 record · all statuses · no pinned target                    create   status   refresh
+ filter: pending
+▌ 30ca5153 native resume  created 37m · src w1:p3                   pending  subagent_spawn→085493ee
 
 
 
@@ -27,5 +24,8 @@ all statuses · no pinned target
 
 
 
-enter detail · c create · f status · r refresh · / filter · esc/q quit
+
+
+
+ enter detail · c create · f status · r refresh · / filter · ? help · q quit
 
