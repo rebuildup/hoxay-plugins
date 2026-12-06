@@ -57,6 +57,10 @@ use unicode_width::UnicodeWidthStr;
 
 use hoxay_herdr_client::socket;
 use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions};
+use hoxay_tui::console::{
+    console_bands, context_strip, fit_hint_text as fit_console_hint_text, render_list_row,
+    resize_hint, Badge, ListRow, RowAction,
+};
 use hoxay_tui::elements::{button, dialog_header, pad_row, ButtonKind, HitId, HitMap};
 use hoxay_tui::safety::sanitize_display;
 use hoxay_tui::shell::{self, DialogWidth};
@@ -2052,41 +2056,37 @@ impl App {
 
     fn render(&mut self, frame: &mut ratatui::Frame, area: Rect) {
         self.hits.clear();
-        let chunks = ratatui::layout::Layout::vertical([
-            ratatui::layout::Constraint::Min(0),
-            ratatui::layout::Constraint::Length(1),
-        ])
-        .split(area);
-        let body = chunks[0];
-
-        // The v2 console renders while the task list is on top; a
-        // pushed Result screen replaces it with a chromeless canvas
-        // (tui-visual-v1 §4.5); the modal overlay draws on top
-        // afterwards.
-        frame.render_widget(Clear, body);
+        frame.render_widget(Clear, area);
+        // The tasks console owns the full frame under tui-visual-v2
+        // (its status band carries the notice + hints); a pushed
+        // Result screen keeps the chromeless canvas + status strip
+        // split (tui-visual-v1 §4.5).
         if matches!(self.top(), Screen::Result(_)) {
-            self.render_screen(frame, body);
+            let chunks = ratatui::layout::Layout::vertical([
+                ratatui::layout::Constraint::Min(0),
+                ratatui::layout::Constraint::Length(1),
+            ])
+            .split(area);
+            self.render_screen(frame, chunks[0]);
+            let status = format!(
+                "{}{}",
+                if self.status_left.is_empty() {
+                    String::new()
+                } else {
+                    format!("{}  ", self.status_left)
+                },
+                self.status_right
+            );
+            frame.render_widget(
+                Paragraph::new(clip(&status, chunks[1].width as usize))
+                    .style(self.theme.muted),
+                chunks[1],
+            );
         } else {
-            self.render_console(frame, body);
+            self.render_console(frame, area);
         }
-
-        // Status line.
-        let status = format!(
-            "{}{}",
-            if self.status_left.is_empty() {
-                String::new()
-            } else {
-                format!("{}  ", self.status_left)
-            },
-            self.status_right
-        );
-        frame.render_widget(
-            Paragraph::new(clip(&status, chunks[1].width as usize))
-                .style(self.theme.muted),
-            chunks[1],
-        );
         if self.modal.is_some() {
-            self.render_modal(frame, body);
+            self.render_modal(frame, area);
         }
     }
 
@@ -2423,93 +2423,96 @@ impl App {
         }
     }
 
-    /// v2 console (`tui-surfaces/v2` §3): header action chips
-    /// mirroring the GUI `TextGenSurface` generate section (generate /
-    /// refresh — refresh rightmost so it drops last at narrow
-    /// widths), a selected-task summary row, the `/`-filterable task
-    /// registry with hit regions, and a hint footer. The generate
-    /// wizard and result review are unchanged; this console only
-    /// lists tasks and launches.
+    /// v2 console (tui-visual-v2 §2.1/§3.11.1): four bands — context
+    /// strip with task count + capability state and the surface
+    /// actions (generate — capability- and selection-gated — /
+    /// refresh), scope strip with the `/` filter field or the
+    /// selected task's summary line, body rows via `render_list_row`
+    /// (task kind primary, description muted, OPT-IN/disabled badges),
+    /// status strip with boundary-safe hints, transient notice, and
+    /// scroll position. Capability-missing renders the honest warning
+    /// banner above the list; the Result screen stays a chromeless
+    /// canvas (§3.11.2).
     fn render_console(&mut self, frame: &mut ratatui::Frame, area: Rect) {
-        let width = area.width as usize;
-        if area.height < 5 {
-            return;
-        }
-
-        // --- header: title + chips ------------------------------------
-        // Vec order = left-to-right display; placement runs
-        // right-to-left so the LAST entries (refresh) drop last.
-        let selected_ok = matches!(
-            self.stack.first(),
-            Some(Screen::Tasks(t)) if t.list.selected().map(|i| !i.disabled).unwrap_or(false)
-        );
-        let chips: Vec<(HitId, &str, bool, u16)> = vec![
-            (
-                HIT_GENERATE,
-                "generate",
-                selected_ok
-                    && mutation_allowed(self.capability.as_ref(), "generate").allowed,
-                56,
-            ),
-            (HIT_REFRESH, "refresh", true, 0),
-        ];
         let theme = self.theme.clone();
-        let mut cx = area.x + area.width;
-        let mut chip_zone = area.x + area.width;
-        for (_, label, enabled, min_w) in chips.iter().rev() {
-            let (_, w) = button(label, ButtonKind::Secondary, *enabled, false, &theme);
-            if area.width < *min_w {
-                continue;
-            }
-            if cx < area.x + w + 8 {
-                continue;
-            }
-            cx = cx.saturating_sub(w + 1);
-            chip_zone = cx;
-        }
+        let Some(bands) = console_bands(area) else {
+            frame.render_widget(Paragraph::new(resize_hint(area, &theme)), area);
+            return;
+        };
+        let width = bands.context.width;
+
+        // --- context strip: identity · capability + actions -----------
         let count = match self.stack.first() {
             Some(Screen::Tasks(t)) => format!("{} tasks", t.list.filtered_len()),
             _ => String::new(),
         };
-        let left = format!(" textgen — {} ", count);
-        let left_max = (chip_zone - area.x).saturating_sub(4) as usize;
-        frame.render_widget(
-            Paragraph::new(Line::from(Span::styled(
-                ellipsize(&left, left_max.max(8)),
-                theme.foreground.add_modifier(Modifier::BOLD),
-            ))),
-            Rect::new(area.x, area.y, area.width, 1),
+        let capability_missing = matches!(
+            self.stack.first(),
+            Some(Screen::Tasks(t)) if t.capability_missing
         );
-        let mut cx = area.x + area.width;
-        for (id, label, enabled, min_w) in chips.iter().rev() {
-            let (spans, w) = button(label, ButtonKind::Secondary, *enabled, false, &theme);
-            if area.width < *min_w {
-                continue;
-            }
-            if cx.saturating_sub(w) < chip_zone {
-                continue;
-            }
-            cx = cx.saturating_sub(w);
-            frame.render_widget(
-                Paragraph::new(Line::from(spans)),
-                Rect::new(cx, area.y, w, 1),
-            );
-            self.hits.push(*id, Rect::new(cx, area.y, w, 1));
-            cx = cx.saturating_sub(1);
+        let mut left: Vec<Span<'static>> = vec![Span::styled(
+            format!(" textgen — {} ", count),
+            theme.foreground.add_modifier(Modifier::BOLD),
+        )];
+        if !count.is_empty() {
+            left.push(Span::styled(
+                if capability_missing {
+                    " capability ⚠"
+                } else {
+                    " capability ✓"
+                },
+                if capability_missing {
+                    theme.warning
+                } else {
+                    theme.success
+                },
+            ));
+        }
+        let selected_ok = matches!(
+            self.stack.first(),
+            Some(Screen::Tasks(t)) if t.list.selected().map(|i| !i.disabled).unwrap_or(false)
+        );
+        let actions = vec![
+            RowAction::secondary(
+                "generate",
+                selected_ok
+                    && mutation_allowed(self.capability.as_ref(), "generate").allowed,
+            ),
+            RowAction::secondary("refresh", true),
+        ];
+        let ctx_hits = [HIT_GENERATE, HIT_REFRESH];
+        let (strip, rects) = context_strip(left, &actions, width, &theme);
+        frame.render_widget(Paragraph::new(strip), bands.context);
+        for ((x, w), id) in rects.iter().zip(ctx_hits) {
+            self.hits
+                .push(id, Rect::new(bands.context.x + x, bands.context.y, *w, 1));
         }
 
-        let mut y = area.y + 1;
-        let footer_y = area.y + area.height.saturating_sub(1);
-
-        // --- summary row: selected task -------------------------------
-        if y < footer_y {
-            let summary = match self.stack.first() {
-                Some(Screen::Tasks(t)) => match t.list.selected() {
+        // --- scope strip: filter field or selected-task summary --------
+        let scope_line = if let Some(Screen::Tasks(t)) = self.stack.first() {
+            if t.list.filter_active {
+                Line::from(vec![
+                    Span::styled(" / ", theme.primary),
+                    Span::styled(
+                        format!("{}▏", sanitize_display(&t.list.filter_draft)),
+                        theme.primary,
+                    ),
+                ])
+            } else if !t.list.committed_filter.is_empty() {
+                Line::from(Span::styled(
+                    format!(" filter: {}", sanitize_display(&t.list.committed_filter)),
+                    theme.primary,
+                ))
+            } else {
+                let summary = match t.list.selected() {
                     Some(item) => {
                         let mut s = format!(
-                            " ▸ {} — {}",
+                            " {} — {}",
                             sanitize_display(&ellipsize(&item.label, 40)),
-                            sanitize_display(&ellipsize(item.detail.lines().next().unwrap_or(""), 60))
+                            sanitize_display(&ellipsize(
+                                item.detail.lines().next().unwrap_or(""),
+                                60
+                            ))
                         );
                         if item.disabled {
                             s.push_str(" · disabled");
@@ -2517,69 +2520,148 @@ impl App {
                         s
                     }
                     None => " no generation tasks in capability document".to_string(),
-                },
-                _ => String::new(),
-            };
-            frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(
-                    clip(&summary, width),
-                    self.theme.muted,
-                ))),
-                Rect::new(area.x, y, area.width, 1),
-            );
-            y += 1;
-        }
+                };
+                Line::from(Span::styled(
+                    format!(" {}", ellipsize(&summary, width as usize - 1)),
+                    theme.muted,
+                ))
+            }
+        } else {
+            Line::from("")
+        };
+        frame.render_widget(Paragraph::new(scope_line), bands.scope);
 
         // --- body: task rows -------------------------------------------
-        let body_h = footer_y.saturating_sub(y) as usize;
+        let body = bands.body;
+        let body_h = body.height as usize;
         if body_h == 0 {
             return;
         }
-        let body = Rect::new(area.x, y, area.width, body_h as u16);
-        if let Some(Screen::Tasks(s)) = self.stack.first_mut() {
-            let mut banner_rows = 0usize;
-            let mut lines: Vec<Line> = Vec::new();
-            if s.capability_missing {
-                banner_rows = 1;
-                lines.push(Line::from(Span::styled(
-                    clip(
-                        "capability document unavailable — generate is disabled (fail closed); task list falls back to the built-in registry",
-                        width,
-                    ),
-                    self.theme.warning,
-                )));
-            }
-            let inner_h = body_h.saturating_sub(banner_rows).max(1);
-            let (list_lines, top, chrome, rows) =
-                s.list.render_panel(&self.theme, width, inner_h);
-            lines.extend(list_lines);
+        let Some(Screen::Tasks(s)) = self.stack.first_mut() else {
+            return;
+        };
+        let mut y = body.y;
+        let mut lines: Vec<Line<'static>> = Vec::new();
+        if s.capability_missing {
+            lines.push(Line::from(Span::styled(
+                clip(
+                    "capability document unavailable — generate is disabled (fail closed); task list falls back to the built-in registry",
+                    width as usize,
+                ),
+                theme.warning,
+            )));
+            y += 1;
+        }
+        let inner_h = body_h.saturating_sub(lines.len()).max(1);
+        let inner = Rect::new(body.x, y, body.width, inner_h as u16);
+
+        let f = s.list.filtered_indices();
+        let n = f.len();
+        s.list.clamp_cursor();
+        if s.list.cursor < s.list.scroll_top {
+            s.list.scroll_top = s.list.cursor;
+        } else if s.list.cursor >= s.list.scroll_top + inner_h {
+            s.list.scroll_top = s.list.cursor + 1 - inner_h;
+        }
+        s.list.scroll_top = s.list.scroll_top.min(n.saturating_sub(inner_h));
+
+        if n == 0 {
+            lines.push(Line::from(Span::styled(
+                format!("  {}", s.list.empty_text),
+                theme.muted,
+            )));
             lines.truncate(body_h);
-            while lines.len() < body_h {
-                lines.push(Line::from(""));
-            }
             frame.render_widget(Paragraph::new(lines), body);
-            for i in 0..rows {
-                let ry = y + banner_rows as u16 + chrome as u16 + i as u16;
-                if ry < footer_y {
-                    self.hits.push(
-                        HIT_ITEM_BASE + (top + i) as HitId,
-                        Rect::new(area.x, ry, area.width, 1),
-                    );
-                }
-            }
+            return;
         }
 
-        // --- footer hint -------------------------------------------------
-        if footer_y > area.y && footer_y < area.y + area.height {
-            let hint = " enter generate · / filter · r refresh · c copy · esc/q quit".to_string();
+        let rows = inner_h.min(n.saturating_sub(s.list.scroll_top));
+        for i in 0..rows {
+            let row_idx = f[s.list.scroll_top + i];
+            let item = &s.list.items[row_idx];
+            let is_sel = row_idx == s.list.cursor;
+            // §3.11.1 row anatomy: task kind primary + description
+            // muted + OPT-IN/disabled badges.
+            let mut row = ListRow::new(&item.value.kind);
+            row.marker = Some((
+                if is_sel { "▌ " } else { "  " }.to_string(),
+                if is_sel { theme.primary } else { theme.muted },
+            ));
+            row.metadata = item.detail.lines().next().unwrap_or("").to_string();
+            if item.value.requires_opt_in {
+                row.badges.push(Badge::plain(
+                    "OPT-IN (expensive)",
+                    theme.warning,
+                    20,
+                ));
+            }
+            if item.disabled {
+                row.primary_style = Some(theme.disabled);
+                if !item.disabled_reason.is_empty() {
+                    row.badges.push(Badge::plain(
+                        &ellipsize(&item.disabled_reason, 24),
+                        theme.disabled,
+                        10,
+                    ));
+                }
+            }
+            row.selected = is_sel;
+            let composed = render_list_row(&row, inner.width, &theme);
+            let ry = inner.y + i as u16;
+            self.hits.push(
+                HIT_ITEM_BASE + (s.list.scroll_top + i) as HitId,
+                Rect::new(inner.x, ry, inner.width, 1),
+            );
             frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(
-                    clip(&hint, width),
-                    self.theme.muted,
-                ))),
-                Rect::new(area.x, footer_y, area.width, 1),
+                Paragraph::new(composed.line),
+                Rect::new(inner.x, ry, inner.width, 1),
             );
         }
+        if !lines.is_empty() {
+            // Capability banner occupies body rows above the list.
+            frame.render_widget(
+                Paragraph::new(lines),
+                Rect::new(body.x, body.y, body.width, (body_h - inner_h) as u16),
+            );
+        }
+
+        // --- status strip: notice + hints + scroll position ------------
+        let status = format!(
+            "{}{}",
+            if self.status_left.is_empty() {
+                String::new()
+            } else {
+                format!("{}  ", self.status_left)
+            },
+            self.status_right
+        );
+        let status = sanitize_display(&status);
+        let hint_src = if status.is_empty() {
+            "enter generate · / filter · r refresh · c copy · esc/q quit".to_string()
+        } else {
+            format!("{} · enter generate · / filter · r refresh · c copy · esc/q quit", status)
+        };
+        let pos = if n > inner_h {
+            format!(" {}/{} ", s.list.filtered_position() + 1, n)
+        } else {
+            String::new()
+        };
+        let hint_budget = (bands.status.width as usize).saturating_sub(pos.len() + 1);
+        let fitted = fit_console_hint_text(&hint_src, hint_budget.max(10) as u16);
+        let mut fspans = vec![Span::styled(format!(" {}", fitted), theme.muted)];
+        if !pos.is_empty() {
+            let used: usize = fspans
+                .iter()
+                .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
+                .sum();
+            let gap = (bands.status.width as usize).saturating_sub(used + pos.len());
+            fspans.push(Span::raw(" ".repeat(gap)));
+            fspans.push(Span::styled(pos, theme.muted));
+        }
+        frame.render_widget(
+            Paragraph::new(Line::from(fspans)),
+            bands.status,
+        );
     }
     fn handle_key(&mut self, ev: &KeyEvent) {
         if ev.kind != KeyEventKind::Press {

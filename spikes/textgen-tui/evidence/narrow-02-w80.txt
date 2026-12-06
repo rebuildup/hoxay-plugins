@@ -1,12 +1,13 @@
 # scenario=narrow step=02-w80 size=80x30 bg_rows=[2]
- textgen — 6 tasks                                           generate   refresh
- ▸ thread_title — Short title summarizing a conversation/thread context.
-▌ thread_title
-  branch_name
-  commit_message
-  pr_content
-  review_guide · OPT-IN (expensive)
-  next_prompt
+ textgen — 6 tasks  capability ✓                             generate   refresh
+  thread_title — Short title summarizing a conversation/thread context.
+▌ thread_title  Short title summarizing a conversation…
+  branch_name  Slug-style git branch name for a chang…
+  commit_message  Conventional-commit-style message cand…
+  pr_content  Pull request title + body for a set of…
+  review_guide  Read-only multi-step review …                 OPT-IN (expensive)
+  next_prompt  Predicted next user prompt for a finis…
+
 
 
 
@@ -28,4 +29,3 @@
 
 
  enter generate · / filter · r refresh · c copy · esc/q quit
-

@@ -1,12 +1,12 @@
 # scenario=narrow step=04-w40 size=40x30 bg_rows=[2]
- textgen — 6 tasks              refresh
- ▸ thread_title — Short title summarizin
-▌ thread_title
-  branch_name
-  commit_message
-  pr_content
-  review_guide · OPT-IN (expensive)
-  next_prompt
+ textgen — 6 tasks  capability ✓
+  thread_title — Short title summarizin…
+▌ thread_title  Short title summar…
+  branch_name  Slug-style git bra…
+  commit_message  Conventional-commi…
+  pr_content  Pull request title…
+  review_…  Read-onl… OPT-IN (expensive)
+  next_prompt  Predicted next use…
 
 
 
@@ -27,5 +27,5 @@
 
 
 
- enter generate · / filter · r refresh ·
 
+ enter generate · / filter · r refresh…
