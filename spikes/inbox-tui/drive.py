@@ -253,13 +253,15 @@ def main():
                        settle=0.3)
                 break
         s.snap("03-row-click")
-        # Click the ` actions ` button on the selected row — composed
-        # button affordance per tui-visual-v1 §4.1. The button sits at
-        # the row's right edge so the needle has no trailing space.
-        click_text(s, " actions", row_pred=lambda y, ln: "▌" in ln,
+        # Move to the working row — the attention row above is already
+        # settled, so only unorganized rows carry the ` settle `
+        # affordance (tui-visual-v2 §3.3.1: at most one trailing row
+        # action). Click it; the needle has no trailing space.
+        s.send("j", settle=0.2)
+        click_text(s, " settle", row_pred=lambda y, ln: "▌" in ln,
                    col_offset=6)
         s.snap("03b-chip-click")
-        s.send("\x1b", settle=0.2)  # close the menu it opened
+        s.send("\x1b", settle=0.2)  # close the confirm it opened
         # Wheel down once → cursor wraps/moves.
         s.send("\x1b[<65;20;6M", settle=0.2)
         s.snap("04-wheel")
@@ -289,9 +291,10 @@ def main():
         s.quit()
 
     elif sc == "narrow":
-        # tui-visual-v1 §5.8 degrade: 70 cols — abbreviated tabs, row
-        # action buttons drop below 72 cols, badges trim, group headers
-        # stay; 48/36 cols clip titles and compress further.
+        # tui-visual-v2 §3.3.1 degrade: context actions shed
+        # rightmost-first, badges shed by priority, the trailing row
+        # action drops below the standard width mode, group headers
+        # abbreviate at ≤44 cols, section tabs shorten under 60.
         s = Session("narrow")
         s.set_size(70, 30)
         s.pump(0.8)

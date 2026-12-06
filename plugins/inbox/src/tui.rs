@@ -54,8 +54,9 @@ use serde_json::Value;
 // Shared safety helpers (ADR-0036): every untrusted string that can
 // reach the renderer goes through `sanitize_display` first.
 use hoxay_tui::console::{
-    fit_hint_text as fit_console_hint_text, group_header as console_group_header,
-    render_list_row, Badge, ListRow, RowAction,
+    console_bands, context_strip, fit_hint_text as fit_console_hint_text,
+    group_header as console_group_header, render_list_row, resize_hint, Badge, ListRow,
+    RowAction,
 };
 use hoxay_tui::elements::{
     button, dialog_footer, dialog_header, pad_row, ButtonKind, FieldState, HitMap,
@@ -1642,37 +1643,23 @@ fn next_menu_index(entries: &[MenuEntry], cursor: usize, delta: isize) -> usize 
 fn render(app: &mut App, frame: &mut ratatui::Frame) {
     app.hits.clear();
     let area = frame.area();
-    if area.width < 4 || area.height < 6 {
+    let Some(bands) = console_bands(area) else {
+        frame.render_widget(Paragraph::new(resize_hint(area, &app.theme)), area);
         return;
-    }
-
-    // Layout: header (1) + section/filter strip (1) + body + status (1).
-    let strip_h = 2u16;
-    let status_h = 1u16;
-    let body_h = area.height.saturating_sub(strip_h + status_h);
-    if body_h == 0 {
-        return;
-    }
-    let body = Rect {
-        x: area.x,
-        y: area.y + strip_h,
-        width: area.width,
-        height: body_h,
     };
-    let status_y = area.y + area.height - 1;
 
-    render_state_strip(app, frame, area);
-    render_section_strip(app, frame, area.x, area.y + 1, area.width);
+    render_state_strip(app, frame, bands.context);
+    render_section_strip(app, frame, bands.scope);
 
     // Take the screen out so overlay renderers can borrow `app` for
     // hit registration; restored before the status hint reads it.
     let screen = std::mem::replace(&mut app.screen, Screen::Surface);
     match &screen {
-        Screen::Surface => render_surface_body(app, frame, body),
+        Screen::Surface => render_surface_body(app, frame, bands.body),
         Screen::Detail { title, lines, item } => {
-            render_detail_pager(app, frame, body, title, lines, item.as_deref());
+            render_detail_pager(app, frame, bands.body, title, lines, item.as_deref());
         }
-        Screen::Help => render_help_overlay(app, frame, body),
+        Screen::Help => render_help_overlay(app, frame, bands.body),
         Screen::Prompt {
             kind,
             draft,
@@ -1683,10 +1670,10 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
                 PromptKind::Unlink { hints, .. } => hints.clone(),
                 _ => Vec::new(),
             };
-            render_prompt_overlay(app, frame, body, label, draft, placeholder, &hints);
+            render_prompt_overlay(app, frame, bands.body, label, draft, placeholder, &hints);
         }
         Screen::Confirm { mutation } => {
-            render_confirm_overlay(app, frame, body, mutation);
+            render_confirm_overlay(app, frame, bands.body, mutation);
         }
         Screen::Menu {
             title,
@@ -1694,16 +1681,18 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
             cursor,
             ..
         } => {
-            render_menu_overlay(app, frame, body, title, entries, *cursor);
+            render_menu_overlay(app, frame, bands.body, title, entries, *cursor);
         }
     }
     app.screen = screen;
 
+    // --- status band: transient status + fitted key hints -----------
     let status_text = format!(" {} ", sanitize_display(&app.status));
     // Fit the hint into the remaining width, cutting at a `·` group
     // boundary so a label is never sliced mid-word (tui-visual-v1
     // §5.2 — same rule as the git surface).
-    let hint_avail = area
+    let hint_avail = bands
+        .status
         .width
         .saturating_sub(status_text.chars().count() as u16);
     let hint = fit_console_hint_text(&status_hint(app), hint_avail);
@@ -1712,73 +1701,57 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
             Span::styled(status_text, app.theme.muted),
             Span::styled(hint, app.theme.muted),
         ])),
-        Rect {
-            x: area.x,
-            y: status_y,
-            width: area.width,
-            height: 1,
-        },
+        bands.status,
     );
 }
 
-/// Header row (tui-visual-v1 §5.7): `inbox — session` + `n/m` count +
-/// a composed refresh `button` with a matching hit region. All
-/// untrusted strings sanitized.
-fn render_state_strip(app: &mut App, frame: &mut ratatui::Frame, area: Rect) {
-    let width = area.width;
+/// Context strip (tui-visual-v2 §3.3.1): `inbox — session` + `n/m`
+/// count/loading/error left, the refresh action right-aligned through
+/// `context_strip` with a matching hit region. All untrusted strings
+/// sanitized.
+fn render_state_strip(app: &mut App, frame: &mut ratatui::Frame, strip: Rect) {
     let sess = sanitize_display(&app.session_label());
-    let mut spans: Vec<Span> = vec![
+    let mut left: Vec<Span<'static>> = vec![
         Span::styled(" inbox ", app.theme.primary),
         Span::styled(format!("— {sess}"), app.theme.muted),
     ];
     match &app.state {
         ViewState::Ready => {
             let vis = app.filtered().len();
-            spans.push(Span::styled(
+            left.push(Span::styled(
                 format!("  {vis}/{}", app.items.len()),
                 app.theme.muted,
             ));
         }
         ViewState::Loading => {
-            spans.push(Span::styled("  loading…", app.theme.muted));
+            left.push(Span::styled("  loading…", app.theme.muted));
         }
         ViewState::Error(e) => {
-            spans.push(Span::styled(
+            left.push(Span::styled(
                 format!("  ✗ {}", sanitize_display(e)),
                 app.theme.error,
             ));
         }
     }
-    let (btn_spans, btn_w) = button("refresh", ButtonKind::Secondary, true, false, &app.theme);
-    let used: usize = spans
-        .iter()
-        .map(|s| unicode_width::UnicodeWidthStr::width(s.content.as_ref()))
-        .sum();
-    let need = used + 2 + btn_w as usize;
-    if need <= width as usize {
-        let pad = width as usize - need;
-        spans.push(Span::raw(" ".repeat(pad)));
-        let bx = area.x + width - btn_w;
-        spans.extend(btn_spans);
-        if matches!(app.screen, Screen::Surface) {
-            app.hits
-                .push(InboxHit::Refresh.id(), Rect::new(bx, area.y, btn_w, 1));
+    let actions = vec![RowAction::secondary("refresh", true)];
+    let (line, rects) = context_strip(left, &actions, strip.width, &app.theme);
+    frame.render_widget(Paragraph::new(line), strip);
+    if matches!(app.screen, Screen::Surface) {
+        for (x, w) in rects {
+            app.hits.push(
+                InboxHit::Refresh.id(),
+                Rect::new(strip.x + x, strip.y, w, 1),
+            );
         }
     }
-    frame.render_widget(
-        Paragraph::new(Line::from(spans)),
-        Rect {
-            x: area.x,
-            y: area.y,
-            width,
-            height: 1,
-        },
-    );
 }
 
-/// Section tab strip + inline filter field. Tabs are clickable; the
-/// filter row focuses the field for typing.
-fn render_section_strip(app: &mut App, frame: &mut ratatui::Frame, x: u16, y: u16, width: u16) {
+/// Scope strip: section tabs + inline filter field. Tabs are
+/// clickable; the filter row focuses the field for typing.
+fn render_section_strip(app: &mut App, frame: &mut ratatui::Frame, scope: Rect) {
+    let x = scope.x;
+    let y = scope.y;
+    let width = scope.width;
     let mut spans: Vec<Span> = Vec::new();
     let mut cx = x;
     let interactive = matches!(app.screen, Screen::Surface);
@@ -1948,6 +1921,17 @@ fn render_surface_body(app: &mut App, frame: &mut ratatui::Frame, body: Rect) {
         }
         match &plan[app.scroll_top + i] {
             PlanRow::Group { label, count } => {
+                // Narrow (≤44): group headers abbreviate (tui-visual-v2
+                // §3.3.1) — the full label stays in the scope tabs.
+                let label = if body.width <= 44 {
+                    match *label {
+                        "attention" => "attn",
+                        "organized" => "org",
+                        other => other,
+                    }
+                } else {
+                    label
+                };
                 let (line, _) = console_group_header(
                     label,
                     *count,

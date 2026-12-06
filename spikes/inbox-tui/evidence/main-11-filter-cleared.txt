@@ -1,12 +1,12 @@
-# scenario=main step=11-filter-cleared size=100x30 bg_rows=[3, 22]
- inbox — /tmp/herdr-iso-tui394/xdg-config/herdr/sessions/tui394/herdr.sock  3/4           refresh
+# scenario=main step=11-filter-cleared size=100x30 bg_rows=[3]
+ inbox — inbox-tui549  3/5                                                                  refresh
  inbox  all  hidden  attention  log                                                         filter:
  attention (1)
-▌ ! w1:p3  blocked  /Users/rebui/work/herdr-plugin          ! attention  settle   snooze   actions
+▌ ! Fix flaky retry test  codex · blocked  inbox                                ! attention  settle
  working (1)
-  w1:p2  working  /Users/rebui/work/herdr-plugin                                        pin  links:1
+  Implement TUI theme  claude · working  hoxay                                 pin  links:1  settle
  inbox (1)
-  w1:p1  /Users/rebui/work/herdr-plugin
+  Migrate git surface  devin · idle  git                                                     settle
 
 
 
@@ -21,11 +21,11 @@
 
 
 
-                                                                                              ─┘
 
 
 
 
 
 
- 3 inbox · 1 attention j/k move · enter detail · s settle · n snooze · r restore · p pin · a archive
+
+ 3 inbox · 1 attention j/k move · enter detail · s settle · n snooze · r restore · p pin…

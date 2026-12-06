@@ -1,14 +1,14 @@
 # scenario=narrow step=04-narrow-48 size=48x24 bg_rows=[3]
- inbox — /tmp/herdr-iso-tui394/xdg-config/herdr/
+ inbox — inbox-tui549  5/5              refresh
  inbo  all  hidd  atte  log             filter:
  attention (1)
-▌ ! w1:p3  blocked  /Users/ ! attention  settled
+▌ ! Fix flaky…  codex · bl… ! attention  settled
  working (1)
-  w1:p2  working  /Users/r pin  settled  links:1
- inbox (1)
-  w1:p1  /Users/rebui/work/herdr-plugin
- organized (1)
-  w1:p4  idle   snoozed→2026-12-03T18:55:31.492Z
+  Implement TUI …  claude · workin… pin  links:1
+ organized (3)
+  Migrate git surface  devin · idle  git settled
+  Polis…  pi ·… snoozed→2026-12-07T04:05:53.861Z
+  Review PR #531  devin · idle  crat…    settled
 
 
 
@@ -22,4 +22,4 @@
 
 
 
- 2 inbox · 1 attention j/k move · enter detail ·
+ 2 inbox · 1 attention j/k move · enter detail…
