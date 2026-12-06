@@ -49,6 +49,11 @@ def child_env():
     if not socket_path:
         sys.exit("SECRETS_TUI_SOCKET is required (isolated herdr session socket)")
     env["HERDR_SOCKET_PATH"] = socket_path
+    session = os.environ.get("SECRETS_TUI_SESSION")
+    if session:
+        # Named-session pin: the resolved session socket must equal
+        # HERDR_SOCKET_PATH or target resolution fails closed.
+        env["HERDR_SESSION"] = session
     state_dir = os.environ.get("SECRETS_TUI_STATE")
     if state_dir:
         env["HERDR_PLUGIN_STATE_DIR"] = state_dir

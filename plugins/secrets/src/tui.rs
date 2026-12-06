@@ -47,6 +47,10 @@ use unicode_width::UnicodeWidthStr;
 
 use hoxay_herdr_client::socket;
 use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions};
+use hoxay_tui::console::{
+    console_bands, context_strip, fit_hint_text as fit_console_hint_text, render_list_row,
+    resize_hint, Badge, ListRow, RowAction,
+};
 use hoxay_tui::elements::{button, dialog_header, pad_row, ButtonKind, HitId, HitMap};
 use hoxay_tui::safety::sanitize_display;
 use hoxay_tui::shell::{self, DialogWidth};
@@ -198,7 +202,7 @@ struct BindingView {
 /// Parse the `config`/`capability` bindings arrays into BindingView.
 /// `invalid` entries (from `invalid_bindings`) mark matching names.
 fn parse_bindings(bindings: Option<&Value>, invalid_bindings: Option<&Value>) -> Vec<BindingView> {
-    let mut invalid: Vec<(String, String)> = Vec::new();
+    let mut invalid: Vec<(String, String, Option<String>, Option<String>)> = Vec::new();
     for entry in as_array_records(invalid_bindings) {
         if let Some(name) = entry.get("name").and_then(Value::as_str) {
             let error = entry
@@ -206,7 +210,15 @@ fn parse_bindings(bindings: Option<&Value>, invalid_bindings: Option<&Value>) ->
                 .and_then(Value::as_str)
                 .unwrap_or("invalid")
                 .to_string();
-            invalid.push((name.to_string(), error));
+            let env = entry
+                .get("env")
+                .and_then(Value::as_str)
+                .map(str::to_string);
+            let ref_ = entry
+                .get("ref")
+                .and_then(Value::as_str)
+                .map(str::to_string);
+            invalid.push((name.to_string(), error, env, ref_));
         }
     }
     let mut out: Vec<BindingView> = Vec::new();
@@ -235,17 +247,17 @@ fn parse_bindings(bindings: Option<&Value>, invalid_bindings: Option<&Value>) ->
                 .map(str::to_string),
             invalid_reason: invalid
                 .iter()
-                .find(|(n, _)| n == name)
-                .map(|(_, e)| e.clone()),
+                .find(|(n, _, _, _)| n == name)
+                .map(|(_, e, _, _)| e.clone()),
         });
     }
     // Invalid declarations that have no usable name still surface honestly.
-    for (name, error) in &invalid {
+    for (name, error, env, ref_) in &invalid {
         if !out.iter().any(|b| &b.name == name) {
             out.push(BindingView {
                 name: name.clone(),
-                env: "?".to_string(),
-                ref_: "?".to_string(),
+                env: env.clone().unwrap_or_else(|| "?".to_string()),
+                ref_: ref_.clone().unwrap_or_else(|| "?".to_string()),
                 project_id: None,
                 invalid_reason: Some(error.clone()),
             });
@@ -261,6 +273,27 @@ struct BindingItem {
     label: String,
     detail: String,
     disabled: bool,
+}
+
+/// Short classified label for an invalid-binding badge (§3.13.1:
+/// `✗ invalid ref` / `✗ reserved` style). The full validation sentence
+/// stays in the config warnings and the capability view — the badge
+/// only needs to classify, never truncate mid-sentence.
+fn invalid_badge_label(reason: &str) -> &'static str {
+    let r = reason.to_lowercase();
+    if r.contains("reserved") {
+        "reserved"
+    } else if r.contains("duplicate") {
+        "duplicate"
+    } else if r.contains("reference") || r.contains("infisical") {
+        "invalid ref"
+    } else if r.contains("env name") {
+        "invalid env"
+    } else if r.contains("binding name") {
+        "invalid name"
+    } else {
+        "invalid"
+    }
 }
 
 fn binding_select_item(binding: &BindingView) -> BindingItem {
@@ -413,6 +446,15 @@ fn format_capability_payload(payload: &Value) -> Vec<String> {
                     w
                 ));
             }
+        }
+    }
+    if let Some(arr) = payload.get("invalid_bindings").and_then(Value::as_array) {
+        for entry in arr.iter().filter_map(Value::as_object) {
+            lines.push(format!(
+                "invalid binding {}: {}",
+                fmt_value(entry.get("name")),
+                fmt_value(entry.get("error"))
+            ));
         }
     }
     lines
@@ -906,6 +948,60 @@ impl<T: Clone> SelectList<T> {
     /// non-disabled walk — same rules as j/k).
     fn nudge(&mut self, delta: isize) {
         self.move_cursor(delta);
+    }
+
+    /// Compose body rows only (tui-visual-v2 §2.3): the caller owns the
+    /// row anatomy via `make_row`; this owns cursor scroll-window
+    /// tracking. Returns `(lines, scroll_top, item_rows)` where the
+    /// last two describe the item-row hit-test geometry — item lines
+    /// always start at body row 0.
+    fn render_rows(
+        &mut self,
+        width: u16,
+        height: usize,
+        theme: &Theme,
+        make_row: impl Fn(&SelectItem<T>, bool, &Theme) -> ListRow,
+    ) -> (Vec<Line<'static>>, usize, usize) {
+        let f = self.filtered_indices();
+        let list_len = f.len();
+        let visible = height.max(1);
+        let pos = self.filtered_position();
+        if pos < self.scroll_top {
+            self.scroll_top = pos;
+        }
+        if pos >= self.scroll_top + visible {
+            self.scroll_top = pos + 1 - visible;
+        }
+        if list_len > visible {
+            self.scroll_top = self.scroll_top.min(list_len.saturating_sub(visible));
+        }
+
+        let mut rows: Vec<Line<'static>> = Vec::new();
+        if list_len == 0 {
+            rows.push(Line::from(Span::styled(
+                format!("  {}", self.empty_text),
+                theme.muted,
+            )));
+        } else {
+            for i in 0..visible.min(list_len.saturating_sub(self.scroll_top)) {
+                let row_idx = f[self.scroll_top + i];
+                let item = &self.items[row_idx];
+                let is_sel = row_idx == self.cursor;
+                let mut row = make_row(item, is_sel, theme);
+                row.selected = is_sel;
+                rows.push(render_list_row(&row, width, theme).line);
+            }
+        }
+        while rows.len() < height {
+            rows.push(Line::from(""));
+        }
+        rows.truncate(height);
+        let item_rows = if list_len == 0 {
+            0
+        } else {
+            visible.min(list_len.saturating_sub(self.scroll_top))
+        };
+        (rows, self.scroll_top, item_rows)
     }
 
     /// Select the item at filtered position `pos` (mouse click).
@@ -2024,182 +2120,135 @@ impl App {
         }
     }
 
-    /// v2 console (`tui-surfaces/v2` §3): header action chips mirroring
-    /// the GUI `SecretsSurface` operations (resolve preview / inject /
-    /// run mutations / capability info / config init / refresh —
-    /// refresh rightmost so it drops last at narrow widths), dim
-    /// config-meta lines, a selected-binding summary row, the
-    /// scrollable binding list with hit regions, and a hint footer.
+    /// v2 console (tui-visual-v2 §2.1/§3.13): four bands — context
+    /// strip with identity/counts/warning notice + surface actions
+    /// (resolve / run / inject / capability / init / refresh, gated
+    /// mutations rendered disabled with reasons via `gate`), scope
+    /// strip with the `/` filter field or the honest config scope
+    /// (`config <file> · ⚠ n warnings`), body rows via `render_list_row`
+    /// (binding name primary, `ENV → ref` muted, validity badge),
+    /// status strip with boundary-safe hints + scroll position.
     /// Mutations keep their v1 flows (prompt/select/confirm overlays);
     /// this surface only projects them.
     fn render_console(&mut self, frame: &mut ratatui::Frame, area: Rect) {
-        let width = area.width as usize;
-        if area.height < 5 {
-            return;
-        }
-        let ready = matches!(self.phase, Phase::Ready);
-
-        // --- header: title + chips ------------------------------------
-        // Vec order = left-to-right display; placement runs
-        // right-to-left so the LAST entries (refresh) are the last
-        // dropped at narrow widths.
-        let chips: Vec<(HitId, String, bool, u16)> = vec![
-            (HIT_RESOLVE, "resolve".to_string(), true, 48),
-            (
-                HIT_RUN,
-                "run".to_string(),
-                mutation_allowed(self.capability.as_ref(), "run").allowed,
-                40,
-            ),
-            (
-                HIT_INJECT,
-                "inject".to_string(),
-                mutation_allowed(self.capability.as_ref(), "inject").allowed,
-                48,
-            ),
-            (HIT_CAPABILITY, "capability".to_string(), true, 56),
-            (
-                HIT_INIT,
-                "init".to_string(),
-                mutation_allowed(self.capability.as_ref(), "config").allowed,
-                40,
-            ),
-            (HIT_REFRESH, "refresh".to_string(), true, 0),
-        ];
         let theme = self.theme.clone();
-        let mut cx = area.x + area.width;
-        let mut chip_zone = area.x + area.width;
-        for (_, label, enabled, min_w) in chips.iter().rev() {
-            let (_, w) = button(label, ButtonKind::Secondary, *enabled, false, &theme);
-            if area.width < *min_w {
-                continue;
-            }
-            if cx < area.x + w + 8 {
-                continue;
-            }
-            cx = cx.saturating_sub(w + 1);
-            chip_zone = cx;
-        }
+        let Some(bands) = console_bands(area) else {
+            frame.render_widget(Paragraph::new(resize_hint(area, &theme)), area);
+            return;
+        };
+        let ready = matches!(self.phase, Phase::Ready);
+        let filtering = self.list.filter_active;
+        let query = self.list.filter_query();
+        let width = bands.context.width;
+
+        // --- context strip: identity · counts · notices + actions -----
         let target_label = sanitize_display(&format_target_label(&self.target));
         let count = if ready {
-            format!("{}/{}", self.list.filtered_len(), self.bindings.len())
+            format!("{} bindings", self.bindings.len())
         } else {
-            String::new()
+            "loading…".to_string()
         };
-        let left = format!(" secrets — {} {} ", target_label, count);
-        let left_max = (chip_zone - area.x).saturating_sub(4) as usize;
-        frame.render_widget(
-            Paragraph::new(Line::from(Span::styled(
-                ellipsize(&left, left_max.max(8)),
-                theme.foreground.add_modifier(Modifier::BOLD),
-            ))),
-            Rect::new(area.x, area.y, area.width, 1),
-        );
-        let mut cx = area.x + area.width;
-        for (id, label, enabled, min_w) in chips.iter().rev() {
-            let (spans, w) = button(label, ButtonKind::Secondary, *enabled, false, &theme);
-            if area.width < *min_w {
-                continue;
-            }
-            if cx.saturating_sub(w) < chip_zone {
-                continue;
-            }
-            cx = cx.saturating_sub(w);
-            frame.render_widget(
-                Paragraph::new(Line::from(spans)),
-                Rect::new(cx, area.y, w, 1),
-            );
-            self.hits.push(*id, Rect::new(cx, area.y, w, 1));
-            cx = cx.saturating_sub(1);
+        let left: Vec<Span<'static>> = vec![Span::styled(
+            format!(" secrets — {} · {} ", target_label, count),
+            theme.foreground.add_modifier(Modifier::BOLD),
+        )];
+        let actions = vec![
+            RowAction::secondary("resolve", true),
+            RowAction::secondary(
+                "run",
+                mutation_allowed(self.capability.as_ref(), "run").allowed,
+            ),
+            RowAction::secondary(
+                "inject",
+                mutation_allowed(self.capability.as_ref(), "inject").allowed,
+            ),
+            RowAction::secondary("capability", true),
+            RowAction::secondary(
+                "init",
+                mutation_allowed(self.capability.as_ref(), "config").allowed,
+            ),
+            RowAction::secondary("refresh", true),
+        ];
+        let ctx_hits = [
+            HIT_RESOLVE,
+            HIT_RUN,
+            HIT_INJECT,
+            HIT_CAPABILITY,
+            HIT_INIT,
+            HIT_REFRESH,
+        ];
+        let (strip, rects) = context_strip(left, &actions, width, &theme);
+        frame.render_widget(Paragraph::new(strip), bands.context);
+        for ((x, w), id) in rects.iter().zip(ctx_hits) {
+            self.hits
+                .push(id, Rect::new(bands.context.x + x, bands.context.y, *w, 1));
         }
 
-        let mut y = area.y + 1;
-        let footer_y = area.y + area.height.saturating_sub(1);
-
-        // --- dim meta lines (config file + warnings) -------------------
-        let mut meta: Vec<String> = Vec::new();
-        if let Some(f) = &self.config_file {
-            meta.push(format!("config: {}", sanitize_display(f)));
-        }
-        for w in self.warnings.iter().take(2) {
-            meta.push(format!("warning: {}", sanitize_display(w)));
-        }
-        if self.warnings.len() > 2 {
-            meta.push(format!("… {} more warnings", self.warnings.len() - 2));
-        }
-        for m in meta {
-            if y >= footer_y {
-                return;
-            }
-            frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(
-                    clip(&m, width),
-                    self.theme.muted,
-                ))),
-                Rect::new(area.x, y, area.width, 1),
-            );
-            y += 1;
-        }
-
-        // --- summary row: selected binding ------------------------------
-        if y < footer_y {
-            let summary = if ready {
-                match self.list.selected() {
-                    Some(item) => {
-                        let b = &self.bindings[item.value];
-                        let mut s = format!(
-                            " ▸ {} · {} → {}",
-                            sanitize_display(&ellipsize(&b.name, 40)),
-                            sanitize_display(&ellipsize(&b.env, 24)),
-                            sanitize_display(&ellipsize(&b.ref_, 40)),
-                        );
-                        if b.invalid_reason.is_some() {
-                            s.push_str(" · invalid");
-                        }
-                        s
-                    }
-                    None => " no bindings declared — w init starter config".to_string(),
+        // --- scope strip: filter field or honest config scope ---------
+        let scope_line = if filtering {
+            Line::from(vec![
+                Span::styled(" / ", theme.primary),
+                Span::styled(format!("{}▏", sanitize_display(&query)), theme.primary),
+            ])
+        } else if !query.is_empty() {
+            Line::from(Span::styled(
+                format!(" filter: {}", sanitize_display(&query)),
+                theme.primary,
+            ))
+        } else {
+            let mut spans: Vec<Span<'static>> = Vec::new();
+            if let Some(f) = &self.config_file {
+                let file = sanitize_display(f);
+                let warn = if self.warnings.is_empty() {
+                    String::new()
+                } else {
+                    format!(" · ⚠ {}", self.warnings.len())
+                };
+                let budget = (width as usize).saturating_sub(14);
+                spans.push(Span::styled(
+                    format!(" config {}", ellipsize(&file, budget)),
+                    theme.muted,
+                ));
+                if !warn.is_empty() {
+                    spans.push(Span::styled(warn, theme.warning));
                 }
             } else {
-                sanitize_display(&self.status_left)
-            };
-            frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(
-                    clip(&summary, width),
-                    self.theme.muted,
-                ))),
-                Rect::new(area.x, y, area.width, 1),
-            );
-            y += 1;
-        }
+                spans.push(Span::styled(
+                    format!(" all · {}", self.bindings.len()),
+                    theme.muted,
+                ));
+            }
+            Line::from(spans)
+        };
+        frame.render_widget(Paragraph::new(scope_line), bands.scope);
 
         // --- body: binding rows ----------------------------------------
-        let body_h = footer_y.saturating_sub(y) as usize;
+        let body = bands.body;
+        let body_h = body.height as usize;
         if body_h == 0 {
             return;
         }
-        let body = Rect::new(area.x, y, area.width, body_h as u16);
         if !ready {
             let mut lines: Vec<Line<'static>> = Vec::new();
             match self.phase {
                 Phase::Loading => lines.push(Line::from(Span::styled(
-                    "loading bindings…",
-                    self.theme.muted,
+                    "  loading bindings…",
+                    theme.muted,
                 ))),
                 Phase::Error => {
                     lines.push(Line::from(Span::styled(
-                        "failed to load secrets config",
-                        self.theme.error.add_modifier(Modifier::BOLD),
+                        "  ✗ failed to load secrets config",
+                        theme.error.add_modifier(Modifier::BOLD),
                     )));
                     for l in self.error_text.lines() {
                         lines.push(Line::from(Span::styled(
-                            clip(&sanitize_display(l), width),
-                            self.theme.error,
+                            clip(&sanitize_display(l), body.width as usize),
+                            theme.error,
                         )));
                     }
                     lines.push(Line::from(Span::styled(
-                        "R — retry · esc — close",
-                        self.theme.muted,
+                        "  R — retry · esc — close",
+                        theme.muted,
                     )));
                 }
                 Phase::Ready => {}
@@ -2208,37 +2257,69 @@ impl App {
             return;
         }
 
-        // SelectList renders its own `/` filter row; the returned
-        // geometry locates item rows for pointer hits.
-        let (lines, top, chrome, rows) =
-            self.list.render_panel(&self.theme, width, body_h);
+        let bindings = &self.bindings;
+        let (lines, top, rows) = self.list.render_rows(
+            body.width,
+            body_h,
+            &theme,
+            |item, is_sel, theme| {
+                let Some(b) = bindings.get(item.value) else {
+                    return ListRow::new(&item.label);
+                };
+                // §3.13.1 row anatomy: name primary + `ENV → ref`
+                // muted + validity badge. Invalid bindings stay visible
+                // (never hidden) with the classified reason; the full
+                // reason lives in warnings/capability (§2.5.3 detail).
+                let mut row = ListRow::new(&b.name);
+                row.marker = Some((
+                    if is_sel { "▌ " } else { "  " }.to_string(),
+                    if is_sel { theme.primary } else { theme.muted },
+                ));
+                row.metadata = format!("{} → {}", b.env, b.ref_);
+                if let Some(reason) = &b.invalid_reason {
+                    row.primary_style = Some(theme.disabled);
+                    row.badges.push(Badge::new(
+                        "✗",
+                        invalid_badge_label(reason),
+                        theme.error,
+                        0,
+                    ));
+                } else {
+                    row.badges.push(Badge::plain("✓", theme.success, 30));
+                }
+                row
+            },
+        );
         frame.render_widget(Paragraph::new(lines), body);
         for i in 0..rows {
-            let ry = y + chrome as u16 + i as u16;
-            if ry < footer_y {
-                self.hits.push(
-                    HIT_ITEM_BASE + (top + i) as HitId,
-                    Rect::new(area.x, ry, area.width, 1),
-                );
-            }
-        }
-
-        // --- footer hint -------------------------------------------------
-        if footer_y > area.y && footer_y < area.y + area.height {
-            let hint = if self.list.filter_active {
-                " / filter — enter apply · esc cancel".to_string()
-            } else {
-                " enter detail · / filter · r resolve · n run · i inject · c capability · w init · R refresh · ? help · q quit"
-                    .to_string()
-            };
-            frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(
-                    clip(&hint, width),
-                    self.theme.muted,
-                ))),
-                Rect::new(area.x, footer_y, area.width, 1),
+            self.hits.push(
+                HIT_ITEM_BASE + (top + i) as HitId,
+                Rect::new(body.x, body.y + i as u16, body.width, 1),
             );
         }
+
+        // --- status strip: hints + scroll position ----------------------
+        let base_hint = if filtering {
+            "/ filter — enter apply · esc cancel".to_string()
+        } else {
+            "enter detail · / filter · r resolve · n run · i inject · c capability · w init · R refresh · ? help".to_string()
+        };
+        let shown = self.list.filtered_len();
+        let hint_src = if shown > body_h {
+            format!("{} · {}/{}", base_hint, self.list.filtered_position() + 1, shown)
+        } else {
+            base_hint
+        };
+        frame.render_widget(
+            Paragraph::new(Line::from(Span::styled(
+                format!(
+                    " {}",
+                    fit_console_hint_text(&hint_src, bands.status.width.saturating_sub(2).max(10))
+                ),
+                theme.muted,
+            ))),
+            bands.status,
+        );
     }
 
     // --- key handling ---------------------------------------------------------------

@@ -30,6 +30,11 @@ pub struct SecretsConfig {
 pub struct InvalidBinding {
     pub name: String,
     pub error: String,
+    /// Raw declared env/ref kept for display metadata only — the binding
+    /// itself is never usable, so these are presentation hints, not a
+    /// usable declaration.
+    pub env: Option<String>,
+    pub ref_: Option<String>,
 }
 
 #[derive(Debug)]
@@ -161,26 +166,44 @@ pub fn load_config(config_dir: Option<&str>) -> Result<LoadedConfig, SecretsErro
     let mut seen_env: HashMap<String, String> = HashMap::new();
     if let Some(list) = bindings_raw {
         for raw_binding in list {
+            // Declared env/ref survive validation failure so the TUI can
+            // still render `ENV → ref` metadata for invalid rows.
+            let raw_env = raw_binding
+                .get("env")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string);
+            let raw_ref = raw_binding
+                .get("ref")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string);
+            let invalid = |name: String, error: String| InvalidBinding {
+                name,
+                error,
+                env: raw_env.clone(),
+                ref_: raw_ref.clone(),
+            };
             match validate_binding(raw_binding) {
                 BindingValidation::Err { name, error } => {
-                    invalid_bindings.push(InvalidBinding { name, error });
+                    invalid_bindings.push(invalid(name, error));
                 }
                 BindingValidation::Ok { binding, .. } => {
                     if !seen_names.insert(binding.name.clone()) {
-                        invalid_bindings.push(InvalidBinding {
-                            name: binding.name.clone(),
-                            error: "duplicate binding name".to_string(),
-                        });
+                        invalid_bindings.push(invalid(
+                            binding.name.clone(),
+                            "duplicate binding name".to_string(),
+                        ));
                         continue;
                     }
                     if let Some(other) = seen_env.get(&binding.env) {
-                        invalid_bindings.push(InvalidBinding {
-                            name: binding.name.clone(),
-                            error: format!(
+                        invalid_bindings.push(invalid(
+                            binding.name.clone(),
+                            format!(
                                 "env name {} already used by binding {}",
                                 binding.env, other
                             ),
-                        });
+                        ));
                         continue;
                     }
                     seen_env.insert(binding.env.clone(), binding.name.clone());

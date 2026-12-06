@@ -1,21 +1,20 @@
-# scenario=mouse step=04-chip-select size=100x30 bg_rows=[8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
- secrets — no pinned target 8/8                resolve   run   inject   capability   init   refresh
-config: /tmp/secrets-tui-config/config.json
-warning: invalid binding bad-ref: ref "op://vault/item/field" is not a valid infisical:<env>:<path>:
-warning: invalid binding herdr-env: env name "HERDR_FOO" collides with the reserved HERDR_* prefix
- ▸ openai-key · OPENAI_API_KEY → infisical:prod:/app/openai:key
-  api-token → API_TOKEN
-  bad-ref → ?
-  db-password → DB_PASSWORD
-  gith┌──────────────────────────────────────────────────────────────────────────────────────┐
-  herd│select bindings                                                                    esc│
-▌ open│                                                                                      │
-  slac│▌ api-token → API_TOKEN                        │ api-token → API_TOKEN                │
-  stri│  db-password → DB_PASSWORD                    │ ref: infisical:prod:/app/api:token   │
-      │  github-pat → GITHUB_PAT                      │                                      │
-      │  openai-key → OPENAI_API_KEY                  │                                      │
-      │  slack-webhook → SLACK_WEBHOOK_URL            │                                      │
-      │  stripe-key → STRIPE_SECRET_KEY               │                                      │
+# scenario=mouse step=04-chip-select size=100x30 bg_rows=[3, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+ secrets — session iso549 · 6 bindings         resolve   run   inject   capability   init   refresh
+ config /tmp/secrets-tui-config/config.json · ⚠ 2
+  api-token  API_TOKEN → infisical:dev:/api:TOKEN                                                  ✓
+▌ db-password  DB_PASSWORD → infisical:prod:/db:DB_PASSWORD                                        ✓
+  github-token  GITHUB_TOKEN → infisical:prod:/ci:GITHUB_TOKEN                                     ✓
+  herdr-env  HERDR_AGENT_TOKEN → infisical:dev:/agent:T…                                  ✗ reserved
+  legacy-ref  LEGACY_KEY → op://vault/legacy/item                                      ✗ invalid ref
+  stripe-key  STRIPE_KEY → infisical:prod:/billing:STRIPE_KEY                                      ✓
+
+      ┌──────────────────────────────────────────────────────────────────────────────────────┐
+      │select bindings                                                                    esc│
+      │                                                                                      │
+      │▌ api-token → API_TOKEN                        │ api-token → API_TOKEN                │
+      │  db-password → DB_PASSWORD                    │ ref: infisical:dev:/api:TOKEN        │
+      │  github-token → GITHUB_TOKEN                  │                                      │
+      │  stripe-key → STRIPE_KEY                      │                                      │
       │  cancel                                       │                                      │
       │                                               │                                      │
       │                                               │                                      │
@@ -27,5 +26,6 @@ warning: invalid binding herdr-env: env name "HERDR_FOO" collides with the reser
 
 
 
- enter detail · / filter · r resolve · n run · i inject · c capability · w init · R refresh · ? help
-8 binding(s) — enter detail · r resolve · n run · i inject · c capability · w init config
+
+ enter detail · / filter · r resolve · n run · i inject · c capability · w init · R refresh…
+6 binding(s) — enter detail · r resolve · n run · i inject · c capability · w init config
