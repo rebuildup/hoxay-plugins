@@ -40,13 +40,17 @@ use unicode_width::UnicodeWidthStr;
 
 use hoxay_herdr_client::socket;
 use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions};
-use hoxay_tui::elements::{button, ButtonKind, HitId, HitMap};
+use hoxay_tui::console::{
+    console_bands, context_strip, fit_hint_text as fit_console_hint_text, render_list_row,
+    resize_hint, Badge, ListRow, RowAction,
+};
+use hoxay_tui::elements::{HitId, HitMap};
 use hoxay_tui::safety::sanitize_display;
-use hoxay_tui::text::{clip, ellipsize, pad_end, pad_start, wrap_text};
+use hoxay_tui::text::{clip, ellipsize, wrap_text};
 use hoxay_tui::theme::Theme;
 
 use crate::cli;
-use crate::model::{PLUGIN_ID, PLUGIN_VERSION};
+use crate::model::PLUGIN_ID;
 use crate::remote::{self, HerdrTarget, RemoteError};
 
 const TASK_TIMEOUT_MS: u64 = 300_000;
@@ -308,78 +312,77 @@ fn as_machine_items(value: Option<&Value>) -> Vec<MachineItem> {
         .unwrap_or_default()
 }
 
-/// One-line probe summary for list rows (port of `probeSummary`).
-fn probe_summary(probe: &Option<ProbeView>) -> String {
-    let Some(p) = probe else {
-        return "never probed".to_string();
-    };
-    let mut parts = vec![format!("probe: {}", p.state)];
-    if let Some(v) = &p.server_version {
-        parts.push(format!("v{v}"));
-    }
-    if let Some(pr) = p.protocol {
-        parts.push(format!("proto {pr}"));
-    }
-    parts.push(format!("surface {}", p.plugin_surface));
-    parts.push(format!("at {}", p.probed_at));
-    parts.join(" · ")
-}
-
-fn bool_word(b: Option<bool>) -> String {
-    match b {
-        Some(true) => "true".to_string(),
-        Some(false) => "false".to_string(),
-        None => "unknown".to_string(),
-    }
-}
-
 /// Select-list label + multi-line detail for one machine (port of
 /// `machineSelectItem`).
 fn machine_select_text(item: &MachineItem) -> (String, String) {
     let m = &item.machine;
-    let mut flags: Vec<String> = Vec::new();
-    if !m.enabled {
-        flags.push("disabled".to_string());
+    // tui-visual-v2 §2.2: the human label leads; the id is muted
+    // metadata (shortened), never a parenthesized wall of hex. State
+    // flags move to glyph+label badges (§2.4) — no literal brackets.
+    let label = m.label.clone();
+    let mut detail = format!("{} → {}", short_machine_id(&m.id), m.target);
+    if !m.session.is_empty() {
+        detail.push_str(&format!(" · session {}", m.session));
     }
-    if m.selected == Some(true) {
-        flags.push("selected".to_string());
-    }
-    if let Some(p) = &item.last_probe {
-        if p.state != "ok" {
-            flags.push(format!("probe:{}", p.state));
-        }
-    }
-    let suffix = if flags.is_empty() {
-        String::new()
-    } else {
-        format!(" [{}]", flags.join(", "))
-    };
-    let label = format!("{} ({}){}", m.label, m.id, suffix);
-    let detail = format!(
-        "target: {} · session: {}\nenabled: {} · selected: {}\n{}\np probe this machine · a probe all · R refresh",
-        m.target,
-        m.session,
-        m.enabled,
-        bool_word(m.selected),
-        probe_summary(&item.last_probe),
-    );
     (label, detail)
+}
+
+/// First 8 hex chars of a machine id — enough to disambiguate, honest
+/// about being a truncated identifier.
+fn short_machine_id(id: &str) -> String {
+    let chars: String = id.chars().take(8).collect();
+    if id.chars().count() > 8 {
+        format!("{chars}…")
+    } else {
+        chars
+    }
+}
+
+/// Right-side badges for one machine row (§2.4): enabled/disabled tag,
+/// probe state as glyph+label, `selected` as the current marker.
+fn machine_badges(item: &MachineItem, theme: &Theme) -> Vec<Badge> {
+    let m = &item.machine;
+    let mut out = Vec::new();
+    if m.selected == Some(true) {
+        out.push(Badge::new("●", "current", theme.current, 5));
+    }
+    match &item.last_probe {
+        None => out.push(Badge::plain("— never probed", theme.disabled, 30)),
+        // A `disabled` probe record on a disabled machine restates the
+        // enabled tag — §2.2 forbids encoding one fact twice.
+        Some(p) if p.state == "disabled" && !m.enabled => {}
+        Some(p) => match p.state.as_str() {
+            "ok" => out.push(Badge::new("✓", "probe ok", theme.success, 10)),
+            "disabled" | "skipped" => {
+                out.push(Badge::new("—", &format!("probe {}", p.state), theme.muted, 30))
+            }
+            other => out.push(Badge::new("✗", &format!("probe {other}"), theme.error, 0)),
+        },
+    }
+    if !m.enabled {
+        out.push(Badge::plain("disabled", theme.disabled, 20));
+    }
+    out
 }
 
 /// Header + last-probe lines for the machine detail view (port of
 /// `machineHeaderLines`).
 fn machine_header_lines(item: &MachineItem) -> Vec<String> {
     let m = &item.machine;
-    let mut lines = vec![
-        format!("machine {} ({})", m.label, m.id),
-        format!("target: {}", m.target),
-        format!("session: {}", m.session),
-        format!(
-            "enabled: {} · selected: {}",
-            m.enabled,
-            bool_word(m.selected)
-        ),
-    ];
+    // §3.14.2: the canvas header already carries `detail <label>`; the
+    // body opens with one meta line (full id lives here — detail views
+    // are where IDs belong), then the probe block.
+    let mut meta = format!(
+        "id {} · target {} · session {} · {}",
+        m.id,
+        m.target,
+        m.session,
+        if m.enabled { "enabled" } else { "disabled" }
+    );
+    if m.selected == Some(true) {
+        meta.push_str(" · selected");
+    }
+    let mut lines = vec![meta];
     match &item.last_probe {
         None => lines.push("last probe: never probed".to_string()),
         Some(p) => {
@@ -435,8 +438,6 @@ fn machine_header_lines(item: &MachineItem) -> Vec<String> {
             }
         }
     }
-    lines.push(String::new());
-    lines.push("p probe this machine · R refresh list".to_string());
     lines
 }
 
@@ -690,8 +691,8 @@ fn render_plain_list() -> i32 {
 // --- select-list model (port of packages/tui SelectList semantics) ------------
 
 struct SelectList {
-    /// (label, detail, item index into `items`)
-    rows: Vec<(String, String, usize)>,
+    /// (label, detail, badges, item index into `items`)
+    rows: Vec<(String, String, Vec<Badge>, usize)>,
     cursor: usize,
     scroll_top: usize,
     /// `/` filter draft; `filter_active` while editing.
@@ -714,13 +715,13 @@ impl SelectList {
         }
     }
 
-    fn set_items(&mut self, items: &[MachineItem]) {
+    fn set_items(&mut self, items: &[MachineItem], theme: &Theme) {
         self.rows = items
             .iter()
             .enumerate()
             .map(|(i, item)| {
                 let (label, detail) = machine_select_text(item);
-                (label, detail, i)
+                (label, detail, machine_badges(item, theme), i)
             })
             .collect();
         self.clamp_cursor();
@@ -745,7 +746,7 @@ impl SelectList {
         self.rows
             .iter()
             .enumerate()
-            .filter(|(_, (label, detail, _))| {
+            .filter(|(_, (label, detail, _, _))| {
                 let hay = format!("{label} {detail}").to_lowercase();
                 terms.iter().all(|t| hay.contains(t))
             })
@@ -791,7 +792,7 @@ impl SelectList {
         let f = self.filtered_indices();
         f.iter()
             .position(|&r| r == self.cursor)
-            .and_then(|pos| self.rows.get(f[pos]).map(|(_, _, i)| *i))
+            .and_then(|pos| self.rows.get(f[pos]).map(|(_, _, _, i)| *i))
     }
 
     /// Handle a key inside the list; returns true when consumed.
@@ -918,23 +919,18 @@ impl SelectList {
         self.filtered_indices().len()
     }
 
-    /// List-only render (tui-visual-v1 §5.7): themed `/` filter line,
-    /// `▌` + `theme.selected` cursor rows, muted position footer.
-    /// Returns `(lines, scroll_top, chrome_rows, item_rows)` where the
-    /// last three describe the item-row hit-test geometry.
-    fn render_panel(
+    /// Compose body rows only (tui-visual-v2 §2.3). The filter field
+    /// and scroll position belong to the scope/status strips, not the
+    /// body, so this returns raw item lines + the visible window.
+    fn render_rows(
         &mut self,
-        width: usize,
+        width: u16,
         height: usize,
         theme: &Theme,
-    ) -> (Vec<Line<'static>>, usize, usize, usize) {
+    ) -> (Vec<Line<'static>>, usize, usize) {
         let f = self.filtered_indices();
         let list_len = f.len();
-        // Reserve rows for the `/` filter line and the position line.
-        let chrome = usize::from(self.filter_active || !self.committed_filter.is_empty())
-            + usize::from(list_len > 0);
-        let visible = height.saturating_sub(chrome + 1).max(1);
-
+        let visible = height;
         // Scroll window follows cursor.
         let pos = self.filtered_position();
         if pos < self.scroll_top {
@@ -943,27 +939,11 @@ impl SelectList {
         if pos >= self.scroll_top + visible {
             self.scroll_top = pos + 1 - visible;
         }
-        self.scroll_top = self.scroll_top.min(list_len.saturating_sub(visible));
+        if list_len > visible {
+            self.scroll_top = self.scroll_top.min(list_len.saturating_sub(visible));
+        }
 
         let mut rows: Vec<Line<'static>> = Vec::new();
-        if self.filter_active || !self.committed_filter.is_empty() {
-            let q = self.filter_query();
-            let mut spans = vec![
-                Span::styled("/", theme.primary),
-                Span::styled(
-                    clip(&sanitize_display(&q), width.saturating_sub(2)),
-                    if self.filter_active {
-                        theme.foreground
-                    } else {
-                        theme.muted
-                    },
-                ),
-            ];
-            if self.filter_active {
-                spans.push(Span::styled("▌", theme.primary));
-            }
-            rows.push(Line::from(spans));
-        }
         if list_len == 0 {
             rows.push(Line::from(Span::styled(
                 format!("  {}", self.empty_text),
@@ -972,40 +952,30 @@ impl SelectList {
         } else {
             for i in 0..visible.min(list_len.saturating_sub(self.scroll_top)) {
                 let row_idx = f[self.scroll_top + i];
-                let (label, _, _) = &self.rows[row_idx];
+                let (label, detail, badges, _) = &self.rows[row_idx];
                 let is_sel = row_idx == self.cursor;
-                let style = if is_sel {
-                    theme.selected
-                } else {
-                    theme.foreground
-                };
-                let shown = ellipsize(&sanitize_display(label), width.saturating_sub(2));
-                rows.push(Line::from(vec![
-                    Span::styled(if is_sel { "▌ " } else { "  " }, style),
-                    Span::styled(pad_end(&shown, width.saturating_sub(2)), style),
-                ]));
-            }
-            if list_len > visible {
-                let pos_text = format!("{}/{}", self.filtered_position() + 1, list_len);
-                rows.push(Line::from(Span::styled(
-                    pad_start(&pos_text, width),
-                    theme.muted,
-                )));
+                let mut row = ListRow::new(label);
+                row.marker = Some((
+                    if is_sel { "▌ " } else { "  " }.to_string(),
+                    if is_sel { theme.primary } else { theme.muted },
+                ));
+                row.metadata = detail.clone();
+                row.badges = badges.clone();
+                row.selected = is_sel;
+                let composed = render_list_row(&row, width, theme);
+                rows.push(composed.line);
             }
         }
         while rows.len() < height {
             rows.push(Line::from(""));
         }
         rows.truncate(height);
-        // Item rows begin right after the optional filter line; the
-        // position line trails them and is not a hit region.
-        let chrome_rows = usize::from(self.filter_active || !self.committed_filter.is_empty());
         let item_rows = if list_len == 0 {
             0
         } else {
             visible.min(list_len.saturating_sub(self.scroll_top))
         };
-        (rows, self.scroll_top, chrome_rows, item_rows)
+        (rows, self.scroll_top, item_rows)
     }
 }
 
@@ -1246,7 +1216,8 @@ impl MachinesApp {
                 match msg {
                     TaskMsg::List(Ok(items)) => {
                         self.items = items;
-                        self.list.set_items(&self.items);
+                        let theme = self.theme.clone();
+                        self.list.set_items(&self.items, &theme);
                         self.phase = Phase::Ready;
                         self.error_text.clear();
                         let total = self.items.len();
@@ -1413,7 +1384,11 @@ impl MachinesApp {
                 if let Some(idx) = self.list.selected_item_index() {
                     if let Some(item) = self.items.get(idx) {
                         self.push_view(View::Detail {
-                            title: format!("{} ({})", item.machine.label, item.machine.id),
+                            title: format!(
+                                "{} ({})",
+                                item.machine.label,
+                                short_machine_id(&item.machine.id)
+                            ),
                             machine_id: item.machine.id.clone(),
                             lines: machine_header_lines(item),
                             scroll: 0,
@@ -1596,164 +1571,111 @@ impl MachinesApp {
         );
     }
 
-    /// v2 console (tui-visual-v1 §5.6): header `button()` actions
-    /// mirroring the GUI `MachinesSurface` header (info / probe
-    /// selected / probe all / refresh — refresh rightmost so it drops
-    /// last), a muted summary row for the selected machine, the
-    /// `/`-filterable machine list with `▌` + `theme.selected` rows
-    /// and hit regions, and a muted hint footer.
+    /// v2 console (tui-visual-v2 §2.1/§3.14): four bands — context
+    /// strip with identity/counts + surface actions (info / probe /
+    /// probe all / refresh, shedding right-to-left), scope strip with
+    /// the `/` filter field or honest result scope, body rows via
+    /// `render_list_row` (label primary, `id → target` muted, state +
+    /// probe badges), status strip with boundary-safe hints and scroll
+    /// position. Detail/capability/help/probe-result are chromeless
+    /// scroll canvases (§2.5.4).
     fn render_console(&mut self, frame: &mut ratatui::Frame, area: Rect) {
         let theme = self.theme.clone();
-        let width = area.width as usize;
-        if area.height < 4 {
+        let Some(bands) = console_bands(area) else {
+            frame.render_widget(Paragraph::new(resize_hint(area, &theme)), area);
             return;
-        }
+        };
         let busy = self.task_rx.is_some();
         let ready = matches!(self.phase, Phase::Ready);
         let has_selection = ready && self.list.selected_item_index().is_some();
         let has_machines = !self.items.is_empty();
+        let width = bands.context.width;
 
-        // --- header: title + buttons ----------------------------------
-        // Vec order = left-to-right display intent; placement runs
-        // right-to-left so the LAST entries (refresh — the GUI header
-        // button) are the last dropped at narrow widths.
-        let chips: Vec<(HitId, &str, bool, u16)> = vec![
-            (HIT_INFO, "info", true, 40),
-            (HIT_PROBE, "probe", has_selection && !busy, 40),
-            (HIT_PROBE_ALL, "probe all", ready && has_machines && !busy, 56),
-            (HIT_REFRESH, "refresh", !busy, 0),
-        ];
-        let mut cx = width;
-        let mut placed: Vec<(HitId, Vec<Span<'static>>, u16, u16)> = Vec::new();
-        for (id, label, enabled, min_w) in chips.iter().rev() {
-            if width < *min_w as usize {
-                continue;
-            }
-            let (spans, w) = button(label, ButtonKind::Secondary, *enabled, false, &theme);
-            if cx < w as usize + 8 {
-                continue;
-            }
-            cx -= w as usize;
-            placed.push((*id, spans, w, cx as u16));
-            cx = cx.saturating_sub(1);
-        }
-        let title_zone = cx.saturating_sub(2).max(8.min(width));
+        // --- context strip: identity · counts + surface actions --------
         let target_label = sanitize_display(&format_target_label(&self.target));
         let count = if ready {
-            format!("{}/{}", self.list.filtered_len(), self.items.len())
+            format!("{} machines", self.items.len())
         } else {
-            String::new()
+            "loading…".to_string()
         };
-        let title = format!(
-            " machines v{} — {} {} ",
-            PLUGIN_VERSION, target_label, count
-        );
-        frame.render_widget(
-            Paragraph::new(Line::from(Span::styled(
-                ellipsize(&title, title_zone.max(8)),
-                theme.foreground.add_modifier(Modifier::BOLD),
-            ))),
-            Rect::new(area.x, area.y, area.width.min(title_zone as u16), 1),
-        );
-        for (id, spans, w, rx) in placed {
-            let bx = area.x + rx;
-            frame.render_widget(
-                Paragraph::new(Line::from(spans)),
-                Rect::new(bx, area.y, w, 1),
-            );
-            self.hits.push(id, Rect::new(bx, area.y, w, 1));
+        let left = vec![Span::styled(
+            format!(" machines — {} · {}", target_label, count),
+            theme.foreground.add_modifier(Modifier::BOLD),
+        )];
+        let actions = vec![
+            RowAction::secondary("info", has_selection),
+            RowAction::secondary("probe", has_selection && !busy),
+            RowAction::secondary("probe all", ready && has_machines && !busy),
+            RowAction::secondary("refresh", !busy),
+        ];
+        let (strip, rects) = context_strip(left, &actions, width, &theme);
+        frame.render_widget(Paragraph::new(strip), bands.context);
+        let ctx_hits = [HIT_INFO, HIT_PROBE, HIT_PROBE_ALL, HIT_REFRESH];
+        for ((x, w), id) in rects.iter().zip(ctx_hits) {
+            self.hits
+                .push(id, Rect::new(bands.context.x + x, bands.context.y, *w, 1));
         }
 
-        // --- summary row: selected machine -----------------------------
-        let sy = area.y + 1;
-        if sy < area.y + area.height {
-            let summary = if ready {
-                match self
-                    .list
-                    .selected_item_index()
-                    .and_then(|i| self.items.get(i))
-                {
-                    Some(item) => {
-                        let m = &item.machine;
-                        let mut s = format!(
-                            " ▸ {} — {} → {}",
-                            sanitize_display(&ellipsize(&m.label, 28)),
-                            sanitize_display(&m.id),
-                            sanitize_display(&ellipsize(&m.target, 30)),
-                        );
-                        if !m.session.is_empty() {
-                            s.push_str(&format!(" · session {}", sanitize_display(&m.session)));
-                        }
-                        s.push_str(&format!(
-                            " · {}{} · {}",
-                            if m.enabled { "enabled" } else { "disabled" },
-                            if m.selected == Some(true) {
-                                ", selected"
-                            } else {
-                                ""
-                            },
-                            probe_summary(&item.last_probe),
-                        ));
-                        s
-                    }
-                    None => " no machines in inventory — `herdr machine add` (CLI)".to_string(),
-                }
+        // --- scope strip: filter field or honest scope ------------------
+        let filtering = self.list.is_filtering();
+        let query = self.list.filter_query();
+        let scope_line = if filtering {
+            Line::from(vec![
+                Span::styled(" / ", theme.primary),
+                Span::styled(
+                    format!("{}▏", sanitize_display(&query)),
+                    theme.primary,
+                ),
+            ])
+        } else {
+            let shown = self.list.filtered_len();
+            let scope = if query.is_empty() {
+                format!("all · {shown}")
             } else {
-                sanitize_display(&self.status_left)
+                format!("filter: {query} · {shown}")
             };
-            frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(
-                    ellipsize(&summary, width),
-                    theme.muted,
-                ))),
-                Rect::new(area.x, sy, area.width, 1),
-            );
-        }
+            Line::from(Span::styled(format!(" {scope}"), theme.muted))
+        };
+        frame.render_widget(Paragraph::new(scope_line), bands.scope);
 
-        // --- body: machine rows ----------------------------------------
-        let body_y = area.y + 2;
-        let footer_y = area.y + area.height.saturating_sub(1);
-        let body_h = footer_y.saturating_sub(body_y) as usize;
-        if body_h == 0 || body_y >= footer_y {
-            return;
-        }
-        let body = Rect::new(area.x, body_y, area.width, body_h as u16);
+        // --- body: machine rows -----------------------------------------
         if !ready {
-            let lines = self.phase_lines(width, body_h);
-            frame.render_widget(Paragraph::new(lines), body);
+            let lines = self.phase_lines(bands.body.width as usize, bands.body.height as usize);
+            frame.render_widget(Paragraph::new(lines), bands.body);
             return;
         }
-        let (lines, top, chrome, rows) = self.list.render_panel(width, body_h, &theme);
-        frame.render_widget(Paragraph::new(lines), body);
-        // Hit regions mirror SelectList::render_panel geometry: optional
-        // filter line (`chrome`), then `rows` item lines.
+        let (lines, top, rows) = self.list.render_rows(bands.body.width, bands.body.height as usize, &theme);
+        frame.render_widget(Paragraph::new(lines), bands.body);
         for i in 0..rows {
-            let ry = body_y + chrome as u16 + i as u16;
-            if ry >= footer_y {
-                break;
-            }
             self.hits.push(
                 HIT_ITEM_BASE + (top + i) as HitId,
-                Rect::new(area.x, ry, area.width, 1),
+                Rect::new(bands.body.x, bands.body.y + i as u16, bands.body.width, 1),
             );
         }
 
-        // --- footer hint ------------------------------------------------
-        if footer_y > area.y && footer_y < area.y + area.height {
-            let hint = if self.list.is_filtering() {
-                " / filter — enter apply · esc cancel".to_string()
-            } else {
-                " enter detail · p probe · a probe all · i capability · / filter · R refresh · ? help · q quit"
-                    .to_string()
-            };
-            frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(
-                    clip(&hint, width),
-                    theme.muted,
-                ))),
-                Rect::new(area.x, footer_y, area.width, 1),
-            );
-        }
+        // --- status strip: hints + scroll position ----------------------
+        let hint = if filtering {
+            "/ filter — enter apply · esc cancel".to_string()
+        } else {
+            "j/k move · enter detail · p probe · a probe all · i info · / filter · r refresh · ? help".to_string()
+        };
+        let shown = self.list.filtered_len();
+        let body_h = bands.body.height as usize;
+        let hint_src = if shown > body_h {
+            format!("{} · {}/{}", hint, self.list.filtered_position() + 1, shown)
+        } else {
+            hint
+        };
+        frame.render_widget(
+            Paragraph::new(Line::from(Span::styled(
+                format!(
+                    " {}",
+                    fit_console_hint_text(&hint_src, bands.status.width.saturating_sub(2).max(10))
+                ),
+                theme.muted,
+            ))),
+            bands.status,
+        );
     }
 
     /// Non-Ready phase body lines (loading / error) for the console.
