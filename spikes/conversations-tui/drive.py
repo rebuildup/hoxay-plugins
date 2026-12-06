@@ -48,6 +48,11 @@ def child_env():
     if not socket_path:
         sys.exit("CONV_TUI_SOCKET is required (isolated herdr session socket)")
     env["HERDR_SOCKET_PATH"] = socket_path
+    session = os.environ.get("CONV_TUI_SESSION")
+    if session:
+        # Named-session pin: the resolved session socket must equal
+        # HERDR_SOCKET_PATH or target resolution fails closed.
+        env["HERDR_SESSION"] = session
     # Plugin state/config dirs may be pinned to a seeded fixture; they
     # are HERDR_* vars but must survive the ambient scrub.
     for var in ("HERDR_PLUGIN_STATE_DIR", "HERDR_PLUGIN_CONFIG_DIR"):
@@ -201,7 +206,7 @@ def main():
         s.send("j")
         s.pump(0.3)
         s.snap("02-selection-moved")
-        s.send("k")  # back to sess-aaa (has events)
+        s.send("k")  # back to claude:retry-test (has events)
         s.send("\r", settle=0.1)
         s.pump(2.0)
         s.snap("03-events-canvas")
@@ -269,9 +274,9 @@ def main():
         s = Session("mouse")
         s.pump(1.5)
         s.snap("01-console")
-        # Click a session row (sess-bbb label).
-        pos = s.find_text("sess-bbb")
-        assert pos, "sess-bbb row missing"
+        # Click a session row (devin:impl-tui label).
+        pos = s.find_text("devin:impl-tui")
+        assert pos, "devin:impl-tui row missing"
         s.mouse(0, pos[0] + 8, pos[1] + 1, settle=0.4)
         s.pump(0.3)
         s.snap("02-after-row-click")
@@ -282,8 +287,8 @@ def main():
         s.click_text(" search ", row=0, settle=0.5)
         s.snap("04-search-prompt")
         s.send("\x1b", settle=0.2)
-        # Open sess-aaa history via keyboard, then click an event row.
-        s.send("kkkk", settle=0.1)  # cursor back to sess-aaa
+        # Open claude:retry-test history via keyboard, then click an event row.
+        s.send("kkkk", settle=0.1)  # cursor back to claude:retry-test
         s.send("\r", settle=0.1)
         s.pump(2.0)
         s.snap("05-events-canvas")

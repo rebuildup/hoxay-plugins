@@ -1,31 +1,31 @@
-# scenario=mouse step=05-events-canvas size=100x30 bg_rows=[]
- events history — claude:sess-aaa — page 1/1
-  [user_message]     t0    12-20 10:00 please refactor the parser to handle nested templates
-  [assistant_message] t0    12-20 11:07 ack: cache_read spiked after the rebuild <claude-opus-4-5>
-  [tool_use]         t0    12-20 12:14 [tool:Edit]
-  [tool_result]      t0    12-20 13:21 test result: ok. 12 passed [tool:Bash]
-  [turn_end]         t1    12-20 14:28 claude:sess-aaa-ev-004
-  [system]           t1    12-20 15:35 claude:sess-aaa-ev-005
-  [user_message]     t1    12-20 16:42 please refactor the parser to handle nested templates
-  [assistant_message] t1    12-20 17:49 ack: cache_read spiked after the rebuild <claude-opus-4-5>
-  [tool_use]         t2    12-19 10:56 [tool:Bash]
-  [tool_result]      t2    12-19 11:03 test result: ok. 12 passed [tool:Bash] (error)
-  [turn_end]         t2    12-19 12:10 claude:sess-aaa-ev-010
-  [system]           t2    12-19 13:17 claude:sess-aaa-ev-011
-  [user_message]     t3    12-19 14:24 please refactor the parser to handle nested templates
-  [assistant_message] t3    12-19 15:31 ack: cache_read spiked after the rebuild <claude-opus-4-5>
-  [tool_use]         t3    12-19 16:38 [tool:Edit]
-  [tool_result]      t3    12-19 17:45 test result: ok. 12 passed [tool:Bash]
-  [turn_end]         t4    12-18 10:52 claude:sess-aaa-ev-016
-  [system]           t4    12-18 11:59 claude:sess-aaa-ev-017
-  [user_message]     t4    12-18 12:06 please refactor the parser to handle nested templates
-  [assistant_message] t4    12-18 13:13 ack: cache_read spiked after the rebuild <claude-opus-4-5>
-  [tool_use]         t5    12-18 14:20 [tool:Bash]
-  [tool_result]      t5    12-18 15:27 test result: ok. 12 passed [tool:Bash]
-  [turn_end]         t5    12-18 16:34 claude:sess-aaa-ev-022
-  [system]           t5    12-18 17:41 claude:sess-aaa-ev-023
-  [user_message]     t6    12-17 10:48 please refactor the parser to handle nested templates
+# scenario=mouse step=05-events-canvas size=100x30 bg_rows=[18]
+ events history — claude:retry-test — page 1/1
+  [user_message]     t1    12-05 14:02 retry the flaky test in ci
+  [assistant_message] t1    12-05 14:02 looking at the retry logic and the cache layer…
+  [tool_call]        t1    12-05 14:03 ran bun test (12 pass / 1 fail) [tool:bash]
+  [user_message]     t2    12-05 14:04 bump the timeout to 30s
+  [assistant_message] t2    12-05 14:04 done — timeout is now 30s and the suite is green
 
 
- ↑↓/jk scroll · enter detail · n/p page · r reload · esc back                                  1/40
+
+
+
+
+
+
+
+
+
+
+                                                                                ┘
+
+
+
+
+
+
+
+
+
+ ↑↓/jk scroll · enter detail · n/p page · r reload · esc back                                   1/5
 

@@ -1,11 +1,12 @@
-# scenario=main step=07-search-dialog size=100x30 bg_rows=[2, 10, 11, 12, 13, 14, 15, 16, 17]
+# scenario=main step=07-search-dialog size=100x30 bg_rows=[2, 11, 12, 13, 14, 15, 16, 17, 18]
  conversations — 5 sessions                                                search   index   refresh
- ▸ claude:sess-aaa — ok · 40 events · 10 turns · last 12-20 10:30 · /Users/rebui/work/herdr-plugin
-▌ claude:sess-aaa ok · 40 events · 10 turns · last 12-20 10:30 · /Users/rebui/work/herdr-plugin
-  claude:sess-bbb ok · 0 events · 0 turns · last 12-19 09:15 · /Users/rebui/work/hoxay
-  codex:sess-ccc ok · 8 events · 2 turns · last 12-18 18:45 · /Users/rebui/work/other
-  opencode:sess-ddd ok · 0 events · 0 turns · last 12-17 12:00 · /tmp/scratch
-  claude:sess-eee missing · 0 events · 0 turns · last 12-16 08:20 · (no cwd) · transcript missing
+  claude:retry-test — ok · 42 events · 2 turns · last 12-05 14:04 · /Users/rebui/work/api-svc
+▌ claude:retry-test  ok · 42 events · 2 turns · last 12-05 14:04 · /U…
+  devin:impl-tui  ok · 118 events · 31 turns · last 12-05 11:30 · …
+  codex:pr531  ok · 9 events · 4 turns · last 12-02 10:40 ·…                                 ! stale
+  opencode:scratch  ok · 3 events · 1 turns · last 11-28 09:20 · /tmp
+  pi:old-migr…  missing · 0 events · 0 turns · last ----…                            ⚠ no transcript
+
 
 
 
@@ -16,7 +17,7 @@
                     │substring over text/tool/model fields                     │
                     │                                                          │
                     │esc cancel                                   enter submit │
-                    └──────────────────────────────────────────────────────────┘
+                    └─────��────────────────────────────────────────────────────┘
 
 
 
@@ -27,5 +28,4 @@
 
 
 
-
-
+ j/k move · enter open · / filter · s search · i reindex · r reload · ? help · q quit
