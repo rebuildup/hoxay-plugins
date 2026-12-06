@@ -1,17 +1,17 @@
 # scenario=narrow step=05-w40 size=40x16 bg_rows=[2]
- artifact   verify    search    refresh
- art-dd372f22… · /private/tmp/artifact-g
-▌ gone-file        13 B warn:1 ✗ missing
-  rep… · html · art-7e0a976b…32 B refs:2
-  artifact-5 · file · art-d05c749c… 10 B
-  artifact-4 · file · art-87b4dd60… 10 B
-  artifact-3 · file · art-125d3315… 10 B
-  artifact-2 · file · art-ab2b3114… 10 B
-  artifact-1 · file · art-2607902e… 10 B
+ artifacts — session iso549 · 5/5
+  art-aaaa1111 · /tmp/artifacts-tui-sta…
+▌ Report page  html · 10.0 Ki…    refs:2
+  Gone fi…  file · 4.… ✗ missing  warn:1
+  API s…  other… ! stale  warn:2  refs:1
+  Logo  image · 1.0 KiB · …
+  art-eeeee555  pdf · 512.0 KiB
 
 
 
 
 
- enter detail · / filter · s search · n
+
+
+ enter detail · / filter · s search…
 

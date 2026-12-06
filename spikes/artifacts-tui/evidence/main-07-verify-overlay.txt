@@ -1,31 +1,31 @@
-# scenario=main step=07-verify-overlay size=100x30 bg_rows=[]
- artifacts — no pinned target 1/7                     register    gc    verify    search    refresh
+# scenario=main step=07-verify-overlay size=100x30 bg_rows=[21]
+ artifacts — session iso549 · 1/5                         register   gc   verify   search   refresh
  verify — integrity check
 
-verify summary — total 7 · ok 6 · corrupt 0 · missing 1
-art-125d3315348203868fa7ab44 — ok
-  payload_exists: unknown
-  sha256_match: unknown
-  size_match: unknown
+verify summary — total 5 · ok 0 · corrupt 4 · missing 1
+art-aaaa1111 — corrupt (sha256_mismatch, size_mismatch)
   mime_match: unknown
-art-2607902e22370a933c7240f6 — ok
   payload_exists: unknown
   sha256_match: unknown
   size_match: unknown
+art-bbbb2222 — missing (storage_ref_missing)
   mime_match: unknown
-art-7e0a976b73b3be541c35fe23 — ok
   payload_exists: unknown
   sha256_match: unknown
   size_match: unknown
+art-cccc3333 — corrupt (sha256_mismatch, size_mismatch, mime_drift)
   mime_match: unknown
-art-87b4dd6052507bf8743c3718 — ok
   payload_exists: unknown
   sha256_match: unknown
   size_match: unknown
+art-dddd4444 — corrupt (sha256_mismatch, size_mismatch, mime_drift)
   mime_match: unknown
-art-ab2b3114a86a13e1fa341f03 — ok
-  payload_exists: unknown
+  payload_exists: unknown                                                       ─┘
   sha256_match: unknown
   size_match: unknown
- j/k scroll · esc back                                                                         1/38
+art-eeeee555 — corrupt (sha256_mismatch, size_mismatch, mime_drift)
+  mime_match: unknown
+  payload_exists: unknown
+  sha256_match: unknown
+ j/k scroll · esc back                                                                         1/28
 
