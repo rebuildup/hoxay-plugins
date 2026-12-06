@@ -105,9 +105,16 @@ Notable evidence work in this convergence:
   and `crates/herdr-client` are untouched on this branch, so this is
   not a v2 regression; recorded as a pre-existing flake candidate.
 - `scripts/check-binary-freshness.sh`: all plugin payloads rebuilt at
-  the final source revision (aarch64-apple-darwin locally;
-  x86_64-unknown-linux-gnu and x86_64-pc-windows-msvc via the
-  `binaries` workflow_dispatch on branch `549`).
+  the final source revision — aarch64-apple-darwin and
+  x86_64-pc-windows-msvc (cargo-xwin) as local release builds,
+  x86_64-unknown-linux-gnu via a zig-cc cross link
+  (`x86_64-linux-gnu` target query; ring's `--target=` rewritten
+  accordingly). Payloads encode `build.git_sha` `2dd45a5` (darwin) and
+  `74d0156` (linux/windows); no binary-relevant drift since either
+  revision. Note: on the verification host, exec/mmap of the
+  `artifacts`/`conversations` arm64 payloads is killed by the local
+  sandbox policy (same bytes run fine from `/tmp`); the freshness
+  gate is unaffected in CI.
 
 ## Performance
 
