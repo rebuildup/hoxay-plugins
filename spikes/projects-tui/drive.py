@@ -247,7 +247,7 @@ def main():
         s.snap("02-prompt-draft")
         s.send("\x1b", settle=0.3)  # cancel — nothing submitted
         s.snap("03-after-cancel")
-        s.send("d", settle=1.0)  # discover → select modal if repos found
+        s.send("d", settle=9.0)  # discover → select modal if repos found
         s.snap("04-discover-modal")
         s.send("\x1b", settle=0.3)
         s.quit()

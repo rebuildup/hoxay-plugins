@@ -286,9 +286,10 @@ def main():
         s = Session("mouse")
         s.pump(2.5)
         s.snap("01-target-console")
-        # Click the hoxay item row (unique "(hoxay)" needle — the group
-        # header "hoxay — hoxay-plugins" would match first otherwise).
-        s.click_text("(hoxay)", settle=0.4)
+        # Click the hoxay item row ("hoxay · 2 repos" metadata needle —
+        # unique to the row; the scope strip's "hoxay — hoxay-plugins"
+        # summary would match a title needle first).
+        s.click_text("hoxay · 2 repos", settle=0.4)
         s.snap("02-after-row-click")
         # Wheel down then up over the list — cursor moves +3/-3 (wraps)
         # and lands back on hoxay before Enter.
@@ -322,7 +323,10 @@ def main():
         s.set_size(120, 32)
         s.pump(0.4)
         # Click the ` logs ` chip — same action as the `l` key.
-        s.click_text(" logs ", settle=1.2)
+        # (click_text's settle is ignored — mouse() pumps a fixed 0.3s;
+        # the async `scripts logs` task needs an explicit pump.)
+        s.click_text(" logs ")
+        s.pump(1.5)
         s.snap("09-logs-via-chip")
         s.send("\x1b", settle=0.3)
         s.send("\x1b", settle=0.3)

@@ -1,4 +1,4 @@
-# scenario=main step=09-run-detail-expanded size=120x32 bg_rows=[23]
+# scenario=main step=09-run-detail-expanded size=120x32 bg_rows=[]
  run run run-20250310-002
  stop    logs    refresh
 run: run-20250310-002
@@ -22,7 +22,7 @@ error: exit code 1
 
 
 
-                                                                                          ─┘
+
 
 
 

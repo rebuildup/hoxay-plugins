@@ -28,6 +28,7 @@ use unicode_width::UnicodeWidthStr;
 
 use hoxay_herdr_client::socket;
 use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions};
+use hoxay_tui::console::{render_list_row, ListRow};
 use hoxay_tui::elements::{button, dialog_header, pad_row, ButtonKind, HitId};
 use hoxay_tui::safety::sanitize_display;
 use hoxay_tui::shell;
@@ -817,7 +818,9 @@ impl<T: Clone> SelectList<T> {
             .collect()
     }
 
-    fn filtered_position(&self) -> usize {
+    /// 0-based position of the cursor in the filtered view (status
+    /// strip `n/total`).
+    pub fn filtered_position(&self) -> usize {
         let f = self.filtered_indices();
         f.iter().position(|&r| r == self.cursor).unwrap_or(0)
     }
@@ -1053,6 +1056,90 @@ impl<T: Clone> SelectList<T> {
         (lines, self.scroll_top, chrome, item_rows)
     }
 
+    /// Compose body rows for the tui-visual-v2 consoles (§2.3): the
+    /// caller owns row anatomy via `make_row`; this owns cursor
+    /// scroll-window tracking and optional group headers. `group`
+    /// returns the group label for an item — groups must be contiguous
+    /// in item order — and a muted ` label (n) ` header line is emitted
+    /// when the visible group changes (`n` counts the whole filtered
+    /// view). Returns `(lines, hits, scroll_top)` where `hits` lists
+    /// `(filtered_pos, line_index)` for every rendered item row so the
+    /// caller can place hit regions; item lines always start at body
+    /// row 0 and group headers consume body rows too.
+    pub fn render_rows(
+        &mut self,
+        width: u16,
+        height: usize,
+        theme: &Theme,
+        group: impl Fn(&T) -> Option<String>,
+        make_row: impl Fn(&SelectItem<T>, bool, &Theme) -> ListRow,
+    ) -> (Vec<Line<'static>>, Vec<(usize, usize)>, usize) {
+        let f = self.filtered_indices();
+        let list_len = f.len();
+        // Reserve one row per distinct group so headers never push an
+        // item row past the bottom of the body.
+        let mut group_counts: IndexMap<String, usize> = IndexMap::new();
+        let mut item_groups: Vec<Option<String>> = Vec::with_capacity(list_len);
+        for &idx in &f {
+            let g = group(&self.items[idx].value);
+            if let Some(label) = &g {
+                *group_counts.entry(label.clone()).or_insert(0) += 1;
+            }
+            item_groups.push(g);
+        }
+        let header_reserve = group_counts.len();
+        let visible = height.saturating_sub(header_reserve).max(1);
+        let pos = self.filtered_position();
+        if pos < self.scroll_top {
+            self.scroll_top = pos;
+        }
+        if pos >= self.scroll_top + visible {
+            self.scroll_top = pos + 1 - visible;
+        }
+        if list_len > visible {
+            self.scroll_top = self.scroll_top.min(list_len.saturating_sub(visible));
+        }
+
+        let mut lines: Vec<Line<'static>> = Vec::new();
+        let mut hits: Vec<(usize, usize)> = Vec::new();
+        if list_len == 0 {
+            lines.push(Line::from(Span::styled(
+                format!("  {}", self.empty_text),
+                theme.muted,
+            )));
+        } else {
+            let mut prev_group: Option<String> = None;
+            let mut first = true;
+            for i in 0..visible.min(list_len.saturating_sub(self.scroll_top)) {
+                let filtered_pos = self.scroll_top + i;
+                let g = item_groups[filtered_pos].clone();
+                if first || g != prev_group {
+                    first = false;
+                    if let Some(label) = &g {
+                        let count = group_counts.get(label).copied().unwrap_or(0);
+                        lines.push(Line::from(Span::styled(
+                            format!(" {} ({})", label, count),
+                            theme.muted,
+                        )));
+                    }
+                    prev_group = g;
+                }
+                let row_idx = f[filtered_pos];
+                let item = &self.items[row_idx];
+                let is_sel = row_idx == self.cursor;
+                let mut row = make_row(item, is_sel, theme);
+                row.selected = is_sel;
+                hits.push((filtered_pos, lines.len()));
+                lines.push(render_list_row(&row, width, theme).line);
+            }
+        }
+        while lines.len() < height {
+            lines.push(Line::from(""));
+        }
+        lines.truncate(height);
+        (lines, hits, self.scroll_top)
+    }
+
     /// Render the list into styled lines for `width`×`height`.
     pub fn render(&mut self, theme: &Theme, width: usize, height: usize) -> Vec<Line<'static>> {
         self.render_impl(theme, width, height, true)
@@ -1234,6 +1321,30 @@ impl<T: Clone> SelectList<T> {
 }
 
 // --- small shared render helpers ------------------------------------------------
+
+/// Scope-strip line for a v2 console list (tui-visual-v2 §2.1): the
+/// `/` filter draft while editing, the committed filter otherwise,
+/// `None` when unfiltered (the caller falls back to its own scope
+/// content such as the selection summary).
+pub fn scope_strip_line<T: Clone>(list: &SelectList<T>, theme: &Theme) -> Option<Line<'static>> {
+    if list.filtering() {
+        let draft = list.filter_query_display().unwrap_or_default();
+        Some(Line::from(vec![
+            Span::styled(" / ", theme.primary),
+            Span::styled(
+                format!("{}▏", sanitize_display(&draft)),
+                theme.primary,
+            ),
+        ]))
+    } else {
+        list.filter_query_display().map(|q| {
+            Line::from(Span::styled(
+                format!(" filter: {}", sanitize_display(&q)),
+                theme.primary,
+            ))
+        })
+    }
+}
 
 pub fn plain_char(ev: &KeyEvent, ch: char) -> bool {
     ev.code == KeyCode::Char(ch)

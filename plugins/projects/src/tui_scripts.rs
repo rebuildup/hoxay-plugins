@@ -55,6 +55,10 @@ use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use ratatui::Terminal;
 use serde_json::{Map, Value};
 
+use hoxay_tui::console::{
+    console_bands, context_strip, fit_hint_text as fit_console_hint_text, resize_hint, Badge,
+    ListRow, RowAction,
+};
 use hoxay_tui::elements::{dialog_header, HitId, HitMap};
 use hoxay_tui::safety::sanitize_display;
 use hoxay_tui::shell;
@@ -64,7 +68,7 @@ use hoxay_tui::theme::Theme;
 use crate::cli;
 use crate::state::Project;
 use crate::tui_support::{
-    self, as_array_records, as_projects, capability_doc, chip_row,
+    self, as_array_records, as_projects, capability_doc, chip_row, scope_strip_line,
     format_scripts_payload, format_target_label, mutation_allowed, path_resolve,
     plain_char, wrap_all, CapabilityDoc, PinnedTarget, Phase, SelectItem,
     SelectList, ListKeyResult,
@@ -1113,40 +1117,44 @@ impl App {
     // --- rendering -------------------------------------------------------------------------
 
     fn render(&mut self, frame: &mut ratatui::Frame, area: Rect) {
-        let chunks = ratatui::layout::Layout::vertical([
-            ratatui::layout::Constraint::Min(0),
-            ratatui::layout::Constraint::Length(1),
-        ])
-        .split(area);
         self.hits.clear();
-        self.render_screen(frame, chunks[0]);
-        let status = format!(
-            "{}{}",
-            if self.status_left.is_empty() {
-                String::new()
-            } else {
-                format!("{}  ", self.status_left)
-            },
-            self.status_right
-        );
-        frame.render_widget(
-            ratatui::widgets::Paragraph::new(clip(&status, chunks[1].width as usize))
-                .style(self.theme.muted),
-            chunks[1],
-        );
+        // Ready list surfaces own the full frame under tui-visual-v2
+        // (their status band carries the notice + hints); every other
+        // screen keeps the chromeless canvas + status strip split.
+        if self.top_console_ready() {
+            frame.render_widget(Clear, area);
+            self.render_console(frame, area);
+        } else {
+            let chunks = ratatui::layout::Layout::vertical([
+                ratatui::layout::Constraint::Min(0),
+                ratatui::layout::Constraint::Length(1),
+            ])
+            .split(area);
+            self.render_screen(frame, chunks[0]);
+            let status = format!(
+                "{}{}",
+                if self.status_left.is_empty() {
+                    String::new()
+                } else {
+                    format!("{}  ", self.status_left)
+                },
+                self.status_right
+            );
+            frame.render_widget(
+                ratatui::widgets::Paragraph::new(clip(&status, chunks[1].width as usize))
+                    .style(self.theme.muted),
+                chunks[1],
+            );
+        }
         if self.modal.is_some() {
             self.render_modal(frame, area);
         }
     }
 
     fn render_screen(&mut self, frame: &mut ratatui::Frame, area: Rect) {
-        // `tui-surfaces/v2`: loaded list surfaces render as the
-        // console; expanded views and loading states keep the full
-        // body.
-        if self.top_console_ready() {
-            self.render_console(frame, area);
-            return;
-        }
+        // Ready list surfaces are intercepted by `render` and drawn as
+        // the v2 console; this path covers expanded views and
+        // loading/error states.
         let theme = self.theme.clone();
         let width = area.width as usize;
         let height = area.height as usize;
@@ -1353,15 +1361,6 @@ impl App {
 
     // --- console / mouse (tui-surfaces/v2) ---------------------------------------
 
-    fn filtered_len_top(&self) -> usize {
-        match self.top() {
-            Screen::Target(s) => s.list.filtered_len(),
-            Screen::ScriptList(s) => s.list.filtered_len(),
-            Screen::Runs(s) => s.list.filtered_len(),
-            _ => 0,
-        }
-    }
-
     /// Wheel-style cursor move on the top panel screen's list.
     fn nudge_top_list(&mut self, delta: isize) {
         match self.top_mut() {
@@ -1394,107 +1393,159 @@ impl App {
         }
     }
 
-    /// The v2 console: title + action chips + selected-item summary +
-    /// the item list with per-row hit regions.
+    /// The v2 console for the three list surfaces (tui-visual-v2
+    /// §2.1/§3.4): four bands — context strip with surface identity
+    /// and right-aligned actions shedding right-to-left; scope strip
+    /// with the `/` filter or the selected item's summary; body rows
+    /// via `SelectList::render_rows`; status strip with
+    /// boundary-safe hints, transient notice, and scroll position.
     fn render_console(&mut self, frame: &mut ratatui::Frame, area: Rect) {
-        frame.render_widget(Clear, area);
         let theme = self.theme.clone();
-        let width = area.width as usize;
-        let height = area.height as usize;
-        if height == 0 || width == 0 {
+        let Some(bands) = console_bands(area) else {
+            frame.render_widget(Paragraph::new(resize_hint(area, &theme)), area);
             return;
-        }
-        let (title, chips): (String, Vec<(HitId, &'static str, bool)>) = match self.top() {
-            Screen::Target(_) => (
-                "choose target".to_string(),
-                vec![(HIT_TARGET_REFRESH, "refresh", true)],
-            ),
-            Screen::ScriptList(s) => (
-                format!("scripts — {}", s.target.label),
-                vec![
-                    (HIT_SCRIPTS_RUN, "run", true),
-                    (HIT_SCRIPTS_RUNS, "runs", true),
-                    (HIT_SCRIPTS_REFRESH, "refresh", true),
-                ],
-            ),
-            Screen::Runs(s) => (
-                format!("runs — {}", s.filter.label),
-                vec![(HIT_RUNS_REFRESH, "refresh", true)],
-            ),
-            _ => unreachable!(),
         };
-        let mut y = area.y;
-        let title_line = Line::from(vec![
-            Span::styled(
-                format!(" {} ", ellipsize(&sanitize_display(&title), width.saturating_sub(16))),
-                theme.foreground.add_modifier(Modifier::BOLD),
-            ),
-            Span::styled(
-                format!("{}/{}", self.filtered_len_top(), self.total_len_top()),
-                theme.muted,
-            ),
-        ]);
-        frame.render_widget(Paragraph::new(title_line), Rect::new(area.x, y, area.width, 1));
-        y += 1;
-        if !chips.is_empty() && height > 2 {
-            let chip_area = Rect::new(area.x, y, area.width, 1);
-            let (line, rects) = chip_row(&chips, chip_area, &theme);
-            frame.render_widget(Paragraph::new(line), chip_area);
-            for (id, r) in rects {
-                self.hits.push(id, r);
-            }
-            y += 1;
-        }
-        if height > (y - area.y) as usize + 2 {
-            let summary = self.console_summary();
-            frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(
-                    format!(" {}", clip(&summary, width.saturating_sub(1))),
-                    theme.muted,
-                ))),
-                Rect::new(area.x, y, area.width, 1),
+        let width = bands.context.width;
+
+        // --- context strip: identity + surface actions -----------------
+        let (left, actions, ctx_hits): (Vec<Span<'static>>, Vec<RowAction>, Vec<HitId>) =
+            match self.top() {
+                Screen::Target(s) => (
+                    vec![Span::styled(
+                        format!(" choose target — {} ", s.list.filtered_len()),
+                        theme.foreground.add_modifier(Modifier::BOLD),
+                    )],
+                    vec![RowAction::secondary("refresh", true)],
+                    vec![HIT_TARGET_REFRESH],
+                ),
+                Screen::ScriptList(s) => (
+                    vec![Span::styled(
+                        format!(" scripts — {} ", s.target.label),
+                        theme.foreground.add_modifier(Modifier::BOLD),
+                    )],
+                    vec![
+                        RowAction::secondary("run", true),
+                        RowAction::secondary("runs", true),
+                        RowAction::secondary("refresh", true),
+                    ],
+                    vec![HIT_SCRIPTS_RUN, HIT_SCRIPTS_RUNS, HIT_SCRIPTS_REFRESH],
+                ),
+                Screen::Runs(s) => (
+                    vec![Span::styled(
+                        format!(" runs — {} ", s.filter.label),
+                        theme.foreground.add_modifier(Modifier::BOLD),
+                    )],
+                    vec![RowAction::secondary("refresh", true)],
+                    vec![HIT_RUNS_REFRESH],
+                ),
+                _ => unreachable!(),
+            };
+        let (strip, rects) = context_strip(left, &actions, width, &theme);
+        frame.render_widget(Paragraph::new(strip), bands.context);
+        for ((x, w), id) in rects.iter().zip(ctx_hits.iter()) {
+            self.hits.push(
+                *id,
+                Rect::new(bands.context.x + x, bands.context.y, *w, 1),
             );
-            y += 1;
         }
-        let list_area = Rect::new(area.x, y, area.width, area.y + area.height - y);
-        if list_area.height == 0 {
+
+        // --- scope strip: filter field / committed filter / summary ----
+        let scope_line = match self.top() {
+            Screen::Target(s) => scope_strip_line(&s.list, &theme),
+            Screen::ScriptList(s) => scope_strip_line(&s.list, &theme),
+            Screen::Runs(s) => scope_strip_line(&s.list, &theme),
+            _ => None,
+        };
+        let scope_line = scope_line.unwrap_or_else(|| {
+            let summary = self.console_summary();
+            Line::from(Span::styled(
+                format!(" {}", clip(&summary, width as usize - 1)),
+                theme.muted,
+            ))
+        });
+        frame.render_widget(Paragraph::new(scope_line), bands.scope);
+
+        // --- body: list rows --------------------------------------------
+        let body = bands.body;
+        let body_h = body.height as usize;
+        if body_h == 0 {
             return;
         }
-        let (lines, scroll_top, chrome, item_rows) = match self.top_mut() {
-            Screen::Target(s) => s.list.render_panel(&theme, list_area.width as usize, list_area.height as usize),
-            Screen::ScriptList(s) => s.list.render_panel(&theme, list_area.width as usize, list_area.height as usize),
-            Screen::Runs(s) => s.list.render_panel(&theme, list_area.width as usize, list_area.height as usize),
+        let (lines, item_hits, scroll_pos) = match self.top_mut() {
+            Screen::Target(s) => {
+                let (ls, hits, _top) =
+                    s.list
+                        .render_rows(body.width, body_h, &theme, |_| None, target_row);
+                (ls, hits, (s.list.filtered_position(), s.list.filtered_len()))
+            }
+            Screen::ScriptList(s) => {
+                let (ls, hits, _top) =
+                    s.list
+                        .render_rows(body.width, body_h, &theme, |_| None, script_row);
+                (ls, hits, (s.list.filtered_position(), s.list.filtered_len()))
+            }
+            Screen::Runs(s) => {
+                let (ls, hits, _top) =
+                    s.list
+                        .render_rows(body.width, body_h, &theme, |_| None, run_row);
+                (ls, hits, (s.list.filtered_position(), s.list.filtered_len()))
+            }
             _ => unreachable!(),
         };
-        frame.render_widget(Paragraph::new(lines), list_area);
-        let row_y = list_area.y + chrome as u16;
-        for i in 0..item_rows {
-            let pos = scroll_top + i;
+        frame.render_widget(Paragraph::new(lines), body);
+        for (pos, ly) in item_hits {
             self.hits.push(
                 HIT_ITEM_BASE + pos as HitId,
-                Rect::new(list_area.x, row_y + i as u16, list_area.width, 1),
+                Rect::new(body.x, body.y + ly as u16, body.width, 1),
             );
         }
-        if area.height >= 2 {
-            let hint = " enter open · / filter · j/k move · x run · R runs · r refresh · q quit ";
-            frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(
-                    clip(hint, width),
-                    theme.muted,
-                ))),
-                Rect::new(area.x, area.y + area.height - 1, area.width, 1),
-            );
-        }
-    }
 
-    /// Unfiltered item count of the top list surface.
-    fn total_len_top(&self) -> usize {
-        match self.top() {
-            Screen::Target(s) => s.list.items_len(),
-            Screen::ScriptList(s) => s.list.items_len(),
-            Screen::Runs(s) => s.list.items_len(),
-            _ => 0,
+        // --- status strip: notice + hints + scroll position ------------
+        let status = format!(
+            "{}{}",
+            if self.status_left.is_empty() {
+                String::new()
+            } else {
+                format!("{}  ", self.status_left)
+            },
+            self.status_right
+        );
+        let status = sanitize_display(&status);
+        let hint_src = match self.top() {
+            Screen::Target(_) => {
+                "enter choose · / filter · j/k move · r refresh"
+            }
+            Screen::ScriptList(_) => {
+                "enter detail · x run · R runs · / filter · j/k move · r refresh"
+            }
+            Screen::Runs(_) => {
+                "enter detail · / filter · j/k move · r refresh"
+            }
+            _ => "",
+        };
+        let hint_src = if status.is_empty() {
+            hint_src.to_string()
+        } else {
+            format!("{} · {}", status, hint_src)
+        };
+        let pos = if scroll_pos.1 > body_h {
+            format!(" {}/{} ", scroll_pos.0 + 1, scroll_pos.1)
+        } else {
+            String::new()
+        };
+        let hint_budget = (bands.status.width as usize).saturating_sub(pos.len() + 1);
+        let fitted = fit_console_hint_text(&hint_src, hint_budget.max(10) as u16);
+        let mut fspans = vec![Span::styled(format!(" {}", fitted), theme.muted)];
+        if !pos.is_empty() {
+            let used: usize = fspans
+                .iter()
+                .map(|s| unicode_width::UnicodeWidthStr::width(s.content.as_ref()))
+                .sum();
+            let gap = (bands.status.width as usize).saturating_sub(used + pos.len());
+            fspans.push(Span::raw(" ".repeat(gap)));
+            fspans.push(Span::styled(pos, theme.muted));
         }
+        frame.render_widget(Paragraph::new(Line::from(fspans)), bands.status);
     }
 
     /// One-line summary of the selected item on the top list surface.
@@ -2365,6 +2416,99 @@ fn tui_main(positional: Option<String>) -> i32 {
             1
         }
     }
+}
+
+// --- v2 console row anatomy (tui-visual-v2 §2.3/§3.4) -----------------------------
+
+/// Target-picker row: project title primary (id + repo count muted),
+/// pinned/archived badges; the synthetic repo-path/all-runs entries
+/// keep their label primary with the detail line muted.
+fn target_row(item: &SelectItem<TargetChoice>, is_sel: bool, theme: &Theme) -> ListRow {
+    let mut row = match &item.value {
+        TargetChoice::Project(p) => {
+            let mut r = ListRow::new(if p.title.is_empty() {
+                p.id.as_str()
+            } else {
+                p.title.as_str()
+            });
+            r.metadata = format!(
+                "{} · {} repo{}",
+                p.id,
+                p.repos.len(),
+                if p.repos.len() == 1 { "" } else { "s" }
+            );
+            if p.pinned {
+                r.badges.push(Badge::plain("pinned", theme.primary, 30));
+            }
+            if p.archived {
+                r.badges.push(Badge::plain("archived", theme.muted, 10));
+            }
+            r
+        }
+        _ => {
+            let mut r = ListRow::new(&item.label);
+            r.metadata = item.detail.lines().next().unwrap_or("").to_string();
+            r
+        }
+    };
+    row.marker = Some((
+        if is_sel { "▌ " } else { "  " }.to_string(),
+        if is_sel { theme.primary } else { theme.muted },
+    ));
+    row
+}
+
+/// Script row: name primary, `command · source` muted, trigger flags
+/// as low-priority badges (same anatomy as the in-project console).
+fn script_row(item: &SelectItem<ScriptItem>, is_sel: bool, theme: &Theme) -> ListRow {
+    let s = &item.value;
+    let mut row = ListRow::new(&s.name);
+    row.marker = Some((
+        if is_sel { "▌ " } else { "  " }.to_string(),
+        if is_sel { theme.primary } else { theme.muted },
+    ));
+    row.metadata = format!("{} · {}", s.command, s.source);
+    for flag in &s.flags {
+        row.badges.push(Badge::plain(flag, theme.muted, 5));
+    }
+    row
+}
+
+/// Run row: script name primary (§2.2 — the run id demotes to muted
+/// metadata), result as a §2.4 state badge.
+fn run_row(item: &SelectItem<Value>, is_sel: bool, theme: &Theme) -> ListRow {
+    let run = &item.value;
+    let script_name = as_map(run.get("script"))
+        .and_then(|s| s.get("name"))
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let run_id = jstr(run.get("run_id")).unwrap_or_else(|| "?".to_string());
+    let mut row = ListRow::new(if script_name.is_empty() {
+        run_id.as_str()
+    } else {
+        script_name
+    });
+    row.marker = Some((
+        if is_sel { "▌ " } else { "  " }.to_string(),
+        if is_sel { theme.primary } else { theme.muted },
+    ));
+    let started = jstr(run.get("started_at")).unwrap_or_else(|| "?".to_string());
+    row.metadata = format!("{run_id} · {started}");
+    let result = jstr(run.get("result")).unwrap_or_else(|| "unknown".to_string());
+    let badge = if as_map(Some(run)).map(run_is_active).unwrap_or(false) {
+        Badge::new("●", "running", theme.info, 30)
+    } else {
+        match result.as_str() {
+            "ok" | "success" | "done" => Badge::new("✓", "ok", theme.success, 30),
+            r if r.contains("fail") || r.contains("error") => {
+                Badge::new("✗", &ellipsize(r, 16), theme.error, 30)
+            }
+            "stopped" | "stop_unconfirmed" => Badge::plain("stopped", theme.warning, 30),
+            other => Badge::plain(&ellipsize(other, 16), theme.muted, 30),
+        }
+    };
+    row.badges.push(badge);
+    row
 }
 
 pub fn run(args: &[String]) -> i32 {

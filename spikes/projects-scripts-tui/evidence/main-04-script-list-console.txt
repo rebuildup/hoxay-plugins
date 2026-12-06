@@ -1,10 +1,9 @@
-# scenario=main step=04-script-list-console size=120x32 bg_rows=[3]
- scripts — hoxay-plugins (hoxay) 3/3
- run    runs    refresh
+# scenario=main step=04-script-list-console size=120x32 bg_rows=[2]
+ scripts — hoxay-plugins (hoxay)                                                                   run   runs   refresh
  check — cargo check --workspace (t3.json)
-▌ check
-  test
-  build
+▌ check  cargo check --workspace · t3.json
+  test  cargo test --workspace · t3.json
+  build  cargo build --workspace · t3.json
 
 
 
@@ -29,5 +28,6 @@
 
 
 
- enter open · / filter · j/k move · x run · R runs · r refresh · q quit
 
+
+ enter detail · x run · R runs · / filter · j/k move · r refresh
