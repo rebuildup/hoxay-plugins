@@ -140,11 +140,15 @@ key→render metric and sits well inside the `tui-surfaces/v2` budget
 → last byte of the post-key burst) reads ~0.4–2.0 s because
 selection changes schedule async follow-up work (status refresh,
 diff/detail loads) whose frames land seconds later; that is data
-latency, not render latency, and matches pre-v2 behavior. Remaining
+latency, not render latency, and matches pre-v2 behavior. Per-surface
+v2 key-latency probes for every migrated console also already exist
+in `docs/research/native-performance-baseline/` (`kl-*-tui-key.json`,
+`NNN-*-tui-v2-key.json`; e.g. git p95 0.72 ms, inbox 0.79 ms,
+usage 0.54 ms on a quieter host) — today's spot-checks are the same
+order of magnitude, so nothing regressed under load. Remaining
 surfaces share the same `console.rs` render path and event-loop
-structure, so the budget evidence generalizes; per-surface numbers
-for the rest stay aggregated at the #298 RC boundary per program
-scope.
+structure; consolidated numbers stay aggregated at the #298 RC
+boundary per program scope.
 
 ## Release boundary
 
