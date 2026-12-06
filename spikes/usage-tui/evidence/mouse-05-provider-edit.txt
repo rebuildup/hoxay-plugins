@@ -1,9 +1,9 @@
 # scenario=mouse step=05-provider-edit size=120x36 bg_rows=[3]
  quota — quota 3 items                                                                                   reload   force
  usage  quota  cost  divergence                                                                       provider: claude▏
-  claude  credential_expired · Claude OAuth token expired at 2026-11-…
-▌ codex  ok · Session 12%, Weekly 54%
-  opencode  unsupported · opencode auth.json stores per-provider API ke…
+  claude  Claude OAuth token expired at 2026-11-25T13:31:…                                          ✗ credential_expired
+▌ codex  █░░░░░░░░░  Session · 12%                                                                                  ✓ ok
+  opencode  opencode auth.json stores per-provider API keys; no…                                           … unsupported
 
 
 

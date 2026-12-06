@@ -1,5 +1,5 @@
 # scenario=main step=01-usage-console size=120x36 bg_rows=[]
- usage — usage scroll 1/25                                                                                       reload
+ usage — usage scroll 1/29                                                                               reload   force
  usage  quota  cost  divergence                                                             provider: (all)   all time
 totals:
   events=7 · sessions_with_usage=2
@@ -9,13 +9,17 @@ totals:
 cache tokens:
   claude: reported · read=48,000 write=2,400
   codex: reported · read=8,000 write=400
+  devin: unknown · read=0 write=0 · cache-token capability not verified for provider "devin"
   opencode: reported · read=0 write=0
+  pi: unknown · read=0 write=0 · cache-token capability not verified for provider "pi"
 
 coverage: sessions=5 ok=2 issues=3 stale=0 events_missing=3
   providers:
-    claude: status=supported sessions=3 ok=1 issues=2 usage_events=1
+    claude: status=supported sessions=1 ok=1 issues=0 usage_events=1
     codex: status=supported sessions=1 ok=1 issues=0 usage_events=1
+    devin: status=unknown sessions=1 ok=0 issues=1 usage_events=0
     opencode: status=supported sessions=1 ok=0 issues=1 usage_events=0
+    pi: status=unknown sessions=1 ok=0 issues=1 usage_events=0
 
 breakdowns:
   by_provider:
@@ -30,8 +34,4 @@ source: rebuildup.conversations via override · pages=1 complete=true
 
 
 
-
-
-
-
- 1-4 sections · tab cycle · p provider · w window · b breakdowns · r reload · j/k move · enter detail
+ 1-4 sections · tab cycle · p provider · w window · b breakdowns · r reload · j/k scroll

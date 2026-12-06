@@ -1,5 +1,5 @@
-# scenario=main step=13-cost size=120x36 bg_rows=[]
- cost estimate — cost scroll 1/28                                                                        reload   force
+# scenario=main step=13-cost size=120x36 bg_rows=[22]
+ cost estimate — cost scroll 1/30                                                                        reload   force
  usage  quota  cost  divergence                                                             provider: codex   all time
 totals:
   events=7 · sessions_with_usage=2
@@ -15,11 +15,13 @@ cost (ESTIMATE — list-price math, never a bill):
 
 coverage: sessions=5 ok=2 issues=3 stale=0 events_missing=3
   providers:
-    claude: status=supported sessions=3 ok=1 issues=2 usage_events=1
+    claude: status=supported sessions=1 ok=1 issues=0 usage_events=1
     codex: status=supported sessions=1 ok=1 issues=0 usage_events=1
+    devin: status=unknown sessions=1 ok=0 issues=1 usage_events=0
     opencode: status=supported sessions=1 ok=0 issues=1 usage_events=0
+    pi: status=unknown sessions=1 ok=0 issues=1 usage_events=0
 
-breakdowns:
+breakdowns:                                                                                             ─┘
   by_provider:
     claude                       ev=      6 in=     7,314 out=     1,914 total=      59,628 · cost $0.0234
     codex                        ev=      1 in=     1,204 out=       304 total=       9,908 · cost $0.002400
@@ -32,6 +34,4 @@ warning: unpriced_models
 
 
 
-
-
- 1-4 sections · tab cycle · p provider · w window · b breakdowns · r reload · j/k move · enter detail
+ 1-4 sections · tab cycle · p provider · w window · b breakdowns · r reload · j/k scroll
