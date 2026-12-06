@@ -4,10 +4,10 @@
 pane: w1:p3
 agent: codex
 status: blocked
-state_change_seq: 2
-workspace: w1 · tab: w1:t1
-cwd: /Users/rebui/work/herdr-plugin
-agent_session: unknown (unknown/unknown)
+state_change_seq: 7
+workspace: unknown · tab: unknown
+cwd: /tmp/ctl-seed/hoxay
+agent_session: sess-codex-1 (unknown/unknown)
 interactive_ready: unknown · launch_pending: unknown
 
 ops: s send · c command · w wait · i interrupt · v scrollback · n rename · f focus · R refresh
@@ -28,4 +28,4 @@ ops: s send · c command · w wait · i interrupt · v scrollback · n rename ·
 
 
  j/k scroll · esc back                                                                           1/1
-focused w1:p3
+focus failed: unsupported: socket-stub: pane.focus not served

@@ -340,6 +340,10 @@ pub struct SelectItem {
     /// Opaque payload carried through selection (pane id / agent record).
     pub value_pane_id: String,
     pub value_agent: Option<AgentInfo>,
+    /// Pane title (task label) when reported — console row primary.
+    pub title: Option<String>,
+    /// Resolved working directory — console row project metadata.
+    pub cwd: Option<String>,
 }
 
 pub fn agent_select_item(pane: &PaneInfo, agent: &AgentInfo) -> SelectItem {
@@ -381,6 +385,8 @@ pub fn agent_select_item(pane: &PaneInfo, agent: &AgentInfo) -> SelectItem {
         disabled_reason: None,
         value_pane_id: pane_id,
         value_agent: Some(agent.clone()),
+        title: pane.title.clone().filter(|t| !t.is_empty()),
+        cwd: cwd.clone(),
     }
 }
 
@@ -419,6 +425,8 @@ pub fn shell_pane_select_item(pane: &PaneInfo, has_agent: bool) -> SelectItem {
         disabled_reason: has_agent.then(|| "already has an agent".to_string()),
         value_pane_id: pane.pane_id.clone(),
         value_agent: None,
+        title,
+        cwd,
     }
 }
 

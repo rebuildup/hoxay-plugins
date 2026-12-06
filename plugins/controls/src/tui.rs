@@ -46,7 +46,12 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use ratatui::Terminal;
 use serde_json::{json, Value};
+use unicode_width::UnicodeWidthStr;
 
+use hoxay_tui::console::{
+    console_bands, context_strip, fit_hint_text as fit_console_hint_text, render_list_row,
+    resize_hint, Badge, ListRow, RowAction,
+};
 use hoxay_tui::safety::sanitize_display;
 use hoxay_tui::elements::{
     button, dialog_footer, dialog_header, pad_row, ButtonKind, HitId, HitMap,
@@ -1620,90 +1625,70 @@ impl App {
         self.cursor = pos.min(n.saturating_sub(1));
     }
 
-    /// v2 console (`tui-surfaces/v2` §3): header action chips
-    /// mirroring the GUI `ControlsSurface` header (start / refresh —
-    /// refresh rightmost so it drops last at narrow widths), dim
-    /// status meta, a selected-agent summary row, the scrollable
-    /// agent list with hit regions, and a hint footer. Agent ops stay
-    /// on the expanded detail surface; this console only lists and
-    /// launches.
+    /// v2 console (`tui-visual-v2` §3.9): context strip with surface
+    /// actions, scope strip with `/` filter state or the selected-
+    /// agent summary, `ListRow` agent rows, and a status strip
+    /// carrying key hints + scroll position. Agent ops stay on the
+    /// expanded detail surface; this console only lists and launches.
     fn render_console(&mut self, frame: &mut ratatui::Frame, area: Rect) {
-        let width = area.width as usize;
-        if area.height < 5 {
+        let theme = self.theme.clone();
+        let Some(bands) = console_bands(area) else {
+            frame.render_widget(Paragraph::new(resize_hint(area, &theme)), area);
             return;
-        }
+        };
         let ready = self.list_phase == Phase::Ready;
 
-        // --- header: title + buttons ----------------------------------
-        // Vec order = left-to-right display; placement runs
-        // right-to-left so the LAST entries (refresh) drop last.
-        // `start` is the primary action.
-        let theme = self.theme.clone();
-        let buttons: Vec<(HitId, &str, ButtonKind, bool, u16)> = vec![
-            (
-                HIT_START,
-                "start",
-                ButtonKind::Primary,
-                tui_model::mutation_allowed(self.capability.as_ref(), "start").allowed,
-                44,
-            ),
-            (HIT_REFRESH, "refresh", ButtonKind::Secondary, true, 0),
-        ];
-        let mut bx = area.x + area.width;
-        let mut button_zone = area.x + area.width;
-        for (_, label, kind, enabled, min_w) in buttons.iter().rev() {
-            let (_, w) = button(label, *kind, *enabled, false, &theme);
-            if area.width < *min_w {
-                continue;
-            }
-            if bx < area.x + w + 8 {
-                continue;
-            }
-            bx = bx.saturating_sub(w + 1);
-            button_zone = bx;
-        }
+        // --- context strip: identity · count + surface actions --------
         let label = sanitize_display(&tui_model::format_target_label(&self.target));
         let count = if ready {
-            format!("{}/{}", self.list_items().len(), self.session.as_ref().map(|s| s.agents.len()).unwrap_or(0))
+            format!(
+                "{}/{} ",
+                self.list_items().len(),
+                self.session.as_ref().map(|s| s.agents.len()).unwrap_or(0)
+            )
         } else {
             String::new()
         };
-        let left = format!(" controls v{} — {} {} ", PLUGIN_VERSION, label, count);
-        let left_max = (button_zone - area.x).saturating_sub(4) as usize;
-        frame.render_widget(
-            Paragraph::new(Line::from(Span::styled(
-                ellipsize(&left, left_max.max(8)),
-                theme.foreground.add_modifier(Modifier::BOLD),
-            ))),
-            Rect::new(area.x, area.y, area.width, 1),
-        );
-        let mut bx = area.x + area.width;
-        for (id, label, kind, enabled, min_w) in buttons.iter().rev() {
-            let (spans, w) = button(label, *kind, *enabled, false, &theme);
-            if area.width < *min_w {
-                continue;
-            }
-            if bx.saturating_sub(w) < button_zone {
-                continue;
-            }
-            bx = bx.saturating_sub(w);
-            frame.render_widget(
-                Paragraph::new(Line::from(spans)),
-                Rect::new(bx, area.y, w, 1),
+        let left = vec![Span::styled(
+            format!(" controls v{} — {} {} ", PLUGIN_VERSION, label, count),
+            theme.foreground.add_modifier(Modifier::BOLD),
+        )];
+        let start_allowed =
+            tui_model::mutation_allowed(self.capability.as_ref(), "start").allowed;
+        let actions = vec![
+            RowAction::primary("start", start_allowed),
+            RowAction::secondary("refresh", true),
+        ];
+        let ctx_hits = [HIT_START, HIT_REFRESH];
+        let (strip, rects) = context_strip(left, &actions, bands.context.width, &theme);
+        frame.render_widget(Paragraph::new(strip), bands.context);
+        for ((x, w), id) in rects.iter().zip(ctx_hits.iter()) {
+            self.hits.push(
+                *id,
+                Rect::new(bands.context.x + x, bands.context.y, *w, 1),
             );
-            self.hits.push(*id, Rect::new(bx, area.y, w, 1));
-            bx = bx.saturating_sub(1);
         }
 
-        let mut y = area.y + 1;
-        let footer_y = area.y + area.height.saturating_sub(1);
-
-        // --- summary row: selected agent -------------------------------
-        if y < footer_y {
+        // --- scope strip: `/` filter state, else selected summary ------
+        let scope_line = if self.filter_mode || !self.filter_draft.is_empty() {
+            if self.filter_mode {
+                Line::from(vec![
+                    Span::styled("/ ", theme.primary),
+                    Span::styled(sanitize_display(&self.filter_draft), theme.foreground),
+                    Span::styled("▏", theme.primary),
+                ])
+            } else {
+                Line::from(Span::styled(
+                    format!(" filter: {}", sanitize_display(&self.filter_draft)),
+                    theme.primary,
+                ))
+            }
+        } else {
             let summary = if ready {
                 match self.current_agent_item() {
                     Some(item) => {
-                        let mut s = format!(" ▸ {}", sanitize_display(&ellipsize(&item.label, 70)));
+                        let mut s =
+                            format!(" ▸ {}", sanitize_display(&ellipsize(&item.label, 70)));
                         // The label already carries pane/agent/status;
                         // surface the cwd line instead of repeating them.
                         let extra = item
@@ -1712,79 +1697,117 @@ impl App {
                             .find(|l| l.starts_with("cwd: "))
                             .or_else(|| item.detail.lines().next());
                         if let Some(first) = extra {
-                            s.push_str(&format!(" · {}", sanitize_display(&ellipsize(first, 50))));
+                            s.push_str(&format!(
+                                " · {}",
+                                sanitize_display(&ellipsize(first, 50))
+                            ));
                         }
                         s
                     }
-                    None => " no agents reported — s start an agent on a shell pane".to_string(),
+                    None => {
+                        " no agents reported — s start an agent on a shell pane".to_string()
+                    }
                 }
             } else {
                 sanitize_display(&self.status)
             };
-            frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(
-                    ellipsize(&summary, width),
-                    theme.muted,
-                ))),
-                Rect::new(area.x, y, area.width, 1),
-            );
-            y += 1;
-        }
+            Line::from(Span::styled(
+                ellipsize(&summary, bands.scope.width as usize),
+                theme.muted,
+            ))
+        };
+        frame.render_widget(Paragraph::new(scope_line), bands.scope);
 
-        // --- body: filter row + agent rows ------------------------------
-        let filter_rows = usize::from(self.filter_mode || !self.filter_draft.is_empty());
-        if filter_rows == 1 && y < footer_y {
-            let filter_line = if self.filter_mode {
-                Line::from(vec![
-                    Span::styled("/", theme.primary),
-                    Span::styled(sanitize_display(&self.filter_draft), theme.foreground),
-                    Span::styled("▏", theme.primary),
-                ])
-            } else {
-                Line::from(Span::styled(
-                    format!("filter: {}", self.filter_draft),
-                    theme.muted,
-                ))
-            };
-            frame.render_widget(
-                Paragraph::new(filter_line),
-                Rect::new(area.x, y, area.width, 1),
-            );
-            y += 1;
-        }
-        let body_h = footer_y.saturating_sub(y) as usize;
+        // --- body: agent rows -------------------------------------------
+        let body = bands.body;
+        let body_h = body.height as usize;
         if body_h == 0 {
             return;
         }
-        let body = Rect::new(area.x, y, area.width, body_h as u16);
-        let (lines, top, _chrome, rows) = self.main_panel_lines(body_h, area.width, &theme);
-        frame.render_widget(Paragraph::new(lines), body);
-        for i in 0..rows {
-            let ry = y + filter_rows as u16 + i as u16;
-            if ry < footer_y {
-                self.hits.push(
-                    HIT_ITEM_BASE + (top + i) as HitId,
-                    Rect::new(area.x, ry, area.width, 1),
+        let mut pos = String::new();
+        if !ready {
+            let (lines, _top, _chrome, _rows) =
+                self.main_panel_lines(body_h, body.width, &theme);
+            frame.render_widget(Paragraph::new(lines), body);
+        } else {
+            let list = self.list_items();
+            let n = list.len();
+            if n == 0 {
+                frame.render_widget(
+                    Paragraph::new(vec![
+                        Line::from(Span::styled("  (empty)", theme.muted)),
+                        Line::from(Span::styled(
+                            "  no agents reported — s start an agent on a shell pane",
+                            theme.muted,
+                        )),
+                    ]),
+                    body,
                 );
+            } else {
+                let capacity = body_h.max(1);
+                let truncated = n > capacity;
+                let item_rows = if truncated {
+                    capacity.saturating_sub(1).max(1)
+                } else {
+                    capacity
+                };
+                if self.cursor < self.scroll_top {
+                    self.scroll_top = self.cursor;
+                }
+                if self.cursor >= self.scroll_top + item_rows {
+                    self.scroll_top = self.cursor + 1 - item_rows;
+                }
+                self.scroll_top = self.scroll_top.min(n.saturating_sub(item_rows));
+                let shown = item_rows.min(n.saturating_sub(self.scroll_top));
+                let mut lines: Vec<Line<'static>> = Vec::with_capacity(shown);
+                let mut row_hits: Vec<(usize, usize)> = Vec::with_capacity(shown);
+                for i in 0..shown {
+                    let idx = self.scroll_top + i;
+                    let item = &list[idx];
+                    let is_sel = idx == self.cursor;
+                    let mut row = agent_list_row(item, is_sel, &theme);
+                    row.selected = is_sel;
+                    row_hits.push((idx, lines.len()));
+                    lines.push(render_list_row(&row, body.width, &theme).line);
+                }
+                while lines.len() < body_h {
+                    lines.push(Line::from(""));
+                }
+                lines.truncate(body_h);
+                frame.render_widget(Paragraph::new(lines), body);
+                for (idx, ly) in row_hits {
+                    self.hits.push(
+                        HIT_ITEM_BASE + idx as HitId,
+                        Rect::new(body.x, body.y + ly as u16, body.width, 1),
+                    );
+                }
+                if truncated {
+                    pos = format!(" {}/{} ", self.cursor + 1, n);
+                }
             }
         }
 
-        // --- footer hint -------------------------------------------------
-        if footer_y > area.y && footer_y < area.y + area.height {
-            let hint = if self.filter_mode {
-                " / filter — enter apply · esc cancel".to_string()
-            } else {
-                " enter detail · / filter · s start · r refresh · ? help · q quit".to_string()
-            };
-            frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(
-                    ellipsize(&hint, width),
-                    theme.muted,
-                ))),
-                Rect::new(area.x, footer_y, area.width, 1),
-            );
+        // --- status strip: hints + scroll position ----------------------
+        let hint = if self.filter_mode {
+            " / filter — enter apply · esc cancel".to_string()
+        } else {
+            " enter detail · / filter · s start · r refresh · ? help · q quit".to_string()
+        };
+        let hint_budget = (bands.status.width as usize).saturating_sub(pos.len() + 1);
+        let fitted = fit_console_hint_text(&hint, hint_budget.max(10) as u16);
+        let mut fspans = vec![Span::styled(format!(" {fitted}"), theme.muted)];
+        if !pos.is_empty() {
+            let used: usize = fspans
+                .iter()
+                .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
+                .sum();
+            let gap = (bands.status.width as usize).saturating_sub(used + pos.len());
+            fspans.push(Span::raw(" ".repeat(gap)));
+            fspans.push(Span::styled(pos, theme.muted));
         }
+        frame.render_widget(Paragraph::new(Line::from(fspans)), bands.status);
     }
+
 
     /// Rendered lines of the Main agent list plus the hit-test
     /// geometry of its item rows: `(lines, top, chrome, rows)`.
@@ -2347,6 +2370,70 @@ impl App {
 }
 
 // --- rendering -------------------------------------------------------------------------
+
+/// Status-badge color for an agent status string: attention states
+/// warn, failures error, active work informs, everything else mutes.
+fn agent_status_style(status: &str, theme: &Theme) -> Style {
+    let s = status.to_lowercase();
+    if s.contains("block") || s.contains("wait") || s.contains("attention") {
+        theme.warning
+    } else if s.contains("fail") || s.contains("error") {
+        theme.error
+    } else if s.contains("work") || s.contains("run") {
+        theme.info
+    } else {
+        theme.muted
+    }
+}
+
+/// §3.9.1 console row: pane-id prefix, task title primary,
+/// `kind · project` muted metadata, status + disabled badges.
+fn agent_list_row(item: &tui_model::SelectItem, is_sel: bool, theme: &Theme) -> ListRow {
+    let agent = item.value_agent.as_ref();
+    let kind = agent
+        .and_then(|a| a.agent.clone())
+        .unwrap_or_else(|| "shell".to_string());
+    let status = agent
+        .and_then(|a| a.agent_status.clone())
+        .unwrap_or_else(|| "unknown".to_string());
+    let project = item
+        .cwd
+        .as_deref()
+        .map(|c| {
+            c.trim_end_matches(['/', '\\'])
+                .rsplit(['/', '\\'])
+                .next()
+                .filter(|s| !s.is_empty())
+                .unwrap_or(c)
+                .to_string()
+        })
+        .filter(|p| !p.is_empty())
+        .unwrap_or_default();
+    let mut row = ListRow::new(item.title.as_deref().unwrap_or(&item.value_pane_id));
+    row.marker = Some((
+        if is_sel { "▌ " } else { "  " }.to_string(),
+        if is_sel { theme.primary } else { theme.muted },
+    ));
+    row.prefix = vec![(format!("{} ", item.value_pane_id), theme.primary)];
+    row.metadata = if project.is_empty() {
+        kind
+    } else {
+        format!("{kind} · {project}")
+    };
+    row.badges.push(Badge::plain(
+        &status,
+        agent_status_style(&status, theme),
+        5,
+    ));
+    if item.disabled {
+        row.primary_style = Some(theme.disabled);
+        if let Some(reason) = &item.disabled_reason {
+            row.badges
+                .push(Badge::plain(reason, theme.disabled, 15));
+        }
+    }
+    row
+}
 
 fn render(app: &mut App, frame: &mut ratatui::Frame) {
     app.hits.clear();

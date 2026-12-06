@@ -32,11 +32,39 @@ def load_snapshot(path):
     return {"session": {"name": "stub"}, "panes": [], "agents": []}
 
 
-def result_for(method, snapshot):
+def result_for(method, params, snapshot):
     if method == "session.snapshot":
         return {"snapshot": snapshot}
     if method == "agent.list":
-        return {"agents": snapshot.get("agents", [])}
+        agents = snapshot.get("agents", [])
+        if isinstance(agents, dict):
+            agents = [
+                dict(v, pane_id=k) if isinstance(v, dict) else {"pane_id": k}
+                for k, v in agents.items()
+            ]
+        return {"agents": agents}
+    if method == "agent.get":
+        target = (params or {}).get("target", "")
+        agents = snapshot.get("agents", {})
+        items = agents.items() if isinstance(agents, dict) else (
+            (a.get("pane_id"), a) for a in agents if isinstance(a, dict)
+        )
+        for pane_id, agent in items:
+            if pane_id == target or (
+                isinstance(agent, dict)
+                and agent.get("pane_id") == target
+            ):
+                body = dict(agent) if isinstance(agent, dict) else {}
+                body.setdefault("pane_id", pane_id)
+                return {"agent": body}
+        return {"agent": None}
+    if method in ("pane.read", "agent.read"):
+        return {
+            "read": {
+                "text": "stub scrollback line 1\nstub scrollback line 2\n",
+                "truncated": False,
+            }
+        }
     return None
 
 
@@ -59,7 +87,7 @@ def handle(conn, snapshot):
                     continue
                 rid = req.get("id")
                 method = req.get("method", "")
-                result = result_for(method, snapshot)
+                result = result_for(method, req.get("params"), snapshot)
                 if result is None:
                     resp = {
                         "id": rid,

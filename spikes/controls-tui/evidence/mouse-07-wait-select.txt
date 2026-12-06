@@ -4,10 +4,10 @@
 pane: w1:p3
 agent: codex
 status: blocked
-state_change_seq: 2
-workspace: w1 · tab: w1:t1
-cwd: /Users/rebui/work/herdr-plugin
-agent_session: unknown (unknown/unknown)
+state_change_seq: 7
+workspace: unknown · tab: unknown
+cwd: /tmp/ctl-seed/hoxay
+agent_session: sess-codex-1 (unknown/unknown)
 intera┌──────────────────────────────────────────────────────────────────────────────────────┐
       │wait — until status                                                                esc│
 ops: s│                                                                                      │
