@@ -1,4 +1,4 @@
-# scenario=main step=07-help size=110x32 bg_rows=[]
+# scenario=main step=07-help size=110x32 bg_rows=[3, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
 gitv2-fixture  ⎇ main · 2 changes                                                                     refresh
  changes  commit  history  compare  sync
  staged (1)                                                                                       unstage all
@@ -20,7 +20,7 @@ gitv2-fixture  ⎇ main · 2 changes                                            
                          │q / Esc          close overlay / quit at root             │
                          │                                                          │
                          │per-section keys are shown in the status line             │
-                         └────────────────────────────────────────���─────────────────┘
+                         └──────────────────────────────────────────────────────────┘
 
 
 
@@ -30,4 +30,4 @@ gitv2-fixture  ⎇ main · 2 changes                                            
 
 
 
- Git j/k select · enter diff · s/u stage · unstage · S/U all · c commit · a actions · ? help
+ Git j/k select · enter diff · s/u stage·unstage · S/U all · c commit · a actions · ? help

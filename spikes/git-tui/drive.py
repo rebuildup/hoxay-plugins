@@ -156,7 +156,7 @@ def main():
         # v2 operations console: state strip + section tabs + direct
         # elements (chips, fields, menus, overlays).
         s = Session("main")
-        s.pump(1.5)
+        s.pump(3.0)
         s.snap("01-changes")
         s.send("2", settle=0.5)
         s.snap("02-commit-section")
@@ -183,7 +183,7 @@ def main():
     elif sc == "mutations":
         # Confirm-gated mutations end to end: stage all -> commit.
         s = Session("mutations")
-        s.pump(1.5)
+        s.pump(3.0)
         s.send("S", settle=0.5)   # stage all -> confirm overlay
         s.snap("01-stage-confirm")
         s.send("y", settle=0.9)
@@ -194,14 +194,14 @@ def main():
         s.send("\x1b", settle=0.2)
         s.send("c", settle=0.5)   # commit -> confirm overlay
         s.snap("03-commit-confirm")
-        s.send("y", settle=1.0)
+        s.send("y", settle=2.0)
         s.snap("04-committed")
         s.quit()
 
     elif sc == "fields":
         # Inline field editing: compare base + history filter.
         s = Session("fields")
-        s.pump(1.5)
+        s.pump(3.0)
         s.send("4", settle=0.5)
         s.send("b", settle=0.2)   # focus base field
         s.send("HEAD~0", settle=0.2)
@@ -222,20 +222,29 @@ def main():
     elif sc == "mouse":
         # SGR mouse: tab click, row click, chip click, overlay buttons.
         s = Session("mouse")
-        s.pump(1.5)
-        s.send("\x1b[<0;19;3M\x1b[<0;19;3m", settle=0.5)  # history tab
+        s.pump(3.0)
+        # v2 band layout: row 1 context, row 2 scope tabs, body from
+        # row 3. Tab hit rects are 0-based x; SGR coords are 1-based.
+        s.send("\x1b[<0;20;2M\x1b[<0;20;2m", settle=0.5)  # history tab
         s.snap("01-tab-click")
-        s.send("\x1b[<0;10;5M\x1b[<0;10;5m", settle=0.9)  # commit row -> pager
+        s.send("\x1b[<0;10;4M\x1b[<0;10;4m", settle=0.9)  # commit row -> pager
         s.snap("02-row-click-pager")
         s.send("\x1b", settle=0.4)
-        s.send("\x1b[<0;3;3M\x1b[<0;3;3m", settle=0.4)   # changes tab
-        # click the right-aligned `diff` affordance on the first file
-        # row (locate a row whose text ends with the affordance).
+        s.send("\x1b[<0;3;2M\x1b[<0;3;2m", settle=0.4)   # changes tab
+        # click the right-aligned `diff` affordance on the unstaged
+        # file row (prefer src/main.rs so the pager shows a real diff).
+        target = None
         for i, ln in enumerate(s.screen.display):
             if ln.rstrip().endswith("diff") and "diff —" not in ln:
-                col = len(ln.rstrip()) - 2  # SGR is 1-based; aim inside
-                s.send(f"\x1b[<0;{col};{i+1}M\x1b[<0;{col};{i+1}m", settle=0.9)
-                break
+                if "src/main.rs" in ln:
+                    target = (i, ln)
+                    break
+                if target is None:
+                    target = (i, ln)
+        if target is not None:
+            i, ln = target
+            col = len(ln.rstrip()) - 2  # SGR is 1-based; aim inside
+            s.send(f"\x1b[<0;{col};{i+1}M\x1b[<0;{col};{i+1}m", settle=0.9)
         s.snap("03-file-diff-click")
         s.send("\x1b", settle=0.4)
         s.send("S", settle=0.4)   # keyboard stage-all -> confirm
@@ -255,7 +264,7 @@ def main():
         # tui-visual-v1 §6 width modes: 40/60/80 split + 92/120 wide.
         s = Session("narrow")
         s.set_size(40, 24)
-        s.pump(1.0)
+        s.pump(3.0)
         s.snap("01-w40")
         s.set_size(60, 26)
         s.pump(0.5)

@@ -1,4 +1,4 @@
-# scenario=main step=02-commit-section size=110x32 bg_rows=[]
+# scenario=main step=02-commit-section size=110x32 bg_rows=[6]
 gitv2-fixture  ⎇ main · 2 changes                                                                     refresh
  changes  commit  history  compare  sync
 commit
