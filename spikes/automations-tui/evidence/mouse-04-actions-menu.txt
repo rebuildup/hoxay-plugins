@@ -1,10 +1,10 @@
 # scenario=mouse step=04-actions-menu size=120x32 bg_rows=[0, 5, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
  automations — no pinned target · 4 tasks                                 actions   drivers   new   reconcile   refresh
- ▸ pr watcher — on pane.agent_status_changed — no next run · 1 run
-  nightly review (task_9bca954c-ece8-4344-9b99-bd343c8df458)
-  standup digest (task_034db3ab-3982-4c93-ab32-6e5e477b8936)
-  one-shot report (task_95be5344-2557-4bfd-923b-613c63ec5210) [disabled]
-▌ pr watcher (task_cb5648a6-2d2c-4fcf-b3c2-6155f8068f7f)
+ ▸ pr watcher — on pane.agent_status_changed — no next run · 0 runs
+  nightly review  every 3600000ms · next 2026-12-06T04:10:50.706Z · 2 runs
+  standup digest  at 09:30 · weekdays 1,2,3,4,5 · next 2026-12-07T00:30:00.0…
+  one-shot report  once at 2027-01-01T00:00:00.000Z · no next · 0 runs                                          disabled
+▌ pr watcher  on pane.agent_status_changed · no next · 0 runs
 
 
 
@@ -29,5 +29,5 @@
 
 
 
-enter detail · a actions · n new · H runs · d drivers · c reconcile · r reload · j/k move · / filter
+ enter detail · a actions · n new · H runs · d drivers · c reconcile · r reload · j/k move · / filter · ? help · q quit
 

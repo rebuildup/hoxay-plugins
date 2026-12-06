@@ -1,19 +1,19 @@
 # scenario=mouse step=06-detail-canvas size=120x32 bg_rows=[]
- task nightly review — task_9bca954c-ece8-4344-9b99-bd343c8df458
+ task nightly review — task_cf3057c3-f9f9-47a4-a5e4-3fddaf00a5d9
 task nightly review
-task_id: task_9bca954c-ece8-4344-9b99-bd343c8df458
+task_id: task_cf3057c3-f9f9-47a4-a5e4-3fddaf00a5d9
 name: nightly review
 enabled: yes · misfire: skip · runs: 2
 schedule: every 3600000ms
 destination: pane w1:t1:p1
 driver: none — no firing driver reporting — occurrences resolve as missed until `schedule install` or `watch` runs
-next_run_at: 2026-12-03T19:48:10.295Z
+next_run_at: 2026-12-06T04:10:50.706Z
 missed: 0
-created: 2026-12-03T18:48:10.295Z by cli
-updated: 2026-12-03T18:49:13.882Z
-enabled_at: 2026-12-03T18:48:10.295Z · disabled_at: —
-last_run_at: 2026-12-03T18:49:13.879Z
-prompt: Review open PRs and summarize findings.
+created: 2026-12-06T03:10:50.706Z by cli
+updated: 2026-12-06T03:10:56.775Z
+enabled_at: 2026-12-06T03:10:50.706Z · disabled_at: —
+last_run_at: 2026-12-06T03:10:56.769Z
+prompt: Review open PRs and summarize.
 recent runs: (none)
 
 e edit · t enable/disable · x run now (confirm) · v runs · c reconcile · D delete (confirm) · R refresh

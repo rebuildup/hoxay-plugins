@@ -1,9 +1,9 @@
 # scenario=main step=06-runs-overlay size=120x32 bg_rows=[1]
 runs
-▌ failed · task_9bca954c-ece8-4344-9b99-bd343c8df458 · manual     │ failed · task_9bca954c-ece8-4344-9b99-bd343c8df458 ·
-  failed · task_cb5648a6-2d2c-4fcf-b3c2-6155f8068f7f · manual     │ run_id: run_370b8a6a-8318-48f4-ae77-5d365a42a857
-  failed · task_034db3ab-3982-4c93-ab32-6e5e477b8936 · manual     │ trigger: manual · status: failed
-  failed · task_9bca954c-ece8-4344-9b99-bd343c8df458 · manual     │ scheduled_for: unknown
+▌ failed · task_01327619-2b53-460e-a0b5-d569ecd4ad33 · manual     │ failed · task_01327619-2b53-460e-a0b5-d569ecd4ad33 ·
+  failed · task_cf3057c3-f9f9-47a4-a5e4-3fddaf00a5d9 · manual     │ run_id: run_2a44d00b-52d6-4f9b-84db-b5b99d4013aa
+  failed · task_cf3057c3-f9f9-47a4-a5e4-3fddaf00a5d9 · manual     │ trigger: manual · status: failed
+
 
 
 
