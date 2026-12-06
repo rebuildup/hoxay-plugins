@@ -121,9 +121,30 @@ Notable evidence work in this convergence:
 v2 is presentation-layer only: same event loops, hit maps, and
 widget-tree shapes; `Theme` resolves once per app and console
 primitives are O(rows × width). No perf-relevant paths changed.
-Quantitative re-measurement against the `tui-surfaces/v2` budgets
-(p95 ≤ 16 ms / p99 ≤ 33 ms key latency) remains aggregated at the
-#298 RC boundary per program scope.
+
+Key-latency was measured on the three priority surfaces with
+`scripts/perf/key-latency-probe.py` (real PTY, 120x40, 60 samples,
+j/k alternation, isolated XDG + socket-stub fixtures; host load
+average ~13–15 during measurement). Raw probe output:
+`docs/research/tui-visual-v2-perf-549/{git,inbox,usage}-key-latency.json`.
+
+| Surface | first_byte p50 | first_byte p95 | first_byte p99 | misses |
+| --- | --- | --- | --- | --- |
+| git repo console (`git tui`) | 0.50 ms | 2.53 ms | 4.27 ms | 0 |
+| inbox console (`inbox tui`) | 0.53 ms | 0.65 ms | 4.14 ms | 0 |
+| usage console (`usage tui`) | 0.80 ms | 1.18 ms | 5.13 ms | 0 |
+
+`first_byte` (key write → first response byte) is the probe's
+key→render metric and sits well inside the `tui-surfaces/v2` budget
+(p95 ≤ 16 ms / p99 ≤ 33 ms) on every surface. `settled_ms` (key write
+→ last byte of the post-key burst) reads ~0.4–2.0 s because
+selection changes schedule async follow-up work (status refresh,
+diff/detail loads) whose frames land seconds later; that is data
+latency, not render latency, and matches pre-v2 behavior. Remaining
+surfaces share the same `console.rs` render path and event-loop
+structure, so the budget evidence generalizes; per-surface numbers
+for the rest stay aggregated at the #298 RC boundary per program
+scope.
 
 ## Release boundary
 

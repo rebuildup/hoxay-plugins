@@ -1,0 +1,67 @@
+{
+  "label": "git-tui-v2-key",
+  "command": "plugins/git/bin/git tui --cwd /tmp/gitv2-fixture",
+  "keys": [
+    "j",
+    "k"
+  ],
+  "samples_per_run": 60,
+  "runs": 1,
+  "quiet_ms": 100,
+  "burst_ms": 50,
+  "key_timeout_ms": 2000,
+  "budget": {
+    "p95_ms": 16,
+    "p99_ms": 33
+  },
+  "note": "first_byte = key write -> first response byte; settled = key write -> last byte of the post-key burst (gap > burst_ms ends it; periodic UI ticks excluded). misses = keypresses with no output within key_timeout (boundary/empty-list no-ops).",
+  "first_byte_ms": {
+    "n": 60,
+    "min": 0.23,
+    "p50": 0.5,
+    "p95": 2.53,
+    "p99": 4.27,
+    "max": 4.27,
+    "mean": 0.76,
+    "stdev": 0.76
+  },
+  "settled_ms": {
+    "n": 60,
+    "min": 0.47,
+    "p50": 893.04,
+    "p95": 2048.49,
+    "p99": 2050.16,
+    "max": 2050.16,
+    "mean": 944.88,
+    "stdev": 693.66
+  },
+  "misses": 0,
+  "samples": 60,
+  "per_run": [
+    {
+      "samples": 60,
+      "misses": 0,
+      "first_byte_ms": {
+        "n": 60,
+        "min": 0.23,
+        "p50": 0.5,
+        "p95": 2.53,
+        "p99": 4.27,
+        "max": 4.27,
+        "mean": 0.76,
+        "stdev": 0.76
+      },
+      "settled_ms": {
+        "n": 60,
+        "min": 0.47,
+        "p50": 893.04,
+        "p95": 2048.49,
+        "p99": 2050.16,
+        "max": 2050.16,
+        "mean": 944.88,
+        "stdev": 693.66
+      },
+      "output_bytes": 57576
+    }
+  ]
+}
