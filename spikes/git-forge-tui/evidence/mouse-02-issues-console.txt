@@ -1,9 +1,8 @@
-# scenario=mouse step=02-issues-console size=110x32 bg_rows=[3]
+# scenario=mouse step=02-issues-console size=110x32 bg_rows=[]
  forge pane w1:p1  v0.7.0
- issues (open) — 2                                      pane   repo   new   state   labels   filter   refresh
- open (2)
-▌ #5 Forge TUI shows stale pane id                                                                      ● open
-  #6 Diff harness flakes on tmp paths                                                                   ● open
+ forge · issues (open) — pane w1:p1                     pane   repo   new   state   labels   filter   refresh
+
+loading issues (open)…
 
 
 
@@ -28,6 +27,7 @@
 
 
 
-                                                                                                         1/2
+
+
  enter open · s state · l labels · n create · / filter · R refresh · esc back
- Git Forge
+ Git Forge … issue list

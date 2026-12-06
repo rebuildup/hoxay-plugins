@@ -20,7 +20,7 @@ head sha (expect-head): 0123456789abcdef0123456789abcdef01234567
            │body: hello from v2 tui                                                               │
            │                                                                                      │
            │posts a public comment on the pull request                                            │
-           ��                                                                                      │
+           │                                                                                      │
            │                                                                                      │
            │enter confirm  esc cancel                                              Cancel    Post │
            └──────────────────────────────────────────────────────────────────────────────────────┘

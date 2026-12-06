@@ -40,9 +40,15 @@ BIN = os.environ.get(
 GH_STUB = os.path.join(REPO_ROOT, "spikes", "git-tui", "gh-stub")
 EV = os.path.join(HERE, "evidence")
 COLS, ROWS = 110, 32
-SOCKET = "/tmp/herdr-iso-tui394/xdg-config/herdr/sessions/tui394/herdr.sock"
-PANE = "w1:p1"  # tab created with cwd=/Users/rebui/work/herdr-plugin
-HERDR_BIN = "/Users/rebui/.local/share/mise/installs/herdr/0.9.5/herdr"
+SOCKET = os.environ.get(
+    "GIT_FORGE_SOCKET",
+    "/tmp/herdr-iso-tui394/xdg-config/herdr/sessions/tui394/herdr.sock",
+)
+PANE = os.environ.get("GIT_FORGE_PANE", "w1:p1")
+HERDR_BIN = os.environ.get(
+    "GIT_FORGE_HERDR_BIN",
+    "/Users/rebui/.local/share/mise/installs/herdr/0.9.5/herdr",
+)
 
 
 def child_env():
@@ -212,9 +218,9 @@ def main():
         s.quit()
 
     elif sc == "narrow":
-        # tui-visual-v1 §widths: 40/60/80 split + 92–120 wide. Chip rows
-        # degrade by width tiers — no clipped controls; selection stays
-        # a full-row surface at every width.
+        # tui-visual-v2 §widths: 40/60/80 split + 92–120 wide. Context
+        # actions shed right-to-left, rows clip honestly — selection
+        # stays a full-row surface at every width.
         for cols in (40, 60, 80, 120):
             s = Session(f"w{cols}", cols=cols, rows=24)
             s.pump(2.0)
@@ -238,8 +244,10 @@ def main():
         s = Session("mouse")
         s.pump(2.0)
         s.snap("01-home-console")
-        # Click the "Issues" home row (screen row 9) → issues console.
-        s.mouse(10, 9)
+        # Click the "Issues" home row (four-band body: context/scope
+        # strips above, item rows start at screen row 4) → issues
+        # console.
+        s.mouse(10, 5)
         s.snap("02-issues-console")
         # Click the state button (~col 79 on the chip row) → cycles state.
         s.mouse(79, 2)

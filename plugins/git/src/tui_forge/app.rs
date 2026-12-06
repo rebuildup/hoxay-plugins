@@ -2854,15 +2854,6 @@ fn render_chip_row(
     }
 }
 
-/// Chips for the `Home` console: target editing only — the three
-/// surfaces are the item rows below.
-fn home_chips() -> Vec<(ForgeHit, &'static str, bool, u16)> {
-    vec![
-        (ForgeHit::PanePrompt, "pane", true, 30),
-        (ForgeHit::RepoPrompt, "repo", true, 26),
-    ]
-}
-
 /// Target inspector lines formerly shown in the v1 context panel —
 /// now inline console content (tui-surfaces/v2).
 fn home_info_lines(
@@ -2899,9 +2890,11 @@ fn home_info_lines(
     lines
 }
 
-/// `Home` console (tui-surfaces/v2): chips for target editing, the
-/// pinned-target inspector inline, and the three surface entries as
-/// selectable rows with click hits.
+/// `Home` console (tui-visual-v2 §3.2.1): four-band grammar — context
+/// strip carries `forge — <target>` plus the pane/repo target actions;
+/// the scope strip shows the pinned-target inspector inline; the body
+/// lists the real forge surfaces as `ListRow` entries; the status
+/// band carries hints.
 fn render_home_console(
     cursor: &mut usize,
     target_label: &str,
@@ -2912,61 +2905,75 @@ fn render_home_console(
     body: Rect,
     theme: &Theme,
 ) {
-    let header = Rect::new(body.x, body.y, body.width, 1);
-    render_chip_row(hits, frame, header, " pick a surface ", &home_chips(), theme);
-    let mut y = body.y + 1;
-    for l in home_info_lines(target_label, forge, capability) {
-        if y >= body.y + body.height {
-            return;
-        }
-        frame.render_widget(
-            Paragraph::new(Line::from(Span::styled(
-                clip_text(&sanitize_display(&l), body.width as usize),
-                theme.muted,
-            ))),
-            Rect::new(body.x, y, body.width, 1),
-        );
-        y += 1;
+    let Some(bands) = console_bands(body) else {
+        frame.render_widget(Paragraph::new(resize_hint(body, theme)), body);
+        return;
+    };
+
+    // --- context strip: identity + target actions --------------------
+    let left = vec![Span::styled(
+        format!(" forge — {} ", sanitize_display(target_label)),
+        theme.foreground.add_modifier(Modifier::BOLD),
+    )];
+    let actions = vec![
+        RowAction::secondary("pane", true),
+        RowAction::secondary("repo", true),
+    ];
+    let ctx_hits = [ForgeHit::PanePrompt, ForgeHit::RepoPrompt];
+    let (strip, rects) = context_strip(left, &actions, bands.context.width, theme);
+    frame.render_widget(Paragraph::new(strip), bands.context);
+    for ((x, w), hit) in rects.iter().zip(ctx_hits.iter()) {
+        hits.push(hit.id(), Rect::new(bands.context.x + x, bands.context.y, *w, 1));
     }
-    y += 1; // blank separator
+
+    // --- scope strip: pinned-target inspector, one honest line -------
+    let info = home_info_lines(target_label, forge, capability)
+        .into_iter()
+        .filter(|l| !l.starts_with("target:"))
+        .collect::<Vec<_>>()
+        .join(" · ");
+    frame.render_widget(
+        Paragraph::new(Line::from(Span::styled(
+            clip_text(&sanitize_display(&info), bands.scope.width as usize),
+            theme.muted,
+        ))),
+        bands.scope,
+    );
+
+    // --- body: surface rows -------------------------------------------
+    let mut lines: Vec<Line<'static>> = Vec::new();
+    let mut row_hits: Vec<(usize, usize)> = Vec::new();
     for (i, (label, detail)) in FORGE_HOME_ITEMS.iter().enumerate() {
-        if y >= body.y + body.height {
-            return;
-        }
-        let sel = i == *cursor;
-        let label_style = if sel { theme.primary } else { theme.foreground };
-        let line = Line::from(vec![
-            Span::styled(if sel { "▌ " } else { "  " }, theme.muted),
-            Span::styled(sanitize_display(label), label_style),
-            Span::styled(
-                format!("  {}", sanitize_display(detail)),
-                theme.muted,
-            ),
-        ]);
-        let line = if sel {
-            selected_row(line, body.width, theme)
-        } else {
-            line
-        };
-        frame.render_widget(Paragraph::new(line), Rect::new(body.x, y, body.width, 1));
+        let is_sel = i == *cursor;
+        let mut row = ListRow::new(label);
+        row.metadata = (*detail).to_string();
+        row.marker = Some((
+            if is_sel { "▌ " } else { "  " }.to_string(),
+            if is_sel { theme.primary } else { theme.muted },
+        ));
+        row.selected = is_sel;
+        row_hits.push((i, lines.len()));
+        lines.push(render_list_row(&row, bands.body.width, theme).line);
+    }
+    frame.render_widget(Paragraph::new(lines), bands.body);
+    for (i, ly) in row_hits {
         hits.push(
             ForgeHit::HomeRow(i).id(),
-            Rect::new(body.x, y, body.width, 1),
+            Rect::new(bands.body.x, bands.body.y + ly as u16, bands.body.width, 1),
         );
-        y += 1;
     }
-    // Hint row (last body row).
-    let hint_y = body.y + body.height.saturating_sub(1);
-    let hint = truncate_hint(
+
+    // --- status strip: hints ------------------------------------------
+    let hint = fit_console_hint_text(
         "enter open · j/k move · p pane · o repo · q quit",
-        body.width.saturating_sub(2) as usize,
+        bands.status.width,
     );
     frame.render_widget(
         Paragraph::new(Line::from(Span::styled(
-            format!(" {hint} "),
+            format!(" {hint}"),
             theme.muted,
         ))),
-        Rect::new(body.x, hint_y, body.width, 1),
+        bands.status,
     );
 }
 
@@ -3000,19 +3007,6 @@ fn list_chips(
     chips.push((ForgeHit::ChipFilter, "filter", true, 44));
     chips.push((ForgeHit::ChipRefresh, "refresh", true, 0));
     chips
-}
-
-/// Group label for a list console header (`open (4)` in tui-visual-v1
-/// §5.5). Derived only from real filter state — never invented.
-fn list_group_label(list: &FListScreen) -> String {
-    match list.kind {
-        ListKind::Prs | ListKind::Issues => list.state.clone(),
-        ListKind::Comments => "comments".to_string(),
-        ListKind::Logs => match list.log_mode {
-            LogMode::Runs => "runs".to_string(),
-            LogMode::Jobs => "jobs".to_string(),
-        },
-    }
 }
 
 /// Right-side status badges for a PR/issue row: glyph+label pairs,
@@ -3069,94 +3063,110 @@ fn pr_group_key(v: &Value) -> String {
     fmt(v.get("state")).to_lowercase()
 }
 
-/// Primary row text for a PR/issue item: `#n` muted + title
-/// foreground (tui-visual-v1 §5.5 — title first, IDs muted). Other
-/// kinds keep their preformatted `label`.
-fn item_primary_spans(
-    item: &FItem,
-    kind: ListKind,
-    max_w: usize,
-    theme: &Theme,
-) -> Vec<Span<'static>> {
-    match kind {
-        ListKind::Prs | ListKind::Issues => {
-            let num = fmt(item.value.get("number"));
-            let title = fmt(item.value.get("title"));
-            let prefix = format!("#{num} ");
-            let prefix_w = UnicodeWidthStr::width(prefix.as_str());
-            let title_budget = max_w.saturating_sub(prefix_w);
-            vec![
-                Span::styled(prefix, theme.muted),
-                Span::styled(
-                    clip_text(&sanitize_display(&title), title_budget),
-                    theme.foreground,
-                ),
-            ]
-        }
-        _ => vec![Span::styled(
-            clip_text(&sanitize_display(&item.label), max_w),
-            theme.foreground,
-        )],
+/// Compact age from an RFC3339/ISO timestamp (`2h`, `3d`, …); empty
+/// when the timestamp does not parse.
+fn forge_age_label(ts: &str) -> String {
+    let Ok(t) = chrono::DateTime::parse_from_rfc3339(ts) else {
+        return String::new();
+    };
+    let secs = (chrono::Utc::now() - t.with_timezone(&chrono::Utc))
+        .num_seconds()
+        .max(0);
+    if secs < 60 {
+        "now".to_string()
+    } else if secs < 3600 {
+        format!("{}m", secs / 60)
+    } else if secs < 86_400 {
+        format!("{}h", secs / 3600)
+    } else if secs < 86_400 * 30 {
+        format!("{}d", secs / 86_400)
+    } else {
+        format!("{}mo", secs / (86_400 * 30))
     }
 }
 
-/// One selectable list row: `▌` selection marker + primary spans +
-/// right-aligned glyph/label badges on a full-row selected surface.
+/// §3.2.2 console row: `#n` prefix + title primary, state/checks
+/// badges, muted `author · age` metadata for PRs/issues; comments and
+/// logs keep their preformatted label plus first detail line.
+fn forge_item_row(item: &FItem, kind: ListKind, is_sel: bool, theme: &Theme) -> ListRow {
+    let mut row = match kind {
+        ListKind::Prs | ListKind::Issues => {
+            let num = fmt(item.value.get("number"));
+            let mut r = ListRow::new(&fmt(item.value.get("title")));
+            r.prefix = vec![(format!("#{num} "), theme.muted)];
+            let prio = [1u8, 2, 3, 10, 11];
+            for (i, (text, style)) in
+                item_badges(&item.value, kind, theme).iter().enumerate()
+            {
+                r.badges
+                    .push(Badge::plain(text, *style, prio[i.min(prio.len() - 1)]));
+            }
+            let author = author_of(item.value.get("author"));
+            let updated = fmt(
+                item.value
+                    .get("updatedAt")
+                    .or_else(|| item.value.get("updated_at")),
+            );
+            let mut meta = String::new();
+            if !author.is_empty() && author != "unknown" {
+                meta.push_str(&format!("@{author}"));
+            }
+            let age = forge_age_label(&updated);
+            if !age.is_empty() {
+                if !meta.is_empty() {
+                    meta.push_str(" · ");
+                }
+                meta.push_str(&age);
+            }
+            r.metadata = meta;
+            r
+        }
+        _ => {
+            let mut r = ListRow::new(&item.label);
+            r.metadata = item
+                .detail
+                .lines()
+                .next()
+                .unwrap_or("")
+                .to_string();
+            r
+        }
+    };
+    row.marker = Some((
+        if is_sel { "▌ " } else { "  " }.to_string(),
+        if is_sel { theme.primary } else { theme.muted },
+    ));
+    row.selected = is_sel;
+    row
+}
+
+/// One selectable list row rendered through the v2 `ListRow` anatomy.
 /// `ord` is the position inside the filtered list (hit-region id).
 #[allow(clippy::too_many_arguments)]
 fn render_list_item_row(
     frame: &mut ratatui::Frame,
     hits: &mut HitMap,
     rect: Rect,
-    w: usize,
+    _w: usize,
     item: &FItem,
     kind: ListKind,
     ord: usize,
     is_sel: bool,
     theme: &Theme,
 ) {
-    // Right-side badges; the title budget shrinks to fit them
-    // (badges clip, never the row).
-    let badges = item_badges(&item.value, kind, theme);
-    let badge_w: usize = badges
-        .iter()
-        .map(|(t, _)| UnicodeWidthStr::width(t.as_str()))
-        .sum::<usize>()
-        + badges.len().saturating_sub(1) * 2;
-    let primary_budget = (w as u16).saturating_sub(2 + badge_w as u16 + 2).max(8) as usize;
-    let mut spans = vec![Span::styled(
-        if is_sel { "▌ " } else { "  " },
-        theme.muted,
-    )];
-    spans.extend(item_primary_spans(item, kind, primary_budget, theme));
-    if badge_w > 0 {
-        let used: usize = spans
-            .iter()
-            .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
-            .sum();
-        let gap = w.saturating_sub(used + badge_w);
-        spans.push(Span::raw(" ".repeat(gap)));
-        for (j, (text, style)) in badges.iter().enumerate() {
-            if j > 0 {
-                spans.push(Span::raw("  "));
-            }
-            spans.push(Span::styled(text.clone(), *style));
-        }
-    }
-    let line = Line::from(spans);
-    let line = if is_sel {
-        selected_row(line, rect.width, theme)
-    } else {
-        line
-    };
+    let row = forge_item_row(item, kind, is_sel, theme);
+    let line = render_list_row(&row, rect.width, theme).line;
     frame.render_widget(Paragraph::new(line), rect);
     hits.push(ForgeHit::ListRow(ord).id(), rect);
 }
 
-/// `List` console (tui-visual-v1 §5.5): chip row, `state (n)` group
-/// header, filter draft chrome, full-row selected item rows with
-/// right-side status badges, position + hint footer. Loading/error
-/// phases render honestly in the same body area.
+/// `List` console (tui-visual-v2 §3.2.2): four-band grammar — context
+/// strip carries `forge · <kind> (<state>) — <target> — n` plus the
+/// surface action chips; the scope strip shows the `/` filter draft
+/// or the selected item; the body renders `ListRow` items with
+/// `state (n)` group headers for `all` PR lists; the status band
+/// carries position + hints. Loading/error phases render honestly in
+/// the same body area.
 fn render_list_console(
     list: &mut FListScreen,
     target_label: &str,
@@ -3166,62 +3176,81 @@ fn render_list_console(
     body: Rect,
     theme: &Theme,
 ) {
+    let Some(bands) = console_bands(body) else {
+        frame.render_widget(Paragraph::new(resize_hint(body, theme)), body);
+        return;
+    };
     let filtered = list.filtered_indices();
     let n = filtered.len();
     let ready = list.phase == LoadPhase::Ready;
-    let w = body.width as usize;
 
-    // Header: panel title + count left, action buttons right.
-    let panel_title = forge_panel_title(list);
-    let title = if ready {
-        format!(" {} — {n} ", sanitize_display(&panel_title))
+    // --- context strip: identity · count + surface actions ----------
+    let count_part = if ready {
+        format!(" — {n}")
     } else {
-        format!(" {} ", sanitize_display(&panel_title))
+        String::new()
     };
-    let header = Rect::new(body.x, body.y, body.width, 1);
-    render_chip_row(hits, frame, header, &title, &list_chips(list, capability), theme);
-    let _ = target_label;
-
-    let mut y = body.y + 1;
-    let bottom = body.y + body.height;
-    let pos_y = bottom.saturating_sub(2);
-    let hint_y = bottom.saturating_sub(1);
-
-    // `all` PR lists render per-state group headers in the row plan
-    // below; every other list gets one `state (n)` header here.
-    let grouped_prs = list.kind == ListKind::Prs && list.state == "all";
-
-    // Group header: `state (n)` — derived from the real filter only.
-    if !grouped_prs && y < pos_y {
-        let group = list_group_label(list);
-        let count = if ready { format!(" ({n})") } else { String::new() };
-        frame.render_widget(
-            Paragraph::new(Line::from(vec![
-                Span::styled(format!(" {group}"), theme.foreground.add_modifier(Modifier::BOLD)),
-                Span::styled(count, theme.muted),
-            ])),
-            Rect::new(body.x, y, body.width, 1),
+    let left = vec![Span::styled(
+        format!(
+            " forge · {}{} — {} ",
+            sanitize_display(&forge_panel_title(list)),
+            count_part,
+            sanitize_display(target_label),
+        ),
+        theme.foreground.add_modifier(Modifier::BOLD),
+    )];
+    let chips = list_chips(list, capability);
+    let actions: Vec<RowAction> = chips
+        .iter()
+        .map(|c| RowAction::secondary(c.1, c.2))
+        .collect();
+    let (strip, rects) = context_strip(left, &actions, bands.context.width, theme);
+    frame.render_widget(Paragraph::new(strip), bands.context);
+    for ((x, cw), chip) in rects.iter().zip(chips.iter()) {
+        hits.push(
+            chip.0.id(),
+            Rect::new(bands.context.x + x, bands.context.y, *cw, 1),
         );
-        y += 1;
     }
-    // Filter chrome row: `/query` with a visible cursor while drafting.
-    if ready && (list.filter_active || !list.committed_filter.is_empty()) && y < pos_y {
+
+    // --- scope strip: `/` filter state, else selected item -----------
+    let scope_line = if list.filter_active || !list.committed_filter.is_empty() {
         let q = if list.filter_active {
             list.filter_draft.clone()
         } else {
             list.committed_filter.clone()
         };
         let cursor = if list.filter_active { "▏" } else { "" };
-        frame.render_widget(
-            Paragraph::new(Line::from(vec![
-                Span::styled(" /", theme.muted),
-                Span::styled(sanitize_display(&q), theme.foreground),
-                Span::styled(cursor.to_string(), theme.primary),
-            ])),
-            Rect::new(body.x, y, body.width, 1),
-        );
-        y += 1;
-    }
+        Line::from(vec![
+            Span::styled(" /", theme.muted),
+            Span::styled(sanitize_display(&q), theme.foreground),
+            Span::styled(cursor.to_string(), theme.primary),
+        ])
+    } else {
+        let summary = match list.current() {
+            Some(item) => format!(
+                " ▸ {}",
+                clip_text(
+                    &sanitize_display(&item.label),
+                    bands.scope.width.saturating_sub(1) as usize,
+                )
+            ),
+            None => String::new(),
+        };
+        Line::from(Span::styled(summary, theme.muted))
+    };
+    frame.render_widget(Paragraph::new(scope_line), bands.scope);
+
+    // The row plan below addresses the body band; `pos_y` is the body
+    // bottom (the status band owns position + hints now).
+    let body = bands.body;
+    let w = body.width as usize;
+    let y = body.y;
+    let pos_y = body.y + body.height;
+
+    // `all` PR lists render per-state group headers in the row plan
+    // below; every other list lists items directly under the scope.
+    let grouped_prs = list.kind == ListKind::Prs && list.state == "all";
 
     // Content rows down to the position row.
     match list.phase {
@@ -3345,14 +3374,16 @@ fn render_list_console(
                     }
                     match &plan[list.scroll_top + i] {
                         PlanRow::Group { label, count } => {
+                            let (gline, _) = console_group_header(
+                                label,
+                                *count,
+                                theme.foreground.add_modifier(Modifier::BOLD),
+                                None,
+                                body.width,
+                                theme,
+                            );
                             frame.render_widget(
-                                Paragraph::new(Line::from(vec![
-                                    Span::styled(
-                                        format!(" {label}"),
-                                        theme.foreground.add_modifier(Modifier::BOLD),
-                                    ),
-                                    Span::styled(format!(" ({count})"), theme.muted),
-                                ])),
+                                Paragraph::new(gline),
                                 Rect::new(body.x, row_y, body.width, 1),
                             );
                         }
@@ -3404,24 +3435,26 @@ fn render_list_console(
         }
     }
 
-    // Position row + hint row.
-    if ready {
-        let pos = format!(" {}/{} ", list.cursor + 1, n);
-        let pw = UnicodeWidthStr::width(pos.as_str()) as u16;
-        frame.render_widget(
-            Paragraph::new(Line::from(Span::styled(pos, theme.muted))),
-            Rect::new(body.x + body.width.saturating_sub(pw + 1), pos_y, pw + 1, 1),
-        );
+    // --- status strip: hints + scroll position ------------------------
+    let hint_src = forge_list_hint(list.kind);
+    let pos = if ready {
+        format!(" {}/{} ", list.cursor + 1, n)
+    } else {
+        String::new()
+    };
+    let hint_budget = (bands.status.width as usize).saturating_sub(pos.len() + 1);
+    let fitted = fit_console_hint_text(hint_src, hint_budget.max(10) as u16);
+    let mut fspans = vec![Span::styled(format!(" {fitted}"), theme.muted)];
+    if !pos.is_empty() {
+        let used: usize = fspans
+            .iter()
+            .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
+            .sum();
+        let pad = (bands.status.width as usize).saturating_sub(used + pos.len());
+        fspans.push(Span::raw(" ".repeat(pad)));
+        fspans.push(Span::styled(pos, theme.muted));
     }
-    let hint = forge_list_hint(list.kind);
-    let hint = truncate_hint(hint, body.width.saturating_sub(2) as usize);
-    frame.render_widget(
-        Paragraph::new(Line::from(Span::styled(
-            format!(" {hint} "),
-            theme.muted,
-        ))),
-        Rect::new(body.x, hint_y, body.width, 1),
-    );
+    frame.render_widget(Paragraph::new(Line::from(fspans)), bands.status);
 }
 
 /// Body region dispatcher: `Home`/`List` render v2 consoles, `Detail`

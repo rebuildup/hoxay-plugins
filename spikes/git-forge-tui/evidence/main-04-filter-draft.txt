@@ -1,9 +1,9 @@
 # scenario=main step=04-filter-draft size=110x32 bg_rows=[4]
  forge pane w1:p1  v0.7.0
- prs (all) — 1                                                   pane   repo   new   state   filter   refresh
+ forge · prs (all) — 1 — pane w1:p1                              pane   repo   new   state   filter   refresh
  /rust▏
  open (1)
-▌ #8 Port git plugin CLI to Rust                                                                 ● open  draft
+▌ #8 Port git plugin CLI to Rust  @octo · 23mo                                                   ● open  draft
 
 
 
@@ -28,6 +28,6 @@
 
 
 
-                                                                                                         1/1
- enter open · s state · n create · / filter · R refresh · esc back
+
+ enter open · s state · n create · / filter · R refresh · esc back                                        1/1
  Git Forge
