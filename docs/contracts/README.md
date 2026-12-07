@@ -16,9 +16,12 @@ placement (split beside agent panes, narrow-first) from the in-surface
 IA, which follows the hoxay GUI operation model (direct buttons, input
 fields, menus, state representations) with per-plugin composition —
 program #392 scope revision (ADR-0039). `tui-visual-v2.md` is the
-canonical TUI visual/IA/operation specification: shared console
-grammar, theme contrast floors, and normative per-screen wireframes
-for every plugin surface (supersedes `tui-visual-v1.md`).
+canonical TUI visual/IA/operation specification: per-surface
+composition archetypes, shared semantic elements and measurement
+rules, theme contrast floors on all painted surfaces, and normative
+per-screen wireframes for every plugin surface (supersedes
+`tui-visual-v1.md`; amended to v2.1 by the #549 independent visual
+review).
 
 ## Shared conventions
 
