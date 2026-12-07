@@ -1125,12 +1125,8 @@ impl App {
             frame.render_widget(Clear, area);
             self.render_console(frame, area);
         } else {
-            let chunks = ratatui::layout::Layout::vertical([
-                ratatui::layout::Constraint::Min(0),
-                ratatui::layout::Constraint::Length(1),
-            ])
-            .split(area);
-            self.render_screen(frame, chunks[0]);
+            // Transient status only — empty keeps the canvas footer
+            // as the single persistent footer row.
             let status = format!(
                 "{}{}",
                 if self.status_left.is_empty() {
@@ -1140,11 +1136,20 @@ impl App {
                 },
                 self.status_right
             );
-            frame.render_widget(
-                ratatui::widgets::Paragraph::new(clip(&status, chunks[1].width as usize))
-                    .style(self.theme.muted),
-                chunks[1],
-            );
+            let has_status = !status.is_empty();
+            let chunks = ratatui::layout::Layout::vertical([
+                ratatui::layout::Constraint::Min(0),
+                ratatui::layout::Constraint::Length(if has_status { 1 } else { 0 }),
+            ])
+            .split(area);
+            self.render_screen(frame, chunks[0]);
+            if has_status {
+                frame.render_widget(
+                    ratatui::widgets::Paragraph::new(clip(&status, chunks[1].width as usize))
+                        .style(self.theme.muted),
+                    chunks[1],
+                );
+            }
         }
         if self.modal.is_some() {
             self.render_modal(frame, area);
@@ -1418,18 +1423,26 @@ impl App {
                     vec![RowAction::secondary("refresh", true)],
                     vec![HIT_TARGET_REFRESH],
                 ),
-                Screen::ScriptList(s) => (
-                    vec![Span::styled(
+                Screen::ScriptList(s) => {
+                    let mut left = vec![Span::styled(
                         format!(" scripts — {} ", s.target.label),
                         theme.foreground.add_modifier(Modifier::BOLD),
-                    )],
+                    )];
+                    // §3.4.4: a source shared by every script is stated
+                    // once here, not repeated per row.
+                    if let Some(src) = shared_script_source(s.list.items()) {
+                        left.push(Span::styled(format!(" src {src} "), theme.muted));
+                    }
+                    (
+                        left,
                     vec![
                         RowAction::secondary("run", true),
                         RowAction::secondary("runs", true),
                         RowAction::secondary("refresh", true),
                     ],
                     vec![HIT_SCRIPTS_RUN, HIT_SCRIPTS_RUNS, HIT_SCRIPTS_REFRESH],
-                ),
+                    )
+                }
                 Screen::Runs(s) => (
                     vec![Span::styled(
                         format!(" runs — {} ", s.filter.label),
@@ -1456,10 +1469,21 @@ impl App {
             Screen::Runs(s) => scope_strip_line(&s.list, &theme),
             _ => None,
         };
+        // §3.4: no selected-item echo — the scope band carries
+        // transient status when no filter state is active.
         let scope_line = scope_line.unwrap_or_else(|| {
-            let summary = self.console_summary();
+            let status = format!(
+                "{}{}",
+                if self.status_left.is_empty() {
+                    String::new()
+                } else {
+                    format!("{}  ", self.status_left)
+                },
+                self.status_right
+            );
+            let status = sanitize_display(&status);
             Line::from(Span::styled(
-                format!(" {}", clip(&summary, width as usize - 1)),
+                format!(" {}", clip(&status, width as usize - 1)),
                 theme.muted,
             ))
         });
@@ -1479,9 +1503,14 @@ impl App {
                 (ls, hits, (s.list.filtered_position(), s.list.filtered_len()))
             }
             Screen::ScriptList(s) => {
-                let (ls, hits, _top) =
-                    s.list
-                        .render_rows(body.width, body_h, &theme, |_| None, script_row);
+                let show_source = shared_script_source(s.list.items()).is_none();
+                let (ls, hits, _top) = s.list.render_rows(
+                    body.width,
+                    body_h,
+                    &theme,
+                    |_| None,
+                    |item, is_sel, t| script_row(item, is_sel, t, show_source),
+                );
                 (ls, hits, (s.list.filtered_position(), s.list.filtered_len()))
             }
             Screen::Runs(s) => {
@@ -1546,48 +1575,6 @@ impl App {
             fspans.push(Span::styled(pos, theme.muted));
         }
         frame.render_widget(Paragraph::new(Line::from(fspans)), bands.status);
-    }
-
-    /// One-line summary of the selected item on the top list surface.
-    fn console_summary(&self) -> String {
-        match self.top() {
-            Screen::Target(s) => match s.list.current() {
-                Some(item) => match &item.value {
-                    TargetChoice::Project(p) => {
-                        format!("{} — {}", p.id, ellipsize(&p.title, 40))
-                    }
-                    TargetChoice::RepoPath => "repo path… — explicit git repo".to_string(),
-                    TargetChoice::AllRuns => "all runs — every recorded run".to_string(),
-                },
-                None => "no target selected".to_string(),
-            },
-            Screen::ScriptList(s) => match s.list.current() {
-                Some(item) => format!(
-                    "{} — {} ({})",
-                    item.value.name, item.value.command, item.value.source
-                ),
-                None => "no script selected".to_string(),
-            },
-            Screen::Runs(s) => match s.list.current() {
-                Some(item) => {
-                    let v = &item.value;
-                    let name = v
-                        .get("script")
-                        .and_then(|s| s.get("name"))
-                        .and_then(Value::as_str)
-                        .unwrap_or("?");
-                    let result = v.get("result").and_then(Value::as_str).unwrap_or("?");
-                    format!(
-                        "{} — {} ({})",
-                        v.get("run_id").and_then(Value::as_str).unwrap_or("?"),
-                        name,
-                        result
-                    )
-                }
-                None => "no run selected".to_string(),
-            },
-            _ => String::new(),
-        }
     }
 
     /// v2 mouse dispatch: hit regions recorded during render route
@@ -2458,20 +2445,45 @@ fn target_row(item: &SelectItem<TargetChoice>, is_sel: bool, theme: &Theme) -> L
     row
 }
 
-/// Script row: name primary, `command · source` muted, trigger flags
-/// as low-priority badges (same anatomy as the in-project console).
-fn script_row(item: &SelectItem<ScriptItem>, is_sel: bool, theme: &Theme) -> ListRow {
+/// Script row: name primary, bounded command preview muted (full
+/// command in detail), source tag only when it varies across the
+/// list — a shared source is stated once in the header strip.
+fn script_row(
+    item: &SelectItem<ScriptItem>,
+    is_sel: bool,
+    theme: &Theme,
+    show_source: bool,
+) -> ListRow {
     let s = &item.value;
     let mut row = ListRow::new(&s.name);
     row.marker = Some((
         if is_sel { "▌ " } else { "  " }.to_string(),
         if is_sel { theme.primary } else { theme.muted },
     ));
-    row.metadata = format!("{} · {}", s.command, s.source);
+    let command = ellipsize(&s.command, 48);
+    row.metadata = if show_source {
+        format!("{} · {}", command, s.source)
+    } else {
+        command
+    };
     for flag in &s.flags {
         row.badges.push(Badge::plain(flag, theme.muted, 5));
     }
     row
+}
+
+/// §3.4.4: the single script `source` when every item shares it
+/// (e.g. all from `t3.json`); `None` when sources vary or are empty.
+fn shared_script_source(items: &[SelectItem<ScriptItem>]) -> Option<String> {
+    let first = items.first()?.value.source.clone();
+    if first.is_empty() || first == "?" {
+        return None;
+    }
+    if items.iter().all(|i| i.value.source == first) {
+        Some(first)
+    } else {
+        None
+    }
 }
 
 /// Run row: script name primary (§2.2 — the run id demotes to muted
@@ -2534,5 +2546,92 @@ pub fn run(args: &[String]) -> i32 {
             eprintln!("unknown tui command: {other}");
             2
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use hoxay_tui::console::render_list_row;
+    use hoxay_tui::testkit::row_text;
+    use ratatui::backend::TestBackend;
+    use ratatui::widgets::Paragraph;
+    use ratatui::Terminal;
+
+    use super::*;
+
+    fn script(name: &str, source: &str) -> SelectItem<ScriptItem> {
+        SelectItem {
+            value: ScriptItem {
+                name: name.to_string(),
+                id: name.to_string(),
+                command: format!("bun run {name}"),
+                source: source.to_string(),
+                flags: vec![],
+            },
+            label: name.to_string(),
+            detail: String::new(),
+            disabled: false,
+            disabled_reason: None,
+        }
+    }
+
+    fn render_row(row: &ListRow, width: u16) -> String {
+        let theme = Theme::for_terminal();
+        let line = render_list_row(row, width, &theme).line;
+        let backend = TestBackend::new(width, 1);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal
+            .draw(|f| f.render_widget(Paragraph::new(vec![line]), f.area()))
+            .unwrap();
+        row_text(terminal.backend().buffer(), 0, 0, width)
+    }
+
+    #[test]
+    fn script_row_name_first_source_only_when_varied() {
+        let theme = Theme::for_terminal();
+        let item = script("check", "t3.json");
+        let hidden = script_row(&item, false, &theme, false);
+        let text = render_row(&hidden, 92);
+        assert!(text.contains("check"), "{text}");
+        assert!(text.contains("bun run check"), "{text}");
+        assert!(!text.contains("t3.json"), "shared source hidden: {text}");
+        let shown = script_row(&item, false, &theme, true);
+        assert!(render_row(&shown, 92).contains("t3.json"));
+    }
+
+    #[test]
+    fn shared_source_requires_all_items_identical() {
+        let items = vec![script("a", "t3.json"), script("b", "t3.json")];
+        assert_eq!(
+            shared_script_source(&items),
+            Some("t3.json".to_string())
+        );
+        let mixed = vec![script("a", "t3.json"), script("b", "cli")];
+        assert_eq!(shared_script_source(&mixed), None);
+    }
+
+    #[test]
+    fn run_row_script_name_primary_with_result_badge() {
+        let theme = Theme::for_terminal();
+        let run = json!({
+            "run_id": "run-8f3a",
+            "script": {"name": "check"},
+            "started_at": "2025-01-01T00:00:00Z",
+            "result": "ok",
+        });
+        let item = SelectItem {
+            value: run,
+            label: String::new(),
+            detail: String::new(),
+            disabled: false,
+            disabled_reason: None,
+        };
+        let row = run_row(&item, false, &theme);
+        let text = render_row(&row, 92);
+        assert!(text.contains("check"), "{text}");
+        assert!(text.contains("ok"), "{text}");
+        assert!(!text.starts_with("run-8f3a"), "id not primary: {text}");
     }
 }

@@ -308,7 +308,7 @@ impl App {
         let Some(session) = &self.session else {
             return Vec::new();
         };
-        session
+        let mut items: Vec<tui_model::SelectItem> = session
             .panes
             .iter()
             .filter_map(|pane| {
@@ -324,7 +324,28 @@ impl App {
                     .to_lowercase()
                     .contains(&self.filter_draft.to_lowercase())
             })
-            .collect()
+            .collect();
+        // §3.9.1 attention ordering: blocked → working → idle/other,
+        // stable within each band.
+        items.sort_by_key(Self::attention_rank);
+        items
+    }
+
+    /// §3.9.1 attention ordering: blocked first, then working, then
+    /// idle/other — stable within each band.
+    fn attention_rank(item: &tui_model::SelectItem) -> u8 {
+        match item
+            .value_agent
+            .as_ref()
+            .and_then(|a| a.agent_status.as_deref())
+            .unwrap_or("")
+            .to_lowercase()
+            .as_str()
+        {
+            s if s.contains("block") => 0,
+            s if s.contains("work") || s.contains("run") => 1,
+            _ => 2,
+        }
     }
 
     fn load_list(&mut self) {
@@ -1684,33 +1705,27 @@ impl App {
                 ))
             }
         } else {
-            let summary = if ready {
+            // §3.9.1: no row echo — the scope band shows only added
+            // information (the selected agent's cwd line) or honest
+            // scope/status.
+            let mut summary = if ready {
                 match self.current_agent_item() {
-                    Some(item) => {
-                        let mut s =
-                            format!(" ▸ {}", sanitize_display(&ellipsize(&item.label, 70)));
-                        // The label already carries pane/agent/status;
-                        // surface the cwd line instead of repeating them.
-                        let extra = item
-                            .detail
-                            .lines()
-                            .find(|l| l.starts_with("cwd: "))
-                            .or_else(|| item.detail.lines().next());
-                        if let Some(first) = extra {
-                            s.push_str(&format!(
-                                " · {}",
-                                sanitize_display(&ellipsize(first, 50))
-                            ));
-                        }
-                        s
-                    }
+                    Some(item) => item
+                        .detail
+                        .lines()
+                        .find(|l| l.starts_with("cwd: "))
+                        .map(|l| format!(" {}", sanitize_display(l)))
+                        .unwrap_or_default(),
                     None => {
                         " no agents reported — s start an agent on a shell pane".to_string()
                     }
                 }
             } else {
-                sanitize_display(&self.status)
+                String::new()
             };
+            if summary.is_empty() {
+                summary = sanitize_display(&self.status);
+            }
             Line::from(Span::styled(
                 ellipsize(&summary, bands.scope.width as usize),
                 theme.muted,
@@ -2409,17 +2424,23 @@ fn agent_list_row(item: &tui_model::SelectItem, is_sel: bool, theme: &Theme) -> 
         })
         .filter(|p| !p.is_empty())
         .unwrap_or_default();
+    // §3.9.1 row anatomy: task title primary (pane id only as
+    // fallback), `kind · pane · project` muted secondary, status
+    // badge. The pane id is muted identity, never a primary prefix.
+    let titled = item.title.is_some();
     let mut row = ListRow::new(item.title.as_deref().unwrap_or(&item.value_pane_id));
     row.marker = Some((
         if is_sel { "▌ " } else { "  " }.to_string(),
         if is_sel { theme.primary } else { theme.muted },
     ));
-    row.prefix = vec![(format!("{} ", item.value_pane_id), theme.primary)];
-    row.metadata = if project.is_empty() {
-        kind
-    } else {
-        format!("{kind} · {project}")
-    };
+    let mut meta = vec![kind];
+    if titled {
+        meta.push(sanitize_display(&item.value_pane_id));
+    }
+    if !project.is_empty() {
+        meta.push(project);
+    }
+    row.metadata = meta.join(" · ");
     row.badges.push(Badge::plain(
         &status,
         agent_status_style(&status, theme),
@@ -2438,9 +2459,13 @@ fn agent_list_row(item: &tui_model::SelectItem, is_sel: bool, theme: &Theme) -> 
 fn render(app: &mut App, frame: &mut ratatui::Frame) {
     app.hits.clear();
     let area = frame.area();
+    // The status row carries only transient op state; when empty the
+    // console keeps the row — exactly one persistent footer
+    // (tui-visual-v2 shared acceptance: no duplicate footers).
+    let has_status = !app.status.is_empty();
     let chunks = Layout::default()
         .direction(Direction::Vertical)
-        .constraints([Constraint::Min(1), Constraint::Length(1)])
+        .constraints([Constraint::Min(1), Constraint::Length(if has_status { 1 } else { 0 })])
         .split(area);
     let body = chunks[0];
 
@@ -2509,7 +2534,9 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
         }
     }
 
-    render_footer(app, frame, chunks[1]);
+    if has_status {
+        render_footer(app, frame, chunks[1]);
+    }
 
     if suspended {
         render_overlay(app, frame, body);
@@ -3321,5 +3348,82 @@ fn run_main() -> i32 {
             eprintln!("controls tui failed: {}", err);
             1
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use hoxay_herdr_client::snapshot::AgentInfo;
+    use hoxay_tui::testkit::row_text;
+    use ratatui::backend::TestBackend;
+    use ratatui::widgets::Paragraph;
+    use ratatui::Terminal;
+
+    use super::*;
+
+    fn item(pane: &str, title: Option<&str>, status: &str) -> tui_model::SelectItem {
+        tui_model::SelectItem {
+            label: format!("{pane} claude {status}"),
+            detail: String::new(),
+            disabled: false,
+            disabled_reason: None,
+            value_pane_id: pane.to_string(),
+            value_agent: Some(AgentInfo {
+                agent: Some("claude".to_string()),
+                agent_status: Some(status.to_string()),
+                ..Default::default()
+            }),
+            title: title.map(str::to_string),
+            cwd: Some("/repos/hoxay-plugins".to_string()),
+        }
+    }
+
+    fn render_row(row: &ListRow, width: u16) -> String {
+        let theme = Theme::for_terminal();
+        let line = render_list_row(row, width, &theme).line;
+        let backend = TestBackend::new(width, 1);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal
+            .draw(|f| f.render_widget(Paragraph::new(vec![line]), f.area()))
+            .unwrap();
+        row_text(terminal.backend().buffer(), 0, 0, width)
+    }
+
+    #[test]
+    fn attention_rank_orders_blocked_working_idle() {
+        let blocked = item("w1:p1", Some("fix bug"), "blocked");
+        let working = item("w1:p2", Some("write tests"), "working");
+        let idle = item("w1:p3", Some("idle pane"), "idle");
+        assert!(App::attention_rank(&blocked) < App::attention_rank(&working));
+        assert!(App::attention_rank(&working) < App::attention_rank(&idle));
+    }
+
+    #[test]
+    fn row_title_primary_pane_id_secondary() {
+        let theme = Theme::for_terminal();
+        let it = item("w9:p9", Some("fix the flaky test"), "blocked");
+        let row = agent_list_row(&it, false, &theme);
+        for width in [40u16, 60, 92, 120] {
+            let text = render_row(&row, width);
+            assert!(
+                text.contains("fix the flaky test"),
+                "w{width} title primary: {text}"
+            );
+            if width >= 60 {
+                assert!(text.contains("w9:p9"), "w{width} pane id meta: {text}");
+            }
+            if width >= 92 {
+                assert!(text.contains("hoxay-plugins"), "w{width} project: {text}");
+            }
+        }
+    }
+
+    #[test]
+    fn untitled_row_falls_back_to_pane_id() {
+        let theme = Theme::for_terminal();
+        let it = item("w9:p7", None, "idle");
+        let row = agent_list_row(&it, false, &theme);
+        let text = render_row(&row, 92);
+        assert!(text.contains("w9:p7"), "pane id fallback: {text}");
     }
 }

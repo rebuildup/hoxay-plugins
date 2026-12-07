@@ -481,6 +481,20 @@ fn effective_tasks(capability: Option<&Value>) -> Vec<TextgenTaskInfo> {
         .collect()
 }
 
+/// §3.11.1 display label for a task kind — human labels on the
+/// console; the internal enum key stays in detail/raw views.
+fn task_display_label(kind: &str) -> String {
+    match kind {
+        "thread_title" => "Thread title".to_string(),
+        "branch_name" => "Branch name".to_string(),
+        "commit_message" => "Commit message".to_string(),
+        "pr_content" => "PR content".to_string(),
+        "review_guide" => "Review guide".to_string(),
+        "next_prompt" => "Next prompt".to_string(),
+        other => other.replace('_', " "),
+    }
+}
+
 fn task_select_item(task: &TextgenTaskInfo) -> SelectItem<TextgenTaskInfo> {
     let required = if task.required_input.is_empty() {
         String::new()
@@ -494,8 +508,9 @@ fn task_select_item(task: &TextgenTaskInfo) -> SelectItem<TextgenTaskInfo> {
     };
     SelectItem {
         value: task.clone(),
-        label: format!("{}{}", task.kind, opt_in),
+        label: format!("{}{}", task_display_label(&task.kind), opt_in),
         detail: [
+            format!("kind: {}", task.kind),
             task.description.clone(),
             format!(
                 "paths: {} · output: {}{}",
@@ -2062,12 +2077,8 @@ impl App {
         // Result screen keeps the chromeless canvas + status strip
         // split (tui-visual-v1 §4.5).
         if matches!(self.top(), Screen::Result(_)) {
-            let chunks = ratatui::layout::Layout::vertical([
-                ratatui::layout::Constraint::Min(0),
-                ratatui::layout::Constraint::Length(1),
-            ])
-            .split(area);
-            self.render_screen(frame, chunks[0]);
+            // Transient status only — empty keeps the canvas footer as
+            // the single persistent footer row.
             let status = format!(
                 "{}{}",
                 if self.status_left.is_empty() {
@@ -2077,11 +2088,20 @@ impl App {
                 },
                 self.status_right
             );
-            frame.render_widget(
-                Paragraph::new(clip(&status, chunks[1].width as usize))
-                    .style(self.theme.muted),
-                chunks[1],
-            );
+            let has_status = !status.is_empty();
+            let chunks = ratatui::layout::Layout::vertical([
+                ratatui::layout::Constraint::Min(0),
+                ratatui::layout::Constraint::Length(if has_status { 1 } else { 0 }),
+            ])
+            .split(area);
+            self.render_screen(frame, chunks[0]);
+            if has_status {
+                frame.render_widget(
+                    Paragraph::new(clip(&status, chunks[1].width as usize))
+                        .style(self.theme.muted),
+                    chunks[1],
+                );
+            }
         } else {
             self.render_console(frame, area);
         }
@@ -2504,25 +2524,21 @@ impl App {
                     theme.primary,
                 ))
             } else {
-                let summary = match t.list.selected() {
-                    Some(item) => {
-                        let mut s = format!(
-                            " {} — {}",
-                            sanitize_display(&ellipsize(&item.label, 40)),
-                            sanitize_display(&ellipsize(
-                                item.detail.lines().next().unwrap_or(""),
-                                60
-                            ))
-                        );
-                        if item.disabled {
-                            s.push_str(" · disabled");
-                        }
-                        s
-                    }
-                    None => " no generation tasks in capability document".to_string(),
-                };
+                // §3.11.1: no selected-task echo — the scope band
+                // carries transient status only; task facts live on
+                // the row and in the preview canvas.
+                let status = format!(
+                    "{}{}",
+                    if self.status_left.is_empty() {
+                        String::new()
+                    } else {
+                        format!("{}  ", self.status_left)
+                    },
+                    self.status_right
+                );
+                let status = sanitize_display(&status);
                 Line::from(Span::styled(
-                    format!(" {}", ellipsize(&summary, width as usize - 1)),
+                    format!(" {}", ellipsize(&status, width as usize - 1)),
                     theme.muted,
                 ))
             }
@@ -2580,14 +2596,15 @@ impl App {
             let row_idx = f[s.list.scroll_top + i];
             let item = &s.list.items[row_idx];
             let is_sel = row_idx == s.list.cursor;
-            // §3.11.1 row anatomy: task kind primary + description
-            // muted + OPT-IN/disabled badges.
-            let mut row = ListRow::new(&item.value.kind);
+            // §3.11.1 row anatomy: display label primary + short
+            // purpose muted + OPT-IN/disabled badges; the internal
+            // enum key lives in detail/raw views only.
+            let mut row = ListRow::new(&task_display_label(&item.value.kind));
             row.marker = Some((
                 if is_sel { "▌ " } else { "  " }.to_string(),
                 if is_sel { theme.primary } else { theme.muted },
             ));
-            row.metadata = item.detail.lines().next().unwrap_or("").to_string();
+            row.metadata = item.value.description.clone();
             if item.value.requires_opt_in {
                 row.badges.push(Badge::plain(
                     "OPT-IN (expensive)",
@@ -3212,5 +3229,46 @@ pub fn run(args: &[String]) -> i32 {
             eprintln!("unknown tui command: {other}");
             2
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn task(kind: &str) -> TextgenTaskInfo {
+        TextgenTaskInfo {
+            kind: kind.to_string(),
+            description: "purpose".to_string(),
+            paths: vec![],
+            input_fields: vec![],
+            required_input: vec![],
+            output: "text".to_string(),
+            requires_opt_in: false,
+        }
+    }
+
+    #[test]
+    fn display_labels_match_contract() {
+        let cases = [
+            ("thread_title", "Thread title"),
+            ("branch_name", "Branch name"),
+            ("commit_message", "Commit message"),
+            ("pr_content", "PR content"),
+            ("review_guide", "Review guide"),
+            ("next_prompt", "Next prompt"),
+        ];
+        for (kind, label) in cases {
+            assert_eq!(task_display_label(kind), label);
+        }
+        assert_eq!(task_display_label("custom_kind"), "custom kind");
+    }
+
+    #[test]
+    fn select_item_uses_display_label_and_keeps_kind_in_detail() {
+        let item = task_select_item(&task("commit_message"));
+        assert!(item.label.contains("Commit message"), "{}", item.label);
+        assert!(!item.label.contains("commit_message"), "{}", item.label);
+        assert!(item.detail.contains("kind: commit_message"), "{}", item.detail);
     }
 }

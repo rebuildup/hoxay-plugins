@@ -54,8 +54,8 @@ use unicode_width::UnicodeWidthStr;
 use hoxay_herdr_client::socket;
 use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions};
 use hoxay_tui::console::{
-    console_bands, context_strip, fit_hint_text as fit_console_hint_text, render_list_row,
-    resize_hint, Badge, ListRow, RowAction,
+    console_bands, context_strip, fit_hint_text as fit_console_hint_text, group_header as console_group_header,
+    render_list_row, resize_hint, Badge, ListRow, RowAction,
 };
 use hoxay_tui::elements::{
     button, dialog_footer, dialog_header, pad_row, ButtonKind, FieldState, HitMap,
@@ -225,6 +225,19 @@ fn repo_basename(repo_root: &str) -> String {
         .to_string()
 }
 
+/// §3.5.1 repo grouping order: first-appearance order in the payload
+/// (most recent repo first); members keep payload order within a repo.
+fn repo_group_order(entries: &[CheckpointEntry]) -> Vec<String> {
+    let mut order: Vec<String> = Vec::new();
+    for e in entries {
+        let b = repo_basename(&e.repo_root);
+        if !order.contains(&b) {
+            order.push(b);
+        }
+    }
+    order
+}
+
 /// Type guard for a `checkpoints` array element in a `list` payload.
 fn as_checkpoint(v: &Value) -> Option<CheckpointEntry> {
     serde_json::from_value::<CheckpointEntry>(v.clone()).ok()
@@ -316,8 +329,9 @@ fn age_label(created_at: &str) -> String {
     }
 }
 
-/// §3.5 console row: `short-id label` primary, `repo · branch ·
-/// commit · age` muted metadata, kind/group badges.
+/// §3.5.1 console row: human label primary (unnamed checkpoints fall
+/// back to `repo · age`, never a bare id), `repo · branch · age`
+/// muted metadata — id/SHA/group id live in detail only.
 fn checkpoint_list_row(
     item: &SelectItem<CheckpointEntry>,
     is_sel: bool,
@@ -325,9 +339,11 @@ fn checkpoint_list_row(
 ) -> ListRow {
     let e = &item.value;
     let kind = checkpoint_kind(e);
+    let repo = repo_basename(&e.repo_root);
+    let age = age_label(&e.created_at);
     let primary = match e.label.as_deref().filter(|l| !l.is_empty()) {
-        Some(label) => format!("{} {}", short_id(&e.id), label),
-        None => short_id(&e.id).to_string(),
+        Some(label) => label.to_string(),
+        None => format!("{repo} · {age}"),
     };
     let mut row = ListRow::new(&primary);
     row.marker = Some((
@@ -335,18 +351,13 @@ fn checkpoint_list_row(
         if is_sel { theme.primary } else { theme.muted },
     ));
     row.metadata = format!(
-        "{} · {} · {} · {}",
-        repo_basename(&e.repo_root),
+        "{} · {} · {}",
+        repo,
         e.branch.as_deref().unwrap_or("detached"),
-        e.commit.chars().take(7).collect::<String>(),
-        age_label(&e.created_at),
+        age,
     );
     if kind != "manual" {
         row.badges.push(Badge::plain(kind, theme.muted, 8));
-    }
-    if let Some(group) = &e.group_id {
-        row.badges
-            .push(Badge::plain(&format!("group:{}", short_id(group)), theme.primary, 20));
     }
     if e.files_summary_truncated == Some(true) {
         row.badges.push(Badge::plain("trunc", theme.muted, 4));
@@ -1057,6 +1068,13 @@ struct SelectItem<T> {
     detail: String,
 }
 
+/// Optional group-header spec for `render_rows` (§3.5.1): rank per
+/// item plus a header-line composer `(rank, count, width, theme)`.
+type GroupSpec<'a, T> = (
+    &'a dyn Fn(&SelectItem<T>) -> u8,
+    &'a dyn Fn(u8, usize, u16, &Theme) -> Line<'static>,
+);
+
 struct SelectList<T: Clone> {
     items: Vec<SelectItem<T>>,
     /// Cursor is an index into `items`; movement operates on the
@@ -1176,11 +1194,87 @@ impl<T: Clone> SelectList<T> {
         height: usize,
         theme: &Theme,
         make_row: impl Fn(&SelectItem<T>, bool, &Theme) -> ListRow,
+        groups: Option<GroupSpec<'_, T>>,
     ) -> (Vec<Line<'static>>, Vec<(usize, usize)>, usize) {
         let f = self.filtered_indices();
         let list_len = f.len();
         let visible = height.max(1);
         let pos = self.filtered_position();
+
+        if let Some((group_of, header)) = groups {
+            // Plan rows: group headers + items; scroll/cursor operate in
+            // plan-row units (§3.5.1 repo grouping).
+            let mut counts = vec![0usize; 256];
+            for &ri in &f {
+                let r = (group_of(&self.items[ri]) as usize).min(255);
+                counts[r] += 1;
+            }
+            enum Ent {
+                Group(u8),
+                Item { row_idx: usize, fpos: usize },
+            }
+            let mut plan: Vec<Ent> = Vec::new();
+            let mut plan_index_of_pos = vec![0usize; list_len];
+            let mut current = u8::MAX;
+            for (p, &ri) in f.iter().enumerate() {
+                let r = group_of(&self.items[ri]);
+                if r != current {
+                    plan.push(Ent::Group(r));
+                    current = r;
+                }
+                plan_index_of_pos[p] = plan.len();
+                plan.push(Ent::Item {
+                    row_idx: ri,
+                    fpos: p,
+                });
+            }
+            if list_len > 0 {
+                let cplan = plan_index_of_pos[pos.min(list_len - 1)];
+                if cplan < self.scroll_top {
+                    self.scroll_top = cplan;
+                }
+                if cplan >= self.scroll_top + visible {
+                    self.scroll_top = cplan + 1 - visible;
+                }
+                if plan.len() > visible {
+                    self.scroll_top = self.scroll_top.min(plan.len() - visible);
+                }
+            } else {
+                self.scroll_top = 0;
+            }
+
+            let mut lines: Vec<Line<'static>> = Vec::new();
+            let mut hits: Vec<(usize, usize)> = Vec::new();
+            if list_len == 0 {
+                lines.push(Line::from(Span::styled(
+                    format!("  {}", self.empty_text),
+                    theme.muted,
+                )));
+            } else {
+                for ent in plan.iter().skip(self.scroll_top).take(visible) {
+                    match ent {
+                        Ent::Group(r) => {
+                            let count = counts[(*r as usize).min(255)];
+                            lines.push(header(*r, count, width, theme));
+                        }
+                        Ent::Item { row_idx, fpos } => {
+                            let item = &self.items[*row_idx];
+                            let is_sel = *row_idx == self.cursor;
+                            let mut row = make_row(item, is_sel, theme);
+                            row.selected = is_sel;
+                            hits.push((*fpos, lines.len()));
+                            lines.push(render_list_row(&row, width, theme).line);
+                        }
+                    }
+                }
+            }
+            while lines.len() < height {
+                lines.push(Line::from(""));
+            }
+            lines.truncate(height);
+            return (lines, hits, self.scroll_top);
+        }
+
         if pos < self.scroll_top {
             self.scroll_top = pos;
         }
@@ -2108,8 +2202,18 @@ impl App {
             TaskKind::ListLoad => {
                 if let Screen::List(s) = self.top_mut() {
                     s.entries = as_checkpoints(payload);
-                    s.list
-                        .set_items(s.entries.iter().map(checkpoint_select_item).collect());
+                    // §3.5.1: items sorted into repo groups (stable —
+                    // payload order kept within each repo).
+                    let order = repo_group_order(&s.entries);
+                    let mut items: Vec<_> =
+                        s.entries.iter().map(checkpoint_select_item).collect();
+                    items.sort_by_key(|it| {
+                        order
+                            .iter()
+                            .position(|r| *r == repo_basename(&it.value.repo_root))
+                            .unwrap_or(usize::MAX)
+                    });
+                    s.list.set_items(items);
                     s.phase = Phase::Ready;
                     s.error_text.clear();
                     s.pending_count = pending_auto_capture_count();
@@ -3083,12 +3187,31 @@ impl App {
         if body_h == 0 {
             return;
         }
+        // §3.5.1 repo group headers: rank = first-appearance order of
+        // repo basenames in the payload; the header carries the repo
+        // name + member count.
+        let repo_order = repo_group_order(&s.entries);
+        let group_of = |item: &SelectItem<CheckpointEntry>| -> u8 {
+            repo_order
+                .iter()
+                .position(|r| *r == repo_basename(&item.value.repo_root))
+                .map(|i| i.min(255) as u8)
+                .unwrap_or(u8::MAX)
+        };
+        let group_header = |rank: u8, count: usize, w: u16, t: &Theme| -> Line<'static> {
+            let name = repo_order
+                .get(rank as usize)
+                .cloned()
+                .unwrap_or_else(|| "other".to_string());
+            console_group_header(&name, count, t.muted, None, w, t).0
+        };
         let (lines, item_hits, scroll_pos) = {
             let (ls, hits, _top) = s.list.render_rows(
                 body.width,
                 body_h,
                 &theme,
                 checkpoint_list_row,
+                Some((&group_of, &group_header)),
             );
             (
                 ls,
@@ -4768,6 +4891,141 @@ pub fn run(args: &[String]) -> i32 {
         other => {
             eprintln!("unknown tui command: {other}");
             2
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use hoxay_tui::testkit::{area_text, row_text};
+    use ratatui::backend::TestBackend;
+    use ratatui::layout::Rect;
+    use ratatui::widgets::Paragraph;
+    use ratatui::Terminal;
+
+    use super::*;
+
+    fn entry(id: &str, repo: &str, label: Option<&str>, branch: &str) -> CheckpointEntry {
+        CheckpointEntry {
+            id: id.to_string(),
+            repo_root: format!("/repos/{repo}"),
+            repo_key: "k".to_string(),
+            ref_: format!("refs/herdr-plugins/checkpoints/k/{id}"),
+            commit: "abcdef1234567890".to_string(),
+            head_sha: "0".repeat(40),
+            branch: Some(branch.to_string()),
+            created_at: "2025-01-01T00:00:00Z".to_string(),
+            label: label.map(str::to_string),
+            files_summary: None,
+            files_summary_truncated: None,
+            submodules: None,
+            kind: Some("manual".to_string()),
+            group_id: Some("grp-12345678".to_string()),
+            extra: Default::default(),
+        }
+    }
+
+    fn render_lines(lines: &[Line], width: u16, height: u16) -> Vec<String> {
+        let backend = TestBackend::new(width, height);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal
+            .draw(|f| {
+                f.render_widget(
+                    Paragraph::new(lines.to_vec()),
+                    Rect::new(0, 0, width, height),
+                )
+            })
+            .unwrap();
+        area_text(terminal.backend().buffer(), Rect::new(0, 0, width, height))
+    }
+
+    #[test]
+    fn row_uses_label_primary_and_hides_id_sha() {
+        let theme = Theme::for_terminal();
+        let item = checkpoint_select_item(&entry(
+            "ck-abcdef123456",
+            "hoxay-plugins",
+            Some("nightly pair"),
+            "main",
+        ));
+        let row = checkpoint_list_row(&item, false, &theme);
+        let line = render_list_row(&row, 92, &theme).line;
+        let backend = TestBackend::new(92, 1);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal
+            .draw(|f| f.render_widget(Paragraph::new(vec![line]), f.area()))
+            .unwrap();
+        let text = row_text(terminal.backend().buffer(), 0, 0, 92);
+        assert!(text.contains("nightly pair"), "label primary: {text}");
+        assert!(text.contains("hoxay-plugins"), "repo metadata: {text}");
+        assert!(text.contains("main"), "branch metadata: {text}");
+        assert!(!text.contains("abcdef12"), "no short id: {text}");
+        assert!(!text.contains("group:"), "no group badge: {text}");
+    }
+
+    #[test]
+    fn unnamed_falls_back_to_repo_and_age() {
+        let theme = Theme::for_terminal();
+        let item = checkpoint_select_item(&entry(
+            "ck-999988887777",
+            "api-server",
+            None,
+            "feat/x",
+        ));
+        let row = checkpoint_list_row(&item, false, &theme);
+        let line = render_list_row(&row, 92, &theme).line;
+        let backend = TestBackend::new(92, 1);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal
+            .draw(|f| f.render_widget(Paragraph::new(vec![line]), f.area()))
+            .unwrap();
+        let text = row_text(terminal.backend().buffer(), 0, 0, 92);
+        assert!(text.contains("api-server"), "repo fallback: {text}");
+        assert!(!text.contains("99998888"), "never a bare id: {text}");
+    }
+
+    #[test]
+    fn repo_group_headers_render_at_all_widths() {
+        let theme = Theme::for_terminal();
+        let entries = vec![
+            entry("ck-aaaaaaaa1111", "repo-a", Some("alpha"), "main"),
+            entry("ck-bbbbbbbb2222", "repo-b", Some("beta"), "dev"),
+        ];
+        let order = repo_group_order(&entries);
+        let mut items: Vec<_> = entries.iter().map(checkpoint_select_item).collect();
+        items.sort_by_key(|it| {
+            order
+                .iter()
+                .position(|r| *r == repo_basename(&it.value.repo_root))
+                .unwrap_or(usize::MAX)
+        });
+        let mut list = SelectList::new("none");
+        list.set_items(items);
+        let group_of = |item: &SelectItem<CheckpointEntry>| -> u8 {
+            order
+                .iter()
+                .position(|r| *r == repo_basename(&item.value.repo_root))
+                .map(|i| i.min(255) as u8)
+                .unwrap_or(u8::MAX)
+        };
+        let names = order.clone();
+        let group_header = move |rank: u8, count: usize, w: u16, t: &Theme| -> Line<'static> {
+            let name = names.get(rank as usize).cloned().unwrap_or_default();
+            console_group_header(&name, count, t.muted, None, w, t).0
+        };
+        for width in [40u16, 60, 92, 120] {
+            let (lines, _hits, _top) = list.render_rows(
+                width,
+                8,
+                &theme,
+                checkpoint_list_row,
+                Some((&group_of, &group_header)),
+            );
+            let text = render_lines(&lines, width, 8).join("\n");
+            assert!(text.contains("repo-a"), "w{width}: {text}");
+            assert!(text.contains("repo-b"), "w{width}: {text}");
+            assert!(text.contains("alpha"), "w{width}: {text}");
+            assert!(text.contains("beta"), "w{width}: {text}");
         }
     }
 }
