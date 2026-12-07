@@ -133,11 +133,13 @@ cols) — as `.txt` screen dumps plus raw `.typescript` ANSI captures.
 
 ## Known gaps
 
-- **Light theme and real-terminal proof are still owed.** The
-  `ansi/` renders preserve the captured (dark) palette only; §2.7
-  floors in light theme and real Ghostty light/dark captures remain
-  for human acceptance. The git/inbox README pixel captures under
-  `docs/readme-assets/{git,inbox}/` still depict the pre-v2 UI.
+- **Real-terminal light/dark pixels:** captured for all 16 surfaces in
+  both themes against the final payloads — see
+  [`docs/research/tui-visual-v2-549/real-pixels/`](../../research/tui-visual-v2-549/real-pixels/)
+  (Ghostty, `screencapture -l<windowid>`). Initial console states only;
+  interactive states remain PTY-evidence-only. The git/inbox README
+  pixel captures under `docs/readme-assets/{git,inbox}/` still depict
+  the pre-v2 UI.
 - **Host-specific flake:** `tests/mcp-native.test.ts` reconnect test
   fails under load on the verification host (pre-existing, unrelated
   to v2 — see the convergence record's Gates section).
