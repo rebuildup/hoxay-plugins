@@ -316,15 +316,11 @@ fn as_machine_items(value: Option<&Value>) -> Vec<MachineItem> {
 /// `machineSelectItem`).
 fn machine_select_text(item: &MachineItem) -> (String, String) {
     let m = &item.machine;
-    // tui-visual-v2 §2.2: the human label leads; the id is muted
-    // metadata (shortened), never a parenthesized wall of hex. State
-    // flags move to glyph+label badges (§2.4) — no literal brackets.
+    // §3.14.1 row anatomy: name primary, health + probe badges, the
+    // endpoint/target as muted secondary when space permits. Machine
+    // IDs and session live in the detail canvas only.
     let label = m.label.clone();
-    let mut detail = format!("{} → {}", short_machine_id(&m.id), m.target);
-    if !m.session.is_empty() {
-        detail.push_str(&format!(" · session {}", m.session));
-    }
-    (label, detail)
+    (label, m.target.clone())
 }
 
 /// First 8 hex chars of a machine id — enough to disambiguate, honest
@@ -343,24 +339,35 @@ fn short_machine_id(id: &str) -> String {
 fn machine_badges(item: &MachineItem, theme: &Theme) -> Vec<Badge> {
     let m = &item.machine;
     let mut out = Vec::new();
+    // §3.14.1: derived health leads (lowest priority number = sheds
+    // last); the raw probe state follows as secondary detail.
+    if !m.enabled {
+        out.push(Badge::new("○", "disabled", theme.disabled, 0));
+    } else {
+        match item.last_probe.as_ref().map(|p| p.state.as_str()) {
+            Some("ok") => out.push(Badge::new("✓", "healthy", theme.success, 0)),
+            Some("skipped") | None => out.push(Badge::new("?", "unknown", theme.muted, 0)),
+            Some(_) => out.push(Badge::new("▲", "degraded", theme.warning, 0)),
+        }
+    }
     if m.selected == Some(true) {
-        out.push(Badge::new("●", "current", theme.current, 5));
+        out.push(Badge::new("●", "current", theme.current, 10));
     }
     match &item.last_probe {
-        None => out.push(Badge::plain("— never probed", theme.disabled, 30)),
+        None => out.push(Badge::plain("never probed", theme.disabled, 40)),
         // A `disabled` probe record on a disabled machine restates the
         // enabled tag — §2.2 forbids encoding one fact twice.
         Some(p) if p.state == "disabled" && !m.enabled => {}
         Some(p) => match p.state.as_str() {
-            "ok" => out.push(Badge::new("✓", "probe ok", theme.success, 10)),
-            "disabled" | "skipped" => {
-                out.push(Badge::new("—", &format!("probe {}", p.state), theme.muted, 30))
-            }
-            other => out.push(Badge::new("✗", &format!("probe {other}"), theme.error, 0)),
+            "ok" => out.push(Badge::new("✓", "probe ok", theme.success, 20)),
+            "disabled" | "skipped" => out.push(Badge::new(
+                "—",
+                &format!("probe {}", p.state),
+                theme.muted,
+                30,
+            )),
+            other => out.push(Badge::new("✗", &format!("probe {other}"), theme.error, 15)),
         },
-    }
-    if !m.enabled {
-        out.push(Badge::plain("disabled", theme.disabled, 20));
     }
     out
 }
@@ -1537,9 +1544,22 @@ impl MachinesApp {
         // Help/ProbeResult are chromeless scroll canvases. Mouse hits
         // are recorded only for the console, so a covering canvas can
         // never leak clicks onto stale console chips.
+        // The status row carries only transient op state; when empty
+        // the console keeps the row — exactly one persistent footer
+        // (tui-visual-v2 shared acceptance).
+        let mut status = if self.task_rx.is_some() {
+            format!("{}… (esc cancel)", sanitize_display(&self.task_label))
+        } else {
+            sanitize_display(&self.status_left)
+        };
+        if !self.task_rx.is_some() && !self.status_right.is_empty() {
+            status.push_str("  ");
+            status.push_str(&sanitize_display(&self.status_right));
+        }
+        let has_status = !status.is_empty();
         let chunks = ratatui::layout::Layout::vertical([
             ratatui::layout::Constraint::Min(0),
-            ratatui::layout::Constraint::Length(1),
+            ratatui::layout::Constraint::Length(if has_status { 1 } else { 0 }),
         ])
         .split(area);
         let console = chunks[0];
@@ -1553,22 +1573,15 @@ impl MachinesApp {
         }
         // Status line. Status text can carry remote error detail —
         // sanitize before render (tui-v1 §5 item 8: no CSI/OSC injection).
-        let mut status = if self.task_rx.is_some() {
-            format!("{}… (esc cancel)", sanitize_display(&self.task_label))
-        } else {
-            sanitize_display(&self.status_left)
-        };
-        if !self.task_rx.is_some() && !self.status_right.is_empty() {
-            status.push_str("  ");
-            status.push_str(&sanitize_display(&self.status_right));
+        if has_status {
+            frame.render_widget(
+                Paragraph::new(Line::from(Span::styled(
+                    clip(&status, status_area.width as usize),
+                    theme.muted,
+                ))),
+                status_area,
+            );
         }
-        frame.render_widget(
-            Paragraph::new(Line::from(Span::styled(
-                clip(&status, status_area.width as usize),
-                theme.muted,
-            ))),
-            status_area,
-        );
     }
 
     /// v2 console (tui-visual-v2 §2.1/§3.14): four bands — context
@@ -1622,10 +1635,7 @@ impl MachinesApp {
         let scope_line = if filtering {
             Line::from(vec![
                 Span::styled(" / ", theme.primary),
-                Span::styled(
-                    format!("{}▏", sanitize_display(&query)),
-                    theme.primary,
-                ),
+                Span::styled(format!("{}▏", sanitize_display(&query)), theme.primary),
             ])
         } else {
             let shown = self.list.filtered_len();
@@ -1644,7 +1654,9 @@ impl MachinesApp {
             frame.render_widget(Paragraph::new(lines), bands.body);
             return;
         }
-        let (lines, top, rows) = self.list.render_rows(bands.body.width, bands.body.height as usize, &theme);
+        let (lines, top, rows) =
+            self.list
+                .render_rows(bands.body.width, bands.body.height as usize, &theme);
         frame.render_widget(Paragraph::new(lines), bands.body);
         for i in 0..rows {
             self.hits.push(
@@ -1682,10 +1694,7 @@ impl MachinesApp {
     fn phase_lines(&self, width: usize, height: usize) -> Vec<Line<'static>> {
         let theme = &self.theme;
         let mut lines = match self.phase {
-            Phase::Loading => vec![Line::from(Span::styled(
-                "loading machines…",
-                theme.muted,
-            ))],
+            Phase::Loading => vec![Line::from(Span::styled("loading machines…", theme.muted))],
             Phase::Error => {
                 let mut v = vec![Line::from(Span::styled(
                     "failed to load machines",
@@ -1756,10 +1765,7 @@ impl MachinesApp {
         let title_text = sanitize_display(&ellipsize(&title, width.saturating_sub(tag_w + 2)));
         out.push(Line::from(vec![
             Span::styled(tag, theme.primary),
-            Span::styled(
-                title_text,
-                theme.foreground.add_modifier(Modifier::BOLD),
-            ),
+            Span::styled(title_text, theme.foreground.add_modifier(Modifier::BOLD)),
         ]));
         for v in wrapped.iter().skip(scroll).take(body_h) {
             out.push(Line::from(Span::styled(
@@ -1961,4 +1967,116 @@ fn run_main() -> i32 {
 /// `machines tui ...` entrypoint; returns the process exit code.
 pub fn run(args: &[String]) -> i32 {
     tui_main(args)
+}
+
+#[cfg(test)]
+mod tests {
+    use hoxay_tui::testkit::area_text;
+    use ratatui::backend::TestBackend;
+    use ratatui::Terminal;
+
+    use super::*;
+
+    fn target() -> PinnedTarget {
+        PinnedTarget {
+            workspace_id: None,
+            tab_id: None,
+            origin_pane_id: None,
+            origin_cwd: None,
+            socket_path: None,
+            session: Some("tui-test".to_string()),
+        }
+    }
+
+    fn machine(id: &str, label: &str, target: &str, enabled: bool) -> MachineItem {
+        MachineItem {
+            machine: MachineView {
+                id: id.to_string(),
+                label: label.to_string(),
+                target: target.to_string(),
+                session: "tui-test".to_string(),
+                enabled,
+                selected: None,
+            },
+            last_probe: None,
+        }
+    }
+
+    fn probed(item: &mut MachineItem, state: &str) {
+        item.last_probe = Some(ProbeView {
+            state: state.to_string(),
+            probed_at: "2025-01-01T00:00:00Z".to_string(),
+            reachable: Some(state == "ok"),
+            server_version: None,
+            protocol: None,
+            plugin_surface: "none".to_string(),
+            plugin_surface_error: None,
+            error_kind: None,
+            error: None,
+            plugins: None,
+        });
+    }
+
+    fn app_with(items: Vec<MachineItem>) -> MachinesApp {
+        let mut app = MachinesApp {
+            target: target(),
+            capability: None,
+            items: items.clone(),
+            list: SelectList::new("no saved machines"),
+            phase: Phase::Ready,
+            error_text: String::new(),
+            views: Vec::new(),
+            status_left: String::new(),
+            status_right: String::new(),
+            theme: Theme::for_terminal(),
+            task_rx: None,
+            task_cancel: None,
+            task_started: None,
+            task_label: String::new(),
+            hits: HitMap::new(),
+        };
+        let theme = app.theme.clone();
+        app.list.set_items(&items, &theme);
+        app
+    }
+
+    fn render_app(app: &mut MachinesApp, width: u16, height: u16) -> ratatui::buffer::Buffer {
+        let backend = TestBackend::new(width, height);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal.draw(|f| app.render(f, f.area())).unwrap();
+        terminal.backend().buffer().clone()
+    }
+
+    #[test]
+    fn health_badge_and_endpoint_secondary() {
+        let mut healthy = machine("m-aaaabbbbcccc", "Alpha", "local-mac", true);
+        probed(&mut healthy, "ok");
+        let mut degraded = machine("m-ddddeeeeffff", "Bravo", "build-box", true);
+        probed(&mut degraded, "unreachable");
+        let disabled = machine("m-111122223333", "Charlie", "old-vps", false);
+        let app = app_with(vec![healthy, degraded, disabled]);
+        let mut app = app;
+        let buf = render_app(&mut app, 120, 30);
+        let text = area_text(&buf, buf.area).join("\n");
+        for needle in ["✓ healthy", "▲ degraded", "○ disabled"] {
+            assert!(text.contains(needle), "missing health badge {needle}");
+        }
+        // Endpoint is the muted secondary; machine ids stay in detail.
+        assert!(text.contains("local-mac"), "endpoint secondary missing");
+        assert!(
+            !text.contains("m-aaaabbbbcccc"),
+            "machine id leaked into console"
+        );
+    }
+
+    #[test]
+    fn narrow_keeps_name_and_health() {
+        let mut degraded = machine("m-ddddeeeeffff", "Bravo Build Box", "build-box", true);
+        probed(&mut degraded, "unreachable");
+        let mut app = app_with(vec![degraded]);
+        let buf = render_app(&mut app, 40, 16);
+        let text = area_text(&buf, buf.area).join("\n");
+        assert!(text.contains("Bravo Build Box"), "name starved at 40 cols");
+        assert!(text.contains("degraded"), "health badge shed before name");
+    }
 }
