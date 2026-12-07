@@ -378,7 +378,7 @@ impl SurfaceView {
 #[derive(Debug)]
 enum Screen {
     /// The sectioned operations console (base view).
-    Surface(SurfaceView),
+    Surface(Box<SurfaceView>),
     /// `expanded` element: diff/commit-show/compare/remotes pager.
     Pager(PagerScreen),
     /// `field`/overlay: text prompt (commit body, branch name, upstream).
@@ -874,7 +874,7 @@ impl GitTui {
             resolve_error: None,
             last_spec: spec,
             call,
-            stack: vec![Screen::Surface(SurfaceView::new())],
+            stack: vec![Screen::Surface(Box::new(SurfaceView::new()))],
             tasks: Vec::new(),
             next_pager_id: 1,
             pending_select: None,
