@@ -400,10 +400,20 @@ pub fn render_list_row_with_mode(
 
     let mut metadata = sanitize_display(&row.metadata);
     let mut metadata_width = 0usize;
+    // Narrow/Minimal: the human title outranks secondary metadata —
+    // metadata renders only in the cells left over after the full
+    // primary, and drops entirely rather than clipping the title
+    // (tui-visual-v2 §2.7/§3.3.1).
+    let title_first = matches!(mode, WidthMode::Narrow | WidthMode::Minimal);
+    let primary_full = UnicodeWidthStr::width(row.primary.as_str());
     if !metadata.is_empty() && available > minimum_primary + 4 {
         // Metadata is subordinate: it may use at most half of the
         // remaining row and never pushes the primary below eight cells.
-        let budget = (available / 2).min(available - minimum_primary);
+        let budget = if title_first {
+            available.saturating_sub(primary_full + 2)
+        } else {
+            (available / 2).min(available - minimum_primary)
+        };
         if budget >= 4 {
             metadata = ellipsize(&metadata, budget);
             metadata_width = UnicodeWidthStr::width(metadata.as_str()) + 2;
