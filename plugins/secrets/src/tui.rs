@@ -34,8 +34,8 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use crossterm::event::{
-    self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent,
-    MouseEventKind, DisableMouseCapture, EnableMouseCapture,
+    self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEvent, KeyEventKind,
+    KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
@@ -48,8 +48,8 @@ use unicode_width::UnicodeWidthStr;
 use hoxay_herdr_client::socket;
 use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions};
 use hoxay_tui::console::{
-    console_bands, context_strip, fit_hint_text as fit_console_hint_text, render_list_row,
-    resize_hint, Badge, ListRow, RowAction,
+    console_bands, context_strip, fit_hint_text as fit_console_hint_text,
+    group_header as console_group_header, render_list_row, resize_hint, Badge, ListRow, RowAction,
 };
 use hoxay_tui::elements::{button, dialog_header, pad_row, ButtonKind, HitId, HitMap};
 use hoxay_tui::safety::sanitize_display;
@@ -112,8 +112,8 @@ fn resolve_pinned_target() -> PinnedTarget {
         .cloned()
         .unwrap_or_default();
 
-    let workspace_id = env_str("HERDR_TUI_WORKSPACE_ID")
-        .or_else(|| jstr(context.get("workspace_id")));
+    let workspace_id =
+        env_str("HERDR_TUI_WORKSPACE_ID").or_else(|| jstr(context.get("workspace_id")));
     let tab_id = env_str("HERDR_TUI_TAB_ID").or_else(|| jstr(context.get("tab_id")));
     let origin_pane_id = env_str("HERDR_TUI_PANE_ID")
         .or_else(|| jstr(context.get("focused_pane_id")))
@@ -210,14 +210,8 @@ fn parse_bindings(bindings: Option<&Value>, invalid_bindings: Option<&Value>) ->
                 .and_then(Value::as_str)
                 .unwrap_or("invalid")
                 .to_string();
-            let env = entry
-                .get("env")
-                .and_then(Value::as_str)
-                .map(str::to_string);
-            let ref_ = entry
-                .get("ref")
-                .and_then(Value::as_str)
-                .map(str::to_string);
+            let env = entry.get("env").and_then(Value::as_str).map(str::to_string);
+            let ref_ = entry.get("ref").and_then(Value::as_str).map(str::to_string);
             invalid.push((name.to_string(), error, env, ref_));
         }
     }
@@ -272,7 +266,6 @@ fn parse_bindings(bindings: Option<&Value>, invalid_bindings: Option<&Value>) ->
 struct BindingItem {
     label: String,
     detail: String,
-    disabled: bool,
 }
 
 /// Short classified label for an invalid-binding badge (§3.13.1:
@@ -306,13 +299,15 @@ fn binding_select_item(binding: &BindingView) -> BindingItem {
     if disabled {
         detail_lines.push(format!(
             "INVALID: {}",
-            binding.invalid_reason.clone().unwrap_or_else(|| "invalid".to_string())
+            binding
+                .invalid_reason
+                .clone()
+                .unwrap_or_else(|| "invalid".to_string())
         ));
     }
     BindingItem {
         label: format!("{} → {}", binding.name, binding.env),
         detail: detail_lines.join("\n"),
-        disabled,
     }
 }
 
@@ -411,11 +406,7 @@ fn format_capability_payload(payload: &Value) -> Vec<String> {
                     detail.map(|d| format!(" — {d}")).unwrap_or_default()
                 )
             };
-            lines.push(format!(
-                "cli: {} — {}",
-                fmt_value(cli.get("bin")),
-                cli_text
-            ));
+            lines.push(format!("cli: {} — {}", fmt_value(cli.get("bin")), cli_text));
         }
         if let Some(reachability) = provider.get("reachability").and_then(Value::as_object) {
             let detail = reachability.get("detail").and_then(Value::as_str);
@@ -685,10 +676,7 @@ fn render_plain_list() -> i32 {
     match cli::run_args(&["config".to_string()]) {
         Ok(payload) => {
             let config = payload.get("config").cloned().unwrap_or(Value::Null);
-            let bindings = parse_bindings(
-                config.get("bindings"),
-                payload.get("invalid_bindings"),
-            );
+            let bindings = parse_bindings(config.get("bindings"), payload.get("invalid_bindings"));
             if bindings.is_empty() {
                 println!("secrets: no bindings declared");
             }
@@ -720,6 +708,13 @@ struct SelectItem<T> {
     detail: String,
     disabled: bool,
 }
+
+/// Optional group-header spec for `render_rows` (§3.13.1): rank per
+/// item plus a header-line composer `(rank, count, width, theme)`.
+type GroupSpec<'a, T> = (
+    &'a dyn Fn(&SelectItem<T>) -> u8,
+    &'a dyn Fn(u8, usize, u16, &Theme) -> Line<'static>,
+);
 
 struct SelectList<T: Clone> {
     items: Vec<SelectItem<T>>,
@@ -772,11 +767,7 @@ impl<T: Clone> SelectList<T> {
             .iter()
             .enumerate()
             .filter(|(_, c)| {
-                let hay = format!(
-                    "{} {}",
-                    c.label.to_lowercase(),
-                    c.detail.to_lowercase()
-                );
+                let hay = format!("{} {}", c.label.to_lowercase(), c.detail.to_lowercase());
                 terms.iter().all(|t| hay.contains(t))
             })
             .map(|(i, _)| i)
@@ -812,7 +803,11 @@ impl<T: Clone> SelectList<T> {
             return;
         }
         if !f.contains(&self.cursor) || self.items[self.cursor].disabled {
-            self.cursor = f.iter().copied().find(|&i| !self.items[i].disabled).unwrap_or(f[0]);
+            self.cursor = f
+                .iter()
+                .copied()
+                .find(|&i| !self.items[i].disabled)
+                .unwrap_or(f[0]);
         }
         let pos = self.filtered_position();
         if pos >= f.len() {
@@ -952,20 +947,96 @@ impl<T: Clone> SelectList<T> {
 
     /// Compose body rows only (tui-visual-v2 §2.3): the caller owns the
     /// row anatomy via `make_row`; this owns cursor scroll-window
-    /// tracking. Returns `(lines, scroll_top, item_rows)` where the
-    /// last two describe the item-row hit-test geometry — item lines
-    /// always start at body row 0.
+    /// tracking. Returns `(lines, hits)` where `hits` maps each visible
+    /// item's filtered position to its body row — group headers consume
+    /// rows but are never hit targets.
     fn render_rows(
         &mut self,
         width: u16,
         height: usize,
         theme: &Theme,
         make_row: impl Fn(&SelectItem<T>, bool, &Theme) -> ListRow,
-    ) -> (Vec<Line<'static>>, usize, usize) {
+        groups: Option<GroupSpec<'_, T>>,
+    ) -> (Vec<Line<'static>>, Vec<(usize, u16)>) {
         let f = self.filtered_indices();
         let list_len = f.len();
         let visible = height.max(1);
         let pos = self.filtered_position();
+
+        if let Some((group_of, header)) = groups {
+            // Plan rows: group headers + items; scroll/cursor operate in
+            // plan-row units (§3.13.1 invalid/reserved before valid).
+            let mut counts = [0usize; 8];
+            for &ri in &f {
+                let r = (group_of(&self.items[ri]) as usize).min(7);
+                counts[r] += 1;
+            }
+            enum Ent {
+                Group(u8),
+                Item { row_idx: usize, fpos: usize },
+            }
+            let mut plan: Vec<Ent> = Vec::new();
+            let mut plan_index_of_pos = vec![0usize; list_len];
+            let mut current = u8::MAX;
+            for (p, &ri) in f.iter().enumerate() {
+                let r = group_of(&self.items[ri]);
+                if r != current {
+                    plan.push(Ent::Group(r));
+                    current = r;
+                }
+                plan_index_of_pos[p] = plan.len();
+                plan.push(Ent::Item {
+                    row_idx: ri,
+                    fpos: p,
+                });
+            }
+            if list_len > 0 {
+                let cplan = plan_index_of_pos[pos.min(list_len - 1)];
+                if cplan < self.scroll_top {
+                    self.scroll_top = cplan;
+                }
+                if cplan >= self.scroll_top + visible {
+                    self.scroll_top = cplan + 1 - visible;
+                }
+                if plan.len() > visible {
+                    self.scroll_top = self.scroll_top.min(plan.len() - visible);
+                }
+            } else {
+                self.scroll_top = 0;
+            }
+
+            let mut rows: Vec<Line<'static>> = Vec::new();
+            let mut hits: Vec<(usize, u16)> = Vec::new();
+            if list_len == 0 {
+                rows.push(Line::from(Span::styled(
+                    format!("  {}", self.empty_text),
+                    theme.muted,
+                )));
+            } else {
+                for (view_pos, ent) in plan.iter().skip(self.scroll_top).take(visible).enumerate() {
+                    match ent {
+                        Ent::Group(r) => {
+                            let count = counts[(*r as usize).min(7)];
+                            rows.push(header(*r, count, width, theme));
+                        }
+                        Ent::Item { row_idx, fpos } => {
+                            let item = &self.items[*row_idx];
+                            let is_sel = *row_idx == self.cursor;
+                            let mut row = make_row(item, is_sel, theme);
+                            row.selected = is_sel;
+                            rows.push(render_list_row(&row, width, theme).line);
+                            hits.push((*fpos, view_pos as u16));
+                        }
+                    }
+                }
+            }
+            while rows.len() < height {
+                rows.push(Line::from(""));
+            }
+            rows.truncate(height);
+            return (rows, hits);
+        }
+
         if pos < self.scroll_top {
             self.scroll_top = pos;
         }
@@ -977,6 +1048,7 @@ impl<T: Clone> SelectList<T> {
         }
 
         let mut rows: Vec<Line<'static>> = Vec::new();
+        let mut hits: Vec<(usize, u16)> = Vec::new();
         if list_len == 0 {
             rows.push(Line::from(Span::styled(
                 format!("  {}", self.empty_text),
@@ -990,18 +1062,14 @@ impl<T: Clone> SelectList<T> {
                 let mut row = make_row(item, is_sel, theme);
                 row.selected = is_sel;
                 rows.push(render_list_row(&row, width, theme).line);
+                hits.push((self.scroll_top + i, i as u16));
             }
         }
         while rows.len() < height {
             rows.push(Line::from(""));
         }
         rows.truncate(height);
-        let item_rows = if list_len == 0 {
-            0
-        } else {
-            visible.min(list_len.saturating_sub(self.scroll_top))
-        };
-        (rows, self.scroll_top, item_rows)
+        (rows, hits)
     }
 
     /// Select the item at filtered position `pos` (mouse click).
@@ -1038,11 +1106,8 @@ impl<T: Clone> SelectList<T> {
             .position(|&r| r == self.cursor)
             .and_then(|p| f.get(p))
             .and_then(|&i| self.items.get(i));
-        let use_detail = show_detail
-            && width >= 60
-            && sel_item
-                .map(|i| !i.detail.is_empty())
-                .unwrap_or(false);
+        let use_detail =
+            show_detail && width >= 60 && sel_item.map(|i| !i.detail.is_empty()).unwrap_or(false);
         let list_w = if use_detail { width * 55 / 100 } else { width };
         let detail_w = width.saturating_sub(list_w + 1);
         let chrome = usize::from(self.filter_active || !self.committed_filter.is_empty())
@@ -1099,7 +1164,11 @@ impl<T: Clone> SelectList<T> {
                     Span::styled(if is_sel { "▌ " } else { "  " }, marker_style),
                     Span::styled(pad_end(&shown, label_w), label_style),
                 ]);
-                let bg = if is_sel { theme.selected } else { Style::default() };
+                let bg = if is_sel {
+                    theme.selected
+                } else {
+                    Style::default()
+                };
                 rows.push(pad_row(line, list_w as u16, bg));
             }
             if list_len > visible {
@@ -1234,7 +1303,11 @@ struct Flow {
 /// What a confirmed mutation runs.
 enum ConfirmAction {
     /// `cli::run_args` argv (JSON command) — run as a task.
-    Cli { args: Vec<String>, op: OpKind, label: String },
+    Cli {
+        args: Vec<String>,
+        op: OpKind,
+        label: String,
+    },
     /// `run` hand-off: argv for the `secrets run …` subprocess.
     RunHandoff { args: Vec<String> },
     /// Answer "use the pinned origin pane" for the inject pane flow.
@@ -1317,7 +1390,10 @@ enum Phase {
 }
 
 enum TaskMsg {
-    Op { op: OpKind, result: Result<Value, String> },
+    Op {
+        op: OpKind,
+        result: Result<Value, String>,
+    },
 }
 
 // --- panel surfaces (tui-surfaces/v1, ADR-0038) -----------------------------
@@ -1408,7 +1484,8 @@ impl App {
     }
 
     fn binding_items(&self) -> Vec<SelectItem<usize>> {
-        self.bindings
+        let mut items: Vec<SelectItem<usize>> = self
+            .bindings
             .iter()
             .enumerate()
             .map(|(i, b)| {
@@ -1417,10 +1494,16 @@ impl App {
                     value: i,
                     label: item.label,
                     detail: item.detail,
-                    disabled: item.disabled,
+                    // §3.13.1: invalid/reserved bindings group first and
+                    // stay inspectable — disabled styling is applied at
+                    // row render, not by making the row unselectable.
+                    disabled: false,
                 }
             })
-            .collect()
+            .collect();
+        // Invalid/reserved before valid (§3.13.1); stable within groups.
+        items.sort_by_key(|it| usize::from(self.bindings[it.value].invalid_reason.is_none()));
+        items
     }
 
     fn refresh_list(&mut self) {
@@ -1488,10 +1571,8 @@ impl App {
                     self.warnings
                         .push(format!("invalid binding {name}: {error}"));
                 }
-                self.bindings = parse_bindings(
-                    config.get("bindings"),
-                    payload.get("invalid_bindings"),
-                );
+                self.bindings =
+                    parse_bindings(config.get("bindings"), payload.get("invalid_bindings"));
                 // Refresh capability doc for mutation gating.
                 self.capability_payload = None;
                 self.capability = None;
@@ -1509,7 +1590,11 @@ impl App {
                     "",
                 );
                 // Capability fetch is a second read (fail soft).
-                self.start_op(OpKind::Capability, vec!["capability".to_string()], "capability");
+                self.start_op(
+                    OpKind::Capability,
+                    vec!["capability".to_string()],
+                    "capability",
+                );
             }
             OpKind::Capability => {
                 // Store for gating + the `c` info view; do NOT push a view
@@ -1559,10 +1644,7 @@ impl App {
             }
             OpKind::ConfigInit => {
                 self.flow = None;
-                let file = payload
-                    .get("file")
-                    .and_then(Value::as_str)
-                    .unwrap_or("?");
+                let file = payload.get("file").and_then(Value::as_str).unwrap_or("?");
                 self.set_status(&format!("config written: {file}"), "");
                 self.start_op(OpKind::Load, vec!["config".to_string()], "load");
             }
@@ -1578,7 +1660,13 @@ impl App {
         // In-process ops cannot be killed; the provider/CLI timeouts
         // bound them. Esc during a task is a no-op status note.
         if self.task_rx.is_some() {
-            self.set_status(&format!("{} running (esc ignored — bounded by CLI timeout)", self.task_label), "");
+            self.set_status(
+                &format!(
+                    "{} running (esc ignored — bounded by CLI timeout)",
+                    self.task_label
+                ),
+                "",
+            );
         }
     }
 
@@ -1586,7 +1674,10 @@ impl App {
         let result = mutation_allowed(self.capability.as_ref(), command);
         if !result.allowed {
             self.set_status(
-                &format!("mutations disabled: {}", result.reason.unwrap_or_else(|| command.to_string())),
+                &format!(
+                    "mutations disabled: {}",
+                    result.reason.unwrap_or_else(|| command.to_string())
+                ),
                 "",
             );
             return false;
@@ -1685,7 +1776,11 @@ impl App {
                     names,
                     inject: InjectDraft::default(),
                 });
-                self.start_op(OpKind::Capability, vec!["capability".to_string()], "capability");
+                self.start_op(
+                    OpKind::Capability,
+                    vec!["capability".to_string()],
+                    "capability",
+                );
             }
             FlowKind::ConfigInit => {
                 self.flow = Some(Flow {
@@ -1796,7 +1891,14 @@ impl App {
         args.extend(command_argv.iter().cloned());
         let target_lines = vec![
             format!("bindings: {}", names.join(", ")),
-            format!("env names: {}", if env_names.is_empty() { "?".to_string() } else { env_names.join(", ") }),
+            format!(
+                "env names: {}",
+                if env_names.is_empty() {
+                    "?".to_string()
+                } else {
+                    env_names.join(", ")
+                }
+            ),
             format!("command: {}", command_argv.join(" ")),
             format!("target: {}", format_target_label(&self.target)),
         ];
@@ -1823,9 +1925,7 @@ impl App {
             .unwrap_or_else(|| "?".to_string());
         let cwd = flow.inject.cwd.clone().unwrap_or_default();
         let env_names = self.binding_env_names(&names);
-        let mut args = vec![
-            "inject".to_string(),
-        ];
+        let mut args = vec!["inject".to_string()];
         args.extend(Self::binding_args(&names));
         args.push("--surface".to_string());
         args.push(surface.clone());
@@ -1855,7 +1955,11 @@ impl App {
             format!("bindings: {}", names.join(", ")),
             format!(
                 "env names: {}",
-                if env_names.is_empty() { "?".to_string() } else { env_names.join(", ") }
+                if env_names.is_empty() {
+                    "?".to_string()
+                } else {
+                    env_names.join(", ")
+                }
             ),
             format!(
                 "surface: {}{}",
@@ -1910,7 +2014,10 @@ impl App {
     /// Resolve-select / surface-select / direction-select submission.
     fn resolve_select(&mut self, purpose: SelectPurpose, value: String) {
         match purpose {
-            SelectPurpose::PickBindings { flow: kind, mut picked } => {
+            SelectPurpose::PickBindings {
+                flow: kind,
+                mut picked,
+            } => {
                 if value == "__done__" {
                     if picked.is_empty() {
                         self.set_status("no bindings selected — cancelled", "");
@@ -1930,7 +2037,9 @@ impl App {
                 self.open_pick_bindings();
             }
             SelectPurpose::InjectSurface => {
-                let Some(flow) = self.flow.as_mut() else { return };
+                let Some(flow) = self.flow.as_mut() else {
+                    return;
+                };
                 flow.inject.surface = Some(value.clone());
                 if value == "pane" {
                     self.open_inject_direction_select();
@@ -1939,7 +2048,9 @@ impl App {
                 }
             }
             SelectPurpose::InjectDirection => {
-                let Some(flow) = self.flow.as_mut() else { return };
+                let Some(flow) = self.flow.as_mut() else {
+                    return;
+                };
                 flow.inject.direction = Some(value);
                 self.inject_pane_target_step();
             }
@@ -1967,10 +2078,7 @@ impl App {
         if let Some(pinned) = self.target.origin_pane_id.clone() {
             self.modal = Some(Modal::Confirm {
                 title: "Split the pinned origin pane?".to_string(),
-                target_lines: vec![
-                    format!("pane: {pinned}"),
-                    "surface: pane".to_string(),
-                ],
+                target_lines: vec![format!("pane: {pinned}"), "surface: pane".to_string()],
                 consequence: "creates a split pane next to the origin pane".to_string(),
                 danger: false,
                 confirm_label: "Use pane".to_string(),
@@ -2000,7 +2108,6 @@ impl App {
             label: "inject".to_string(),
         });
     }
-
 
     // --- v2 console surface (tui-surfaces/v2, ADR-0039) ----------------------
 
@@ -2068,7 +2175,8 @@ impl App {
                 if id >= HIT_ITEM_BASE {
                     // Rows record their FILTERED position; selection is
                     // by filtered position too.
-                    self.list.select_filtered_position((id - HIT_ITEM_BASE) as usize);
+                    self.list
+                        .select_filtered_position((id - HIT_ITEM_BASE) as usize);
                 }
             }
         }
@@ -2099,7 +2207,9 @@ impl App {
                 }
             }
             Some(Modal::Select {
-                purpose, list, title,
+                purpose,
+                list,
+                title,
             }) => {
                 if id >= HIT_SELECT_BASE {
                     let pos = (id - HIT_SELECT_BASE) as usize;
@@ -2112,7 +2222,11 @@ impl App {
                         }
                     }
                 }
-                self.modal = Some(Modal::Select { purpose, list, title });
+                self.modal = Some(Modal::Select {
+                    purpose,
+                    list,
+                    title,
+                });
             }
             other => {
                 self.modal = other;
@@ -2231,10 +2345,9 @@ impl App {
         if !ready {
             let mut lines: Vec<Line<'static>> = Vec::new();
             match self.phase {
-                Phase::Loading => lines.push(Line::from(Span::styled(
-                    "  loading bindings…",
-                    theme.muted,
-                ))),
+                Phase::Loading => {
+                    lines.push(Line::from(Span::styled("  loading bindings…", theme.muted)))
+                }
                 Phase::Error => {
                     lines.push(Line::from(Span::styled(
                         "  ✗ failed to load secrets config",
@@ -2258,7 +2371,29 @@ impl App {
         }
 
         let bindings = &self.bindings;
-        let (lines, top, rows) = self.list.render_rows(
+        // §3.13.1 groups: invalid/reserved (0) before valid (1); the
+        // header carries the group state so rows keep only the
+        // per-binding validity badge.
+        let group_of = |item: &SelectItem<usize>| -> u8 {
+            if bindings
+                .get(item.value)
+                .map(|b| b.invalid_reason.is_some())
+                .unwrap_or(false)
+            {
+                0
+            } else {
+                1
+            }
+        };
+        let group_header = |rank: u8, count: usize, w: u16, t: &Theme| -> Line<'static> {
+            let (label, style) = if rank == 0 {
+                ("invalid / reserved", t.error)
+            } else {
+                ("valid", t.muted)
+            };
+            console_group_header(label, count, style, None, w, t).0
+        };
+        let (lines, hits) = self.list.render_rows(
             body.width,
             body_h,
             &theme,
@@ -2278,23 +2413,20 @@ impl App {
                 row.metadata = format!("{} → {}", b.env, b.ref_);
                 if let Some(reason) = &b.invalid_reason {
                     row.primary_style = Some(theme.disabled);
-                    row.badges.push(Badge::new(
-                        "✗",
-                        invalid_badge_label(reason),
-                        theme.error,
-                        0,
-                    ));
+                    row.badges
+                        .push(Badge::new("✗", invalid_badge_label(reason), theme.error, 0));
                 } else {
                     row.badges.push(Badge::plain("✓", theme.success, 30));
                 }
                 row
             },
+            Some((&group_of, &group_header)),
         );
         frame.render_widget(Paragraph::new(lines), body);
-        for i in 0..rows {
+        for (fpos, y) in hits {
             self.hits.push(
-                HIT_ITEM_BASE + (top + i) as HitId,
-                Rect::new(body.x, body.y + i as u16, body.width, 1),
+                HIT_ITEM_BASE + fpos as HitId,
+                Rect::new(body.x, body.y + y, body.width, 1),
             );
         }
 
@@ -2306,7 +2438,12 @@ impl App {
         };
         let shown = self.list.filtered_len();
         let hint_src = if shown > body_h {
-            format!("{} · {}/{}", base_hint, self.list.filtered_position() + 1, shown)
+            format!(
+                "{} · {}/{}",
+                base_hint,
+                self.list.filtered_position() + 1,
+                shown
+            )
         } else {
             base_hint
         };
@@ -2535,11 +2672,21 @@ impl App {
                             && !ev.modifiers.contains(KeyModifiers::ALT) =>
                     {
                         draft.push(c);
-                        self.modal = Some(Modal::Prompt { kind, draft, placeholder, label });
+                        self.modal = Some(Modal::Prompt {
+                            kind,
+                            draft,
+                            placeholder,
+                            label,
+                        });
                     }
                     KeyCode::Backspace => {
                         draft.pop();
-                        self.modal = Some(Modal::Prompt { kind, draft, placeholder, label });
+                        self.modal = Some(Modal::Prompt {
+                            kind,
+                            draft,
+                            placeholder,
+                            label,
+                        });
                     }
                     KeyCode::Enter => {
                         self.prompt_submit(kind, draft);
@@ -2548,7 +2695,12 @@ impl App {
                         self.flow = None;
                     }
                     _ => {
-                        self.modal = Some(Modal::Prompt { kind, draft, placeholder, label });
+                        self.modal = Some(Modal::Prompt {
+                            kind,
+                            draft,
+                            placeholder,
+                            label,
+                        });
                     }
                 }
                 true
@@ -2560,17 +2712,29 @@ impl App {
             }) => {
                 match list.handle_key(&ev) {
                     ListKeyResult::Consumed => {
-                        self.modal = Some(Modal::Select { purpose, list, title });
+                        self.modal = Some(Modal::Select {
+                            purpose,
+                            list,
+                            title,
+                        });
                     }
                     ListKeyResult::Ignored => {
-                        self.modal = Some(Modal::Select { purpose, list, title });
+                        self.modal = Some(Modal::Select {
+                            purpose,
+                            list,
+                            title,
+                        });
                     }
                     ListKeyResult::OpenDetail => {
                         if let Some(item) = list.selected() {
                             let value = item.value.clone();
                             self.resolve_select(purpose, value);
                         } else {
-                            self.modal = Some(Modal::Select { purpose, list, title });
+                            self.modal = Some(Modal::Select {
+                                purpose,
+                                list,
+                                title,
+                            });
                         }
                     }
                     ListKeyResult::Cancel => {
@@ -2611,9 +2775,7 @@ impl App {
                     KeyCode::Enter | KeyCode::Char(' ') | KeyCode::Char('n') => {
                         // Enter/Space activate the FOCUSED button
                         // (TS ConfirmView focusConfirm semantics).
-                        if matches!(ev.code, KeyCode::Enter | KeyCode::Char(' '))
-                            && focus_confirm
-                        {
+                        if matches!(ev.code, KeyCode::Enter | KeyCode::Char(' ')) && focus_confirm {
                             self.confirm_accepted(action);
                         } else {
                             self.confirm_cancelled(action);
@@ -2670,8 +2832,9 @@ impl App {
                         self.modal = Some(Modal::Prompt {
                             kind,
                             draft,
-                            placeholder: "command to run with injected env (quotes allowed; no shell)"
-                                .to_string(),
+                            placeholder:
+                                "command to run with injected env (quotes allowed; no shell)"
+                                    .to_string(),
                             label: "run".to_string(),
                         });
                     }
@@ -2741,11 +2904,26 @@ impl App {
 
     fn render(&mut self, frame: &mut ratatui::Frame, area: Rect) {
         self.hits.clear();
-        // Body + status line split: the last row carries the status
-        // text (tui-surfaces/v2 §3 console footer is the hint row).
+        // Body + status line split: the last row carries transient op
+        // status only — when empty the console keeps the row so there
+        // is exactly one persistent footer (tui-visual-v2 shared
+        // acceptance: no duplicate footers).
+        let mut status = if self.task_rx.is_some() {
+            format!(
+                "{}… (esc notes; CLI timeout bounds)",
+                sanitize_display(&self.task_label)
+            )
+        } else {
+            sanitize_display(&self.status_left)
+        };
+        if !status.is_empty() && !self.status_right.is_empty() {
+            status.push_str("  ");
+            status.push_str(&sanitize_display(&self.status_right));
+        }
+        let has_status = !status.is_empty();
         let chunks = ratatui::layout::Layout::vertical([
             ratatui::layout::Constraint::Min(0),
-            ratatui::layout::Constraint::Length(1),
+            ratatui::layout::Constraint::Length(if has_status { 1 } else { 0 }),
         ])
         .split(area);
         let body = chunks[0];
@@ -2760,25 +2938,18 @@ impl App {
         } else {
             self.render_console(frame, body);
         }
-        let mut status = if self.task_rx.is_some() {
-            format!(
-                "{}… (esc notes; CLI timeout bounds)",
-                sanitize_display(&self.task_label)
-            )
-        } else {
-            sanitize_display(&self.status_left)
-        };
-        if !status.is_empty() && !self.status_right.is_empty() {
-            status.push_str("  ");
-            status.push_str(&sanitize_display(&self.status_right));
+        if has_status {
+            frame.render_widget(
+                Paragraph::new(Line::from(Span::styled(
+                    pad_end(
+                        &clip(&status, chunks[1].width as usize),
+                        chunks[1].width as usize,
+                    ),
+                    self.theme.muted,
+                ))),
+                chunks[1],
+            );
         }
-        frame.render_widget(
-            Paragraph::new(Line::from(Span::styled(
-                pad_end(&clip(&status, chunks[1].width as usize), chunks[1].width as usize),
-                self.theme.muted,
-            ))),
-            chunks[1],
-        );
         if self.modal.is_some() {
             self.render_modal(frame, area);
         }
@@ -2788,7 +2959,9 @@ impl App {
     /// bold title, border-colored rule, wrapped body, and a footer row
     /// carrying the key hint left and the `n/m` position right.
     fn render_view(&self, frame: &mut ratatui::Frame, area: Rect) {
-        let Some(view) = self.views.last() else { return };
+        let Some(view) = self.views.last() else {
+            return;
+        };
         let width = area.width as usize;
         if width == 0 || area.height == 0 {
             return;
@@ -2797,17 +2970,17 @@ impl App {
         let is_detail = view.title.starts_with("binding ");
         frame.render_widget(
             Paragraph::new(Line::from(Span::styled(
-                format!(" {}", clip(&sanitize_display(&view.title), width.saturating_sub(1))),
+                format!(
+                    " {}",
+                    clip(&sanitize_display(&view.title), width.saturating_sub(1))
+                ),
                 theme.foreground.add_modifier(Modifier::BOLD),
             ))),
             Rect::new(area.x, area.y, area.width, 1),
         );
         if area.height > 1 {
             frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(
-                    "─".repeat(width),
-                    theme.border,
-                ))),
+                Paragraph::new(Line::from(Span::styled("─".repeat(width), theme.border))),
                 Rect::new(area.x, area.y + 1, area.width, 1),
             );
         }
@@ -2894,7 +3067,9 @@ impl App {
                 let want = list.filtered_len()
                     + usize::from(list.filter_active || !list.committed_filter.is_empty())
                     + 3;
-                let list_h = want.clamp(6, 18).min(area.height.saturating_sub(8) as usize);
+                let list_h = want
+                    .clamp(6, 18)
+                    .min(area.height.saturating_sub(8) as usize);
                 let h = (list_h as u16 + 4).min(area.height).max(4);
                 let rect = shell::dialog_rect(area, DialogWidth::Large, h);
                 frame.render_widget(Clear, rect);
@@ -2998,8 +3173,12 @@ fn render_confirm_box(
     let mut lines: Vec<Line<'static>> = Vec::new();
     lines.push(Line::from(Span::styled(
         sanitize_display(title),
-        (if danger { theme.error } else { theme.foreground })
-            .add_modifier(Modifier::BOLD),
+        (if danger {
+            theme.error
+        } else {
+            theme.foreground
+        })
+        .add_modifier(Modifier::BOLD),
     )));
     for t in target_lines {
         for wrapped in wrap_text(&sanitize_display(t), wrap_w) {
@@ -3017,8 +3196,20 @@ fn render_confirm_box(
     lines.push(Line::from(""));
     // Footer row: cancel left, confirm right — real `button()` spans
     // so the hit rects match the rendered cells.
-    let (no_spans, no_w) = button(cancel_label, ButtonKind::Secondary, true, !focus_confirm, theme);
-    let (yes_spans, yes_w) = button(confirm_label, ButtonKind::Primary, true, focus_confirm, theme);
+    let (no_spans, no_w) = button(
+        cancel_label,
+        ButtonKind::Secondary,
+        true,
+        !focus_confirm,
+        theme,
+    );
+    let (yes_spans, yes_w) = button(
+        confirm_label,
+        ButtonKind::Primary,
+        true,
+        focus_confirm,
+        theme,
+    );
     let mut footer: Vec<Span<'static>> = no_spans;
     footer.push(Span::styled(" n esc ".to_string(), theme.muted));
     let left_w = no_w as usize + 6;
@@ -3085,7 +3276,10 @@ fn render_prompt_box(
         Line::from(vec![
             Span::styled("▏".to_string(), theme.primary),
             Span::styled(
-                clip(&sanitize_display(placeholder), input_budget.saturating_sub(1)),
+                clip(
+                    &sanitize_display(placeholder),
+                    input_budget.saturating_sub(1),
+                ),
                 theme.muted,
             ),
         ])
@@ -3110,10 +3304,8 @@ fn render_prompt_box(
         .borders(Borders::ALL)
         .border_style(theme.border)
         .style(theme.raised);
-    let mut all: Vec<Line<'static>> = vec![
-        dialog_header(label, "esc", theme, inner_w),
-        Line::from(""),
-    ];
+    let mut all: Vec<Line<'static>> =
+        vec![dialog_header(label, "esc", theme, inner_w), Line::from("")];
     all.extend(lines);
     frame.render_widget(Paragraph::new(all).block(block), rect);
 }
@@ -3161,7 +3353,8 @@ fn help_lines() -> Vec<String> {
     vec![
         "secrets — secret bindings browser (ADR-0027: values never displayed)".to_string(),
         String::new(),
-        "  header chips     resolve · run · inject · capability · init · refresh (clickable)".to_string(),
+        "  header chips     resolve · run · inject · capability · init · refresh (clickable)"
+            .to_string(),
         "  ↑/k ↓/j        move · click row selects".to_string(),
         "  /              filter".to_string(),
         "  enter          binding detail".to_string(),
@@ -3314,4 +3507,101 @@ fn run_main() -> i32 {
 /// `secrets tui ...` entrypoint; returns the process exit code.
 pub fn run(args: &[String]) -> i32 {
     tui_main(args)
+}
+
+#[cfg(test)]
+mod tests {
+    use hoxay_tui::testkit::{find_text, row_text};
+    use ratatui::backend::TestBackend;
+    use ratatui::Terminal;
+
+    use super::*;
+
+    fn target() -> PinnedTarget {
+        PinnedTarget {
+            workspace_id: None,
+            tab_id: None,
+            origin_pane_id: None,
+            origin_cwd: None,
+            session: Some("tui-test".to_string()),
+        }
+    }
+
+    fn binding(name: &str, env: &str, invalid: bool) -> BindingView {
+        BindingView {
+            name: name.to_string(),
+            env: env.to_string(),
+            ref_: format!("op://prod/{name}"),
+            project_id: None,
+            invalid_reason: invalid.then(|| "reserved env name".to_string()),
+        }
+    }
+
+    fn app_with(bindings: Vec<BindingView>) -> App {
+        let mut app = App {
+            target: target(),
+            capability: None,
+            capability_payload: None,
+            bindings,
+            list: SelectList::new("no bindings"),
+            phase: Phase::Ready,
+            error_text: String::new(),
+            views: Vec::new(),
+            modal: None,
+            flow: None,
+            status_left: String::new(),
+            status_right: String::new(),
+            task_rx: None,
+            task_label: String::new(),
+            handoff: None,
+            config_file: None,
+            warnings: Vec::new(),
+            hits: HitMap::new(),
+            theme: Theme::for_terminal(),
+        };
+        app.refresh_list();
+        app
+    }
+
+    fn render_app(app: &mut App, width: u16, height: u16) -> ratatui::buffer::Buffer {
+        let backend = TestBackend::new(width, height);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal.draw(|f| app.render(f, f.area())).unwrap();
+        terminal.backend().buffer().clone()
+    }
+
+    #[test]
+    fn invalid_reserved_group_before_valid() {
+        let mut app = app_with(vec![
+            binding("stripe-key", "STRIPE_KEY", false),
+            binding("herdr-env", "HERDR_X", true),
+            binding("db-pass", "DB_PASS", false),
+        ]);
+        let buf = render_app(&mut app, 100, 30);
+        let (hx, _) = find_text(&buf, "invalid / reserved (").expect("invalid group header");
+        let (_, vy) = find_text(&buf, "valid (").expect("valid group header");
+        let (_, iy) = find_text(&buf, "invalid / reserved (").unwrap();
+        assert!(iy < vy, "invalid group must precede valid group");
+        // The invalid binding row carries the classified badge.
+        let (_, by) = find_text(&buf, "herdr-env").expect("invalid binding row");
+        let row = row_text(&buf, by, 0, 100);
+        assert!(row.contains('✗'), "invalid badge missing: {row}");
+        // Valid rows keep the plain validity marker.
+        let (_, sy) = find_text(&buf, "stripe-key").expect("valid binding row");
+        let srow = row_text(&buf, sy, 0, 100);
+        assert!(srow.contains('✓'), "valid badge missing: {srow}");
+        let _ = hx;
+    }
+
+    #[test]
+    fn invalid_binding_is_selectable() {
+        let app = app_with(vec![
+            binding("stripe-key", "STRIPE_KEY", false),
+            binding("herdr-env", "HERDR_X", true),
+        ]);
+        // The cursor lands on the invalid row (grouped first, never
+        // buried, still inspectable — not skipped as disabled).
+        let sel = app.list.selected().expect("selection");
+        assert_eq!(sel.label, "herdr-env → HERDR_X");
+    }
 }

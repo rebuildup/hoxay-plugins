@@ -59,8 +59,9 @@ use serde_json::{json, Value};
 use unicode_width::UnicodeWidthStr;
 
 use hoxay_tui::console::{
-    console_bands, context_strip, fit_hint_text as fit_console_hint_text, render_list_row,
-    resize_hint, Badge, ListRow, RowAction,
+    console_bands, context_strip, fit_hint_text as fit_console_hint_text,
+    group_header as console_group_header, master_detail, render_list_row, resize_hint, Badge,
+    ListRow, RowAction, WidthMode,
 };
 use hoxay_tui::elements::{
     button, dialog_footer, dialog_header, pad_row, ButtonKind, HitId, HitMap,
@@ -494,16 +495,20 @@ impl App {
             self.committed_filter.trim().to_lowercase()
         };
         let mut out = Vec::new();
-        for (i, item) in self.items.iter().enumerate() {
-            if q.is_empty() {
-                out.push(i);
-            } else {
+        if q.is_empty() {
+            out.extend(0..self.items.len());
+        } else {
+            for (i, item) in self.items.iter().enumerate() {
                 let hay = format!("{} {}", item.label, item.detail).to_lowercase();
                 if hay.contains(&q) {
                     out.push(i);
                 }
             }
         }
+        // Health-first ordering (tui-visual-v2 §3.12.1): missing and
+        // stale surface before healthy; payload order is stable inside
+        // each group.
+        out.sort_by_key(|&i| health_rank(&self.items[i].artifact));
         out
     }
 
@@ -531,6 +536,95 @@ impl App {
             .get(self.cursor)
             .and_then(|i| self.items.get(*i))
             .map(|it| it.artifact.clone())
+    }
+
+    /// §3.12.2 detail pane: selected artifact summary — name, kind ·
+    /// size · mime, full path, refs and warnings. Long values clip at
+    /// the pane edge; the full detail canvas stays behind `enter`.
+    fn render_selected_summary(&self, frame: &mut ratatui::Frame, rect: Rect) {
+        let theme = &self.theme;
+        let Some(a) = self
+            .filtered_indices()
+            .get(self.cursor)
+            .and_then(|i| self.items.get(*i))
+            .map(|it| &it.artifact)
+        else {
+            frame.render_widget(
+                Paragraph::new(Line::from(Span::styled(" select an artifact", theme.muted))),
+                rect,
+            );
+            return;
+        };
+        let name = match &a.title {
+            Some(t) => sanitize_display(t),
+            None => artifact_filename(&a.resolved_path)
+                .unwrap_or_else(|| sanitize_display(&a.artifact_id)),
+        };
+        let mut lines: Vec<Line<'static>> = vec![
+            Line::from(Span::styled(
+                format!(" {}", name),
+                theme.foreground.add_modifier(Modifier::BOLD),
+            )),
+            Line::from(Span::styled(
+                format!("  {} · {}", a.kind, human_bytes(a.size)),
+                theme.muted,
+            )),
+            Line::from(Span::styled(
+                format!("  {}", sanitize_display(&a.artifact_id)),
+                theme.muted,
+            )),
+        ];
+        if !a.mime.is_empty() {
+            lines.push(Line::from(Span::styled(
+                format!("  mime {}", sanitize_display(&a.mime)),
+                theme.muted,
+            )));
+        }
+        lines.push(Line::from(Span::styled(" path", theme.muted)));
+        lines.push(Line::from(Span::styled(
+            format!("  {}", sanitize_display(&a.resolved_path)),
+            theme.foreground,
+        )));
+        let mut state = Vec::new();
+        if a.missing_ref {
+            state.push(("missing", theme.error));
+        }
+        if a.owner_stale {
+            state.push(("stale", theme.warning));
+        }
+        if a.oversize {
+            state.push(("oversize", theme.warning));
+        }
+        if !state.is_empty() {
+            lines.push(Line::from(
+                state
+                    .into_iter()
+                    .map(|(w, s)| Span::styled(format!(" {}", w), s))
+                    .collect::<Vec<_>>(),
+            ));
+        }
+        if !a.refs.is_empty() {
+            lines.push(Line::from(Span::styled(
+                format!(" refs ({})", a.refs.len()),
+                theme.muted,
+            )));
+            for r in a.refs.iter().take(8) {
+                lines.push(Line::from(Span::styled(
+                    format!("  {}", sanitize_display(r)),
+                    theme.foreground,
+                )));
+            }
+        }
+        if !a.warnings.is_empty() {
+            lines.push(Line::from(Span::styled(" warnings", theme.warning)));
+            for w in a.warnings.iter().take(8) {
+                lines.push(Line::from(Span::styled(
+                    format!("  {}", sanitize_display(w)),
+                    theme.warning,
+                )));
+            }
+        }
+        frame.render_widget(Paragraph::new(lines), rect);
     }
 
     /// Select the item at filtered position `pos` (mouse click).
@@ -740,13 +834,7 @@ impl App {
             RowAction::secondary("search", true),
             RowAction::secondary("refresh", true),
         ];
-        let ctx_hits = [
-            HIT_REGISTER,
-            HIT_GC,
-            HIT_VERIFY,
-            HIT_SEARCH,
-            HIT_REFRESH,
-        ];
+        let ctx_hits = [HIT_REGISTER, HIT_GC, HIT_VERIFY, HIT_SEARCH, HIT_REFRESH];
         let (strip, rects) = context_strip(left, &actions, width, &theme);
         frame.render_widget(Paragraph::new(strip), bands.context);
         for ((x, w), id) in rects.iter().zip(ctx_hits) {
@@ -785,29 +873,9 @@ impl App {
                 theme.warning,
             ))
         } else {
-            let summary = if ready {
-                match self
-                    .filtered_indices()
-                    .get(self.cursor)
-                    .and_then(|i| self.items.get(*i))
-                {
-                    Some(item) => {
-                        let a = &item.artifact;
-                        let mut s = format!(
-                            " {} · {}",
-                            short_artifact_id(&a.artifact_id),
-                            sanitize_display(&a.resolved_path),
-                        );
-                        if !a.warnings.is_empty() {
-                            s.push_str(&format!(" · warn:{}", a.warnings.len()));
-                        }
-                        s
-                    }
-                    None => " registry empty — n register an artifact · s search".to_string(),
-                }
-            } else {
-                sanitize_display(&self.status)
-            };
+            // §3.12.1: no selected-row echo strip — the scope band
+            // carries scope state only (transient status when present).
+            let summary = sanitize_display(&self.status);
             Line::from(Span::styled(
                 format!(" {}", ellipsize(&summary, width as usize - 1)),
                 theme.muted,
@@ -851,13 +919,6 @@ impl App {
         let filtered = self.filtered_indices();
         let n = filtered.len();
         self.clamp_cursor();
-        // Keep cursor visible inside the body viewport.
-        if self.cursor < self.scroll_top {
-            self.scroll_top = self.cursor;
-        } else if self.cursor >= self.scroll_top + body_h {
-            self.scroll_top = self.cursor + 1 - body_h;
-        }
-        self.scroll_top = self.scroll_top.min(n.saturating_sub(1));
 
         if n == 0 {
             let empty = match self.search_query {
@@ -871,69 +932,136 @@ impl App {
             return;
         }
 
-        for (view_pos, &item_idx) in filtered
-            .iter()
-            .skip(self.scroll_top)
-            .take(body_h)
-            .enumerate()
-        {
-            let item = &self.items[item_idx];
-            let is_sel = self.scroll_top + view_pos == self.cursor;
-            let a = &item.artifact;
-            // §3.12.1 row anatomy: title primary (full id only when
-            // untitled, as muted suffix), `kind · size` muted, health
-            // badges shedding lowest-priority-first.
-            let mut row = ListRow::new(match &a.title {
-                Some(t) => t.as_str(),
-                None => a.artifact_id.as_str(),
-            });
-            row.marker = Some((
-                if is_sel { "▌ " } else { "  " }.to_string(),
-                if is_sel { theme.primary } else { theme.muted },
-            ));
-            let mut metadata = format!("{} · {}", a.kind, human_bytes(a.size));
-            if a.title.is_some() {
-                metadata.push_str(&format!(" · {}", short_artifact_id(&a.artifact_id)));
+        // §3.12.1 plan: health groups (missing → stale → healthy) as
+        // headers; scroll/cursor operate in plan-row units.
+        let mut counts = [0usize; 3];
+        for &i in &filtered {
+            counts[health_rank(&self.items[i].artifact) as usize] += 1;
+        }
+        let mut plan: Vec<PlanRow> = Vec::new();
+        let mut plan_index_of_pos = vec![0usize; n];
+        let mut current_rank = usize::MAX;
+        for (pos, &item_idx) in filtered.iter().enumerate() {
+            let rank = health_rank(&self.items[item_idx].artifact) as usize;
+            if rank != current_rank {
+                plan.push(PlanRow::Group(rank));
+                current_rank = rank;
             }
-            row.metadata = metadata;
-            if !a.refs.is_empty() {
-                row.badges
-                    .push(Badge::plain(&format!("refs:{}", a.refs.len()), theme.info, 40));
+            plan_index_of_pos[pos] = plan.len();
+            plan.push(PlanRow::Item { item_idx, pos });
+        }
+        let cursor_plan = plan_index_of_pos[self.cursor];
+        if cursor_plan < self.scroll_top {
+            self.scroll_top = cursor_plan;
+        } else if cursor_plan >= self.scroll_top + body_h {
+            self.scroll_top = cursor_plan + 1 - body_h;
+        }
+        self.scroll_top = self.scroll_top.min(plan.len().saturating_sub(1));
+
+        // §3.12.2: ≥92 cols → master/detail; list left, selected
+        // artifact summary right.
+        let panes = if WidthMode::for_width(body.width).master_detail() {
+            master_detail(body, (body.width as f64 * 0.45) as u16)
+        } else {
+            None
+        };
+        let (list_rect, detail_rect) = match panes {
+            Some((l, d)) => (l, Some(d)),
+            None => (body, None),
+        };
+
+        for (view_pos, row) in plan.iter().skip(self.scroll_top).take(body_h).enumerate() {
+            let ry = list_rect.y + view_pos as u16;
+            match row {
+                PlanRow::Group(rank) => {
+                    let (label, style) = match rank {
+                        0 => ("missing", theme.error),
+                        1 => ("stale", theme.warning),
+                        _ => ("healthy", theme.muted),
+                    };
+                    let (line, _) = console_group_header(
+                        label,
+                        counts[*rank],
+                        style,
+                        None,
+                        list_rect.width,
+                        &theme,
+                    );
+                    frame.render_widget(
+                        Paragraph::new(line),
+                        Rect::new(list_rect.x, ry, list_rect.width, 1),
+                    );
+                }
+                PlanRow::Item { item_idx, pos } => {
+                    let item = &self.items[*item_idx];
+                    let is_sel = *pos == self.cursor;
+                    let a = &item.artifact;
+                    // §3.12.1 row anatomy: title primary, filename
+                    // fallback before the artifact id; `kind · size`
+                    // muted with the id as muted suffix; health state
+                    // lives on the group header, rows keep only
+                    // exceptional per-row badges.
+                    let (primary, primary_style) = match &a.title {
+                        Some(t) => (sanitize_display(t), None),
+                        None => match artifact_filename(&a.resolved_path) {
+                            Some(name) => (name, None),
+                            None => (sanitize_display(&a.artifact_id), Some(theme.muted)),
+                        },
+                    };
+                    let id_suffix =
+                        if a.title.is_some() || artifact_filename(&a.resolved_path).is_some() {
+                            format!(" · {}", short_artifact_id(&a.artifact_id))
+                        } else {
+                            String::new()
+                        };
+                    let mut row = ListRow::new(&primary);
+                    row.primary_style = primary_style;
+                    row.marker = Some((
+                        if is_sel { "▌ " } else { "  " }.to_string(),
+                        if is_sel { theme.primary } else { theme.muted },
+                    ));
+                    row.metadata = format!("{} · {}{}", a.kind, human_bytes(a.size), id_suffix);
+                    if !a.refs.is_empty() {
+                        row.badges.push(Badge::plain(
+                            &format!("refs:{}", a.refs.len()),
+                            theme.info,
+                            40,
+                        ));
+                    }
+                    if !a.warnings.is_empty() {
+                        row.badges.push(Badge::plain(
+                            &format!("warn:{}", a.warnings.len()),
+                            theme.warning,
+                            30,
+                        ));
+                    }
+                    if a.oversize {
+                        row.badges
+                            .push(Badge::new("!", "oversize", theme.warning, 20));
+                    }
+                    row.selected = is_sel;
+                    let composed = render_list_row(&row, list_rect.width, &theme);
+                    // Full-row click target first — later hits win via
+                    // topmost resolution.
+                    self.hits.push(
+                        HIT_ITEM_BASE + *pos as HitId,
+                        Rect::new(list_rect.x, ry, list_rect.width, 1),
+                    );
+                    frame.render_widget(
+                        Paragraph::new(composed.line),
+                        Rect {
+                            x: list_rect.x,
+                            y: ry,
+                            width: list_rect.width,
+                            height: 1,
+                        },
+                    );
+                }
             }
-            if !a.warnings.is_empty() {
-                row.badges.push(Badge::plain(
-                    &format!("warn:{}", a.warnings.len()),
-                    theme.warning,
-                    30,
-                ));
-            }
-            if a.oversize {
-                row.badges.push(Badge::new("!", "oversize", theme.warning, 20));
-            }
-            if a.owner_stale {
-                row.badges.push(Badge::new("!", "stale", theme.warning, 10));
-            }
-            if a.missing_ref {
-                row.badges.push(Badge::new("✗", "missing", theme.error, 0));
-            }
-            row.selected = is_sel;
-            let composed = render_list_row(&row, body.width, &theme);
-            let ry = body.y + view_pos as u16;
-            // Full-row click target first — later hits win via
-            // topmost resolution.
-            self.hits.push(
-                HIT_ITEM_BASE + (self.scroll_top + view_pos) as HitId,
-                Rect::new(body.x, ry, body.width, 1),
-            );
-            frame.render_widget(
-                Paragraph::new(composed.line),
-                Rect {
-                    x: body.x,
-                    y: ry,
-                    width: body.width,
-                    height: 1,
-                },
-            );
+        }
+
+        if let Some(detail) = detail_rect {
+            self.render_selected_summary(frame, detail);
         }
 
         // --- status strip: hints + scroll position ---------------------
@@ -957,10 +1085,7 @@ impl App {
             fspans.push(Span::raw(" ".repeat(gap)));
             fspans.push(Span::styled(pos, theme.muted));
         }
-        frame.render_widget(
-            Paragraph::new(Line::from(fspans)),
-            bands.status,
-        );
+        frame.render_widget(Paragraph::new(Line::from(fspans)), bands.status);
     }
 
     // --- detail view ----------------------------------------------------------------
@@ -2541,6 +2666,37 @@ fn open_external_path(target: &str) -> Result<(), &'static str> {
 
 // --- rendering ---------------------------------------------------------------------
 
+/// Body plan row: a health-group header or a selectable item.
+enum PlanRow {
+    Group(usize),
+    Item { item_idx: usize, pos: usize },
+}
+
+/// Health rank for §3.12.1 grouping: missing(0) → stale(1) →
+/// healthy(2). `sort_by_key` is stable, so payload order survives
+/// inside each group.
+fn health_rank(a: &ArtifactView) -> u8 {
+    if a.missing_ref {
+        0
+    } else if a.owner_stale {
+        1
+    } else {
+        2
+    }
+}
+
+/// Filename fallback for untitled artifacts (§3.12.1): the basename of
+/// the resolved path, sanitized; `None` when there is no usable name.
+fn artifact_filename(resolved_path: &str) -> Option<String> {
+    let name = std::path::Path::new(resolved_path)
+        .file_name()
+        .and_then(|s| s.to_str())?;
+    if name.is_empty() {
+        return None;
+    }
+    Some(sanitize_display(name))
+}
+
 /// Clip `s` to at most `width` display cells.
 fn clip(s: &str, width: usize) -> String {
     if width == 0 {
@@ -2899,9 +3055,19 @@ fn render_scroll_detail(app: &App, screen: &Screen, area: Rect) -> Vec<Line<'sta
 fn render(app: &mut App, frame: &mut ratatui::Frame) {
     app.hits.clear();
     let full_area = frame.area();
+    // The status row carries only transient op state; when empty the
+    // console keeps the row — exactly one persistent footer
+    // (tui-visual-v2 shared acceptance: no duplicate footers).
+    let status_text = if !app.status.is_empty() {
+        app.status.clone()
+    } else if !app.error_text.is_empty() && matches!(app.phase, Phase::Error) {
+        app.error_text.lines().next().unwrap_or("").to_string()
+    } else {
+        String::new()
+    };
     let chunks = ratatui::layout::Layout::vertical([
         ratatui::layout::Constraint::Min(0),
-        ratatui::layout::Constraint::Length(1),
+        ratatui::layout::Constraint::Length(if status_text.is_empty() { 0 } else { 1 }),
     ])
     .split(full_area);
     let area = chunks[0];
@@ -2946,20 +3112,15 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
     // Status strip: op progress / last error (console footer carries
     // key hints). Status text can carry remote error detail —
     // sanitize before render (tui-v1 §5 item 8).
-    let status = if !app.status.is_empty() {
-        app.status.clone()
-    } else if !app.error_text.is_empty() && matches!(app.phase, Phase::Error) {
-        app.error_text.lines().next().unwrap_or("").to_string()
-    } else {
-        String::new()
-    };
-    frame.render_widget(
-        Paragraph::new(Line::from(Span::styled(
-            clip(&sanitize_display(&status), chunks[1].width as usize),
-            app.theme.muted,
-        ))),
-        chunks[1],
-    );
+    if !status_text.is_empty() {
+        frame.render_widget(
+            Paragraph::new(Line::from(Span::styled(
+                clip(&sanitize_display(&status_text), chunks[1].width as usize),
+                app.theme.muted,
+            ))),
+            chunks[1],
+        );
+    }
 
     let suspended = app.screens.last().map(is_overlay_screen).unwrap_or(false);
     if suspended {
@@ -3339,5 +3500,138 @@ fn run_main() -> i32 {
             eprintln!("artifacts tui failed: {}", err);
             1
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use hoxay_tui::testkit::{area_text, find_text, row_text};
+    use ratatui::backend::TestBackend;
+    use ratatui::Terminal;
+
+    use super::*;
+
+    fn target() -> PinnedTarget {
+        PinnedTarget {
+            workspace_id: None,
+            tab_id: None,
+            origin_pane_id: None,
+            origin_cwd: None,
+            socket_path: None,
+            session: Some("tui-test".to_string()),
+        }
+    }
+
+    fn artifact(
+        id: &str,
+        title: Option<&str>,
+        path: &str,
+        missing: bool,
+        stale: bool,
+    ) -> ArtifactView {
+        ArtifactView {
+            artifact_id: id.to_string(),
+            kind: "html".to_string(),
+            title: title.map(str::to_string),
+            host: "local".to_string(),
+            session: "tui-test".to_string(),
+            owner_pane_id: None,
+            owner_agent_session: None,
+            created_by: "test".to_string(),
+            storage_mode: "file".to_string(),
+            resolved_path: path.to_string(),
+            size: 1024.0,
+            mime: "text/html".to_string(),
+            sha256: "ab".to_string(),
+            oversize: false,
+            missing_ref: missing,
+            owner_stale: stale,
+            created_at: "2025-01-01".to_string(),
+            refs: vec!["pane:w1:p1".to_string()],
+            warnings: Vec::new(),
+        }
+    }
+
+    fn app_with(items: Vec<ArtifactView>) -> App {
+        let mut app = App::new(target(), None);
+        app.items = items.iter().map(tui_model::artifact_select_item).collect();
+        app.phase = Phase::Ready;
+        app.status = String::new();
+        app
+    }
+
+    fn render_app(app: &mut App, width: u16, height: u16) -> ratatui::buffer::Buffer {
+        let backend = TestBackend::new(width, height);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal.draw(|f| render(app, f)).unwrap();
+        terminal.backend().buffer().clone()
+    }
+
+    #[test]
+    fn health_groups_missing_stale_before_healthy() {
+        let mut app = app_with(vec![
+            artifact(
+                "art-healthy-1",
+                Some("Weekly report"),
+                "/r/weekly.html",
+                false,
+                false,
+            ),
+            artifact("art-missing-1", None, "/r/report-page.html", true, false),
+            artifact("art-stale-1", None, "/r/notes.md", false, true),
+        ]);
+        let buf = render_app(&mut app, 120, 30);
+        let (_, my) = find_text(&buf, "missing (").expect("missing group header");
+        let (_, sy) = find_text(&buf, "stale (").expect("stale group header");
+        let (_, hy) = find_text(&buf, "healthy (").expect("healthy group header");
+        assert!(my < sy && sy < hy, "group order missing<stale<healthy");
+        // Untitled artifacts fall back to the filename before the id.
+        find_text(&buf, "report-page.html").expect("filename fallback row");
+        // No selected-row echo: context+scope strips (rows 0-1) carry no
+        // artifact id or resolved path.
+        for y in 0..2u16 {
+            let line = row_text(&buf, y, 0, 120);
+            assert!(!line.contains("art-missing-1"), "id echo in strip: {line}");
+            assert!(
+                !line.contains("/r/report-page.html"),
+                "path echo in strip: {line}"
+            );
+        }
+    }
+
+    #[test]
+    fn wide_renders_selected_detail_pane() {
+        let mut app = app_with(vec![
+            artifact("art-missing-1", None, "/r/report-page.html", true, false),
+            artifact(
+                "art-healthy-1",
+                Some("Weekly report"),
+                "/r/weekly.html",
+                false,
+                false,
+            ),
+        ]);
+        let buf = render_app(&mut app, 120, 30);
+        // Cursor 0 = first missing-group item; detail pane is right of
+        // the ~45% list pane and shows the full resolved path.
+        let (px, _) = find_text(&buf, "/r/report-page.html").expect("detail pane path");
+        assert!(px > 50, "path should render in the detail pane, got x={px}");
+    }
+
+    #[test]
+    fn narrow_keeps_filename_primary() {
+        let mut app = app_with(vec![artifact(
+            "art-missing-1",
+            None,
+            "/very/long/path/to/report-page.html",
+            true,
+            false,
+        )]);
+        let buf = render_app(&mut app, 40, 16);
+        let text = area_text(&buf, buf.area).join("\n");
+        assert!(
+            text.contains("report-page.html"),
+            "filename primary missing at 40 cols"
+        );
     }
 }

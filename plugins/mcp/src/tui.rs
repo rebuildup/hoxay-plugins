@@ -44,8 +44,8 @@ use serde_json::{json, Map, Value};
 use hoxay_herdr_client::socket;
 use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions};
 use hoxay_tui::console::{
-    console_bands, context_strip, fit_hint_text as fit_console_hint_text, render_list_row,
-    resize_hint, Badge, ListRow, RowAction,
+    console_bands, context_strip, fit_hint_text as fit_console_hint_text,
+    group_header as console_group_header, render_list_row, resize_hint, Badge, ListRow, RowAction,
 };
 use hoxay_tui::elements::{dialog_footer, dialog_header, HitId, HitMap};
 use hoxay_tui::safety::{bound_text, sanitize_display};
@@ -279,15 +279,6 @@ enum ItemKind {
     Plugin,
 }
 
-impl ItemKind {
-    fn label(self) -> &'static str {
-        match self {
-            ItemKind::Tool => "tool",
-            ItemKind::Plugin => "plugin",
-        }
-    }
-}
-
 /// One selectable row of the console list: a declared MCP tool or a
 /// plugin-availability entry. Carries the summary line and everything
 /// the `expanded` detail needs, pre-rendered as bounded lines.
@@ -303,6 +294,20 @@ struct Item {
     detail_title: String,
     /// `expanded` view body lines.
     detail_lines: Vec<String>,
+    /// §3.15.1 grouping: tools split on the declared `read_only`
+    /// metadata; plugins always rank last.
+    read_only: bool,
+}
+
+impl Item {
+    /// Console group rank: read-only tools, mutations, plugins.
+    fn group_rank(&self) -> u8 {
+        match self.kind {
+            ItemKind::Tool if self.read_only => 0,
+            ItemKind::Tool => 1,
+            ItemKind::Plugin => 2,
+        }
+    }
 }
 
 /// One row of the capability `tools[]` table.
@@ -423,6 +428,7 @@ fn tool_item(tool: &ToolRow, negotiated: Option<&Value>) -> Item {
         summary,
         detail_title: format!("tool {}", tool.name),
         detail_lines: format_tool_lines(tool, negotiated),
+        read_only: tool.read_only,
     }
 }
 
@@ -451,6 +457,7 @@ fn plugin_item(plugin: &PluginRow) -> Item {
         summary,
         detail_title: format!("plugin {}", plugin.plugin),
         detail_lines: format_plugin_lines(plugin),
+        read_only: false,
     }
 }
 
@@ -463,6 +470,9 @@ fn build_items(payload: &Value) -> Vec<Item> {
         .map(|t| tool_item(t, negotiated))
         .collect();
     items.extend(as_plugins(payload.get("plugins")).iter().map(plugin_item));
+    // §3.15.1: groups derive from real access metadata — read-only
+    // tools, mutations, plugins; stable within each group.
+    items.sort_by_key(Item::group_rank);
     items
 }
 
@@ -984,10 +994,16 @@ impl App {
                     self.open_item_detail();
                 }
             }
-            KeyCode::Char('o') => self.open_document("overview", "session & capability summary", DocumentKind::Overview),
-            KeyCode::Char('i') => {
-                self.open_document("reference", "error model & upstream gaps", DocumentKind::Reference)
-            }
+            KeyCode::Char('o') => self.open_document(
+                "overview",
+                "session & capability summary",
+                DocumentKind::Overview,
+            ),
+            KeyCode::Char('i') => self.open_document(
+                "reference",
+                "error model & upstream gaps",
+                DocumentKind::Reference,
+            ),
             KeyCode::Char('v') => {
                 self.open_document("raw", "capability document (JSON)", DocumentKind::Raw)
             }
@@ -1047,11 +1063,19 @@ impl App {
             return;
         }
         if id == HIT_OVERVIEW {
-            self.open_document("overview", "session & capability summary", DocumentKind::Overview);
+            self.open_document(
+                "overview",
+                "session & capability summary",
+                DocumentKind::Overview,
+            );
             return;
         }
         if id == HIT_REFERENCE {
-            self.open_document("reference", "error model & upstream gaps", DocumentKind::Reference);
+            self.open_document(
+                "reference",
+                "error model & upstream gaps",
+                DocumentKind::Reference,
+            );
             return;
         }
         if id == HIT_RAW {
@@ -1087,10 +1111,18 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
     if area.width < 4 || area.height < 6 {
         return;
     }
-    // Console area + 1-line status strip (tui-visual-v1 §5).
+    // Console area + optional 1-line status strip. The strip carries
+    // only transient load state — when empty the console keeps the
+    // row so there is exactly one persistent footer (tui-visual-v2
+    // shared acceptance: no duplicate footers).
+    let status_text = match &app.phase {
+        Phase::Loading => " loading capability…".to_string(),
+        Phase::Ready => String::new(),
+        Phase::Error(_) => " capability load failed — r retry".to_string(),
+    };
     let chunks = ratatui::layout::Layout::vertical([
         ratatui::layout::Constraint::Min(0),
-        ratatui::layout::Constraint::Length(1),
+        ratatui::layout::Constraint::Length(if status_text.is_empty() { 0 } else { 1 }),
     ])
     .split(area);
     let console = chunks[0];
@@ -1107,12 +1139,7 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
         }
         Screen::Expanded { .. } => {
             frame.render_widget(Clear, console);
-            let Screen::Expanded {
-                kind,
-                title,
-                lines,
-            } = &app.screen
-            else {
+            let Screen::Expanded { kind, title, lines } = &app.screen else {
                 return;
             };
             let (kind, title, lines) = (*kind, title.clone(), lines.clone());
@@ -1129,18 +1156,15 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
 
     // Status strip: load state only (the console footer carries hints).
     let theme = app.theme.clone();
-    let hint = match &app.phase {
-        Phase::Loading => " loading capability…".to_string(),
-        Phase::Ready => String::new(),
-        Phase::Error(_) => " capability load failed — r retry".to_string(),
-    };
-    frame.render_widget(
-        Paragraph::new(Line::from(Span::styled(
-            clip(&hint, console.width as usize),
-            theme.muted,
-        ))),
-        status_area,
-    );
+    if !status_text.is_empty() {
+        frame.render_widget(
+            Paragraph::new(Line::from(Span::styled(
+                clip(&status_text, console.width as usize),
+                theme.muted,
+            ))),
+            status_area,
+        );
+    }
 }
 
 /// v2 console (tui-visual-v1 §5.6): header `button()` chips mirroring
@@ -1210,7 +1234,8 @@ fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, record_
     let ctx_hits = [HIT_OVERVIEW, HIT_REFERENCE, HIT_RAW, HIT_REFRESH];
     for ((x, w), id) in rects.iter().zip(ctx_hits) {
         if record_hits {
-            app.hits.push(id, Rect::new(bands.context.x + x, bands.context.y, *w, 1));
+            app.hits
+                .push(id, Rect::new(bands.context.x + x, bands.context.y, *w, 1));
         }
     }
 
@@ -1224,10 +1249,8 @@ fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, record_
     let mut scope_spans = vec![Span::styled(kind_chip.clone(), scope_style)];
     let kind_w = kind_chip.chars().count() as u16;
     if record_hits {
-        app.hits.push(
-            HIT_KIND,
-            Rect::new(bands.scope.x, bands.scope.y, kind_w, 1),
-        );
+        app.hits
+            .push(HIT_KIND, Rect::new(bands.scope.x, bands.scope.y, kind_w, 1));
     }
     // Inline filter field (R6): rendered when active, otherwise the
     // honest scope (what the list currently contains).
@@ -1238,10 +1261,7 @@ fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, record_
         field.truncate(budget.max(6));
         scope_spans.push(Span::styled(format!("{field}▏"), theme.primary));
     } else if !query.is_empty() {
-        scope_spans.push(Span::styled(
-            format!(" filter: {}", query),
-            theme.primary,
-        ));
+        scope_spans.push(Span::styled(format!(" filter: {}", query), theme.primary));
     }
     frame.render_widget(Paragraph::new(Line::from(scope_spans)), bands.scope);
 
@@ -1273,10 +1293,7 @@ fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, record_
                         format!("  {}", sanitize_display(e)),
                         theme.error,
                     )),
-                    Line::from(Span::styled(
-                        "  r — retry · q — quit",
-                        theme.muted,
-                    )),
+                    Line::from(Span::styled("  r — retry · q — quit", theme.muted)),
                 ]),
                 body,
             );
@@ -1290,70 +1307,114 @@ fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, record_
                     "no items match the current filter — / filter · f kind"
                 };
                 frame.render_widget(
-                    Paragraph::new(Line::from(Span::styled(
-                        format!("  {empty}"),
-                        theme.muted,
-                    ))),
+                    Paragraph::new(Line::from(Span::styled(format!("  {empty}"), theme.muted))),
                     body,
                 );
                 return;
             }
             let n = list.len();
+            // §3.15.1 plan: access-metadata groups as headers;
+            // scroll/cursor operate in plan-row units.
+            let mut counts = [0usize; 3];
+            for &i in &list {
+                counts[app.items[i].group_rank() as usize] += 1;
+            }
+            enum Ent {
+                Group(u8),
+                Item { idx: usize, pos: usize },
+            }
+            let mut plan: Vec<Ent> = Vec::new();
+            let mut plan_index_of_pos = vec![0usize; n];
+            let mut current = u8::MAX;
+            for (pos, &idx) in list.iter().enumerate() {
+                let r = app.items[idx].group_rank();
+                if r != current {
+                    plan.push(Ent::Group(r));
+                    current = r;
+                }
+                plan_index_of_pos[pos] = plan.len();
+                plan.push(Ent::Item { idx, pos });
+            }
             let visible = body_h;
-            if app.cursor >= n {
-                app.cursor = n - 1;
+            if n > 0 {
+                let cplan = plan_index_of_pos[app.cursor.min(n - 1)];
+                if cplan < app.scroll_top {
+                    app.scroll_top = cplan;
+                }
+                if cplan >= app.scroll_top + visible {
+                    app.scroll_top = cplan + 1 - visible;
+                }
+                app.scroll_top = app
+                    .scroll_top
+                    .min(plan.len().saturating_sub(visible.max(1)));
+            } else {
+                app.scroll_top = 0;
             }
-            if app.cursor < app.scroll_top {
-                app.scroll_top = app.cursor;
-            }
-            if app.cursor >= app.scroll_top + visible {
-                app.scroll_top = app.cursor + 1 - visible;
-            }
-            app.scroll_top = app.scroll_top.min(n.saturating_sub(visible.max(1)));
             let mut lines: Vec<Line> = Vec::new();
-            for i in 0..visible.min(n.saturating_sub(app.scroll_top)) {
-                let pos = app.scroll_top + i;
-                let idx = list[pos];
-                let item = &app.items[idx];
-                let is_sel = pos == app.cursor;
-                let kind = item.kind.label();
-                let name = sanitize_display(&item.name);
-                let status = sanitize_display(&item.status);
-                // Row anatomy (§2.3): 2-cell marker + kind tag + name
-                // (primary) + muted summary; status as a glyph+label
-                // badge right. Selection is the full-row surface; the
-                // marker is the redundant cue (R2).
-                let mut row = ListRow::new(&name);
-                row.marker = Some((
-                    if is_sel { "▌ " } else { "  " }.to_string(),
-                    if is_sel { theme.primary } else { theme.muted },
-                ));
-                row.prefix
-                    .push((format!("{} ", kind), theme.muted));
-                row.metadata = sanitize_display(&item.summary);
-                let (glyph, style) = if status.starts_with("unavailable")
-                    || status.starts_with("missing")
-                {
-                    ("✗", theme.error)
-                } else {
-                    ("✓", theme.success)
-                };
-                row.badges
-                    .push(Badge::new(glyph, &status, style, 10));
-                row.selected = is_sel;
-                let composed = render_list_row(&row, body.width, &theme);
-                lines.push(composed.line);
-                if record_hits {
-                    app.hits.push(
-                        HIT_ITEM_BASE + pos as HitId,
-                        Rect::new(body.x, body.y + i as u16, body.width, 1),
-                    );
+            for (i, ent) in plan.iter().skip(app.scroll_top).take(visible).enumerate() {
+                match ent {
+                    Ent::Group(r) => {
+                        let (label, style) = match r {
+                            0 => ("tools · read-only", theme.muted),
+                            1 => ("tools · mutations", theme.muted),
+                            _ => ("plugins", theme.muted),
+                        };
+                        let (line, _) = console_group_header(
+                            label,
+                            counts[*r as usize],
+                            style,
+                            None,
+                            body.width,
+                            &theme,
+                        );
+                        lines.push(line);
+                    }
+                    Ent::Item { idx, pos } => {
+                        let item = &app.items[*idx];
+                        let is_sel = *pos == app.cursor;
+                        let name = sanitize_display(&item.name);
+                        // §3.15.1 row anatomy: full name primary (it
+                        // wins over repeated kind columns at 40 cols),
+                        // short summary muted; a status badge appears
+                        // only for exceptional availability — the group
+                        // header already carries the common state.
+                        let mut row = ListRow::new(&name);
+                        row.marker = Some((
+                            if is_sel { "▌ " } else { "  " }.to_string(),
+                            if is_sel { theme.primary } else { theme.muted },
+                        ));
+                        row.metadata = sanitize_display(&item.summary);
+                        let common = match item.kind {
+                            ItemKind::Tool => item.status == "implemented",
+                            ItemKind::Plugin => item.status == "available",
+                        };
+                        if !common {
+                            let exceptional = item.status.starts_with("unavailable")
+                                || item.status.starts_with("missing");
+                            row.badges.push(Badge::new(
+                                if exceptional { "✗" } else { "!" },
+                                &item.status,
+                                if exceptional {
+                                    theme.error
+                                } else {
+                                    theme.warning
+                                },
+                                10,
+                            ));
+                        }
+                        row.selected = is_sel;
+                        let composed = render_list_row(&row, body.width, &theme);
+                        lines.push(composed.line);
+                        if record_hits {
+                            app.hits.push(
+                                HIT_ITEM_BASE + *pos as HitId,
+                                Rect::new(body.x, body.y + i as u16, body.width, 1),
+                            );
+                        }
+                    }
                 }
             }
-            frame.render_widget(
-                Paragraph::new(lines),
-                body,
-            );
+            frame.render_widget(Paragraph::new(lines), body);
         }
     }
 
@@ -1371,10 +1432,7 @@ fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, record_
     };
     let hint = fit_console_hint_text(&hint_src, bands.status.width.saturating_sub(2).max(10));
     frame.render_widget(
-        Paragraph::new(Line::from(Span::styled(
-            format!(" {}", hint),
-            theme.muted,
-        ))),
+        Paragraph::new(Line::from(Span::styled(format!(" {}", hint), theme.muted))),
         bands.status,
     );
 }
@@ -1667,5 +1725,137 @@ pub fn run(args: &[String]) -> i32 {
             eprintln!("unknown tui command: {}", other);
             2
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use hoxay_tui::testkit::{area_text, find_text, row_text};
+    use ratatui::backend::TestBackend;
+    use ratatui::Terminal;
+
+    use super::*;
+
+    fn tool(name: &str, read_only: bool, status: &str) -> Item {
+        Item {
+            kind: ItemKind::Tool,
+            name: name.to_string(),
+            status: status.to_string(),
+            summary: format!(
+                "{} · {}",
+                if read_only { "read" } else { "mutation" },
+                status
+            ),
+            detail_title: format!("tool {name}"),
+            detail_lines: vec![name.to_string()],
+            read_only,
+        }
+    }
+
+    fn plugin(name: &str, available: bool) -> Item {
+        Item {
+            kind: ItemKind::Plugin,
+            name: name.to_string(),
+            status: if available {
+                "available".into()
+            } else {
+                "unavailable".into()
+            },
+            summary: "contract v2".to_string(),
+            detail_title: format!("plugin {name}"),
+            detail_lines: vec![name.to_string()],
+            read_only: false,
+        }
+    }
+
+    fn app_with(mut items: Vec<Item>) -> App {
+        items.sort_by_key(Item::group_rank);
+        App {
+            target: PinnedTarget {
+                workspace_id: None,
+                tab_id: None,
+                origin_pane_id: None,
+                origin_cwd: None,
+                session: Some("tui-test".to_string()),
+            },
+            screen: Screen::Main,
+            phase: Phase::Ready,
+            payload: None,
+            items,
+            cursor: 0,
+            scroll_top: 0,
+            filter_mode: false,
+            filter_draft: String::new(),
+            query: String::new(),
+            kind_filter: KindFilter::All,
+            hits: HitMap::new(),
+            expanded_scroll: 0,
+            capability_rx: None,
+            quit: false,
+            theme: Theme::for_terminal(),
+        }
+    }
+
+    fn render_app(app: &mut App, width: u16, height: u16) -> ratatui::buffer::Buffer {
+        let backend = TestBackend::new(width, height);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal.draw(|f| render(app, f)).unwrap();
+        terminal.backend().buffer().clone()
+    }
+
+    #[test]
+    fn access_metadata_groups_in_contract_order() {
+        let mut app = app_with(vec![
+            plugin("rebuildup.git", true),
+            tool("agent.send", false, "implemented"),
+            tool("pane.list", true, "implemented"),
+            plugin("rebuildup.inbox", true),
+            tool("secrets.resolve", false, "implemented"),
+        ]);
+        let buf = render_app(&mut app, 120, 30);
+        let (_, ry) = find_text(&buf, "tools · read-only (").expect("read-only group");
+        let (_, my) = find_text(&buf, "tools · mutations (").expect("mutations group");
+        let (_, py) = find_text(&buf, "plugins (").expect("plugins group");
+        assert!(
+            ry < my && my < py,
+            "group order read-only<mutations<plugins"
+        );
+        // Common availability is not repeated per row — no status
+        // badges (the header's ready ✓ is unrelated).
+        let text = area_text(&buf, buf.area).join("\n");
+        assert!(
+            !text.contains("✓ implemented"),
+            "common-state badge repeated on rows"
+        );
+        assert!(
+            !text.contains("✓ available"),
+            "common-state badge repeated on rows"
+        );
+    }
+
+    #[test]
+    fn exceptional_availability_keeps_badge() {
+        let mut app = app_with(vec![
+            tool("pane.list", true, "implemented"),
+            plugin("rebuildup.broken", false),
+        ]);
+        let buf = render_app(&mut app, 120, 30);
+        let (_, by) = find_text(&buf, "rebuildup.broken").expect("plugin row");
+        let row = row_text(&buf, by, 0, 120);
+        assert!(
+            row.contains('✗'),
+            "exceptional availability badge missing: {row}"
+        );
+    }
+
+    #[test]
+    fn narrow_keeps_full_tool_name() {
+        let mut app = app_with(vec![tool("agent.session.inspect", true, "implemented")]);
+        let buf = render_app(&mut app, 40, 16);
+        let text = area_text(&buf, buf.area).join("\n");
+        assert!(
+            text.contains("agent.session.inspect"),
+            "full tool name must survive at 40 cols"
+        );
     }
 }
