@@ -88,6 +88,8 @@ fn run_cli(args: &[String]) -> CliResult {
 #[derive(Clone)]
 struct SessionEntry {
     key: String,
+    /// Human session title when the provider reports one (§3.7.1).
+    title: Option<String>,
     provider: String,
     session_id: String,
     status: String,
@@ -129,6 +131,7 @@ fn session_entries(payload: &Value) -> Vec<SessionEntry> {
             .map(|c| c.to_string());
         out.push(SessionEntry {
             key,
+            title: str_field(get("title")).or_else(|| str_field(get("label"))),
             provider: str_field(get("provider")).unwrap_or_else(|| "unknown".to_string()),
             session_id: str_field(get("session_id"))
                 .unwrap_or_else(|| str_field(get("key")).unwrap_or_default()),
@@ -492,6 +495,9 @@ struct EventList {
     next_cursor: Option<String>,
     error: Option<String>,
     scroll: usize,
+    /// Fixed session-meta lines rendered under the canvas header —
+    /// counters/paths live here (detail), not on the console row.
+    meta: Vec<String>,
 }
 
 impl EventList {
@@ -508,6 +514,7 @@ impl EventList {
             next_cursor: None,
             error: None,
             scroll: 0,
+            meta: Vec::new(),
         };
         list.refresh();
         list
@@ -721,11 +728,20 @@ impl App {
 
     fn open_session(&mut self, entry: &SessionEntry) {
         let key = entry.key.clone();
-        self.screen = Screen::Events(EventList::new(
-            format!("history — {}", key),
+        let mut list = EventList::new(
+            format!("history — {}", session_label(entry)),
             format!("no events for {} (status: {})", key, entry.status),
-            Loader::History { session_key: key },
-        ));
+            Loader::History {
+                session_key: key.clone(),
+            },
+        );
+        // §3.7.1: counters/transcript/cwd live in the detail canvas,
+        // not on the console row.
+        list.meta = vec![
+            format!("session: {}", key),
+            session_detail(entry),
+        ];
+        self.screen = Screen::Events(list);
     }
 
     fn search(&mut self) {
@@ -1306,28 +1322,12 @@ impl App {
                     theme.warning,
                 ))
             } else {
-                let summary = match self.current() {
-                    Some(entry) => {
-                        let label = session_label(entry);
-                        let mut detail = session_detail(entry);
-                        if entry.stale {
-                            if let Some(reason) = &entry.stale_reason {
-                                detail.push_str(&format!(" · stale: {}", reason));
-                            }
-                        }
-                        format!(
-                            " {} — {}",
-                            sanitize_display(&ellipsize(&label, 36)),
-                            sanitize_display(&ellipsize(&detail, 90)),
-                        )
-                    }
-                    None => {
-                        if self.entries.is_empty() {
-                            " no indexed sessions — i reindex · s search".to_string()
-                        } else {
-                            " no sessions match the current filter".to_string()
-                        }
-                    }
+                // §3.7.1: no selected-row echo — the scope band carries
+                // scope state only.
+                let summary = if self.entries.is_empty() {
+                    " no indexed sessions — i reindex · s search".to_string()
+                } else {
+                    format!(" all · {}", self.filtered().len())
                 };
                 Line::from(Span::styled(
                     format!(" {}", ellipsize(&summary, width as usize - 1)),
@@ -1384,14 +1384,24 @@ impl App {
             let pos = self.scroll_top + i;
             let entry = list[pos];
             let is_sel = pos == self.cursor;
-            // §3.7.1 row anatomy: session label primary + `status ·
-            // events · last · cwd` muted + transcript/stale badges.
+            // §3.7.1 row anatomy: title (or provider:id) primary +
+            // `agent · status · age · project` muted; counters and
+            // paths live in the events-canvas meta block.
             let mut row = ListRow::new(&session_label(entry));
             row.marker = Some((
                 if is_sel { "▌ " } else { "  " }.to_string(),
                 if is_sel { theme.primary } else { theme.muted },
             ));
-            row.metadata = session_detail(entry);
+            let mut meta = format!(
+                "{} · {} · {}",
+                entry.provider,
+                entry.status,
+                age_label(entry.last_event_at.as_deref())
+            );
+            if let Some(project) = project_label(entry) {
+                meta.push_str(&format!(" · {}", sanitize_display(&project)));
+            }
+            row.metadata = meta;
             if entry.stale {
                 row.badges.push(Badge::new("!", "stale", theme.warning, 10));
             }
@@ -1610,7 +1620,8 @@ fn render_events_canvas(
             theme.foreground.add_modifier(Modifier::BOLD),
         ),
     ]);
-    let body_h = height.saturating_sub(2).max(1);
+    let meta_h = list.meta.len().min(height.saturating_sub(3));
+    let body_h = height.saturating_sub(2 + meta_h).max(1);
     let (body, top, rendered) = event_lines(list, theme, width, body_h);
     // Footer: hint left (clipped to leave room), position right.
     let pos = if list.rows.is_empty() {
@@ -1630,6 +1641,9 @@ fn render_events_canvas(
     let hint_w = UnicodeWidthStr::width(hint.as_str());
     let gap = width.saturating_sub(hint_w + pos_w + 1);
     let mut lines = vec![header];
+    for m in list.meta.iter().take(meta_h) {
+        lines.push(Line::from(Span::styled(format!(" {}", m), theme.muted)));
+    }
     lines.extend(body);
     while lines.len() + 1 < height {
         lines.push(Line::from(""));
@@ -1646,7 +1660,7 @@ fn render_events_canvas(
         let idx = top + i;
         hits.push(
             HIT_EVENTS_ITEM_BASE + idx as u32,
-            Rect::new(area.x, area.y + 1 + i as u16, area.width, 1),
+            Rect::new(area.x, area.y + 1 + meta_h as u16 + i as u16, area.width, 1),
         );
     }
     frame.render_widget(Paragraph::new(lines), area);
@@ -1721,8 +1735,43 @@ fn render_detail_canvas(
     frame.render_widget(Paragraph::new(out), area);
 }
 
+/// §3.7.1 row primary: session title when available, otherwise the
+/// provider + short session id (the only stable identity we have).
 fn session_label(entry: &SessionEntry) -> String {
-    format!("{}:{}", entry.provider, short_id(&entry.session_id))
+    entry
+        .title
+        .clone()
+        .unwrap_or_else(|| format!("{}:{}", entry.provider, short_id(&entry.session_id)))
+}
+
+/// Relative local age for `last_event_at` ("5m", "2h", "3d"); falls
+/// back to the short timestamp when unparseable — never fabricated.
+fn age_label(ts: Option<&str>) -> String {
+    let Some(ts) = ts else { return "----".to_string() };
+    let Ok(t) = chrono::DateTime::parse_from_rfc3339(ts) else {
+        return ts_short(Some(ts));
+    };
+    let secs = (chrono::Utc::now() - t.with_timezone(&chrono::Utc)).num_seconds().max(0);
+    if secs < 90 {
+        "just now".to_string()
+    } else if secs < 3600 {
+        format!("{}m", secs / 60)
+    } else if secs < 86400 {
+        format!("{}h", secs / 3600)
+    } else {
+        format!("{}d", secs / 86400)
+    }
+}
+
+/// Project label: basename of the session cwd, when known.
+fn project_label(entry: &SessionEntry) -> Option<String> {
+    entry
+        .cwd
+        .as_deref()
+        .and_then(|c| std::path::Path::new(c).file_name())
+        .and_then(|n| n.to_str())
+        .filter(|n| !n.is_empty())
+        .map(str::to_string)
 }
 
 fn session_detail(entry: &SessionEntry) -> String {
@@ -1736,6 +1785,9 @@ fn session_detail(entry: &SessionEntry) -> String {
     );
     if entry.stale {
         d.push_str(" · STALE");
+        if let Some(reason) = &entry.stale_reason {
+            d.push_str(&format!(" ({})", reason));
+        }
     }
     if let Some(err) = &entry.error {
         d.push_str(&format!(" · error: {}", err));
@@ -2019,4 +2071,56 @@ fn tui_main(args: &[String]) -> i32 {
 /// `conversations tui [main|--open]` entrypoint; returns the exit code.
 pub fn run(args: &[String]) -> i32 {
     tui_main(args)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry(title: Option<&str>, stale: bool) -> SessionEntry {
+        SessionEntry {
+            key: "claude:s1".to_string(),
+            title: title.map(str::to_string),
+            provider: "claude".to_string(),
+            session_id: "sess-abcdef123456".to_string(),
+            status: "active".to_string(),
+            error: None,
+            stale,
+            stale_reason: stale.then(|| "pane gone".to_string()),
+            event_count: 42.0,
+            turn_count: 7.0,
+            last_event_at: Some("2025-01-01T00:00:00Z".to_string()),
+            cwd: Some("/repos/hoxay-plugins".to_string()),
+            transcript_present: true,
+        }
+    }
+
+    #[test]
+    fn label_prefers_title_then_provider_id() {
+        assert_eq!(session_label(&entry(Some("Fix flaky test"), false)), "Fix flaky test");
+        let fallback = session_label(&entry(None, false));
+        assert!(fallback.starts_with("claude:"), "{fallback}");
+        assert!(!fallback.contains("sess-abcdef123456"), "short id only: {fallback}");
+    }
+
+    #[test]
+    fn detail_carries_counters_path_and_stale() {
+        let d = session_detail(&entry(Some("t"), true));
+        assert!(d.contains("42 events"), "{d}");
+        assert!(d.contains("7 turns"), "{d}");
+        assert!(d.contains("hoxay-plugins"), "{d}");
+        assert!(d.contains("STALE"), "{d}");
+        assert!(d.contains("pane gone"), "{d}");
+        let fresh = session_detail(&entry(None, false));
+        assert!(!fresh.contains("STALE"), "{fresh}");
+    }
+
+    #[test]
+    fn age_label_is_relative() {
+        let now = chrono::Utc::now();
+        let recent = (now - chrono::Duration::minutes(5))
+            .to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+        assert_eq!(age_label(Some(recent.as_str())), "5m");
+        assert_eq!(age_label(None), "----");
+    }
 }

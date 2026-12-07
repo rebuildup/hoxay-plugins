@@ -53,8 +53,8 @@ use unicode_width::UnicodeWidthStr;
 use hoxay_herdr_client::socket;
 use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions};
 use hoxay_tui::console::{
-    console_bands, context_strip, fit_hint_text as fit_console_hint_text, render_list_row,
-    resize_hint, Badge, ListRow, RowAction,
+    console_bands, context_strip, fit_hint_text as fit_console_hint_text, group_header as console_group_header,
+    render_list_row, resize_hint, Badge, ListRow, RowAction,
 };
 use hoxay_tui::elements::{button, dialog_footer, dialog_header, pad_row, ButtonKind, HitMap};
 use hoxay_tui::safety::sanitize_display;
@@ -227,6 +227,103 @@ fn fmt_value(v: Option<&Value>) -> String {
     }
 }
 
+/// Parse the plugin's instant formats (RFC3339 or naive UTC
+/// date-time) into a UTC timestamp; unparseable input returns None.
+fn parse_instant(s: &str) -> Option<chrono::DateTime<chrono::Utc>> {
+    if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(s) {
+        return Some(dt.with_timezone(&chrono::Utc));
+    }
+    for fmt in ["%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%d %H:%M:%S%.f"] {
+        if let Ok(nd) = chrono::NaiveDateTime::parse_from_str(s, fmt) {
+            return Some(nd.and_utc());
+        }
+    }
+    if let Ok(d) = chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d") {
+        return d.and_hms_opt(0, 0, 0).map(|nd| nd.and_utc());
+    }
+    None
+}
+
+/// Compact relative delta for `next`/`last` row metadata (§3.6.1:
+/// `in 2h`, `4m`, `1d` — never raw ISO timestamps on rows).
+fn rel_delta(secs: i64) -> String {
+    let s = secs.abs();
+    if s < 60 {
+        format!("{}s", s.max(1))
+    } else if s < 3600 {
+        format!("{}m", s / 60)
+    } else if s < 86_400 {
+        format!("{}h", s / 3600)
+    } else if s < 86_400 * 30 {
+        format!("{}d", s / 86_400)
+    } else {
+        format!("{}mo", s / (86_400 * 30))
+    }
+}
+
+/// `next_run_at` as `in 2h` / `in 4m`; unparseable falls back to the
+/// raw value tail so the row stays honest.
+fn next_run_label(iso: Option<&str>) -> String {
+    match iso.filter(|s| !s.is_empty()) {
+        None => "no next".to_string(),
+        Some(s) => match parse_instant(s) {
+            Some(dt) => {
+                let delta = (dt - chrono::Utc::now()).num_seconds();
+                if delta <= 0 {
+                    "due now".to_string()
+                } else {
+                    format!("in {}", rel_delta(delta))
+                }
+            }
+            None => format!("next {}", s.chars().take(16).collect::<String>()),
+        },
+    }
+}
+
+/// `last_run_at` as `1d` / `2h`; `never run` when absent.
+fn last_run_label(iso: Option<&str>) -> String {
+    match iso.filter(|s| !s.is_empty()) {
+        None => "never run".to_string(),
+        Some(s) => match parse_instant(s) {
+            Some(dt) => rel_delta((chrono::Utc::now() - dt).num_seconds()),
+            None => s.chars().take(16).collect(),
+        },
+    }
+}
+
+/// §3.6.1 schedule-first group rank: scheduled (interval/fixed_time/
+/// once) → event → disabled.
+fn task_group_rank(task: &Value) -> u8 {
+    let enabled = task.get("enabled").and_then(Value::as_bool) == Some(true);
+    if !enabled {
+        return 2;
+    }
+    let is_event = task
+        .get("schedule")
+        .and_then(|s| s.get("type"))
+        .and_then(Value::as_str)
+        == Some("event");
+    if is_event {
+        1
+    } else {
+        0
+    }
+}
+
+/// Human interval text: `every 1h` / `every 30m` / `every 45s`;
+/// sub-second or odd values keep honest `ms`.
+fn human_interval(ms: i64) -> String {
+    if ms >= 3_600_000 && ms % 3_600_000 == 0 {
+        format!("every {}h", ms / 3_600_000)
+    } else if ms >= 60_000 && ms % 60_000 == 0 {
+        format!("every {}m", ms / 60_000)
+    } else if ms >= 1_000 && ms % 1_000 == 0 {
+        format!("every {}s", ms / 1_000)
+    } else {
+        format!("every {ms}ms")
+    }
+}
+
 /// One-line schedule summary for list/detail rendering.
 fn schedule_summary(schedule: Option<&Value>) -> String {
     let Some(s) = as_record(schedule) else {
@@ -234,15 +331,22 @@ fn schedule_summary(schedule: Option<&Value>) -> String {
     };
     let ty = fmt_value(s.get("type"));
     match ty.as_str() {
-        "interval" => format!("every {}ms", fmt_value(s.get("every_ms"))),
+        "interval" => {
+            let ms = s.get("every_ms").and_then(Value::as_i64).unwrap_or(0);
+            human_interval(ms)
+        }
         "fixed_time" => {
-            let mut parts = vec![format!("at {}", fmt_value(s.get("time_of_day")))];
-            if let Some(wd) = s.get("weekdays").and_then(Value::as_array) {
-                if !wd.is_empty() {
-                    let names: Vec<String> = wd.iter().map(|d| fmt_value(Some(d))).collect();
-                    parts.push(format!("weekdays {}", names.join(",")));
-                }
-            }
+            let time = fmt_value(s.get("time_of_day"));
+            let has_weekdays = s
+                .get("weekdays")
+                .and_then(Value::as_array)
+                .map(|w| !w.is_empty())
+                .unwrap_or(false);
+            let mut parts = vec![if has_weekdays {
+                format!("weekdays {time}")
+            } else {
+                format!("every day {time}")
+            }];
             if let Some(tz) = s.get("time_zone").and_then(Value::as_str) {
                 if !tz.is_empty() {
                     parts.push(format!("tz {tz}"));
@@ -402,11 +506,10 @@ fn task_list_row(item: &SelectItem<Value>, is_sel: bool, theme: &Theme) -> ListR
     let name = fmt_value(task_field(t, "name"));
     let task_id = fmt_value(task_field(t, "task_id"));
     let enabled = task_field(t, "enabled").and_then(Value::as_bool) == Some(true);
-    let next = match task_field(t, "next_run_at") {
-        Some(Value::String(s)) if !s.is_empty() => format!("next {s}"),
-        _ => "no next".to_string(),
-    };
-    let runs = fmt_value(task_field(t, "run_count"));
+    // §3.6.1 row anatomy: name primary + human schedule/next/last
+    // muted; ids and raw timestamps live in detail.
+    let next = next_run_label(task_field(t, "next_run_at").and_then(Value::as_str));
+    let last = last_run_label(task_field(t, "last_run_at").and_then(Value::as_str));
     let mut row = ListRow::new(if name.is_empty() {
         task_id.as_str()
     } else {
@@ -417,11 +520,10 @@ fn task_list_row(item: &SelectItem<Value>, is_sel: bool, theme: &Theme) -> ListR
         if is_sel { theme.primary } else { theme.muted },
     ));
     row.metadata = format!(
-        "{} · {} · {} run{}",
+        "{} · {} · last {}",
         schedule_summary(task_field(t, "schedule")),
         next,
-        runs,
-        if runs == "1" { "" } else { "s" },
+        last,
     );
     if !enabled {
         row.badges.push(Badge::plain("disabled", theme.disabled, 10));
@@ -853,6 +955,13 @@ struct SelectItem<T> {
     disabled: bool,
 }
 
+/// Optional group-header spec for `render_rows` (§3.6.1): rank per
+/// item plus a header-line composer `(rank, count, width, theme)`.
+type GroupSpec<'a, T> = (
+    &'a dyn Fn(&SelectItem<T>) -> u8,
+    &'a dyn Fn(u8, usize, u16, &Theme) -> Line<'static>,
+);
+
 struct SelectList<T: Clone> {
     items: Vec<SelectItem<T>>,
     /// Cursor is an index into `items`; movement operates on the
@@ -986,11 +1095,87 @@ impl<T: Clone> SelectList<T> {
         height: usize,
         theme: &Theme,
         make_row: impl Fn(&SelectItem<T>, bool, &Theme) -> ListRow,
+        groups: Option<GroupSpec<'_, T>>,
     ) -> (Vec<Line<'static>>, Vec<(usize, usize)>, usize) {
         let f = self.filtered_indices();
         let list_len = f.len();
         let visible = height.max(1);
         let pos = self.filtered_position();
+
+        if let Some((group_of, header)) = groups {
+            // Plan rows: group headers + items; scroll/cursor operate in
+            // plan-row units (§3.6.1 schedule-first groups).
+            let mut counts = vec![0usize; 256];
+            for &ri in &f {
+                let r = (group_of(&self.items[ri]) as usize).min(255);
+                counts[r] += 1;
+            }
+            enum Ent {
+                Group(u8),
+                Item { row_idx: usize, fpos: usize },
+            }
+            let mut plan: Vec<Ent> = Vec::new();
+            let mut plan_index_of_pos = vec![0usize; list_len];
+            let mut current = u8::MAX;
+            for (p, &ri) in f.iter().enumerate() {
+                let r = group_of(&self.items[ri]);
+                if r != current {
+                    plan.push(Ent::Group(r));
+                    current = r;
+                }
+                plan_index_of_pos[p] = plan.len();
+                plan.push(Ent::Item {
+                    row_idx: ri,
+                    fpos: p,
+                });
+            }
+            if list_len > 0 {
+                let cplan = plan_index_of_pos[pos.min(list_len - 1)];
+                if cplan < self.scroll_top {
+                    self.scroll_top = cplan;
+                }
+                if cplan >= self.scroll_top + visible {
+                    self.scroll_top = cplan + 1 - visible;
+                }
+                if plan.len() > visible {
+                    self.scroll_top = self.scroll_top.min(plan.len() - visible);
+                }
+            } else {
+                self.scroll_top = 0;
+            }
+
+            let mut lines: Vec<Line<'static>> = Vec::new();
+            let mut hits: Vec<(usize, usize)> = Vec::new();
+            if list_len == 0 {
+                lines.push(Line::from(Span::styled(
+                    format!("  {}", self.empty_text),
+                    theme.muted,
+                )));
+            } else {
+                for ent in plan.iter().skip(self.scroll_top).take(visible) {
+                    match ent {
+                        Ent::Group(r) => {
+                            let count = counts[(*r as usize).min(255)];
+                            lines.push(header(*r, count, width, theme));
+                        }
+                        Ent::Item { row_idx, fpos } => {
+                            let item = &self.items[*row_idx];
+                            let is_sel = *row_idx == self.cursor;
+                            let mut row = make_row(item, is_sel, theme);
+                            row.selected = is_sel;
+                            hits.push((*fpos, lines.len()));
+                            lines.push(render_list_row(&row, width, theme).line);
+                        }
+                    }
+                }
+            }
+            while lines.len() < height {
+                lines.push(Line::from(""));
+            }
+            lines.truncate(height);
+            return (lines, hits, self.scroll_top);
+        }
+
         if pos < self.scroll_top {
             self.scroll_top = pos;
         }
@@ -1998,8 +2183,12 @@ impl App {
             TaskKind::TaskListLoad => {
                 if let Screen::TaskList(s) = self.top_mut() {
                     s.tasks = as_tasks(payload);
-                    s.list
-                        .set_items(s.tasks.iter().map(task_select_item).collect());
+                    // §3.6.1: schedule-first groups — stable sort by
+                    // rank keeps payload order inside each group.
+                    let mut items: Vec<_> =
+                        s.tasks.iter().map(task_select_item).collect();
+                    items.sort_by_key(|it| task_group_rank(&it.value));
+                    s.list.set_items(items);
                     s.phase = Phase::Ready;
                     s.error_text.clear();
                 }
@@ -3586,9 +3775,21 @@ impl App {
 
     fn render(&mut self, frame: &mut ratatui::Frame, area: Rect) {
         self.hits.clear();
+        // Transient status only — empty keeps a single persistent
+        // footer (the console status band / canvas footer).
+        let status = format!(
+            "{}{}",
+            if self.status_left.is_empty() {
+                String::new()
+            } else {
+                format!("{}  ", self.status_left)
+            },
+            self.status_right,
+        );
+        let has_status = !status.is_empty();
         let chunks = ratatui::layout::Layout::vertical([
             ratatui::layout::Constraint::Min(0),
-            ratatui::layout::Constraint::Length(1),
+            ratatui::layout::Constraint::Length(if has_status { 1 } else { 0 }),
         ])
         .split(area);
         // The task-list console renders only while it is the top
@@ -3602,22 +3803,15 @@ impl App {
             frame.render_widget(Clear, chunks[0]);
             self.render_screen(frame, chunks[0]);
         }
-        let status = format!(
-            "{}{}",
-            if self.status_left.is_empty() {
-                String::new()
-            } else {
-                format!("{}  ", self.status_left)
-            },
-            self.status_right,
-        );
-        frame.render_widget(
-            Paragraph::new(Line::from(Span::styled(
-                clip(&status, chunks[1].width as usize),
-                self.theme.muted,
-            ))),
-            chunks[1],
-        );
+        if has_status {
+            frame.render_widget(
+                Paragraph::new(Line::from(Span::styled(
+                    clip(&status, chunks[1].width as usize),
+                    self.theme.muted,
+                ))),
+                chunks[1],
+            );
+        }
         if self.modal.is_some() {
             self.render_modal(frame, chunks[0]);
         }
@@ -3700,29 +3894,21 @@ impl App {
             };
             Line::from(Span::styled(draft, theme.primary))
         } else {
-            let summary = match s.list.selected() {
-                Some(item) => {
-                    let t = &item.value;
-                    let name = fmt_value(t.get("name"));
-                    let sched = schedule_summary(t.get("schedule"));
-                    let next = match t.get("next_run_at") {
-                        Some(Value::String(n)) if !n.is_empty() => format!("next {n}"),
-                        _ => "no next run".to_string(),
-                    };
-                    let runs = fmt_value(t.get("run_count"));
-                    format!(
-                        " ▸ {} — {} — {} · {} run{}",
-                        sanitize_display(&ellipsize(&name, 40)),
-                        sanitize_display(&ellipsize(&sched, 30)),
-                        next,
-                        runs,
-                        if runs == "1" { "" } else { "s" },
-                    )
-                }
-                None => " j/k select · enter detail · a actions".to_string(),
-            };
+            // §3.6.1: no selected-task echo — the scope band carries
+            // transient status; task facts live on the row and in the
+            // detail canvas.
+            let status = format!(
+                "{}{}",
+                if self.status_left.is_empty() {
+                    String::new()
+                } else {
+                    format!("{}  ", self.status_left)
+                },
+                self.status_right
+            );
+            let status = sanitize_display(&status);
             Line::from(Span::styled(
-                clip(&summary, width as usize),
+                clip(&status, width as usize),
                 theme.muted,
             ))
         };
@@ -3734,9 +3920,25 @@ impl App {
         if body_h == 0 {
             return;
         }
+        // §3.6.1 groups: scheduled (0) → event (1) → disabled (2);
+        // header carries the group label + member count.
+        let group_of = |item: &SelectItem<Value>| -> u8 { task_group_rank(&item.value) };
+        let group_header = |rank: u8, count: usize, w: u16, t: &Theme| -> Line<'static> {
+            let (label, style) = match rank {
+                0 => ("scheduled", t.muted),
+                1 => ("event", t.muted),
+                _ => ("disabled", t.disabled),
+            };
+            console_group_header(label, count, style, None, w, t).0
+        };
         let (lines, item_hits, scroll_pos) = {
-            let (ls, hits, _top) =
-                s.list.render_rows(body.width, body_h, &theme, task_list_row);
+            let (ls, hits, _top) = s.list.render_rows(
+                body.width,
+                body_h,
+                &theme,
+                task_list_row,
+                Some((&group_of, &group_header)),
+            );
             (
                 ls,
                 hits,
@@ -5679,6 +5881,139 @@ pub fn run(args: &[String]) -> i32 {
         other => {
             eprintln!("unknown tui command: {other}");
             2
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use hoxay_tui::testkit::{area_text, row_text};
+    use ratatui::backend::TestBackend;
+    use ratatui::layout::Rect;
+    use ratatui::widgets::Paragraph;
+    use ratatui::Terminal;
+
+    use super::*;
+
+    fn task(name: &str, enabled: bool, schedule: Value) -> Value {
+        json!({
+            "task_id": format!("aut-{name}"),
+            "name": name,
+            "enabled": enabled,
+            "schedule": schedule,
+            "next_run_at": "2025-01-01T02:00:00Z",
+            "last_run_at": "2024-12-31T02:00:00Z",
+            "run_count": 3,
+            "missed_total": 0,
+            "driver": {"state": "ready", "detail": ""},
+        })
+    }
+
+    fn render_lines(lines: &[Line], width: u16, height: u16) -> Vec<String> {
+        let backend = TestBackend::new(width, height);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal
+            .draw(|f| {
+                f.render_widget(
+                    Paragraph::new(lines.to_vec()),
+                    Rect::new(0, 0, width, height),
+                )
+            })
+            .unwrap();
+        area_text(terminal.backend().buffer(), Rect::new(0, 0, width, height))
+    }
+
+    #[test]
+    fn schedule_summary_is_human_readable() {
+        assert_eq!(
+            schedule_summary(Some(&json!({"type":"interval","every_ms":3600000}))),
+            "every 1h"
+        );
+        assert_eq!(
+            schedule_summary(Some(&json!({"type":"interval","every_ms":900000}))),
+            "every 15m"
+        );
+        assert_eq!(
+            schedule_summary(Some(&json!({"type":"fixed_time","time_of_day":"02:00"}))),
+            "every day 02:00"
+        );
+        assert_eq!(
+            schedule_summary(Some(&json!({
+                "type":"fixed_time","time_of_day":"09:30","weekdays":[1,2,3,4,5]
+            }))),
+            "weekdays 09:30"
+        );
+        assert!(!schedule_summary(Some(&json!({"type":"interval","every_ms":3600000})))
+            .contains("ms"));
+    }
+
+    #[test]
+    fn group_rank_orders_scheduled_event_disabled() {
+        let scheduled = task("a", true, json!({"type":"interval","every_ms":60000}));
+        let event = task("b", true, json!({"type":"event","on":"push"}));
+        let disabled = task("c", false, json!({"type":"interval","every_ms":60000}));
+        assert_eq!(task_group_rank(&scheduled), 0);
+        assert_eq!(task_group_rank(&event), 1);
+        assert_eq!(task_group_rank(&disabled), 2);
+    }
+
+    #[test]
+    fn row_shows_name_schedule_relative_times() {
+        let theme = Theme::for_terminal();
+        let t = task(
+            "nightly-sync",
+            true,
+            json!({"type":"interval","every_ms":3600000}),
+        );
+        let item = task_select_item(&t);
+        let row = task_list_row(&item, false, &theme);
+        let line = render_list_row(&row, 92, &theme).line;
+        let backend = TestBackend::new(92, 1);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal
+            .draw(|f| f.render_widget(Paragraph::new(vec![line]), f.area()))
+            .unwrap();
+        let text = row_text(terminal.backend().buffer(), 0, 0, 92);
+        assert!(text.contains("nightly-sync"), "name primary: {text}");
+        assert!(text.contains("every 1h"), "human schedule: {text}");
+        assert!(text.contains("last"), "last run label: {text}");
+        assert!(!text.contains("aut-nightly-sync"), "no task id: {text}");
+        assert!(!text.contains("2025-01-01"), "no raw timestamp: {text}");
+    }
+
+    #[test]
+    fn groups_render_headers_at_all_widths() {
+        let theme = Theme::for_terminal();
+        let tasks = [
+            task("sched", true, json!({"type":"interval","every_ms":60000})),
+            task("evt", true, json!({"type":"event","on":"push"})),
+            task("off", false, json!({"type":"interval","every_ms":60000})),
+        ];
+        let mut items: Vec<_> = tasks.iter().map(task_select_item).collect();
+        items.sort_by_key(|it| task_group_rank(&it.value));
+        let mut list = SelectList::new("none", true);
+        list.set_items(items);
+        let group_of = |item: &SelectItem<Value>| -> u8 { task_group_rank(&item.value) };
+        let group_header = |rank: u8, count: usize, w: u16, t: &Theme| -> Line<'static> {
+            let (label, style) = match rank {
+                0 => ("scheduled", t.muted),
+                1 => ("event", t.muted),
+                _ => ("disabled", t.disabled),
+            };
+            console_group_header(label, count, style, None, w, t).0
+        };
+        for width in [40u16, 60, 92, 120] {
+            let (lines, _hits, _top) = list.render_rows(
+                width,
+                8,
+                &theme,
+                task_list_row,
+                Some((&group_of, &group_header)),
+            );
+            let text = render_lines(&lines, width, 8).join("\n");
+            for needle in ["scheduled", "event", "disabled", "sched", "evt", "off"] {
+                assert!(text.contains(needle), "w{width} missing {needle}: {text}");
+            }
         }
     }
 }

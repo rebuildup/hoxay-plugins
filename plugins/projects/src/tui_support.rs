@@ -773,6 +773,12 @@ impl<T: Clone> SelectList<T> {
         self.clamp_cursor();
     }
 
+    /// All items in insertion order (unfiltered) — for cross-item
+    /// derivations like a shared source tag (§3.4.4).
+    pub fn items(&self) -> &[SelectItem<T>] {
+        &self.items
+    }
+
     /// The currently highlighted item (before selection) — may be a
     /// disabled item when the cursor rests on one (TS `current`).
     pub fn current(&self) -> Option<&SelectItem<T>> {

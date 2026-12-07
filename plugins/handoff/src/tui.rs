@@ -60,8 +60,9 @@ use hoxay_herdr_client::snapshot::{PaneInfo, SessionSnapshot, WorkspaceInfo};
 use hoxay_herdr_client::socket;
 use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions};
 use hoxay_tui::console::{
-    console_bands, context_strip, fit_hint_text as fit_console_hint_text, render_list_row,
-    resize_hint, Badge, ListRow, RowAction,
+    console_bands, context_strip, fit_hint_text as fit_console_hint_text,
+    group_header as console_group_header, render_list_row, resize_hint, Badge, ListRow,
+    RowAction,
 };
 use hoxay_tui::elements::{
     button, dialog_footer, dialog_header, pad_row, ButtonKind, HitId, HitMap,
@@ -411,13 +412,25 @@ fn age_label(created_at: &str) -> String {
     }
 }
 
-/// Row-prefix id: the random hex suffix of `ho-<base36-ms>-<8hex>`
-/// (the whole id when the shape does not match).
-fn record_short_id(id: &str) -> &str {
-    id.rsplit('-').next().unwrap_or(id)
+/// §3.10.1 group rank from the real record status: pending → ready →
+/// completed (delivered/done) → superseded → failed. Unknown statuses
+/// sort last, honestly unlabeled.
+fn status_group_rank(status: &str) -> u8 {
+    match status {
+        "pending" => 0,
+        "ready" => 1,
+        "delivered" | "done" => 2,
+        "superseded" => 3,
+        "failed" => 4,
+        _ => 5,
+    }
 }
 
-/// §3.10.1 console row: `short-id` prefix + strategy primary, status
+fn record_group_rank(item: &SelectItem<RecordItem>) -> u8 {
+    status_group_rank(jstr(item.value.raw.get("status")).as_deref().unwrap_or("?"))
+}
+
+/// §3.10.1 console row: strategy primary (operation/type), status
 /// badge, muted `created <age> · src <pane> → dst <pane>` metadata.
 fn record_list_row(
     item: &SelectItem<RecordItem>,
@@ -445,10 +458,8 @@ fn record_list_row(
         if is_sel { "▌ " } else { "  " }.to_string(),
         if is_sel { theme.primary } else { theme.muted },
     ));
-    row.prefix = vec![(
-        format!("{} ", record_short_id(&item.value.id)),
-        theme.muted,
-    )];
+    // §3.10.1: record ids (`ho-…`) live in detail only — no id
+    // prefix on the row.
     let mut meta = format!("created {}", age_label(&created));
     if let Some(src) = src_pane {
         meta.push_str(&format!(" · src {src}"));
@@ -467,11 +478,10 @@ fn record_list_row(
     row.badges.push(Badge::plain(&status, status_style, 1));
     if let Some(rel) = raw.get("relationship").and_then(Value::as_object) {
         let kind = jstr(rel.get("kind")).unwrap_or_else(|| "link".into());
-        let parent = jstr(rel.get("parent_id"))
-            .map(|p| record_short_id(&p).to_string())
-            .unwrap_or_else(|| "?".into());
+        // Linked record ids stay in detail (§3.10.1); the row keeps
+        // only the relationship kind.
         row.badges
-            .push(Badge::plain(&format!("{kind}→{parent}"), theme.muted, 10));
+            .push(Badge::plain(&format!("⇄ {kind}"), theme.muted, 10));
     }
     if child_count > 0 {
         row.badges
@@ -1053,8 +1063,6 @@ fn hostname_fallback() -> String {
         .unwrap_or_else(|_| "localhost".to_string())
 }
 
-// __CHUNK2__
-
 // --- select-list model (port of packages/tui SelectList semantics) ------------
 
 /// Value carried by a select item. Strings cover ids/modes/filter values;
@@ -1067,6 +1075,13 @@ enum PickValue {
     Workspace(WorkspaceInfo),
     Machine(Value),
 }
+
+/// Optional group-header spec for `render_rows` (§3.10.1): rank per
+/// item plus a header-line composer `(rank, count, width, theme)`.
+type GroupSpec<'a, T> = (
+    &'a dyn Fn(&SelectItem<T>) -> u8,
+    &'a dyn Fn(u8, usize, u16, &Theme) -> Line<'static>,
+);
 
 #[derive(Clone)]
 struct SelectItem<T> {
@@ -1418,11 +1433,85 @@ impl<T: Clone> SelectList<T> {
         height: usize,
         theme: &Theme,
         make_row: impl Fn(&SelectItem<T>, bool, &Theme) -> ListRow,
+        groups: Option<GroupSpec<'_, T>>,
     ) -> (Vec<Line<'static>>, Vec<(usize, usize)>, usize) {
         let f = self.filtered_indices();
         let list_len = f.len();
         let visible = height.max(1);
         let pos = self.filtered_position();
+
+        if let Some((group_of, header)) = groups {
+            // Plan rows: state-group headers + items; scroll operates
+            // in plan-row units (§3.10.1).
+            let mut counts = [0usize; 8];
+            for &ri in &f {
+                counts[(group_of(&self.items[ri]) as usize).min(7)] += 1;
+            }
+            enum Ent {
+                Group(u8),
+                Item { row_idx: usize, fpos: usize },
+            }
+            let mut plan: Vec<Ent> = Vec::new();
+            let mut plan_index_of_pos = vec![0usize; list_len];
+            let mut current = u8::MAX;
+            for (p, &ri) in f.iter().enumerate() {
+                let r = group_of(&self.items[ri]);
+                if r != current {
+                    plan.push(Ent::Group(r));
+                    current = r;
+                }
+                plan_index_of_pos[p] = plan.len();
+                plan.push(Ent::Item {
+                    row_idx: ri,
+                    fpos: p,
+                });
+            }
+            if list_len > 0 {
+                let cplan = plan_index_of_pos[pos.min(list_len - 1)];
+                if cplan < self.scroll_top {
+                    self.scroll_top = cplan;
+                }
+                if cplan >= self.scroll_top + visible {
+                    self.scroll_top = cplan + 1 - visible;
+                }
+                if plan.len() > visible {
+                    self.scroll_top = self.scroll_top.min(plan.len() - visible);
+                }
+            } else {
+                self.scroll_top = 0;
+            }
+            let mut lines: Vec<Line<'static>> = Vec::new();
+            let mut hits: Vec<(usize, usize)> = Vec::new();
+            if list_len == 0 {
+                lines.push(Line::from(Span::styled(
+                    format!("  {}", self.empty_text),
+                    theme.muted,
+                )));
+            } else {
+                for ent in plan.iter().skip(self.scroll_top).take(visible) {
+                    match ent {
+                        Ent::Group(r) => {
+                            let count = counts[(*r as usize).min(7)];
+                            lines.push(header(*r, count, width, theme));
+                        }
+                        Ent::Item { row_idx, fpos } => {
+                            let item = &self.items[*row_idx];
+                            let is_sel = *row_idx == self.cursor;
+                            let mut row = make_row(item, is_sel, theme);
+                            row.selected = is_sel;
+                            hits.push((*fpos, lines.len()));
+                            lines.push(render_list_row(&row, width, theme).line);
+                        }
+                    }
+                }
+            }
+            while lines.len() < height {
+                lines.push(Line::from(""));
+            }
+            lines.truncate(height);
+            return (lines, hits, self.scroll_top);
+        }
+
         if pos < self.scroll_top {
             self.scroll_top = pos;
         }
@@ -1930,8 +2019,6 @@ enum Modal {
     Confirm(Box<ConfirmModal>),
 }
 
-// __CHUNK3__
-
 // --- app ---------------------------------------------------------------------------
 
 struct App {
@@ -2111,9 +2198,13 @@ impl App {
                             a.iter()
                                 .filter_map(Value::as_object)
                                 .map(record_select_item)
-                                .collect()
+                                .collect::<Vec<_>>()
                         })
                         .unwrap_or_default();
+                    // §3.10.1: state groups (pending/ready/completed/
+                    // failed) — stable within each group.
+                    let mut items = items;
+                    items.sort_by_key(record_group_rank);
                     s.list.set_items(items);
                     s.phase = Phase::Ready;
                     s.error_text.clear();
@@ -3703,9 +3794,21 @@ impl App {
 
     fn render(&mut self, frame: &mut ratatui::Frame, area: Rect) {
         self.hits.clear();
+        // The status row carries only transient op state; when empty
+        // the console/canvas keeps the row — exactly one persistent
+        // footer (tui-visual-v2 shared acceptance).
+        let status_text = format!(
+            "{}{}",
+            if self.status_left.is_empty() {
+                String::new()
+            } else {
+                format!("{}  ", self.status_left)
+            },
+            self.status_right
+        );
         let chunks = ratatui::layout::Layout::vertical([
             ratatui::layout::Constraint::Min(0),
-            ratatui::layout::Constraint::Length(1),
+            ratatui::layout::Constraint::Length(if status_text.is_empty() { 0 } else { 1 }),
         ])
         .split(area);
         // tui-visual-v1: themed console for the record list; Detail and
@@ -3717,20 +3820,14 @@ impl App {
             frame.render_widget(Clear, chunks[0]);
             self.render_screen(frame, chunks[0]);
         }
-        // Status line.
-        let status = format!(
-            "{}{}",
-            if self.status_left.is_empty() {
-                String::new()
-            } else {
-                format!("{}  ", self.status_left)
-            },
-            self.status_right
-        );
-        frame.render_widget(
-            Paragraph::new(clip(&status, chunks[1].width as usize)).style(self.theme.muted),
-            chunks[1],
-        );
+        // Status line — transient op state only; when empty the
+        // console keeps the row (one persistent footer, §shared).
+        if !status_text.is_empty() {
+            frame.render_widget(
+                Paragraph::new(clip(&status_text, chunks[1].width as usize)).style(self.theme.muted),
+                chunks[1],
+            );
+        }
         if self.modal.is_some() {
             self.render_modal(frame, area);
         }
@@ -3809,26 +3906,9 @@ impl App {
             };
             Line::from(Span::styled(draft, theme.primary))
         } else {
-            let summary = match s.list.selected() {
-                Some(item) => {
-                    let raw = &item.value.raw;
-                    let status =
-                        jstr(raw.get("status")).unwrap_or_else(|| "?".into());
-                    let strategy =
-                        jstr(raw.get("strategy")).unwrap_or_else(|| "?".into());
-                    format!(
-                        " ▸ {} {} — {}",
-                        sanitize_display(record_short_id(&item.value.id)),
-                        sanitize_display(&strategy.replace('_', " ")),
-                        sanitize_display(&status),
-                    )
-                }
-                None => " j/k select · enter detail · c create".to_string(),
-            };
-            Line::from(Span::styled(
-                clip(&summary, width as usize),
-                theme.muted,
-            ))
+            // §3.10.1: no selected-record echo — the scope band carries
+            // filter state only; transient status lives on the footer.
+            Line::from("")
         };
         frame.render_widget(Paragraph::new(scope_line), bands.scope);
 
@@ -3838,9 +3918,28 @@ impl App {
         if body_h == 0 {
             return;
         }
+        // §3.10.1 groups: pending / ready / completed / superseded /
+        // failed — mapped from real record states, never invented.
+        let group_of = |item: &SelectItem<RecordItem>| -> u8 { record_group_rank(item) };
+        let group_header = |rank: u8, count: usize, w: u16, t: &Theme| -> Line<'static> {
+            let (label, style) = match rank {
+                0 => ("pending", t.info),
+                1 => ("ready", t.primary),
+                2 => ("completed", t.muted),
+                3 => ("superseded", t.disabled),
+                4 => ("failed", t.error),
+                _ => ("other", t.muted),
+            };
+            console_group_header(label, count, style, None, w, t).0
+        };
         let (lines, item_hits, scroll_pos) = {
-            let (ls, hits, top) =
-                s.list.render_rows(body.width, body_h, &theme, record_list_row);
+            let (ls, hits, top) = s.list.render_rows(
+                body.width,
+                body_h,
+                &theme,
+                record_list_row,
+                Some((&group_of, &group_header)),
+            );
             (
                 ls,
                 hits,
@@ -4752,5 +4851,67 @@ pub fn run(args: &[String]) -> i32 {
             eprintln!("unknown tui command: {other}");
             2
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use hoxay_tui::testkit::row_text;
+    use ratatui::backend::TestBackend;
+    use ratatui::widgets::Paragraph;
+    use ratatui::Terminal;
+    use serde_json::json;
+
+    use super::*;
+
+    fn render_row(row: &ListRow, width: u16) -> String {
+        let theme = Theme::for_terminal();
+        let line = render_list_row(row, width, &theme).line;
+        let backend = TestBackend::new(width, 1);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal
+            .draw(|f| f.render_widget(Paragraph::new(vec![line]), f.area()))
+            .unwrap();
+        row_text(terminal.backend().buffer(), 0, 0, width)
+    }
+
+    #[test]
+    fn row_is_operation_title_with_relationship_metadata() {
+        let theme = Theme::for_terminal();
+        let item = record_select_item(
+            &json!({
+                "id": "ho-abc12345-deadbeef",
+                "status": "ready",
+                "strategy": "agent-handoff",
+                "created_at": "2025-01-01T00:00:00Z",
+                "transfer": {"pane_id": "w1:p1"},
+                "target_pane_id": "w1:p2",
+            })
+            .as_object()
+            .unwrap()
+            .clone(),
+        );
+        let row = record_list_row(&item, false, &theme);
+        for width in [40u16, 60, 92, 120] {
+            let text = render_row(&row, width);
+            assert!(
+                text.contains("agent-handoff") || text.contains("handoff"),
+                "w{width} title: {text}"
+            );
+            if width >= 92 {
+                assert!(text.contains("→"), "w{width} relationship: {text}");
+            }
+            assert!(!text.contains("deadbeef"), "w{width} no record id: {text}");
+            assert!(!text.contains("ho-abc"), "w{width} no record id: {text}");
+        }
+    }
+
+    #[test]
+    fn status_groups_order_pending_ready_completed_failed() {
+        assert!(status_group_rank("pending") < status_group_rank("ready"));
+        assert!(status_group_rank("ready") < status_group_rank("delivered"));
+        assert!(status_group_rank("delivered") < status_group_rank("failed"));
+        assert!(status_group_rank("superseded") < status_group_rank("failed"));
+        assert_eq!(status_group_rank("mystery"), 5);
     }
 }

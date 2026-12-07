@@ -1759,12 +1759,8 @@ impl App {
             frame.render_widget(Clear, area);
             self.render_console(frame, area);
         } else {
-            let chunks = ratatui::layout::Layout::vertical([
-                ratatui::layout::Constraint::Min(0),
-                ratatui::layout::Constraint::Length(1),
-            ])
-            .split(area);
-            self.render_screen(frame, chunks[0]);
+            // Transient status only — empty keeps the canvas footer
+            // as the single persistent footer row.
             let status = format!(
                 "{}{}",
                 if self.status_left.is_empty() {
@@ -1774,11 +1770,20 @@ impl App {
                 },
                 self.status_right
             );
-            frame.render_widget(
-                ratatui::widgets::Paragraph::new(clip(&status, chunks[1].width as usize))
-                    .style(self.theme.muted),
-                chunks[1],
-            );
+            let has_status = !status.is_empty();
+            let chunks = ratatui::layout::Layout::vertical([
+                ratatui::layout::Constraint::Min(0),
+                ratatui::layout::Constraint::Length(if has_status { 1 } else { 0 }),
+            ])
+            .split(area);
+            self.render_screen(frame, chunks[0]);
+            if has_status {
+                frame.render_widget(
+                    ratatui::widgets::Paragraph::new(clip(&status, chunks[1].width as usize))
+                        .style(self.theme.muted),
+                    chunks[1],
+                );
+            }
         }
         if self.modal.is_some() {
             self.render_modal(frame, area);
@@ -2140,6 +2145,12 @@ impl App {
                             theme.muted,
                         ));
                     }
+                    // §3.4.4: a source shared by every script is stated
+                    // once here, not repeated per row.
+                    let shared = shared_script_source(s.list.items());
+                    if let Some(src) = shared {
+                        left.push(Span::styled(format!(" src {src} "), theme.muted));
+                    }
                     (
                         left,
                         vec![
@@ -2169,10 +2180,21 @@ impl App {
             _ => None,
         };
         // Fall back to the selected-item summary when no filter state.
+        // §3.4: no selected-item echo — the scope band carries
+        // transient status when no filter state is active.
         let scope_line = scope_line.unwrap_or_else(|| {
-            let summary = self.console_summary();
+            let status = format!(
+                "{}{}",
+                if self.status_left.is_empty() {
+                    String::new()
+                } else {
+                    format!("{}  ", self.status_left)
+                },
+                self.status_right
+            );
+            let status = sanitize_display(&status);
             Line::from(Span::styled(
-                format!(" {}", clip(&summary, width as usize - 1)),
+                format!(" {}", clip(&status, width as usize - 1)),
                 theme.muted,
             ))
         });
@@ -2223,12 +2245,13 @@ impl App {
                 )
             }
             Screen::Scripts(s) => {
+                let show_source = shared_script_source(s.list.items()).is_none();
                 let (ls, hits, _top) = s.list.render_rows(
                     body.width,
                     body_h,
                     &theme,
                     |_| None,
-                    script_list_row,
+                    |item, is_sel, t| script_list_row(item, is_sel, t, show_source),
                 );
                 (
                     ls,
@@ -2294,41 +2317,6 @@ impl App {
         frame.render_widget(Paragraph::new(Line::from(fspans)), bands.status);
     }
 
-    /// One-line summary of the selected item on the top list surface.
-    fn console_summary(&self) -> String {
-        match self.top() {
-            Screen::ProjectList(s) => match s.list.current() {
-                Some(item) => {
-                    let p = &item.value;
-                    format!(
-                        "{} — {} repo{} · {} · {}",
-                        p.id,
-                        p.repos.len(),
-                        if p.repos.len() == 1 { "" } else { "s" },
-                        if p.pinned { "pinned" } else { "unpinned" },
-                        if p.archived { "archived" } else { "active" }
-                    )
-                }
-                None => "no project selected".to_string(),
-            },
-            Screen::Settings(s) => match s.list.current() {
-                Some(item) => format!(
-                    "{} = {}",
-                    item.value.key,
-                    item.value.value.clone().unwrap_or_else(|| "(unset)".to_string())
-                ),
-                None => "no setting selected".to_string(),
-            },
-            Screen::Scripts(s) => match s.list.current() {
-                Some(item) => format!(
-                    "{} — {} ({})",
-                    item.value.name, item.value.command, item.value.source
-                ),
-                None => "no script selected".to_string(),
-            },
-            _ => String::new(),
-        }
-    }
 
     /// Wheel-style cursor move on the top panel screen's list.
     fn nudge_top_list(&mut self, delta: isize) {
@@ -2996,18 +2984,21 @@ fn project_list_row(
         if is_sel { "▌ " } else { "  " }.to_string(),
         if is_sel { theme.primary } else { theme.muted },
     ));
+    // §3.4.1: pinned/active/archived state lives in the group header —
+    // rows do not repeat it. Title stays visible as muted metadata
+    // when the primary fell back to the id.
+    let title_meta = if p.title.is_empty() || p.title == p.id {
+        String::new()
+    } else {
+        format!(" · {}", p.title)
+    };
     row.metadata = format!(
-        "{} · {} repo{}",
+        "{}{} · {} repo{}",
         p.id,
+        title_meta,
         p.repos.len(),
         if p.repos.len() == 1 { "" } else { "s" }
     );
-    if p.pinned {
-        row.badges.push(Badge::plain("pinned", theme.primary, 30));
-    }
-    if p.archived {
-        row.badges.push(Badge::plain("archived", theme.muted, 10));
-    }
     row
 }
 
@@ -3038,12 +3029,14 @@ fn settings_list_row(
     row
 }
 
-/// §3.4.4 scripts row: name primary, `command · source` muted, trigger
-/// flags as low-priority badges.
+/// §3.4.4 scripts row: name primary, bounded command preview muted
+/// (full command in detail), source tag only when it varies across
+/// the list — a shared source is stated once in the header.
 fn script_list_row(
     item: &SelectItem<ScriptItem>,
     is_sel: bool,
     theme: &Theme,
+    show_source: bool,
 ) -> ListRow {
     let s = &item.value;
     let mut row = ListRow::new(&s.name);
@@ -3051,11 +3044,30 @@ fn script_list_row(
         if is_sel { "▌ " } else { "  " }.to_string(),
         if is_sel { theme.primary } else { theme.muted },
     ));
-    row.metadata = format!("{} · {}", s.command, s.source);
+    let command = ellipsize(&s.command, 48);
+    row.metadata = if show_source {
+        format!("{} · {}", command, s.source)
+    } else {
+        command
+    };
     for flag in &s.flags {
         row.badges.push(Badge::plain(flag, theme.muted, 5));
     }
     row
+}
+
+/// §3.4.4: the single script `source` when every item shares it
+/// (e.g. all from `t3.json`); `None` when sources vary or are empty.
+fn shared_script_source(items: &[SelectItem<ScriptItem>]) -> Option<String> {
+    let first = items.first()?.value.source.clone();
+    if first.is_empty() || first == "?" {
+        return None;
+    }
+    if items.iter().all(|i| i.value.source == first) {
+        Some(first)
+    } else {
+        None
+    }
 }
 
 /// Items for the allow-listed keys, disabled when writes are gated.
@@ -3262,5 +3274,101 @@ pub fn run(args: &[String]) -> i32 {
             eprintln!("unknown tui command: {other}");
             2
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use hoxay_tui::console::render_list_row;
+    use hoxay_tui::testkit::row_text;
+    use ratatui::backend::TestBackend;
+    use ratatui::widgets::Paragraph;
+    use ratatui::Terminal;
+
+    use super::*;
+
+    fn project(id: &str, title: &str, pinned: bool, archived: bool) -> Project {
+        as_project(&serde_json::json!({
+            "id": id,
+            "title": title,
+            "repos": [{"root": "/r/one", "remote": null, "added_at": "2025-01-01"}],
+            "pinned": pinned,
+            "archived": archived,
+            "created_at": "2025-01-01",
+            "updated_at": "2025-01-01",
+        }))
+        .unwrap()
+    }
+
+    fn render_row(row: &ListRow, width: u16) -> String {
+        let theme = Theme::for_terminal();
+        let line = render_list_row(row, width, &theme).line;
+        let backend = TestBackend::new(width, 1);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal
+            .draw(|f| f.render_widget(Paragraph::new(vec![line]), f.area()))
+            .unwrap();
+        row_text(terminal.backend().buffer(), 0, 0, width)
+    }
+
+    #[test]
+    fn project_row_has_no_redundant_group_badges() {
+        let theme = Theme::for_terminal();
+        for (pinned, archived) in [(true, false), (false, true), (false, false)] {
+            let p = project("hoxay", "hoxay-plugins", pinned, archived);
+            let item = SelectItem::new(p, String::new(), String::new());
+            let row = project_list_row(&item, false, &theme);
+            for width in [40u16, 60, 92, 120] {
+                let text = render_row(&row, width);
+                assert!(!text.contains("pinned"), "w{width}: {text}");
+                if !archived {
+                    assert!(!text.contains("archived"), "w{width}: {text}");
+                }
+                if width >= 92 {
+                    assert!(text.contains("1 repo"), "w{width}: {text}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn script_row_shows_source_only_when_it_varies() {
+        let theme = Theme::for_terminal();
+        let mk = |source: &str| ScriptItem {
+            name: "check".to_string(),
+            id: "check".to_string(),
+            command: "bun run check".to_string(),
+            source: source.to_string(),
+            flags: vec![],
+        };
+        let shared = SelectItem::new(mk("t3.json"), String::new(), String::new());
+        let text = render_row(&script_list_row(&shared, false, &theme, false), 92);
+        assert!(text.contains("bun run check"), "{text}");
+        assert!(!text.contains("t3.json"), "shared source hidden: {text}");
+        let varied = render_row(&script_list_row(&shared, false, &theme, true), 92);
+        assert!(varied.contains("t3.json"), "{varied}");
+    }
+
+    #[test]
+    fn shared_script_source_detects_uniform_source() {
+        let mk = |source: &str| {
+            SelectItem::new(
+                ScriptItem {
+                    name: "s".to_string(),
+                    id: "s".to_string(),
+                    command: "true".to_string(),
+                    source: source.to_string(),
+                    flags: vec![],
+                },
+                String::new(),
+                String::new(),
+            )
+        };
+        assert_eq!(
+            shared_script_source(&[mk("t3.json"), mk("t3.json")]),
+            Some("t3.json".to_string())
+        );
+        assert_eq!(shared_script_source(&[mk("t3.json"), mk("cli")]), None);
+        assert_eq!(shared_script_source(&[]), None);
     }
 }
