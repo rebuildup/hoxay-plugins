@@ -50,7 +50,9 @@ Per-surface PTY evidence lives in `spikes/<name>-tui/evidence/`
 `.typescript` raw ANSI). Drivers: `spikes/<name>-tui/drive.py`.
 Fixtures are scratch repos/state under `/tmp` (documented per driver);
 `spikes/socket-stub.py` serves the herdr socket methods the consoles
-need for pane-driven surfaces.
+need for pane-driven surfaces. A browsable per-surface render index
+(console + narrow captures as PNGs) for visual acceptance review is
+`docs/readme-assets/tui-visual-v2/README.md`.
 
 Notable evidence work in this convergence:
 
