@@ -4,11 +4,11 @@ task standup digest
 task_id: task_01327619-2b53-460e-a0b5-d569ecd4ad33
 name: standup digest
 enabled: yes · misfire: skip · runs: 1
-schedule: at 09:30 · weekdays 1,2,3,4,5
+schedule: weekdays 09:30
 destination: pane w1:t1:p1
 driver: none — no firing driver reporting — occurrences resolve as missed until `schedule install` or `watch` runs
-next_run_at: 2026-12-07T00:30:00.000Z
-missed: 0
+next_run_at: 2026-12-08T00:30:00.000Z
+missed: 1
 created: 2026-12-06T03:10:50.730Z by cli
 updated: 2026-12-06T03:10:56.796Z
 enabled_at: 2026-12-06T03:10:50.730Z · disabled_at: —
@@ -29,5 +29,5 @@ e edit · t enable/disable · x run now (confirm) · v runs · c reconcile · D 
 
 
 
- j/k scroll · esc back                                                                                             1/17
 
+ j/k scroll · esc back                                                                                             1/17

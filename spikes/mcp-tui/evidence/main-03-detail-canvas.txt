@@ -29,5 +29,5 @@ declared tool surface from `mcp capability`, diagnostics only.
 
 
 
- j/k/pgup/pgdn scroll · esc back                                                                         1/14
 
+ j/k/pgup/pgdn scroll · esc back                                                                         1/14

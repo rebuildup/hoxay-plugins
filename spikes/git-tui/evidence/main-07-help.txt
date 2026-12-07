@@ -2,9 +2,9 @@
 gitv2-fixture  ⎇ main · 2 changes                                                                     refresh
  changes  commit  history  compare  sync
  staged (1)                                                                                       unstage all
- A  src/extra.rs  +1 −0                                                                                  diff
+ A  src/extra.rs                                                                                  +1 −0  diff
  unstaged (1)                                                                                       stage all
-  M src/main.rs  +1 −1                                                                                   diff
+  M src/main.rs                                                                                   +1 −1  diff
 
 
 

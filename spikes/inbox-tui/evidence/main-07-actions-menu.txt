@@ -10,9 +10,9 @@
       │actions — w1:p3                                                                    esc│
       │                                                                                      │
       │▌ detail                                                                              │
-      │  settle  hide until agent state changes                                              │
+      │  settle  hide until agent state changes  — already settled                           │
       │  snooze  hide until a deadline                                                       │
-      │  restore  clear all organize state  — nothing to restore                             │
+      │  restore  clear all organize state                                                   │
       │  pin  layout hint only                                                               │
       │  archive  hide from default inbox                                                    │
       │  move up                                                                             │

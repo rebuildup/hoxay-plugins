@@ -29,5 +29,5 @@ start watch (confirm) · R refresh
 
 
 
- j/k scroll · esc back                                                                                              1/8
 
+ j/k scroll · esc back                                                                                              1/8

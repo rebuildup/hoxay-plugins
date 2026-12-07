@@ -1,10 +1,10 @@
 # scenario=narrow step=04-w40-console size=40x32 bg_rows=[3]
  projects — 2       register   discover
- hoxay — 2 repos · pinned · active
+
  pinned (1)
-▌ hoxay-plugins  hoxay · 2 repos  pinned
+▌ hoxay-plugins  hoxay · hoxay-plugins …
  active (1)
-  Marketing site refresh  web · 1 repo
+  Marketing site refresh  web · Marketi…
 
 
 

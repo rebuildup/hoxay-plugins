@@ -27,5 +27,5 @@ ops: s send · c comm┌──────────────────�
 
 
 
- j/k scroll · esc back                                                                           1/1
 
+ j/k scroll · esc back                                                                           1/1

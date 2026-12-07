@@ -1,5 +1,4 @@
 # scenario=w60 step=03-detail size=60x24 bg_rows=[]
- forge pane w1:p1  v0.7.0
 #7  Add forge TUI parity fixes             ● open  mergeable
 by @octo · feat/forge-parity → main · +12 −3 · 2 files · upd
 ────────────────────────────────────────────────────────────
@@ -20,6 +19,7 @@ head sha (expect-head):
 
 
 
-c comments · v reviews · t checks · l logs · m comment   1/4
-        logs   checks   reviews   comments   refresh   back
+
+                                                         1/4
+c comme logs   checks   reviews   comments   refresh   back
  Git Forge

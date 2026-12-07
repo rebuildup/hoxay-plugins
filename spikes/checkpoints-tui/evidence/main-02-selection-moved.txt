@@ -1,14 +1,14 @@
-# scenario=main step=02-selection-moved size=120x30 bg_rows=[0, 3]
+# scenario=main step=02-selection-moved size=120x30 bg_rows=[0, 4]
  checkpoints — no pinned target · all repos · pend:? ·                  capture   save group   groups   maint   refresh
  repo: (all)  group: (all)  limit 500
-  mxb96kti nightly pair  repo2 · main · 3ec36a8 · 6m                                                      group:grp-mxb9
-▌ mxb96jv5 nightly pair  repo1 · main · d947505 · 6m                                                      group:grp-mxb9
-  mxb96bk2 repo2 checkpoint  repo2 · main · 1292ed0 · 6m
-  mxb96a4s  repo1 · main · fd19df8 · 6m
-  mxb9664z second checkpoint  repo1 · main · 3cac8f3 · 6m
-  mxb9626x first checkpoint  repo1 · main · eba1436 · 6m
-
-
+ repo2 (2)
+  nightly pair  repo2 · main · 1d
+▌ repo2 checkpoint  repo2 · main · 1d
+ repo1 (4)
+  nightly pair  repo1 · main · 1d
+  repo1 · 1d  repo1 · main · 1d
+  second checkpoint  repo1 · main · 1d
+  first checkpoint  repo1 · main · 1d
 
 
 

@@ -1,12 +1,12 @@
-# scenario=main step=08-help-overlay size=100x30 bg_rows=[2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+# scenario=main step=08-help-overlay size=100x30 bg_rows=[3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
  artifacts — session iso549 · 1/5                         register   gc   verify   search   refresh
  filter: art-cccc3333
-▌ API spec  other · 2.0 KiB · art-cccc3333                                   ! stale  warn:2  refs:1
-
+ stale (1)                                     API spec
+▌ API spec  other · 2.0 KiB ·… warn:2  refs:1   other · 2.0 KiB
                     ┌──────────────────────────────────────────────────────────┐
                     │help                                                   esc│
                     │                                                          │
-                    │  up/down j/k   move                                      │
+                    │  up/down j/k   move                                      │ts/art-cccc3333/api-
                     │  pgup/pgdn     page                                      │
                     │  /             filter list                               │
                     │  enter         open detail / select                      │
@@ -27,5 +27,5 @@
 
 
 
- enter detail · / filter · s search · n register · g gc · v verify · r refresh · ? help · q quit
 
+ enter detail · / filter · s search · n register · g gc · v verify · r refresh · ? help · q quit

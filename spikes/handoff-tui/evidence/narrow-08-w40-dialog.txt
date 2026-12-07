@@ -1,19 +1,19 @@
 # scenario=narrow step=08-w40-dialog size=40x18 bg_rows=[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
  handoffs — 6 records · all statuses · n
  ┌────────────────────────────────────┐
- │status filter                       │g
- │                                    │1
- │▌ all statuses                      │e
- │  pending                           │d
-▌│  ready                             │d
- │  delivered                         │d
- │  done                              │
+ │status filter                       │
+ │                                    │n
+ │▌ all statuses                      │
+ │  pending                           │1
+ │  ready                             │
+ │  delivered                         │e
+ │  done                              │d
  │  failed                            │
- │  superseded                        │
+▌│  superseded                        │d
  │                                    │
- │                                    │
+ │                                    │d
  │                                    │
  │                                    │
  │esc cancel                          │
  └────────────────────────────────────┘
-
+ enter detail · c create · f status…

@@ -9,7 +9,7 @@
   },
   "checked_at": null,
   "detail": "Claude OAuth token expired at 2026-11-25T13:31:20.781Z; token refresh is out of scope",
-  "fetched_at": "2026-12-06T04:14:05.746Z",
+  "fetched_at": "2026-12-07T20:41:24.351Z",
   "plan": null,
   "provider": "claude",
   "reset_credits_available": null,

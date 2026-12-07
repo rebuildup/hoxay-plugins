@@ -179,7 +179,7 @@ def main():
         s = Session("main")
         s.pump(2.0)  # capability + pane resolve
         s.snap("01-home-console")
-        s.send("\r", settle=1.0)  # Enter "Pull requests" → pr list
+        s.send("\r", settle=3.0)  # Enter "Pull requests" → pr list
         s.snap("02-pr-list-console")
         s.send("j", settle=0.3)
         s.snap("03-selection-moved")
@@ -199,7 +199,7 @@ def main():
         s.pump(0.8)
         s.snap("07-pr-detail-chips")
         # 'c' → comments console pushed over the detail.
-        s.send("c", settle=1.0)
+        s.send("c", settle=3.0)
         s.snap("08-comments-console")
         s.send("\x1b", settle=0.4)  # back to PR detail
         s.send("\x1b", settle=0.4)  # back to PR list
@@ -244,46 +244,53 @@ def main():
         s = Session("mouse")
         s.pump(2.0)
         s.snap("01-home-console")
-        # Click the "Issues" home row (four-band body: context/scope
-        # strips above, item rows start at screen row 4) → issues
+        # Click the "Issues" home row (console header/chip row is
+        # screen row 1; home item rows start at SGR row 4) → issues
         # console.
-        s.mouse(10, 5)
+        s.mouse(10, 4)
+        s.pump(3.0)
         s.snap("02-issues-console")
-        # Click the state button (~col 79 on the chip row) → cycles state.
-        s.mouse(79, 2)
-        s.pump(0.8)
+        # Click the state chip on the console header row (~col 78).
+        s.mouse(78, 1)
+        s.pump(3.0)
         s.snap("03-after-state-chip")
-        # Click the second list item row (SGR row 5) → selects #6.
-        s.mouse(10, 5)
+        # Click the second list item row (SGR row 4) → moves selection.
+        s.mouse(10, 4)
         s.snap("04-after-row-click")
-        # Click the filter button (~col 96) → filter draft activates.
-        s.mouse(96, 2)
+        # Click the filter chip (~col 94) → filter draft activates.
+        s.mouse(94, 1)
         s.send("stale", settle=0.2)
         s.send("\r", settle=0.6)
+        s.pump(1.5)
         s.snap("05-after-filter-chip")
         # Clear the filter, then open the selected issue's detail.
         s.send("/", settle=0.2)
         s.send("\x7f\x7f\x7f\x7f\x7f", settle=0.2)
         s.send("\r", settle=0.6)
-        s.mouse(10, 4)  # first item row
+        s.pump(1.5)
+        s.mouse(10, 3)  # first item row
         s.send("\r", settle=0.8)
         s.pump(0.8)
         s.snap("06-issue-detail-chips")
-        # Click the comment button on the issue detail footer band
-        # (last body row, ~col 68).
-        s.mouse(68, 31)
+        # Click the comment chip on the issue detail footer band
+        # (last body row, ~col 65).
+        s.mouse(65, 31)
         s.pump(0.6)
         s.send("clicked chip comment", settle=0.2)
         s.snap("07-comment-prompt-via-chip")
         s.send("\r", settle=0.6)
         s.snap("08-comment-confirm")
-        # Click the confirm button on the modal's footer row.
-        s.mouse(95, 22)
+        # Click the Post button on the modal's footer row (~col 99).
+        s.mouse(99, 22)
         s.pump(1.0)
         s.snap("09-after-confirm-click")
-        s.send("\x1b", settle=0.3)
-        s.send("\x1b", settle=0.3)
-        s.send("\x1b", settle=0.3)
+        for _ in range(3):
+            if s.proc.poll() is not None:
+                break
+            try:
+                s.send("\x1b", settle=0.3)
+            except OSError:
+                break
         s.quit()
 
     else:

@@ -1,10 +1,10 @@
 # scenario=overlay step=03-after-cancel size=120x32 bg_rows=[3]
  projects — 2                                                                  register   discover   archived   refresh
- hoxay — 2 repos · pinned · active
+
  pinned (1)
-▌ hoxay-plugins  hoxay · 2 repos                                                                                  pinned
+▌ hoxay-plugins  hoxay · hoxay-plugins · 2 repos
  active (1)
-  Marketing site refresh  web · 1 repo
+  Marketing site refresh  web · Marketing site refresh · 1 repo
 
 
 

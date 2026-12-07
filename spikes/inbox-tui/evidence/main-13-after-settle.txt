@@ -1,12 +1,12 @@
-# scenario=main step=13-after-settle size=100x30 bg_rows=[3, 21]
+# scenario=main step=13-after-settle size=100x30 bg_rows=[3]
  inbox — inbox-tui549  3/5                                                                  refresh
  inbox  all  hidden  attention  log                                                         filter:
  attention (1)
-▌ ! Fix flaky retry test  codex · blocked  inbox                                ! attention  settled
+▌ Fix flaky retry test  codex · blocked  inbox                                               settled
  working (1)
-  Implement TUI theme  claude · working  hoxay                                 pin  links:1  settle
+  Implement TUI theme  claude · working  hoxay                                          pin  links:1
  inbox (1)
-  Migrate git surface  devin · idle  git                                                     settle
+  Polish docs page  pi · idle  docs
 
 
 
@@ -20,7 +20,7 @@
 
 
 
-                                                                                │
+
 
 
 

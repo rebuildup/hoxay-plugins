@@ -2,13 +2,13 @@
  inbox — inbox-tui549  5/5              refresh
  inbo  all  hidd  atte  log             filter:
  attention (1)
-▌ ! Fix flaky…  codex · bl… ! attention  settled
+▌ Fix flaky retry test  codex · blocked… settled
  working (1)
-  Implement TUI …  claude · workin… pin  links:1
+  Implement TUI theme  claude · wo… pin  links:1
  organized (3)
   Migrate git surface  devin · idle  git settled
-  Polis…  pi ·… snoozed→2026-12-07T04:05:53.861Z
-  Review PR #531  devin · idle  crat…    settled
+  Polish docs page  pi · idle  docs      settled
+  Review PR #531  devin · idle  crates   settled
 
 
 

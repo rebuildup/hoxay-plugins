@@ -1,12 +1,12 @@
 # scenario=mouse step=01-before-click size=100x30 bg_rows=[2]
  textgen — 6 tasks  capability ✓                                                 generate   refresh
-  thread_title — Short title summarizing a conversation/thread context.
-▌ thread_title  Short title summarizing a conversation/thread co…
-  branch_name  Slug-style git branch name for a change.
-  commit_message  Conventional-commit-style message candidates for…
-  pr_content  Pull request title + body for a set of changes.
-  review_guide  Read-only multi-step review guide for …                           OPT-IN (expensive)
-  next_prompt  Predicted next user prompt for a finished agent …
+
+▌ Thread title  Short title summarizing a conversation/thread co…
+  Branch name  Slug-style git branch name for a change.
+  Commit message  Conventional-commit-style message candidates for…
+  PR content  Pull request title + body for a set of changes.
+  Review guide  Read-only multi-step review guide for …                           OPT-IN (expensive)
+  Next prompt  Predicted next user prompt for a finished agent …
 
 
 

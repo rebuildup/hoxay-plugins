@@ -1,11 +1,11 @@
 # scenario=mouse step=02-after-row-click size=100x30 bg_rows=[3]
  conversations — 5 sessions                                                search   index   refresh
-  devin:impl-tui — ok · 118 events · 31 turns · last 12-05 11:30 · /Users/rebui/work/hoxay-plugins
-  claude:retry-test  ok · 42 events · 2 turns · last 12-05 14:04 · /U…
-▌ devin:impl-tui  ok · 118 events · 31 turns · last 12-05 11:30 · …
-  codex:pr531  ok · 9 events · 4 turns · last 12-02 10:40 ·…                                 ! stale
-  opencode:scratch  ok · 3 events · 1 turns · last 11-28 09:20 · /tmp
-  pi:old-migr…  missing · 0 events · 0 turns · last ----…                            ⚠ no transcript
+  all · 5
+  claude:retry-test  claude · ok · 2d · api-svc
+▌ devin:impl-tui  devin · ok · 2d · hoxay-plugins
+  codex:pr531  codex · ok · 5d · hoxay-plugins                                               ! stale
+  opencode:scratch  opencode · ok · 9d · tmp
+  pi:old-migr…  pi · missing · ---- · legacy                                         ⚠ no transcript
 
 
 

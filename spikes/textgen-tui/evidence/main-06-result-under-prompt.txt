@@ -10,13 +10,14 @@ diff: 126 chars
 sources:
 [object Object]
 [object Object]
-                    ┌──────────────────────────────────────────────────────────┐─┐
+                    ┌──────────────────────────────────────────────────────────┐
                     │diff (required) — value or @/path/to/file              esc│
                     │                                                          │
                     │▏                                                         │
                     │                                                          │
                     │enter submit · esc cancel                                 │
-                    └──────────────────────────────────────────────────────��───┘
+                    └────────────────────────────────────────────────────────���─┘
+
 
 
 
@@ -27,5 +28,4 @@ sources:
 
 read-only preview — collect via rebuildup.git git-v1; nothing was generated
                                                                                                  1/9
-
 

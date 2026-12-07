@@ -1,9 +1,9 @@
 # scenario=mouse step=04-detail-canvas size=100x30 bg_rows=[]
- handoff ho-mxba9sam-f001ffcc                            execute   delegate   merge-back   reload
-id: ho-mxba9sam-f001ffcc · status: delivered · strategy: portable_context
-source: host mac · session tui549 · ws w1 · tab w1:t1 · pane w1:p1
+ handoff ho-mxba9soe-7d51848d                            execute   delegate   merge-back   reload
+id: ho-mxba9soe-7d51848d · status: done · strategy: manual
+source: host mac · session tui549 · ws w1 · tab w1:t1 · pane w1:p4
 provider: unknown · agent_session: none · seq: unknown
-execution: portable_context (claude) → w1:p6 agent claude/claude
+execution: portable_context (claude) → w1:p5 agent codex/codex
 transfer_check: ok · target_check: ok · remote_check: unknown
 payload refs: unresolved (--no-resolve-refs; press R to resolve)
 
@@ -27,5 +27,5 @@ reconcile · r reload
 
 
 
- j/k/pgup/pgdn scroll · x execute · d delegate · m merge · i resume · f focus · R refs · s reco 1/9
 
+ j/k/pgup/pgdn scroll · x execute · d delegate · m merge · i resume · f focus · R refs · s reco 1/9

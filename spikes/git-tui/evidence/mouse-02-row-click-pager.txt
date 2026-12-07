@@ -1,33 +1,33 @@
-# scenario=mouse step=02-row-click-pager size=110x32 bg_rows=[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+# scenario=mouse step=02-row-click-pager size=110x32 bg_rows=[4]
 gitv2-fixture  ⎇ main · 2 changes                                                                     refresh
  changes  commit  history  compare  sync
-┌────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-│commit 689a7f2 — init                                                                                    esc│
-│                                                                                                            │
-│commit 689a7f22cbdf86c2050c202fe1f2aecde91fb7c5                                                             │
-│Author:     t <t@t>                                                                                         │
-│AuthorDate: Sat Dec 5 13:48:24 2026 +0900                                                                   │
-│Commit:     t <t@t>                                                                                         │
-│CommitDate: Sat Dec 5 13:48:24 2026 +0900                                                                   │
-│                                                                                                            │
-│    init                                                                                                    │
-│                                                                                                            │
-│@@ -0,0 +1 @@                                                                                               │
-│   1 +fn a() {}                                                                                             │
-│@@ -0,0 +1 @@                                                                                               │
-│   1 +fn main() {}                                                                                          │
-│                                                                                                            │
-│j/k scroll · PgUp/PgDn · r reload · b back                                                                  │
-│                                                                                                  esc close │
-│                                                                                                            │
-│                                                                                                            │
-│                                                                                                            │
-│                                                                                                            │
-│                                                                                                            │
-│                                                                                                            │
-│                                                                                                            │
-│                                                                                                            │
-│                                                                                                            │
-│                                                                                                            │
-└────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
- Git j/k select · enter show · d diff vs parent · b branches · / filter · ? help
+history
+filter: ▏author or subject
+ 689a7f2 init  t
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Git editing field — Esc cancel · Enter done

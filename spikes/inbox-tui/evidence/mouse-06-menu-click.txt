@@ -9,7 +9,7 @@
 
 
       ┌──────────────────────────────────────────────────────────────────────────────────────┐
-      │snooze — w1:p1                                                                     esc│
+      │snooze — w1:p4                                                                     esc│
       │                                                                                      │
       │▌ snooze +15m  until the deadline, then auto-restore                                  │
       │  snooze +30m  until the deadline, then auto-restore                                  │

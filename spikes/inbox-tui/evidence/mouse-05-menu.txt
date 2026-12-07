@@ -7,7 +7,7 @@
 
 
       ┌──────────────────────────────────────────────────────────────────────────────────────┐
-      │actions — w1:p1                                                                    esc│
+      │actions — w1:p4                                                                    esc│
       │                                                                                      │
       │▌ detail                                                                              │
       │  settle  hide until agent state changes                                              │

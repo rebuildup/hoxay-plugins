@@ -1,17 +1,18 @@
-# scenario=main step=02-selected size=100x30 bg_rows=[3]
+# scenario=main step=02-selected size=100x30 bg_rows=[5]
  artifacts — session iso549 · 5/5                         register   gc   verify   search   refresh
-  art-bbbb2222 · /tmp/artifacts-tui-state/artifacts/art-bbbb2222/data.bin · warn:1
-  Report page  html · 10.0 KiB · art-aaaa1111                                                 refs:2
-▌ Gone file  file · 4.0 KiB · art-bbbb2222                                         ✗ missing  warn:1
-  API spec  other · 2.0 KiB · art-cccc3333                                   ! stale  warn:2  refs:1
-  Logo  image · 1.0 KiB · art-dddd4444
-  art-eeeee555  pdf · 512.0 KiB
 
-
-
-
-
-
+ missing (1)                                   API spec
+  Gone file  file · 4.0 KiB · art-bbb… warn:1   other · 2.0 KiB
+ stale (1)                                      art-cccc3333
+▌ API spec  other · 2.0 KiB ·… warn:2  refs:1   mime application/yaml
+ healthy (3)                                   path
+  Report page  html · 10.0 KiB · art-… refs:2   /tmp/artifacts-tui-state/artifacts/art-cccc3333/api-
+  Logo  image · 1.0 KiB · art-dddd4444         stale
+  bundle.pdf  pdf · 512.0 KiB · art-eeeee555   refs (1)
+                                                issue:#530
+                                               warnings
+                                                mime_mismatch
+                                                owner_stale
 
 
 
@@ -28,4 +29,3 @@
 
 
  enter detail · / filter · s search · n register · g gc · v verify · r refresh · ? help · q quit
-

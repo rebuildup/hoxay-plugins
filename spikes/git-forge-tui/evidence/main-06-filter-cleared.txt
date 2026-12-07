@@ -1,14 +1,14 @@
-# scenario=main step=06-filter-cleared size=110x32 bg_rows=[4]
- forge pane w1:p1  v0.7.0
+# scenario=main step=06-filter-cleared size=110x32 bg_rows=[3]
  forge · prs (all) — 4 — pane w1:p1                              pane   repo   new   state   filter   refresh
  ▸ #8 Port git plugin CLI to Rust (open,draft)
  open (2)
-▌ #8 Port git plugin CLI to Rust  @octo · 23mo                                                   ● open  draft
-  #7 Add forge TUI parity fixes  @octo · 23mo                                                           ● open
+▌ #8 Port git plugin CLI to Rust  @octo · 23mo                                                           draft
+  #7 Add forge TUI parity fixes  @octo · 23mo
  merged (1)
-  #5 Ship forge TUI parity fixes  @octo · 23mo                                                        ◆ merged
+  #5 Ship forge TUI parity fixes  @octo · 23mo
  closed (1)
-  #3 Spike: ratatui forge panel  @octo · 23mo                                                         ○ closed
+  #3 Spike: ratatui forge panel  @octo · 23mo
+
 
 
 

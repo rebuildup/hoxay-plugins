@@ -2,7 +2,7 @@
  inbox — inbox-tui549  2/5                                                                  refresh
  inbox  all  hidden  attention  log                                                         filter:
  organized (2)
-▌ Polish docs page  pi · idle  docs                                 snoozed→2026-12-07T04:05:53.861Z
+▌ Migrate git surface  devin · idle  git                                                     settled
   Review PR #531  devin · idle  crates                                                       settled
 
 

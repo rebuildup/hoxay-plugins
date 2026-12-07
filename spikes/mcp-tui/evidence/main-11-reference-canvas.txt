@@ -16,8 +16,8 @@ error codes:
 
 upstream gaps:
 remote-mcp-http-oauth — herdr has no inbound HTTP server, tunnel, or OAuth/pairing mechanism; remote/hosted
-MCP clients cannot reach a session
-    v1: excluded — local stdio only · tracking: herdrdev/herdr#6199
+MCP clients cannot reach a session                                  ��
+    v1: excluded — local stdio only · tracking: herdrdev/herdr#6199       …
 saved-machine-mcp-targeting — herdr --machine SSH bridge exists for CLI use; exposing remote sessions through
 MCP is deferred post-v1
     v1: excluded · tracking: hoxay-plugins#135 ADR-0025
@@ -29,5 +29,5 @@ surface note:
   diagnostics only — `serve` and tool invocation
   stay on the stdio MCP path (ADR-0025/0033).
 
- j/k/pgup/pgdn scroll · esc back                                                                         1/28
 
+ j/k/pgup/pgdn scroll · esc back                                                                         1/28

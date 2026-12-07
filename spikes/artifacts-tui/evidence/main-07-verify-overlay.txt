@@ -4,28 +4,28 @@
 
 verify summary — total 5 · ok 0 · corrupt 4 · missing 1
 art-aaaa1111 — corrupt (sha256_mismatch, size_mismatch)
-  mime_match: unknown
   payload_exists: unknown
   sha256_match: unknown
   size_match: unknown
+  mime_match: unknown
 art-bbbb2222 — missing (storage_ref_missing)
-  mime_match: unknown
   payload_exists: unknown
   sha256_match: unknown
   size_match: unknown
+  mime_match: unknown
 art-cccc3333 — corrupt (sha256_mismatch, size_mismatch, mime_drift)
-  mime_match: unknown
   payload_exists: unknown
   sha256_match: unknown
   size_match: unknown
+  mime_match: unknown
 art-dddd4444 — corrupt (sha256_mismatch, size_mismatch, mime_drift)
-  mime_match: unknown
-  payload_exists: unknown                                                       ─┘
-  sha256_match: unknown
+  payload_exists: unknown
+  sha256_match: unknown                                                         ─┘
   size_match: unknown
-art-eeeee555 — corrupt (sha256_mismatch, size_mismatch, mime_drift)
   mime_match: unknown
+art-eeeee555 — corrupt (sha256_mismatch, size_mismatch, mime_drift)
   payload_exists: unknown
   sha256_match: unknown
+  size_match: unknown
+  mime_match: unknown
  j/k scroll · esc back                                                                         1/28
-

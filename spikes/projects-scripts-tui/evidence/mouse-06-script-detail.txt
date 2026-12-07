@@ -1,4 +1,4 @@
-# scenario=mouse step=06-script-detail size=120x32 bg_rows=[20]
+# scenario=mouse step=06-script-detail size=120x32 bg_rows=[]
 script test
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 id: test
@@ -19,7 +19,8 @@ x — run (confirm) · R — runs/results · esc — back
 
 
 
-                                                                                                        ─┘
+
+
 
 
 
@@ -30,4 +31,3 @@ x — run (confirm) · R — runs/results · esc — back
 
 
                                                                                                                      1/8
-

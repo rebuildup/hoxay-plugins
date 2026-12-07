@@ -1,6 +1,7 @@
 # scenario=narrow step=05-w40-detail size=40x32 bg_rows=[]
  project hoxay-plugins
  edit    pin    archive    +repo    -rep
+pinned: true · archived: false
 repos: 2
 created: 2025-01-10T09:00:00.000Z
 updated: 2025-03-01T12:00:00.000Z
@@ -29,5 +30,4 @@ e edit title · p pin/unpin · c archive
 · a add repo · r remove repo · w
 repos+worktrees · s settings · j
 scripts · R refresh
-5/32
-
+4/32

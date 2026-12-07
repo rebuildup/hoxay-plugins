@@ -1,10 +1,10 @@
-# scenario=narrow step=02-w60 size=60x26 bg_rows=[3]
-gitv2-fixture  ⎇ main · 2 changes                   refresh
+# scenario=narrow step=02-w60 size=60x26 bg_rows=[]
+gitv2-fixture  ⎇ main · clean tree                  refresh
  changes  commit  history  compare  sync
- staged (1)                                     unstage all
- A  src/extra.rs  +1 −0                                diff
- unstaged (1)                                     stage all
-  M src/main.rs  +1 −1                                 diff
+working tree clean — nothing to stage
+ whole diff
+
+
 
 
 

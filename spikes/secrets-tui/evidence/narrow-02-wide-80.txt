@@ -1,14 +1,14 @@
-# scenario=narrow step=02-wide-80 size=80x14 bg_rows=[2]
+# scenario=narrow step=02-wide-80 size=80x14 bg_rows=[3]
  secrets — session iso549 · 6 bindings      resolve   run   inject   capability
  config /tmp/secrets-tui-config/config.json · ⚠ 2
-▌ api-token  API_TOKEN → infisical:dev:/api:TOKEN                              ✓
+ invalid / reserved (2)
+▌ herdr-env  HERDR_AGENT_TOKEN → infisical:de…                        ✗ reserved
+  legacy-ref  LEGACY_KEY → op://vault/legacy/…                     ✗ invalid ref
+ valid (4)
+  api-token  API_TOKEN → infisical:dev:/api:TOKEN                              ✓
   db-password  DB_PASSWORD → infisical:prod:/db:DB_P…                          ✓
   github-token  GITHUB_TOKEN → infisical:prod:/ci:GIT…                         ✓
-  herdr-env  HERDR_AGENT_TOKEN → infisical:de…                        ✗ reserved
-  legacy-ref  LEGACY_KEY → op://vault/legacy/…                     ✗ invalid ref
-  stripe-key  STRIPE_KEY ��� infisical:prod:/billing:…                         ✓
-
-
+  stripe-key  STRIPE_KEY → infisical:prod:/billing:…                           ✓
 
 
  enter detail · / filter · r resolve · n run · i inject · c capability…

@@ -1,13 +1,14 @@
-# scenario=narrow step=03-w60 size=60x20 bg_rows=[2]
+# scenario=narrow step=03-w60 size=60x20 bg_rows=[3]
  artifacts — session iso549 · 5/5    register   gc   verify
-  art-aaaa1111 · /tmp/artifacts-tui-state/artifacts/art-aaa…
-▌ Report page  html · 10.0 KiB · art-aa…              refs:2
-  Gone file  file · 4.0 KiB · ar…          ✗ missing  warn:1
-  API spec  other · 2.0 KiB …        ! stale  warn:2  refs:1
+
+ missing (1)
+▌ Gone file  file · 4.0 KiB · art-bbb…                warn:1
+ stale (1)
+  API spec  other · 2.0 KiB · ar…             warn:2  refs:1
+ healthy (3)
+  Report page  html · 10.0 KiB · art-aa…              refs:2
   Logo  image · 1.0 KiB · art-dddd44…
-  art-eeeee555  pdf · 512.0 KiB
-
-
+  bundle.pdf  pdf · 512.0 KiB · art-eeeee5…
 
 
 
@@ -18,4 +19,3 @@
 
 
  enter detail · / filter · s search · n register · g gc…
-

@@ -1,16 +1,17 @@
-# scenario=narrow step=03-w60 size=60x22 bg_rows=[2]
+# scenario=narrow step=03-w60 size=60x22 bg_rows=[3]
  handoffs — 6 records · all statuses · no pinned target
- ▸ 30ca5153 native resume — pending
-▌ 30ca5153 nativ…  created… pending  subagent_spawn→085493ee
-  085493ee portable context  created 2h · src w…   ready  +1
-  7d51848d manual  created 1d · src w1:p…               done
-  07952fa4 checkpoint ref  created 3d · src w…    superseded
-  e0f273c2 native resume  created 4d · src w1:…       failed
-  f001ffcc portable context  created 5d · src w…   delivered
 
-
-
-
+ pending (1)
+▌ native resume  created 1d · sr…  pending  ⇄ subagent_spawn
+ ready (1)
+  portable context  created 1d · src w1:p2         ready  +1
+ completed (2)
+  manual  created 2d · src w1:p4 → …                    done
+  portable context  created 6d · src w1:p1 …       delivered
+ superseded (1)
+  checkpoint ref  created 4d · src w1:p3          superseded
+ failed (1)
+  native resume  created 5d · src w1:p2 →…            failed
 
 
 
@@ -20,4 +21,3 @@
 
 
  enter detail · c create · f status · r refresh · / filter…
-

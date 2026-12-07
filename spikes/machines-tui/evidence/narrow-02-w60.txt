@@ -1,10 +1,10 @@
 # scenario=narrow step=02-w60 size=60x18 bg_rows=[2]
- machines — session tui549 · 4 machines        info   probe
+ machines — no pinned target · 4 machines      info   probe
  all · 4
-▌ Alpha  aa11bb22… → alpha…            ● current  ✓ probe ok
-  Bravo  bb22cc33… → bravo.…             ✗ probe unreachable
-  Charlie  cc33dd44… → charlie.exa…                 disabled
-  Delta Lab  dd44ee55… → delta-la…            — never probed
+▌ Alpha  alpha.examp…       ✓ healthy  ● current  ✓ probe ok
+  Bravo  bravo.exampl…       ▲ degraded  ✗ probe unreachable
+  Charlie  charlie.example.test                   ○ disabled
+  Delta Lab  delta-lab.exampl…       ? unknown  never probed
 
 
 

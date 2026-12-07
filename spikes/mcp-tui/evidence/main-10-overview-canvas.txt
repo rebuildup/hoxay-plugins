@@ -17,6 +17,7 @@ config dir: /Users/rebui/.config/herdr/plugins/config/rebuildup.mcp
 
 
 
+                                                                          …
 
 
 
@@ -30,4 +31,3 @@ config dir: /Users/rebui/.config/herdr/plugins/config/rebuildup.mcp
 
 
  j/k/pgup/pgdn scroll · esc back                                                                         1/13
-

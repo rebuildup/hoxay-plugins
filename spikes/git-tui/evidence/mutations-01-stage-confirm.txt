@@ -1,10 +1,10 @@
 # scenario=mutations step=01-stage-confirm size=110x32 bg_rows=[3, 13, 14, 15, 16, 17, 18, 19]
 gitv2-fixture  ⎇ main · 2 changes                                                                     refresh
  changes  commit  history  compare  sync
- staged (1)                                                                                       unstage all
- A  src/extra.rs  +1 −0                                                                                  diff
- unstaged (1)                                                                                       stage all
-  M src/main.rs  +1 −1                                                                                   diff
+ staged (2)                                                                                       unstage all
+ A  src/extra.rs                                                                                  +1 −0  diff
+ M  src/main.rs                                                                                   +1 −1  diff
+
 
 
 

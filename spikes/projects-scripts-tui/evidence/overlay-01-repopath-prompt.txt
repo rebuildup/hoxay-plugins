@@ -1,6 +1,6 @@
 # scenario=overlay step=01-repopath-prompt size=120x32 bg_rows=[5, 12, 13, 14, 15, 16, 17, 18]
  choose target — 5                                                                                              refresh
- repo path… — explicit git repo
+
   hoxay-plugins  hoxay · 2 repos                                                                                  pinned
   Legacy billing import  legacy · 1 repo                                                                        archived
   Marketing site refresh  web · 1 repo

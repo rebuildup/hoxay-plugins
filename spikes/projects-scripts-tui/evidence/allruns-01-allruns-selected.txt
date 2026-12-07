@@ -1,6 +1,6 @@
 # scenario=allruns step=01-allruns-selected size=120x32 bg_rows=[6]
  choose target — 5                                                                                              refresh
- all runs — every recorded run
+
   hoxay-plugins  hoxay · 2 repos                                                                                  pinned
   Legacy billing import  legacy · 1 repo                                                                        archived
   Marketing site refresh  web · 1 repo

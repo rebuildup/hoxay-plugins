@@ -1,37 +1,37 @@
-# scenario=main step=08-provider-draft size=120x36 bg_rows=[22]
- usage — usage scroll 1/28                                                                               reload   force
+# scenario=main step=08-provider-draft size=120x36 bg_rows=[]
+ usage — usage                                                                                           reload   force
  usage  quota  cost  divergence                                                            provider: codex▏   last 24h
-totals:
-  events=6 · sessions_with_usage=1
-  tokens: in=7,314 out=1,914 cache_read=48,000 cache_write=2,400 total=59,628
-  provider-reported cost: $0.0234 over 6 event(s) — not a bill
-
-cache tokens:
-  claude: reported · read=48,000 write=2,400
-  codex: reported · read=0 write=0
-  devin: unknown · read=0 write=0 · cache-token capability not verified for provider "devin"
-  opencode: reported · read=0 write=0
-  pi: unknown · read=0 write=0 · cache-token capability not verified for provider "pi"
-
-coverage: sessions=5 ok=2 issues=3 stale=0 events_missing=3
-  providers:
-    claude: status=supported sessions=1 ok=1 issues=0 usage_events=1
-    codex: status=supported sessions=1 ok=1 issues=0 usage_events=0
-    devin: status=unknown sessions=1 ok=0 issues=1 usage_events=0
-    opencode: status=supported sessions=1 ok=0 issues=1 usage_events=0
-    pi: status=unknown sessions=1 ok=0 issues=1 usage_events=0
-
-breakdowns:                                                                                             ─┘
-  by_provider:
-    claude                       ev=      6 in=     7,314 out=     1,914 total=      59,628 · cost $0.0234
-  by_model:
-    (none)                       ev=      6 in=     7,314 out=     1,914 total=      59,628 · cost $0.0234
-
-sessions contributing: 1
-source: rebuildup.conversations via override · pages=1 complete=true
+ last 24h · 0 providers reporting
+ total tokens   0    cost reported — · not a bill
+ coverage  sessions 2/5 · providers 0/5
 
 
 
 
 
- 1-4 sections · tab cycle · p provider · w window · b breakdowns · r reload · j/k scroll
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 1-4 sections · tab cycle · p provider · w window · b breakdowns · d raw · r reload · j/k scroll

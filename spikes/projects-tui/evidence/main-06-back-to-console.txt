@@ -2,7 +2,7 @@
  projects — 1                                                                  register   discover   archived   refresh
  filter: hox
  pinned (1)
-▌ hoxay-plugins  hoxay · 2 repos                                                                                  pinned
+▌ hoxay-plugins  hoxay · hoxay-plugins · 2 repos
 
 
 

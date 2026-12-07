@@ -1,14 +1,14 @@
-# scenario=narrow step=05-w40 size=40x18 bg_rows=[2]
+# scenario=narrow step=05-w40 size=40x18 bg_rows=[3]
  checkpoints — no pinned target · all re
  repo: (all)
-▌ mxb96kti …  repo2 · ma… group:grp-mxb9
-  mxb96jv5 …  repo1 · ma… group:grp-mxb9
-  mxb96bk2 repo2 c…  repo2 · main · 129…
-  mxb96a4s  repo1 · main · fd1…
-  mxb9664z second …  repo1 · main · 3ca…
-  mxb9626x first c…  repo1 · main · eba…
-
-
+ repo2 (2)
+▌ nightly pair  repo2 · main · 1d
+  repo2 checkpoint  repo2 · main · 1d
+ repo1 (4)
+  nightly pair  repo1 · main · 1d
+  repo1 · 1d  repo1 · main · 1d
+  second checkpoint  repo1 · main · 1d
+  first checkpoint  repo1 · main · 1d
 
 
 

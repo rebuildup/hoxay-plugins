@@ -1,12 +1,14 @@
 # scenario=narrow step=04-w60-detail size=60x22 bg_rows=[]
- handoff ho-mxba9sam-f001ffcc         merge-back   reload
-id: ho-mxba9sam-f001ffcc · status: delivered · strategy:
-portable_context
+ handoff ho-mxba9sez-e0f273c2         merge-back   reload
+id: ho-mxba9sez-e0f273c2 · status: failed · strategy:
+native_resume
 source: host mac · session tui549 · ws w1 · tab w1:t1 ·
-pane w1:p1
-provider: unknown · agent_session: none · seq: unknown
-execution: portable_context (claude) → w1:p6 agent
+pane w1:p2
+provider: claude · agent_session: sess-claude-1 · seq: 41.0
+execution: native_resume (claude) → w1:p6 agent
 claude/claude
+exec error @prompt: target pane exited before prompt
+delivery
 transfer_check: ok · target_check: ok · remote_check:
 unknown
 payload refs: unresolved (--no-resolve-refs; press R to
@@ -18,6 +20,4 @@ ops: x execute · d delegate · m merge-back · i resume-info
 
 
 
-
- j/k/pgup/pgdn scroll · x execute · d delegate · m mer 1/14
-
+ j/k/pgup/pgdn scroll · x execute · d delegate · m mer 1/16

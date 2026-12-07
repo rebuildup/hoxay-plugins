@@ -12,7 +12,7 @@ pr  rebuildup/hoxay-plugins#531  (declared 2026-12-06T04:05:53.932Z)
 attention none
 inbox     visible
 
-generated 2026-12-06T04:05:57.603Z
+generated 2026-12-07T20:42:07.807Z
 
 Mutations go through the inbox domain — the TUI never
 writes organize state directly. `?` shows the keymap.

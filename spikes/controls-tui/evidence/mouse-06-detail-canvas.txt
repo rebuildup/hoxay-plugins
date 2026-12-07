@@ -27,5 +27,5 @@ ops: s send · c command · w wait · i interrupt · v scrollback · n rename ·
 
 
 
- j/k scroll · esc back                                                                           1/1
 
+ j/k scroll · esc back                                                                           1/1

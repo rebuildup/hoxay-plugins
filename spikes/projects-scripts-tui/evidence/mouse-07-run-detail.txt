@@ -11,5 +11,5 @@ project: hoxay
 pane: w9:p4 · workspace: w9 · tab: —
 cwd: /tmp/projects-tui-repos/hoxay-plugins
 started: 2025-03-10T15:10:00.000Z · finished: 2025-03-10T15:10:42.000Z
+shell: ? (?)
                                                                                                 1/15
-

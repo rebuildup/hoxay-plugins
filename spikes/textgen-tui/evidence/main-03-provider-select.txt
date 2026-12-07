@@ -1,12 +1,12 @@
 # scenario=main step=03-provider-select size=100x30 bg_rows=[4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
  textgen — 6 tasks  capability ✓                                                 generate   refresh
-  commit_message — Conventional-commit-style message candidates for staged cha…
-  thread_title  Short title summarizing a conversation/thread co…
-  branch_name  Slug-style git branch name for a change.
-▌ comm┌──────────────────────────────────────────────────────────────────────────────────────┐
-  pr_c│provider                                                                           esc│
-  revi│                                                                                      │nsive)
-  next│▌ (default provider resolution)                                                       │
+
+  Thread title  Short title summarizing a conversation/thread co…
+  Branch name  Slug-style git branch name for a change.
+▌ Comm┌──────────────────────────────────────────────────────────────────────────────────────┐
+  PR c│provider                                                                           esc│
+  Revi│                                                                                      │nsive)
+  Next│▌ (default provider resolution)                                                       │
       │  agent:claude                                                                        │
       │  agent:codex                                                                         │
       │  agent:gemini                                                                        │

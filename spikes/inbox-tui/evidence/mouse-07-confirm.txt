@@ -11,10 +11,10 @@
                     │confirm                                                esc│
                     │                                                          │
                     │Settle pane?                                              │
-                    │pane: w1:p1                                               │
-                    │title: Migrate git surface                                │
-                    │cwd: /Users/rebui/work/hoxay-plugins-549/plugins/git      │
-                    │cli: inbox settle w1:p1                                   │
+                    │pane: w1:p4                                               │
+                    │title: Polish docs page                                   │
+                    │cwd: /Users/rebui/work/hoxay-plugins-549/docs             │
+                    │cli: inbox settle w1:p4                                   │
                     │                                                          │
                     │Hides the pane from the inbox until its agent state       │
                     │changes. Reversible via restore; attention signals are    │
