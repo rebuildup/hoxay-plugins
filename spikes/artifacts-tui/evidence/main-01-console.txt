@@ -1,14 +1,15 @@
-# scenario=main step=01-console size=100x30 bg_rows=[2]
+# scenario=main step=01-console size=100x30 bg_rows=[3]
  artifacts — session iso549 · 5/5                         register   gc   verify   search   refresh
-  art-aaaa1111 · /tmp/artifacts-tui-state/artifacts/art-aaaa1111/report.html
-▌ Report page  html · 10.0 KiB · art-aaaa1111                                                 refs:2
-  Gone file  file · 4.0 KiB · art-bbbb2222                                         ✗ missing  warn:1
-  API spec  other · 2.0 KiB · art-cccc3333                                   ! stale  warn:2  refs:1
-  Logo  image · 1.0 KiB · art-dddd4444
-  art-eeeee555  pdf · 512.0 KiB
 
-
-
+ missing (1)                                   Gone file
+▌ Gone file  file · 4.0 KiB · art-bbb… warn:1   file · 4.0 KiB
+ stale (1)                                      art-bbbb2222
+  API spec  other · 2.0 KiB ·… warn:2  refs:1   mime application/octet-stream
+ healthy (3)                                   path
+  Report page  html · 10.0 KiB · art-… refs:2   /tmp/artifacts-tui-state/artifacts/art-bbbb2222/data
+  Logo  image · 1.0 KiB · art-dddd4444         missing
+  bundle.pdf  pdf · 512.0 KiB · art-eeeee555   warnings
+                                                storage_ref_missing
 
 
 
@@ -28,4 +29,3 @@
 
 
  enter detail · / filter · s search · n register · g gc · v verify · r refresh · ? help · q quit
-

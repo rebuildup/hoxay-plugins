@@ -11,5 +11,5 @@ availability by access level:
   supervised: allowed
   full: allowed
 
+note: the MCP server itself is not screen-ified — this is the
  j/k/pgup/pgdn scroll · esc back                                                                         2/14
-

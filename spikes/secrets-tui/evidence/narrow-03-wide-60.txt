@@ -1,13 +1,13 @@
-# scenario=narrow step=03-wide-60 size=60x12 bg_rows=[2]
+# scenario=narrow step=03-wide-60 size=60x12 bg_rows=[3]
  secrets — session iso549 · 6 bindings        resolve   run
  config /tmp/secrets-tui-config/config.json · ⚠ 2
-▌ api-token  API_TOKEN → infisical:dev:/…                  ✓
+ invalid / reserved (2)
+▌ herdr-env  HERDR_AGENT_TOKEN → in…              ✗ reserved
+  legacy-ref  LEGACY_KEY → op://vau…           ✗ invalid ref
+ valid (4)
+  api-token  API_TOKEN → infisical:dev:/…                  ✓
   db-password  DB_PASSWORD → infisical:pro…                ✓
   github-token  GITHUB_TOKEN → infisical:pr…               ✓
-  herdr-env  HERDR_AGENT_TOKEN → in…              ✗ reserved
-  legacy-ref  LEGACY_KEY → op://vau…           ✗ invalid ref
   stripe-key  STRIPE_KEY → infisical:prod…                 ✓
-
-
  enter detail · / filter · r resolve · n run · i inject…
 6 binding(s) — enter detail · r resolve · n run · i inject ·

@@ -27,5 +27,5 @@ retry the flaky test in ci
 
 
 
- ↑↓/jk scroll · pgup/pgdn page · esc back�                                                      1/8
+ ↑↓/jk scroll · pgup/pgdn page · esc back                                                       1/8
 

@@ -1,16 +1,17 @@
 # scenario=mouse step=11-after-refresh-click size=100x30 bg_rows=[7]
  handoffs — 6 records · all statuses · no pinned target                   create   status   refresh
- ▸ f001ffcc portable context — delivered
-  30ca5153 native resume  created 38m · src w1:p3                   pending  subagent_spawn→085493ee
-  085493ee portable context  created 2h · src w1:p2                                        ready  +1
-  7d51848d manual  created 1d · src w1:p4 → dst w1:p5                                           done
-  07952fa4 checkpoint ref  created 3d · src w1:p3                                         superseded
-  e0f273c2 native resume  created 4d · src w1:p2 → dst w1:p6                                  failed
-▌ f001ffcc portable context  created 5d · src w1:p1 → dst w1:p6                            delivered
 
-
-
-
+ pending (1)
+  native resume  created 1d · src w1:p3                                    pending  ⇄ subagent_spawn
+ ready (1)
+  portable context  created 1d · src w1:p2                                                 ready  +1
+ completed (2)
+▌ manual  created 2d · src w1:p4 → dst w1:p5                                                    done
+  portable context  created 6d · src w1:p1 → dst w1:p6                                     delivered
+ superseded (1)
+  checkpoint ref  created 4d · src w1:p3                                                  superseded
+ failed (1)
+  native resume  created 5d · src w1:p2 → dst w1:p6                                           failed
 
 
 
@@ -28,4 +29,3 @@
 
 
  enter detail · c create · f status · r refresh · / filter · ? help · q quit
-

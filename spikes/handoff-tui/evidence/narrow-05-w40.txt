@@ -1,19 +1,19 @@
-# scenario=narrow step=05-w40 size=40x18 bg_rows=[7]
+# scenario=narrow step=05-w40 size=40x18 bg_rows=[12]
  handoffs — 6 records · all statuses · n
- ▸ f001ffcc portable context — delivered
-  30ca5153 native r…  created 3… pending
-  085493ee portabl…  created … ready  +1
-  7d51848d manual  created 1d …     done
-  07952fa4 checkp…  created … superseded
-  e0f273c2 native r…  created 4d… failed
-▌ f001ffcc portabl…  created … delivered
 
-
-
-
+ pending (1)
+  native resu… pending  ⇄ subagent_spawn
+ ready (1)
+  portable context  created 1… ready  +1
+ completed (2)
+  manual  created 2d · src w1:p4 →… done
+  portable context  created 6… delivered
+ superseded (1)
+  checkpoint ref  created 4d… superseded
+ failed (1)
+▌ native resume  created 5d · sr… failed
 
 
 
 
  enter detail · c create · f status…
-

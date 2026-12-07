@@ -1,5 +1,4 @@
 # scenario=mouse step=06-issue-detail-chips size=110x32 bg_rows=[]
- forge pane w1:p1  v0.7.0
 #5  Forge TUI shows stale pane id                                                                  ● open  bug
 by @octo · bug · updated 2025-01-02T00:00:00Z
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -28,6 +27,7 @@ reproduced on np292
 
 
 
-c comment · e edit · x close/reopen · u url · R refresh                                                    1/6
-                                                                comment   edit   close   url   refresh   back
+
+                                                                                                           1/6
+c comment · e edit · x close/reopen · u url · R refresh         comment   edit   close   url   refresh   back
  issue state filter → closed

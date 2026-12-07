@@ -1,12 +1,13 @@
-# scenario=main step=04-back-to-console size=120x32 bg_rows=[0, 3]
+# scenario=main step=04-back-to-console size=120x32 bg_rows=[0, 4]
  automations — no pinned target · 4 tasks                                 actions   drivers   new   reconcile   refresh
- ▸ standup digest — at 09:30 · weekdays 1,2,3,4,5 — next 2026-12-07T00:30:00.000Z · 1 run
-  nightly review  every 3600000ms · next 2026-12-06T04:10:50.706Z · 2 runs
-▌ standup digest  at 09:30 · weekdays 1,2,3,4,5 · next 2026-12-07T00:30:00.0…
-  one-shot report  once at 2027-01-01T00:00:00.000Z · no next · 0 runs                                          disabled
-  pr watcher  on pane.agent_status_changed · no next · 0 runs
 
-
+ scheduled (2)
+  nightly review  every 1h · in 53m · last 1d                                                                  43 missed
+▌ standup digest  weekdays 09:30 · in 2h · last 1d                                                              1 missed
+ event (1)
+  pr watcher  on pane.agent_status_changed · no next · last never run
+ disabled (1)
+  one-shot report  once at 2027-01-01T00:00:00.000Z · no next · last nev…                                       disabled
 
 
 
@@ -30,4 +31,3 @@
 
 
  enter detail · a actions · n new · H runs · d drivers · c reconcile · r reload · j/k move · / filter · ? help · q quit
-

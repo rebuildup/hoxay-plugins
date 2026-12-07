@@ -1,5 +1,5 @@
 # scenario=mouse step=07-confirm size=100x30 bg_rows=[8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
- inbox — inbox-tui549  3/5                                                                  refresh
+ inbox — inbox-tui549  5/5                                                                  refresh
  inbox  all  hidden  attention  log                                                         filter:
 
 

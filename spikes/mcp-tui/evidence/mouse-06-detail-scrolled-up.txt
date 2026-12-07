@@ -11,5 +11,5 @@ availability by access level:
   read-only: allowed
   supervised: allowed
   full: allowed
- j/k/pgup/pgdn scroll · esc back                                                                         1/14
 
+ j/k/pgup/pgdn scroll · esc back                                                                         1/14

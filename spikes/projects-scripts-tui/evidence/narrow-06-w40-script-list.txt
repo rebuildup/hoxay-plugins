@@ -1,9 +1,9 @@
-# scenario=narrow step=06-w40-script-list size=40x32 bg_rows=[2]
- scripts — hoxay-plugins (hoxay)    run
- check — cargo check --workspace (t3.jso
-▌ check  cargo check --work…
-  test  cargo test --works…
-  build  cargo build --work…
+# scenario=narrow step=06-w40-script-list size=40x32 bg_rows=[2, 20, 21]
+ scripts — hoxay-plugins (hoxay)  src t3
+
+▌ check  cargo check --workspace
+  test  cargo test --workspace
+  build  cargo build --workspace
 
 
 
@@ -19,8 +19,8 @@
 
 
 
-
-
+                                       ─
+┘
 
 
 

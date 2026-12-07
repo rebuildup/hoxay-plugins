@@ -1,17 +1,18 @@
-# scenario=main step=04-filtered size=100x30 bg_rows=[2]
+# scenario=main step=04-filtered size=100x30 bg_rows=[3]
  artifacts — session iso549 · 1/5                         register   gc   verify   search   refresh
  filter: art-cccc3333
-▌ API spec  other · 2.0 KiB · art-cccc3333                                   ! stale  warn:2  refs:1
-
-
-
-
-
-
-
-
-
-
+ stale (1)                                     API spec
+▌ API spec  other · 2.0 KiB ·… warn:2  refs:1   other · 2.0 KiB
+                                                art-cccc3333
+                                                mime application/yaml
+                                               path
+                                                /tmp/artifacts-tui-state/artifacts/art-cccc3333/api-
+                                               stale
+                                               refs (1)
+                                                issue:#530
+                                               warnings
+                                                mime_mismatch
+                                                owner_stale
 
 
 
@@ -28,4 +29,3 @@
 
 
  enter detail · / filter · s search · n register · g gc · v verify · r refresh · ? help · q quit
-

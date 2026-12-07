@@ -1,10 +1,10 @@
 # scenario=main step=01-console size=100x30 bg_rows=[2]
- machines — session tui549 · 4 machines                          info   probe   probe all   refresh
+ machines — no pinned target · 4 machines                        info   probe   probe all   refresh
  all · 4
-▌ Alpha  aa11bb22… → alpha.example.test · sess…                                ● current  ✓ probe ok
-  Bravo  bb22cc33… → bravo.example.test · sessi…                                 ✗ probe unreachable
-  Charlie  cc33dd44… → charlie.example.test · session …                                     disabled
-  Delta Lab  dd44ee55… → delta-lab.example.test · ses…                                — never probed
+▌ Alpha  alpha.example.test                                         ✓ healthy  ● current  ✓ probe ok
+  Bravo  bravo.example.test                                          ▲ degraded  ✗ probe unreachable
+  Charlie  charlie.example.test                                                           ○ disabled
+  Delta Lab  delta-lab.example.test                                          ? unknown  never probed
 
 
 

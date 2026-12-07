@@ -1,6 +1,7 @@
 # scenario=mouse step=05-detail-scrolled size=100x14 bg_rows=[]
  project Marketing site refresh
  edit    pin    archive    +repo    -repo    scripts    settings    reload
+created: 2025-02-01T08:00:00.000Z
 updated: 2025-02-20T16:45:00.000Z
 repos:
 /tmp/projects-tui-repos/marketing-site  ← github.com/acme/marketing-site
@@ -11,5 +12,4 @@ skipped /tmp/projects-tui-repos/marketing-site — git_error
 
 e edit title · p pin/unpin · c archive · a add repo · r remove repo · w repos+worktrees · s
 settings · j scripts · R refresh
-7/16
-
+6/16

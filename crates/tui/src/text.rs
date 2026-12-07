@@ -88,8 +88,10 @@ pub fn wrap_text(text: &str, width: usize) -> Vec<String> {
                 w += 1;
             }
             let mut rest = word;
-            // Hard-split words longer than the width.
-            while UnicodeWidthStr::width(rest) > width.saturating_sub(w) && w > 0 {
+            // Hard-split words longer than the width. Runs at line
+            // start too (w == 0): an unbroken word wider than the
+            // terminal must still be split, not pushed whole.
+            while UnicodeWidthStr::width(rest) > width.saturating_sub(w) {
                 let mut cut = 0usize;
                 let mut cw = 0usize;
                 for ch in rest.chars() {
@@ -117,4 +119,64 @@ pub fn wrap_text(text: &str, width: usize) -> Vec<String> {
         out.push(String::new());
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use unicode_width::UnicodeWidthStr;
+
+    const WIDTHS: [usize; 5] = [40, 56, 60, 92, 120];
+
+    #[test]
+    fn cjk_and_long_names_clip_on_cell_boundaries() {
+        let cases = [
+            "日本語のとても長いプロジェクト名でタイトルが餓死しないか確認する",
+            "界面标题测试用的超长字符串应当被截断而不是撑破行宽",
+            "a-very-long-kebab-case-project-name-that-never-ends.example.com",
+            "mixed 日本語 and ascii 🚀 emoji title with combining marks",
+        ];
+        for width in WIDTHS {
+            for case in cases {
+                let clipped = clip(case, width);
+                assert!(
+                    UnicodeWidthStr::width(clipped.as_str()) <= width,
+                    "clip({case:?}, {width}) overflowed: {clipped:?}"
+                );
+                // A wide char must never be split: output stays valid
+                // UTF-8 and ends on a char boundary by construction.
+                let ell = ellipsize(case, width);
+                assert!(
+                    UnicodeWidthStr::width(ell.as_str()) <= width,
+                    "ellipsize({case:?}, {width}) overflowed: {ell:?}"
+                );
+                if UnicodeWidthStr::width(case) > width {
+                    assert!(ell.ends_with('…'), "no ellipsis at width {width}");
+                }
+                for line in wrap_text(case, width) {
+                    assert!(
+                        UnicodeWidthStr::width(line.as_str()) <= width,
+                        "wrap_text({case:?}, {width}) line overflowed: {line:?}"
+                    );
+                }
+                assert_eq!(
+                    UnicodeWidthStr::width(pad_end(case, width).as_str()),
+                    width.max(UnicodeWidthStr::width(case))
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn cjk_clip_never_returns_dangling_wide_char() {
+        // A 2-cell char at the boundary must be dropped whole, not
+        // halved — the result width can be width-1 but never width+1.
+        let s = "ab界cd";
+        let out = clip(s, 3);
+        assert_eq!(out, "ab");
+        assert_eq!(UnicodeWidthStr::width(out.as_str()), 2);
+        let out = clip(s, 4);
+        assert_eq!(out, "ab界");
+        assert_eq!(UnicodeWidthStr::width(out.as_str()), 4);
+    }
 }

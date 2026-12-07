@@ -1,9 +1,10 @@
 # scenario=narrow step=01-w120 size=120x30 bg_rows=[0, 2]
  controls v0.6.0 — no pinned target 3/3                                                                 start   refresh
- ▸ w1:p3  codex  blocked  permission prompt needed · cwd: /tmp/ctl-seed/hoxay
-▌ w1:p3 permission prompt needed  codex · hoxay                                                                  blocked
-  w1:p2 Fix flaky retry test  claude · api-svc                                                                   working
-  w1:p4 scratch notes  pi · scratch                                                                                 idle
+ cwd: /tmp/ctl-seed/hoxay
+▌ permission prompt needed  codex · w1:p3 · hoxay                                                                blocked
+  Fix flaky retry test  claude · w1:p2 · api-svc                                                                 working
+  scratch notes  pi · w1:p4 · scratch                                                                               idle
+
 
 
 
@@ -28,4 +29,3 @@
 
 
  enter detail · / filter · s start · r refresh · ? help · q quit
-

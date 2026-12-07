@@ -1,12 +1,13 @@
-# scenario=narrow step=02-w80 size=80x26 bg_rows=[0, 2]
+# scenario=narrow step=02-w80 size=80x26 bg_rows=[0, 3]
  automations — no pinned target · 4 tasks               actions   drivers   new
- ▸ nightly review — every 3600000ms — next 2026-12-06T04:10:50.706Z · 2 runs
-▌ nightly review  every 3600000ms · next 2026-12-06T04:1…
-  standup digest  at 09:30 · weekdays 1,2,3,4,5 · next 2…
-  one-shot report  once at 2027-01-01T00:00:00.000Z …                   disabled
+
+ scheduled (2)
+▌ nightly review  every 1h · in 53m · last 1d                          43 missed
+  standup digest  weekdays 09:30 · in 2h · last 1d                      1 missed
+ event (1)
   pr watcher  on pane.agent_status_changed · no next…
-
-
+ disabled (1)
+  one-shot report  once at 2027-01-01T00:00:00.000Z …                   disabled
 
 
 
@@ -24,4 +25,3 @@
 
 
  enter detail · a actions · n new · H runs · d drivers · c reconcile · r reload…
-

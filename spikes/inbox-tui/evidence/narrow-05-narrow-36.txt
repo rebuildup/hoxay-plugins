@@ -2,13 +2,14 @@
  inbox — inbox-tui549  5/5
  inbo  all  hidd  atte  log
  attn (1)
-▌ ! Fix flaky … ! attention  settled
+▌ Fix flaky retry test  cod… settled
  working (1)
-  Implemen…  claude · … pin  links:1
- org (3)
-  Migrate gi…  devin · idle… settled
+  Implement TUI theme  claude · wor…
+ inbox (2)
   Polish docs page  pi · idle  docs
-  Review PR …  devin · idle… settled
+  Review PR #531  devin · idle  cra…
+ org (1)
+  Migrate git surface  devi… settled
 
 
 
@@ -17,5 +18,4 @@
 
 
 
-
- 2 inbox · 1 attention j/k move…
+ 4 inbox · 1 attention j/k move…

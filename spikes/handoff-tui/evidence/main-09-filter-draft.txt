@@ -1,7 +1,8 @@
-# scenario=main step=09-filter-draft size=100x30 bg_rows=[2]
+# scenario=main step=09-filter-draft size=100x30 bg_rows=[3]
  handoffs — 1 record · all statuses · no pinned target                    create   status   refresh
 / pending▏
-▌ 30ca5153 native resume  created 37m · src w1:p3                   pending  subagent_spawn→085493ee
+ pending (1)
+▌ native resume  created 1d · src w1:p3                                    pending  ⇄ subagent_spawn
 
 
 
@@ -28,4 +29,3 @@
 
 
  enter detail · c create · f status · r refresh · / filter · ? help · q quit
-

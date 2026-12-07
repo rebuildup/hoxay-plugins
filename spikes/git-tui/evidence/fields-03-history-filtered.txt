@@ -1,9 +1,9 @@
-# scenario=fields step=03-history-filtered size=110x32 bg_rows=[3]
+# scenario=fields step=03-history-filtered size=110x32 bg_rows=[4]
 gitv2-fixture  ⎇ main · 2 changes                                                                     refresh
  changes  commit  history  compare  sync
+history
 filter: initial
- 689a7f2 init  t
-/ filter · j/k · Enter=show · m=more
+ 47b6a42 init  t
 
 
 

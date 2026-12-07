@@ -1,5 +1,4 @@
-# scenario=mouse step=09-after-confirm-click size=110x32 bg_rows=[]
- forge pane w1:p1  v0.7.0
+# scenario=mouse step=09-after-confirm-click size=110x32 bg_rows=[8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
 #5  Forge TUI shows stale pane id                                                                  ● open  bug
 by @octo · bug · updated 2025-01-02T00:00:00Z
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -8,26 +7,27 @@ Issue body for the evidence run.
 
 comments (1):
 #unknown c1 @ 2025-01-02T03:00:00Z
-reproduced on np292
+reproduced ┌──────────────────────────────────────────────────────────────────────────────────────┐
+           │confirm                                                                            esc│
+           │Post issue comment?                                                                   │
+           │                                                                                      │
+           │issue: #5                                                                             │
+           │repo: (pane repo)                                                                     │
+           │pane: w1:p1                                                                           │
+           │target: pane w1:p1                                                                    │
+           │body: clicked chip comment                                                            │
+           │                                                                                      │
+           │posts a public comment on the issue                                                   │
+           │                                                                                      │
+           │                                                                                      │
+           │enter confirm  esc cancel                                              Cancel    Post │
+           └──────────────────────────────────────────────────────────────────────────────────────┘
 
 
 
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-c comment · e edit · x close/reopen · u url · R refresh                                                    1/6
-                                                                comment   edit   close   url   refresh   back
- issue state filter → closed … issue comment
+                                                                                                           1/6
+c comment · e edit · x close/reopen · u url · R refresh         comment   edit   close   url   refresh   back
+ issue state filter → closed

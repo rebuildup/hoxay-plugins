@@ -1,7 +1,7 @@
 # scenario=main step=04-filtered size=100x30 bg_rows=[2]
- machines — session tui549 · 4 machines                          info   probe   probe all   refresh
+ machines — no pinned target · 4 machines                        info   probe   probe all   refresh
  filter: bravo · 1
-▌ Bravo  bb22cc33… → bravo.example.test · sessi…                                 ✗ probe unreachable
+▌ Bravo  bravo.example.test                                          ▲ degraded  ✗ probe unreachable
 
 
 

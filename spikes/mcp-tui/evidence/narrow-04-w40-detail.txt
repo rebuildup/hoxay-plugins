@@ -15,5 +15,5 @@ availability by access level:
 
 note: the MCP server itself is not
 screen-ified — this is the
+declared tool surface from `mcp
  j/k/pgup/pgdn scroll · esc back   1/17
-

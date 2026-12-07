@@ -2,16 +2,16 @@
 gitv2-fixture  ⎇ main · 2 changes                                                                     refresh
  changes  commit  history  compare  sync
 ┌────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-│diff (worktree) — src/main.rs                                                                            esc│
+│diff (worktree) — src/extra.rs                                                                           esc│
 │                                                                                                            │
-│scope: worktree · path: src/main.rs                                                                         │
-│                                                                                                            │
-│@@ -1 +1 @@                                                                                                 │
-│   1 -fn main() {}                                                                                          │
-│   1 +fn main() { changed }                                                                                 │
+│(empty diff)                                                                                                │
 │                                                                                                            │
 │j/k scroll · PgUp/PgDn · r reload · s scope · n/p file · b back · / find                                    │
 │                                                                                                  esc close │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
 │                                                                                                            │
 │                                                                                                            │
 │                                                                                                            │

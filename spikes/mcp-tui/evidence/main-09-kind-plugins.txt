@@ -1,12 +1,13 @@
-# scenario=main step=09-kind-plugins size=110x32 bg_rows=[2]
+# scenario=main step=09-kind-plugins size=110x32 bg_rows=[3]
  ✓ mcp — no pinned target 6/30                                           overview   reference   raw   refresh
  kind:plugins
-plugin rebuildup.conversations  contract herdr-plugins.conversations/v1 · re…                      ✓ available
-plugin rebuildup.git  contract herdr-plugins.git/v1 · resolved via…                                ✓ available
-plugin rebuildup.projects  contract herdr-plugins.projects/v1 · resolve…                           ✓ available
-plugin rebuildup.usage  contract herdr-plugins.usage/v1 · resolved v…                              ✓ available
-plugin rebuildup.controls  contract herdr-plugins.controls/v1 · resolve…                           ✓ available
-plugin rebuildup.handoff  contract herdr-plugins.handoff/v1 · resolved…                            ✓ available
+ plugins (6)
+▌ rebuildup.conversations  contract herdr-plugins.conversations/v1 · resolved vi…
+  rebuildup.git  contract herdr-plugins.git/v1 · resolved via sibling
+  rebuildup.projects  contract herdr-plugins.projects/v1 · resolved via sib…
+  rebuildup.usage  contract herdr-plugins.usage/v1 · resolved via sibling
+  rebuildup.controls  contract herdr-plugins.controls/v1 · resolved via sib…
+  rebuildup.handoff  contract herdr-plugins.handoff/v1 · resolved via sibl…
 
 
 
@@ -30,4 +31,3 @@ plugin rebuildup.handoff  contract herdr-plugins.handoff/v1 · resolved…      
 
 
  enter detail · o/i/v views · f kind · / filter · r reload · ? help
-

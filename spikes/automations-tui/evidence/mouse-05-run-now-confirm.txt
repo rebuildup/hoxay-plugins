@@ -1,18 +1,18 @@
-# scenario=mouse step=05-run-now-confirm size=120x32 bg_rows=[0, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
+# scenario=mouse step=05-run-now-confirm size=120x32 bg_rows=[0, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
  automations — no pinned target · 4 tasks                                 actions   drivers   new   reconcile   refresh
- ▸ pr watcher — on pane.agent_status_changed — no next run · 0 runs
-  nightly review  every 3600000ms · next 2026-12-06T04:10:50.706Z · 2 runs
-  standup digest  at 09:30 · weekdays 1,2,3,4,5 · next 2026-12-07T00:30:00.0…
-  one-shot report  once at 2027-01-01T00:00:00.000Z · no next · 0 runs                                          disabled
-▌ pr watcher  on pane.agent_status_changed · no next · 0 runs
 
-
-                              ┌──────────────────────────────────────────────────────────┐
+ scheduled (2)
+  nightly review  every 1h · in 53m · last 1d                                                                  43 missed
+  standup digest  weekdays 09:30 · in 2h · last 1d                                                              1 missed
+ event (1)
+  pr watcher  on pane.agent_status_changed · no next · last never run
+ disabled (1)
+▌ one-shot report  once at 202┌──────────────────────────────────────────────────────────┐                      disabled
                               │confirm                                                esc│
                               │                                                          │
                               │Run task now?                                             │
-                              │task: task_e8885e38-209e-4dbd-b8ac-4c5837167ba7 (pr watche│
-                              │prompt: Watch PRs.                                        │
+                              │task: task_72b33f76-7b48-4369-b57e-a87fb9f921b3 (one-shot │
+                              │prompt: One shot.                                         │
                               │destination: pane w1:t1:p1                                │
                               │target: no pinned target                                  │
                               │                                                          │
@@ -29,5 +29,5 @@
 
 
 
- enter detail · a actions · n new · H runs · d drivers · c reconcile · r reload · j/k move · / filter · ? help · q quit
 
+ enter detail · a actions · n new · H runs · d drivers · c reconcile · r reload · j/k move · / filter · ? help · q quit

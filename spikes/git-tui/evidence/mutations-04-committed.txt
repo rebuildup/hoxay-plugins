@@ -1,9 +1,8 @@
-# scenario=mutations step=04-committed size=110x32 bg_rows=[]
-gitv2-fixture  ⎇ main · clean tree                                                                    refresh
-  committed 3cdb1cc
+# scenario=mutations step=04-committed size=110x32 bg_rows=[6, 19]
+gitv2-fixture  ⎇ main · 2 changes                                                                     refresh
+ ⠿ git commit  running git commit…
  changes  commit  history  compare  sync
-commit
-0 staged file(s) will be committed
+commit — 2 file(s) staged
 subject: wip
 body: (empty — `B` to edit)
  amend                                                                                               commit
@@ -19,6 +18,7 @@ body: (empty — `B` to edit)
 
 
 
+                                                                                     ┘
 
 
 

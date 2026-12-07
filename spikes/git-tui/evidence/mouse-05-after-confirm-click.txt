@@ -1,10 +1,11 @@
-# scenario=mouse step=05-after-confirm-click size=110x32 bg_rows=[4, 19]
+# scenario=mouse step=05-after-confirm-click size=110x32 bg_rows=[4, 5, 6]
 gitv2-fixture  ⎇ main · 2 changes                                                                     refresh
   staged all changes
  changes  commit  history  compare  sync
- staged (2)                                                                                       unstage all
- A  src/extra.rs  +1 −0                                                                                  diff
- M  src/main.rs  +1 −1                                                                                   diff
+ staged (2)                          unstage all  diff — src/extra.rs   vs HEAD
+ A  src/extra.rs                     +1 −0  diff
+ M  src/main.rs                      +1 −1  diff  @@ -0,0 +1 @@
+                                                     1 +fn b() {}
 
 
 
@@ -18,7 +19,6 @@ gitv2-fixture  ⎇ main · 2 changes                                            
 
 
 
-                                                                                     ┘
 
 
 

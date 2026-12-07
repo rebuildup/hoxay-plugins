@@ -1,8 +1,8 @@
-# scenario=main step=04-filtered size=100x30 bg_rows=[2]
+# scenario=main step=04-filtered size=100x30 bg_rows=[3]
  secrets — session iso549 · 6 bindings         resolve   run   inject   capability   init   refresh
  filter: api
+ valid (1)
 ▌ api-token  API_TOKEN → infisical:dev:/api:TOKEN                                                  ✓
-
 
 
 

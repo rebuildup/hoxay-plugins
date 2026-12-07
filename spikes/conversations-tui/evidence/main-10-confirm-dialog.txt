@@ -1,11 +1,11 @@
 # scenario=main step=10-confirm-dialog size=100x30 bg_rows=[2, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
  conversations — 5 sessions                                                search   index   refresh
-  claude:retry-test — ok · 42 events · 2 turns · last 12-05 14:04 · /Users/rebui/work/api-svc
-▌ claude:retry-test  ok · 42 events · 2 turns · last 12-05 14:04 · /U…
-  devin:impl-tui  ok · 118 events · 31 turns · last 12-05 11:30 · …
-  codex:pr531  ok · 9 events · 4 turns · last 12-02 10:40 ·…                                 ! stale
-  opencode:scratch  ok · 3 events · 1 turns · last 11-28 09:20 · /tmp
-  pi:old-migr…  miss┌──────────────────────────────────────────────────────────┐     ⚠ no transcript
+  all · 5
+▌ claude:retry-test  claude · ok · 2d · api-svc
+  devin:impl-tui  devin · ok · 2d · hoxay-plugins
+  codex:pr531  codex · ok · 5d · hoxay-plugins                                               ! stale
+  opencode:scratch  opencode · ok · 9d · tmp
+  pi:old-migr…  pi ·┌──────────────────────────────────────────────────────────┐     ⚠ no transcript
                     │confirm — reindex                                      esc│
                     │                                                          │
                     │Reindex conversations                                     │
@@ -17,7 +17,7 @@
                     │                                                          │
                     │Re-scans provider transcripts and rewrites normalized     │
                     │event logs.                                               │
-                    │This is the plugin's only mutation; it never touches      │┘
+                    │This is the plugin's only mutation; it never touches      │
                     │PTY or agent state.                                       │
                     │                                                          │
                     │ cancel  n esc                                  y  reindex│
