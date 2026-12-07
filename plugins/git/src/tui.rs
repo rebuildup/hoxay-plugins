@@ -49,8 +49,8 @@ use unicode_width::UnicodeWidthStr;
 use hoxay_herdr_client::commands::{self, CallOptions};
 use hoxay_herdr_client::snapshot::SessionSnapshot;
 use hoxay_tui::console::{
-    fit_hint_text as fit_console_hint_text, group_header as console_group_header, render_list_row,
-    ListRow, RowAction,
+    fit_hint_text as fit_console_hint_text, group_header as console_group_header, master_detail,
+    render_list_row, render_list_row_with_mode, Badge, ListRow, RowAction, WidthMode,
 };
 use hoxay_tui::elements::{
     button, dialog_footer, dialog_header, pad_row, selected_row, ButtonKind, FieldState, HitMap,
@@ -307,6 +307,16 @@ struct SurfaceView {
     unpushed_loaded: bool,
     upstream: FieldState,
     field_focus: FieldFocus,
+
+    // Wide changes master/detail: diff preview of the selected file
+    // (tui-visual-v2 §3.1.1). `preview_key` identifies the file the
+    // in-flight/finished load belongs to; `preview_gen` discards stale
+    // results after the selection moves on.
+    preview_key: Option<String>,
+    preview_lines: Vec<String>,
+    preview_loading: bool,
+    preview_error: Option<String>,
+    preview_gen: u64,
 }
 
 /// In-body compare section state — the useful slice of
@@ -360,6 +370,11 @@ impl SurfaceView {
             unpushed_loaded: false,
             upstream: FieldState::empty(),
             field_focus: FieldFocus::None,
+            preview_key: None,
+            preview_lines: Vec::new(),
+            preview_loading: false,
+            preview_error: None,
+            preview_gen: 0,
         }
     }
 
@@ -826,6 +841,11 @@ enum BgResult {
     Compare(Result<CompareSummary, TuiError>),
     /// Sync section unpushed-commit list finished.
     Unpushed(Result<Vec<LogCommit>, TuiError>),
+    /// Selected-file diff preview finished (`gen` guards staleness).
+    Preview {
+        gen: u64,
+        result: Result<Vec<String>, TuiError>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1122,6 +1142,28 @@ impl GitTui {
                     Err(err) => self.show_data_error(err),
                 }
             }
+            BgResult::Preview { gen, result } => self.apply_preview_result(gen, result),
+        }
+    }
+
+    fn apply_preview_result(&mut self, gen: u64, result: Result<Vec<String>, TuiError>) {
+        if self.surface().preview_gen != gen {
+            return;
+        }
+        match result {
+            Ok(lines) => {
+                let s = self.surface_mut();
+                s.preview_loading = false;
+                s.preview_lines = lines;
+                s.preview_error = None;
+            }
+            Err(err) => {
+                let title = describe_error(&err, self.target_repo_root()).title;
+                let s = self.surface_mut();
+                s.preview_loading = false;
+                s.preview_lines.clear();
+                s.preview_error = Some(title);
+            }
         }
     }
 
@@ -1267,6 +1309,50 @@ impl GitTui {
             BgResult::Pager {
                 pager_id,
                 result: res,
+            }
+        });
+    }
+
+    /// Keep the wide changes detail pane in sync with the selected
+    /// file (tui-visual-v2 §3.1.1). No-op outside the wide changes
+    /// console; a moved selection bumps `preview_gen` so stale results
+    /// are discarded on arrival.
+    fn sync_diff_preview(&mut self, width: u16) {
+        if !WidthMode::for_width(width).master_detail()
+            || self.surface().section != Section::Changes
+            || !matches!(self.stack.last(), Some(Screen::Surface(_)))
+        {
+            return;
+        }
+        let file = {
+            let s = self.surface();
+            s.files.get(s.files_cursor).cloned()
+        };
+        let Some(file) = file else {
+            return;
+        };
+        let key = preview_key(&file);
+        if self.surface().preview_key.as_deref() == Some(key.as_str()) {
+            return;
+        }
+        let gen = {
+            let s = self.surface_mut();
+            s.preview_key = Some(key);
+            s.preview_loading = true;
+            s.preview_error = None;
+            s.preview_lines.clear();
+            s.preview_gen += 1;
+            s.preview_gen
+        };
+        let Some(target) = self.target.clone() else {
+            return;
+        };
+        self.spawn_task(BgKind::List, "diff preview", move |opts| {
+            let mut o = opts;
+            o.timeout_ms = Some(GIT_TIMEOUT_MS);
+            BgResult::Preview {
+                gen,
+                result: preview_diff_lines(&target.repo_root, &file, &o),
             }
         });
     }
@@ -3013,6 +3099,66 @@ fn repo_dir_name(repo_root: &str) -> String {
 // Pager load execution (worker thread)
 // ---------------------------------------------------------------------------
 
+/// Identity of the file a diff preview belongs to; any state change
+/// that could alter the diff (staging, worktree edits, rename) bumps it.
+fn preview_key(f: &FileChange) -> String {
+    format!(
+        "{}|{}|{}|{}|{}|{}|{}|{}",
+        f.path,
+        f.old_path.as_deref().unwrap_or(""),
+        f.index,
+        f.worktree,
+        f.staged,
+        f.unstaged,
+        f.adds.map(|n| n.to_string()).unwrap_or_default(),
+        f.dels.map(|n| n.to_string()).unwrap_or_default(),
+    )
+}
+
+/// Raw diff lines for the wide changes detail pane: `git diff HEAD`
+/// scoped to the file covers staged + worktree changes in one view.
+/// Untracked/conflicted files have no diff — they get an honest note.
+fn preview_diff_lines(
+    repo_root: &str,
+    file: &FileChange,
+    opts: &RunOptions,
+) -> Result<Vec<String>, TuiError> {
+    if file.kind == FileChangeKind::Conflicted {
+        return Ok(vec![
+            "conflicted — resolve the conflict before a diff exists".to_string(),
+        ]);
+    }
+    let mut paths = vec![file.path.clone()];
+    if let Some(old) = &file.old_path {
+        paths.push(old.clone());
+    }
+    let res = git::collect_diff(
+        Path::new(repo_root),
+        &DiffRequest {
+            revisions: vec!["HEAD".to_string()],
+            paths,
+            max_bytes: Some(DIFF_MAX_BYTES),
+            ..Default::default()
+        },
+        opts,
+    )?;
+    let mut lines: Vec<String> = res.output.split('\n').map(|s| s.to_string()).collect();
+    if lines.last().map(|l| l.is_empty()).unwrap_or(false) {
+        lines.pop();
+    }
+    if res.output.is_empty() {
+        return Ok(vec![if file.kind == FileChangeKind::Untracked {
+            "untracked — not in any diff yet (stage it to preview)".to_string()
+        } else {
+            "(empty diff)".to_string()
+        }]);
+    }
+    if res.truncated {
+        lines.push("(truncated at byte cap — enter opens the pager)".to_string());
+    }
+    Ok(lines)
+}
+
 fn load_pager_lines(
     repo_root: &str,
     load: &PagerLoad,
@@ -3544,9 +3690,26 @@ fn render(app: &mut GitTui, frame: &mut ratatui::Frame) {
     render_tab_strip(app, frame, area.x, area.y + state_h, area.width);
 
     let interactive = matches!(app.stack.last(), Some(Screen::Surface(_)));
-    let rows = section_rows(app, body.width);
+    app.sync_diff_preview(body.width);
+    // tui-visual-v2 §3.1.1: at >=92 cols the changes section composes
+    // master/detail — the grouped file list keeps the left pane and the
+    // selected file's diff preview takes the right pane.
+    let panes = if interactive
+        && app.surface().section == Section::Changes
+        && WidthMode::for_width(body.width).master_detail()
+    {
+        let list_w = ((body.width as usize * 9) / 20).clamp(30, 60) as u16;
+        master_detail(body, list_w)
+    } else {
+        None
+    };
+    let (row_area, detail_area) = match panes {
+        Some((list, detail)) => (list, Some(detail)),
+        None => (body, None),
+    };
+    let rows = section_rows(app, row_area.width, WidthMode::for_width(body.width));
     let scroll = current_scroll(app);
-    let visible = body.height as usize;
+    let visible = row_area.height as usize;
     let scroll = scroll.min(rows.len().saturating_sub(visible));
     // keep cursor row inside the window
     let cursor_line = cursor_content_row(app, &rows);
@@ -3564,7 +3727,7 @@ fn render(app: &mut GitTui, frame: &mut ratatui::Frame) {
     persist_scroll(app, scroll);
 
     for (i, row) in rows.iter().skip(scroll).take(visible).enumerate() {
-        let y = body.y + i as u16;
+        let y = row_area.y + i as u16;
         let mut line = row.line.clone();
         let is_cursor = match app.surface().section {
             Section::Changes => row.file_idx == Some(app.surface().files_cursor),
@@ -3580,20 +3743,21 @@ fn render(app: &mut GitTui, frame: &mut ratatui::Frame) {
         };
         if is_cursor {
             // tui-visual-v1: selection is a full-row surface, not a glyph.
-            line = selected_row(line, body.width, &app.theme);
+            line = selected_row(line, row_area.width, &app.theme);
         }
         // register this row's hit regions at real screen coords
         if interactive {
             for (hit, hx, hw) in &row.hits {
-                app.hits.push(hit.id(), Rect::new(body.x + hx, y, *hw, 1));
+                app.hits
+                    .push(hit.id(), Rect::new(row_area.x + hx, y, *hw, 1));
             }
         }
         frame.render_widget(
             Paragraph::new(line),
             Rect {
-                x: body.x,
+                x: row_area.x,
                 y,
-                width: body.width,
+                width: row_area.width,
                 height: 1,
             },
         );
@@ -3607,12 +3771,15 @@ fn render(app: &mut GitTui, frame: &mut ratatui::Frame) {
                 Style::default().add_modifier(Modifier::DIM),
             )),
             Rect {
-                x: body.x + body.width.saturating_sub(14),
-                y: body.y + body.height - 1,
+                x: row_area.x + row_area.width.saturating_sub(14),
+                y: row_area.y + row_area.height - 1,
                 width: 14,
                 height: 1,
             },
         );
+    }
+    if let Some(detail) = detail_area {
+        render_diff_preview(app, frame, detail);
     }
 
     let status_left = format!(" {} ", app.status_left);
@@ -3638,6 +3805,54 @@ fn render(app: &mut GitTui, frame: &mut ratatui::Frame) {
             render_overlay(app, frame, body);
         }
     }
+}
+
+/// Wide changes detail pane (tui-visual-v2 §3.1.1): the selected
+/// file's diff rendered with the same styled-cell pipeline as the
+/// diff pager. Scroll stays in the pager (`enter`); the pane shows the
+/// top of the diff plus an honest truncation note.
+fn render_diff_preview(app: &GitTui, frame: &mut ratatui::Frame, area: Rect) {
+    if area.width == 0 || area.height == 0 {
+        return;
+    }
+    let theme = app.theme.clone();
+    let s = app.surface();
+    let file = s.files.get(s.files_cursor);
+    let title = file
+        .map(|f| format!("diff — {}", f.path))
+        .unwrap_or_else(|| "diff".to_string());
+    let mut lines: Vec<Line<'static>> = vec![
+        Line::from(vec![
+            Span::styled(title, theme.foreground.add_modifier(Modifier::BOLD)),
+            Span::styled("   vs HEAD", theme.muted),
+        ]),
+        Line::from(""),
+    ];
+    // header + blank + optional truncation note
+    let budget = area.height.saturating_sub(3) as usize;
+    if file.is_none() {
+        lines.push(Line::from(Span::styled(
+            "(no file selected)",
+            theme.muted,
+        )));
+    } else if s.preview_loading && s.preview_lines.is_empty() && s.preview_error.is_none() {
+        lines.push(Line::from(Span::styled("loading diff…", theme.muted)));
+    } else if let Some(err) = &s.preview_error {
+        lines.push(Line::from(Span::styled(err.clone(), theme.error)));
+    } else {
+        let styled = diff_pager_lines(&s.preview_lines, &theme, area.width);
+        let total = styled.len();
+        let shown: Vec<Line<'static>> = styled.into_iter().take(budget).collect();
+        let truncated = total > budget;
+        lines.extend(shown);
+        if truncated {
+            lines.push(Line::from(Span::styled(
+                format!("… {} more lines — enter opens the pager", total - budget),
+                theme.muted,
+            )));
+        }
+    }
+    frame.render_widget(Paragraph::new(lines), area);
 }
 
 fn state_strip_lines(app: &mut GitTui, area: Rect) -> Vec<Line<'static>> {
@@ -3822,13 +4037,16 @@ fn chips_row(app: &GitTui, chips: &[(GitHit, &str, bool)], width: u16) -> BodyRo
     BodyRow::with_hits(Line::from(spans), hits)
 }
 
-fn section_rows(app: &GitTui, width: u16) -> Vec<BodyRow> {
+/// `width` is the pane the rows render into; `mode` is the terminal
+/// width mode that governs shedding (master/detail panes are narrower
+/// than the terminal — tui-visual-v2 §2.8).
+fn section_rows(app: &GitTui, width: u16, mode: WidthMode) -> Vec<BodyRow> {
     let mut rows = Vec::new();
     match app.surface().section {
-        Section::Changes => changes_rows(app, width, &mut rows),
+        Section::Changes => changes_rows(app, width, mode, &mut rows),
         Section::Commit => commit_rows(app, width, &mut rows),
         Section::History => history_rows(app, width, &mut rows),
-        Section::Compare => compare_rows(app, width, &mut rows),
+        Section::Compare => compare_rows(app, width, mode, &mut rows),
         Section::Sync => sync_rows(app, width, &mut rows),
     }
     rows
@@ -3928,7 +4146,7 @@ fn group_header_row(
     BodyRow::with_hits(line, hits)
 }
 
-fn changes_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
+fn changes_rows(app: &GitTui, width: u16, mode: WidthMode, rows: &mut Vec<BodyRow>) {
     let s = app.surface();
     if s.files_loading && s.files.is_empty() {
         rows.push(dim_row(app, "loading changed files…"));
@@ -3966,12 +4184,12 @@ fn changes_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
         };
         rows.push(group_header_row(app, g, label, members.len(), bulk, width));
         for i in members {
-            rows.push(file_row(app, i, width));
+            rows.push(file_row(app, i, width, mode));
         }
     }
 }
 
-fn file_row(app: &GitTui, idx: usize, width: u16) -> BodyRow {
+fn file_row(app: &GitTui, idx: usize, width: u16, mode: WidthMode) -> BodyRow {
     let f = &app.surface().files[idx];
     let g = file_group(f);
     let tag = tui_model::file_status_tag(f);
@@ -3982,11 +4200,20 @@ fn file_row(app: &GitTui, idx: usize, width: u16) -> BodyRow {
     let theme = &app.theme;
     let mut row = ListRow::new(&path);
     row.prefix.push((format!(" {} ", tag), tag_style(g, theme)));
-    if let (Some(adds), Some(dels)) = (f.adds, f.dels) {
-        row.metadata = format!("+{} −{}", adds, dels);
+    // tui-visual-v2 §3.1.1: `+/−` counts ride the right cluster as a
+    // badge so they right-align across rows; they shed entirely in
+    // narrow/minimal modes where the path needs the cells.
+    if mode.trailing_row_actions() {
+        if let (Some(adds), Some(dels)) = (f.adds, f.dels) {
+            row.badges.push(Badge::plain(
+                &format!("+{} −{}", adds, dels),
+                theme.muted,
+                1,
+            ));
+        }
     }
     row.action = Some(RowAction::secondary("diff", true));
-    let composed = render_list_row(&row, width, theme);
+    let composed = render_list_row_with_mode(&row, width, theme, mode);
     let mut hits = vec![(GitHit::FileRow(idx), 0, width)];
     if let Some((x, w)) = composed.action_rect {
         hits.push((GitHit::FileAction(idx, 2), x, w));
@@ -4006,10 +4233,11 @@ fn tag_style(g: FileGroup, theme: &Theme) -> Style {
 fn commit_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
     let s = app.surface();
     let staged = app.status.as_ref().map(|st| st.changes.staged).unwrap_or(0);
-    rows.push(header_row(app, "commit"));
-    rows.push(dim_row(
+    // tui-visual-v2 §3.1.2: the section header carries the staged
+    // count once; the body goes straight to fields and actions.
+    rows.push(header_row(
         app,
-        format!("{} staged file(s) will be committed", staged),
+        format!("commit — {} file(s) staged", staged),
     ));
     rows.push(field_row(
         app,
@@ -4061,6 +4289,7 @@ fn commit_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
 
 fn history_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
     let s = app.surface();
+    rows.push(header_row(app, "history"));
     rows.push(field_row(
         app,
         "filter",
@@ -4106,10 +4335,9 @@ fn history_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
     } else if s.log_loading {
         rows.push(dim_row(app, "loading…"));
     }
-    rows.push(dim_row(app, "/ filter · j/k · Enter=show · m=more"));
 }
 
-fn compare_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
+fn compare_rows(app: &GitTui, width: u16, mode: WidthMode, rows: &mut Vec<BodyRow>) {
     let s = app.surface();
     rows.push(header_row(app, "compare"));
     rows.push(field_row(
@@ -4168,11 +4396,17 @@ fn compare_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
         let mut row = ListRow::new(&path);
         row.prefix
             .push((format!(" {} ", tag), compare_tag_style(&f.status, &app.theme)));
-        if let Some((a, d)) = c.stats.get(&f.path) {
-            row.metadata = format!("+{} −{}", a, d);
+        if mode.trailing_row_actions() {
+            if let Some((a, d)) = c.stats.get(&f.path) {
+                row.badges.push(Badge::plain(
+                    &format!("+{} −{}", a, d),
+                    app.theme.muted,
+                    1,
+                ));
+            }
         }
         row.action = Some(RowAction::secondary("diff", true));
-        let composed = render_list_row(&row, width, &app.theme);
+        let composed = render_list_row_with_mode(&row, width, &app.theme, mode);
         let mut hits = vec![(GitHit::CompareFile(i), 0, width)];
         if let Some((x, w)) = composed.action_rect {
             hits.push((GitHit::CompareFile(i), x, w));
@@ -4919,7 +5153,7 @@ mod tests {
             });
         }
         let mut rows = Vec::new();
-        compare_rows(&app, 92, &mut rows);
+        compare_rows(&app, 92, WidthMode::Wide, &mut rows);
         let texts: Vec<String> = rows
             .iter()
             .map(|r| {
@@ -4958,7 +5192,7 @@ mod tests {
             s.files_loaded = true;
         }
         let mut rows = Vec::new();
-        changes_rows(&app, 92, &mut rows);
+        changes_rows(&app, 92, WidthMode::Wide, &mut rows);
         let file_rows = rows.iter().filter(|r| r.file_idx.is_some()).count();
         assert_eq!(file_rows, 1);
         for r in &rows {
@@ -4969,6 +5203,119 @@ mod tests {
                 .count();
             assert!(action_hits <= 1, "at most one trailing action per row");
         }
+    }
+
+    // --- tui-visual-v2 styled-cell fixtures (contract §4) -----------------
+
+    fn render_buffer(app: &mut GitTui, w: u16, h: u16) -> ratatui::buffer::Buffer {
+        let backend = ratatui::backend::TestBackend::new(w, h);
+        let mut terminal = ratatui::Terminal::new(backend).expect("terminal");
+        terminal.draw(|f| render(app, f)).expect("draw");
+        terminal.backend().buffer().clone()
+    }
+
+    fn fixture_file(path: &str, staged: bool, unstaged: bool, adds: i64, dels: i64) -> FileChange {
+        FileChange {
+            path: path.into(),
+            old_path: None,
+            index: if staged { "M ".into() } else { " M".into() },
+            worktree: if unstaged { "M ".into() } else { " ".into() },
+            kind: FileChangeKind::Modified,
+            staged,
+            unstaged,
+            binary: Some(false),
+            adds: Some(adds),
+            dels: Some(dels),
+        }
+    }
+
+    /// Changes console with two files across two groups and a finished
+    /// diff preview for the selected (first) file.
+    fn changes_fixture() -> GitTui {
+        let mut app = test_app();
+        {
+            let s = app.surface_mut();
+            s.files = vec![
+                fixture_file("src/auth/session.ts", true, false, 12, 3),
+                fixture_file("src/ui/dialog.tsx", false, true, 4, 4),
+            ];
+            s.files_loaded = true;
+            let key = preview_key(&s.files[0]);
+            s.preview_key = Some(key);
+            s.preview_lines = vec![
+                "diff --git a/src/auth/session.ts b/src/auth/session.ts".to_string(),
+                "@@ -10,2 +10,3 @@".to_string(),
+                " ctx".to_string(),
+                "-old".to_string(),
+                "+new".to_string(),
+            ];
+        }
+        app
+    }
+
+    #[test]
+    fn changes_wide_shows_master_detail_with_aligned_counts() {
+        use hoxay_tui::testkit::{find_text, row_text};
+        let mut app = changes_fixture();
+        let buf = render_buffer(&mut app, 120, 30);
+
+        // Master pane: grouped list with real counts and the bulk
+        // action attached to its group header row.
+        let (_, gy) = find_text(&buf, "staged (1)").expect("staged group header");
+        let header_row = row_text(&buf, gy, 0, 120);
+        assert!(header_row.contains("unstage all"), "{header_row}");
+        assert!(find_text(&buf, "src/auth/session.ts").is_some());
+        assert!(find_text(&buf, "unstaged (1)").is_some());
+
+        // Aligned +/- counts ride the right cluster of the list pane
+        // (list pane is ~45% of 120 cols, so x must sit well right of
+        // the path text but left of the detail pane).
+        let (bx, _) = find_text(&buf, "+12 −3").expect("diffstat badge");
+        assert!(bx > 30 && bx < 60, "diffstat x={bx} not in list pane");
+        // ` diff ` (padded button text) is the row affordance — the
+        // bare word also appears in the detail pane title.
+        let (dx, _) = find_text(&buf, " diff ").expect("trailing diff action");
+        assert!(dx > bx && dx < 55, "diff action x={dx} should follow counts in list pane");
+
+        // Detail pane: selected file's diff preview on the right.
+        let (px, _py) = find_text(&buf, "diff — src/auth/session.ts").expect("preview title");
+        assert!(px >= 55, "preview title x={px} should be in detail pane");
+        let (ax, _ay) = find_text(&buf, "+new").expect("added diff line");
+        assert!(ax >= 55, "added line x={ax} should be in detail pane");
+    }
+
+    #[test]
+    fn changes_standard_is_single_column_with_counts() {
+        use hoxay_tui::testkit::find_text;
+        let mut app = changes_fixture();
+        let buf = render_buffer(&mut app, 60, 24);
+        assert!(find_text(&buf, "+12 −3").is_some());
+        assert!(find_text(&buf, "src/auth/session.ts").is_some());
+        // No detail pane below the wide breakpoint.
+        assert!(find_text(&buf, "diff — src/auth/session.ts").is_none());
+    }
+
+    #[test]
+    fn changes_narrow_drops_diffstat_and_row_action() {
+        use hoxay_tui::testkit::{find_text, row_text};
+        let mut app = changes_fixture();
+        let buf = render_buffer(&mut app, 44, 20);
+        // Title/path survives; diffstat and the trailing `diff` button
+        // shed at narrow width (Enter still diffs).
+        let (px, py) = find_text(&buf, "src/auth/session.ts").expect("path row");
+        let row = row_text(&buf, py, 0, 44);
+        assert!(!row.contains("+12"), "{row}");
+        assert!(!row.contains("diff"), "{row}");
+        let _ = px;
+    }
+
+    #[test]
+    fn changes_92_is_the_master_detail_boundary() {
+        use hoxay_tui::testkit::find_text;
+        let mut app = changes_fixture();
+        let buf = render_buffer(&mut app, 92, 24);
+        assert!(find_text(&buf, "diff — src/auth/session.ts").is_some());
+        assert!(find_text(&buf, "staged (1)").is_some());
     }
 
     #[test]

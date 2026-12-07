@@ -73,7 +73,6 @@ pub use app::run_forge_tui;
 // ===========================================================================
 
 const PLUGIN_ID: &str = "rebuildup.git";
-const PLUGIN_VERSION: &str = "0.7.0";
 const CLI_TIMEOUT_MS: u64 = 60_000;
 const OP_TIMEOUT_MS: u64 = 90_000;
 const JOB_LOG_TIMEOUT_MS: u64 = 120_000;

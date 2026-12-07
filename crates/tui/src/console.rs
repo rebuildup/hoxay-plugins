@@ -329,6 +329,19 @@ fn right_cluster_width(badges: &[Badge], action_width: u16) -> usize {
 /// - the right cluster never collides with or clips the primary text;
 /// - selection is a full-row surface.
 pub fn render_list_row(row: &ListRow, width: u16, theme: &Theme) -> ComposedRow {
+    render_list_row_with_mode(row, width, theme, WidthMode::for_width(width))
+}
+
+/// `render_list_row` with an explicit width mode. Master/detail panes
+/// are narrower than the terminal, but shedding decisions follow the
+/// *terminal* width mode (`tui-visual-v2` §2.8) — a 45%-wide list
+/// pane at 120 cols is still `Wide`, not `Narrow`.
+pub fn render_list_row_with_mode(
+    row: &ListRow,
+    width: u16,
+    theme: &Theme,
+    mode: WidthMode,
+) -> ComposedRow {
     if width == 0 {
         return ComposedRow {
             line: Line::from(""),
@@ -337,7 +350,6 @@ pub fn render_list_row(row: &ListRow, width: u16, theme: &Theme) -> ComposedRow 
             action_visible: false,
         };
     }
-    let mode = WidthMode::for_width(width);
     let mut badges = row.badges.clone();
     badges.sort_by_key(|b| b.priority);
     let mut action = if mode.trailing_row_actions() {

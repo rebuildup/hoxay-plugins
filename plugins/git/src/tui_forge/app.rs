@@ -2754,34 +2754,19 @@ fn render_scrollable(
 fn render_forge(app: &mut ForgeTui, frame: &mut ratatui::Frame) {
     app.hits.clear();
     let area = frame.area();
+    // tui-visual-v2 §3.2: exactly one header line per console — the
+    // context strip inside each surface owns `forge · <section> —
+    // <target>`; a second app-level header band would duplicate it.
+    // Layout is body + the single persistent footer.
     let chunks = Layout::default()
         .direction(Direction::Vertical)
-        .constraints([
-            Constraint::Length(1),
-            Constraint::Min(1),
-            Constraint::Length(1),
-        ])
+        .constraints([Constraint::Min(1), Constraint::Length(1)])
         .split(area);
-
-    frame.render_widget(
-        Paragraph::new(Line::from(vec![
-            Span::styled(" forge ", app.theme.primary),
-            Span::styled(
-                sanitize_display(&app.target_label),
-                app.theme.foreground,
-            ),
-            Span::styled(
-                format!("  v{PLUGIN_VERSION}"),
-                app.theme.muted,
-            ),
-        ])),
-        chunks[0],
-    );
 
     // Body: `Home`/`List` render v2 consoles, `Detail` renders the
     // `expanded` overlay; a modal overlay floats on top
     // (tui-surfaces/v2).
-    render_forge_body(app, frame, chunks[1]);
+    render_forge_body(app, frame, chunks[0]);
 
     let busy = app
         .busy_label()
@@ -2794,7 +2779,7 @@ fn render_forge(app: &mut ForgeTui, frame: &mut ratatui::Frame) {
                 app.theme.muted,
             ),
         ])),
-        chunks[2],
+        chunks[1],
     );
 }
 
@@ -2802,7 +2787,7 @@ fn render_forge(app: &mut ForgeTui, frame: &mut ratatui::Frame) {
 
 /// Right-aligned action chips with width-tier degradation
 /// (tui-surfaces/v2 §4): `chips` are ordered left→right and later
-/// entries survive narrow widths. `left` is the bold console title;
+/// entries survive narrow widths. `left` is muted footer hint text;
 /// returns the x where chip rendering started so callers can clamp
 /// the title. Chip hit rects are recorded into `hits`.
 fn render_chip_row(
@@ -2831,7 +2816,7 @@ fn render_chip_row(
     frame.render_widget(
         Paragraph::new(Line::from(Span::styled(
             clip_text(&sanitize_display(left), left_max.max(8)),
-            theme.foreground.add_modifier(Modifier::BOLD),
+            theme.muted,
         ))),
         Rect::new(area.x, area.y, area.width, 1),
     );
@@ -3010,10 +2995,13 @@ fn list_chips(
 }
 
 /// Right-side status badges for a PR/issue row: glyph+label pairs,
-/// never color-only (tui-visual-v1 §3). Fields absent from the list
-/// payload (e.g. `mergeable` on `pr list`) degrade to nothing rather
-/// than a fabricated value.
-fn item_badges(v: &Value, kind: ListKind, theme: &Theme) -> Vec<(String, Style)> {
+/// never color-only (tui-visual-v1 §3). `show_state` is false on list
+/// rows — the console header (`prs (open)`) or the `state (n)` group
+/// header already states it once (tui-visual-v2 §3.2.2); detail
+/// headers keep it because no group context exists there. Fields
+/// absent from the list payload (e.g. `mergeable` on `pr list`)
+/// degrade to nothing rather than a fabricated value.
+fn item_badges(v: &Value, kind: ListKind, show_state: bool, theme: &Theme) -> Vec<(String, Style)> {
     let mut out: Vec<(String, Style)> = Vec::new();
     let state = fmt(v.get("state")).to_lowercase();
     let (glyph, state_style) = match state.as_str() {
@@ -3022,7 +3010,7 @@ fn item_badges(v: &Value, kind: ListKind, theme: &Theme) -> Vec<(String, Style)>
         "closed" => ("○", theme.muted),
         _ => ("·", theme.muted),
     };
-    if !state.is_empty() && state != "unknown" {
+    if show_state && !state.is_empty() && state != "unknown" {
         out.push((format!("{glyph} {state}"), state_style));
     }
     match kind {
@@ -3088,15 +3076,22 @@ fn forge_age_label(ts: &str) -> String {
 /// §3.2.2 console row: `#n` prefix + title primary, state/checks
 /// badges, muted `author · age` metadata for PRs/issues; comments and
 /// logs keep their preformatted label plus first detail line.
-fn forge_item_row(item: &FItem, kind: ListKind, is_sel: bool, theme: &Theme) -> ListRow {
+fn forge_item_row(
+    item: &FItem,
+    kind: ListKind,
+    is_sel: bool,
+    show_state: bool,
+    theme: &Theme,
+) -> ListRow {
     let mut row = match kind {
         ListKind::Prs | ListKind::Issues => {
             let num = fmt(item.value.get("number"));
             let mut r = ListRow::new(&fmt(item.value.get("title")));
             r.prefix = vec![(format!("#{num} "), theme.muted)];
             let prio = [1u8, 2, 3, 10, 11];
-            for (i, (text, style)) in
-                item_badges(&item.value, kind, theme).iter().enumerate()
+            for (i, (text, style)) in item_badges(&item.value, kind, show_state, theme)
+                .iter()
+                .enumerate()
             {
                 r.badges
                     .push(Badge::plain(text, *style, prio[i.min(prio.len() - 1)]));
@@ -3152,9 +3147,10 @@ fn render_list_item_row(
     kind: ListKind,
     ord: usize,
     is_sel: bool,
+    show_state: bool,
     theme: &Theme,
 ) {
-    let row = forge_item_row(item, kind, is_sel, theme);
+    let row = forge_item_row(item, kind, is_sel, show_state, theme);
     let line = render_list_row(&row, rect.width, theme).line;
     frame.render_widget(Paragraph::new(line), rect);
     hits.push(ForgeHit::ListRow(ord).id(), rect);
@@ -3251,6 +3247,11 @@ fn render_list_console(
     // `all` PR lists render per-state group headers in the row plan
     // below; every other list lists items directly under the scope.
     let grouped_prs = list.kind == ListKind::Prs && list.state == "all";
+    // Row badges never repeat the state the header/group header
+    // already states (tui-visual-v2 §3.2.2). The ungrouped issues
+    // `all` view is the only list where per-row state carries new
+    // information.
+    let show_state = list.kind == ListKind::Issues && list.state == "all";
 
     // Content rows down to the position row.
     match list.phase {
@@ -3398,6 +3399,7 @@ fn render_list_console(
                                 list.kind,
                                 *ord,
                                 *ord == list.cursor,
+                                show_state,
                                 theme,
                             );
                         }
@@ -3428,6 +3430,7 @@ fn render_list_console(
                         list.kind,
                         ord,
                         ord == list.cursor,
+                        show_state,
                         theme,
                     );
                 }
@@ -3606,7 +3609,7 @@ fn render_forge_detail(
     if show_header {
         let v = snapshot.expect("checked above");
         let kind = if d.is_issue { ListKind::Issues } else { ListKind::Prs };
-        let badges = item_badges(v, kind, theme);
+        let badges = item_badges(v, kind, true, theme);
         let badge_text: String = badges
             .iter()
             .map(|(t, _)| t.clone())
@@ -3689,9 +3692,24 @@ fn render_forge_detail(
     }
     let _ = header_rows;
 
-    // Footer band: composed action buttons, right-aligned group.
+    // Footer band: composed action buttons right, key hints left —
+    // the single footer for this surface (tui-visual-v2 §3.2.3). The
+    // scrollable body keeps only its `n/m` position line; repeating
+    // the hints there would duplicate the footer.
     let footer_y = bottom.saturating_sub(1);
-    render_chip_row(hits, frame, Rect::new(area.x, footer_y, area.width, 1), "", &chips, theme);
+    let footer_hint = if d.phase == DetailPhase::Error {
+        "R — retry · esc — back".to_string()
+    } else {
+        d.footer.clone()
+    };
+    render_chip_row(
+        hits,
+        frame,
+        Rect::new(area.x, footer_y, area.width, 1),
+        &footer_hint,
+        &chips,
+        theme,
+    );
 
     // Scrollable body between header and footer.
     let content = Rect {
@@ -3718,20 +3736,7 @@ fn render_forge_detail(
             d.lines[start..].to_vec()
         }
     };
-    let footer = if d.phase == DetailPhase::Error {
-        "R — retry · esc — back".to_string()
-    } else {
-        d.footer.clone()
-    };
-    let lines = render_scrollable(
-        "",
-        &source,
-        &mut d.scroll,
-        content.width as usize,
-        content.height as usize,
-        &footer,
-        theme,
-    );
+    let lines = render_scrollable("", &source, &mut d.scroll, content.width as usize, content.height as usize, "", theme);
     frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), content);
 }
 
