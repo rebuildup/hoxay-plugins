@@ -1,7 +1,8 @@
-# scenario=main step=09-filter-draft size=100x30 bg_rows=[]
- inbox — inbox-tui549  0/5                                                                  refresh
+# scenario=main step=09-filter-draft size=100x30 bg_rows=[3]
+ inbox — inbox-tui549  1/5                                                                  refresh
  inbox  all  hidden  attention  log                                                      filter: p1▏
- no panes match the filter
+ inbox (1)
+▌ Migrate git surface  devin · idle  git                                                     settle
 
 
 
@@ -27,5 +28,4 @@
 
 
 
-
- 3 inbox · 1 attention enter done · esc unfocus · / filter · 1-5 sections · m actions · n snooze…
+ 5 inbox · 1 attention enter done · esc unfocus · / filter · 1-5 sections · m actions · n snooze…

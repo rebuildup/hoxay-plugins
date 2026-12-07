@@ -1,4 +1,4 @@
-# scenario=main step=11-after-cancel size=100x30 bg_rows=[2, 18]
+# scenario=main step=11-after-cancel size=100x30 bg_rows=[2]
  conversations — 5 sessions                                                search   index   refresh
  cancelled
 ▌ claude:retry-test  claude · ok · 2d · api-svc
@@ -17,7 +17,7 @@
 
 
 
-                                                                                ┘
+
 
 
 

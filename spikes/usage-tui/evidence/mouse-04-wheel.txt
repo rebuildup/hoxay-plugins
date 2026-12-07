@@ -2,7 +2,7 @@
  quota — quota 3 items                                                                                   reload   force
  usage  quota  cost  divergence                                                                         provider: (all)
   claude  Claude OAuth token expired at 2026-11-25T13:31:…                                          ✗ credential_expired
-▌ codex  ░░░░░░░░░░  Session · 7% · resets 3h                                                                       ✓ ok
+▌ codex  █░░░░░░░░░  Session · 15% · resets 108m                                                                    ✓ ok
   opencode  opencode auth.json stores per-provider API keys; no…                                           … unsupported
 
 

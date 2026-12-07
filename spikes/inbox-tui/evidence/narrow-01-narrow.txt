@@ -1,10 +1,13 @@
 # scenario=narrow step=01-narrow size=70x30 bg_rows=[3]
- inbox — inbox-tui549  2/5                                    refresh
+ inbox — inbox-tui549  4/5                                    refresh
  inbox  all  hidden  attention  log                           filter:
  attention (1)
 ▌ Fix flaky retry test  codex · blocked  inbox                 settled
  working (1)
-  Implement TUI theme  claude · working  hoxay            pin  links:1
+  Implement TUI theme  claude · working  hoxay
+ inbox (2)
+  Polish docs page  pi · idle  docs
+  Review PR #531  devin · idle  crates
 
 
 
@@ -25,7 +28,4 @@
 
 
 
-
-
-
- 2 inbox · 1 attention j/k move · enter detail · s settle · n snooze…
+ 4 inbox · 1 attention j/k move · enter detail · s settle · n snooze…

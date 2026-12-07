@@ -1,4 +1,4 @@
-# scenario=narrow step=06-w40-script-list size=40x32 bg_rows=[2]
+# scenario=narrow step=06-w40-script-list size=40x32 bg_rows=[2, 20, 21]
  scripts — hoxay-plugins (hoxay)  src t3
 
 ▌ check  cargo check --workspace
@@ -19,8 +19,8 @@
 
 
 
-
-
+                                       ─
+┘
 
 
 

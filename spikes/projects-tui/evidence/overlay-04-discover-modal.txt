@@ -1,12 +1,27 @@
-# scenario=overlay step=04-discover-modal size=120x32 bg_rows=[3]
+# scenario=overlay step=04-discover-modal size=120x32 bg_rows=[3, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
  projects — 2                                                                  register   discover   archived   refresh
- discover error: error: io: connect /tmp/herdr-iso-tui542/xdg-config/herdr/sessions/tui542/herdr.sock: No such file or d
+
  pinned (1)
 ▌ hoxay-plugins  hoxay · hoxay-plugins · 2 repos
  active (1)
   Marketing site refresh  web · Marketing site refresh · 1 repo
 
 
+                ┌──────────────────────────────────────────────────────────────────────────────────────┐
+                │pick repo to register                                                              esc│
+                │                                                                                      │
+                │▌ /Users/rebui/work/my-web-2026                                                       │
+                │  /Users/rebui/work/hoxay                                                             │
+                │  /Users/rebui/work/herdr-plugin                                                      │
+                │  /Users/rebui/work/tastile                                                           │
+                │  /Users/rebui/work/Aulymo_v04                                                        │
+                │  /Users/rebui/work/ty-plus                                                           │
+                │  /Users/rebui/work/ae-a8n                                                            │
+                │  /Users/rebui/work/ac                                                                │
+                │  /Users/rebui/work/video-editor-concept                                              │
+                │                                                                                      │
+                │                                                                                      │
+                └──────────────────────────────────────────────────────────────────────────────────────┘
 
 
 
@@ -15,19 +30,4 @@
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
- …
+ enter open · / filter · j/k move · n register · d discover · a archived · r refresh · esc/q quit

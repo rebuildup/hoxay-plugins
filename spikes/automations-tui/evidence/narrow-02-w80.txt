@@ -2,8 +2,8 @@
  automations — no pinned target · 4 tasks               actions   drivers   new
 
  scheduled (2)
-▌ nightly review  every 1h · in 33m · last 1d                          41 missed
-  standup digest  weekdays 09:30 · in 3h · last 1d                      1 missed
+▌ nightly review  every 1h · in 53m · last 1d                          43 missed
+  standup digest  weekdays 09:30 · in 2h · last 1d                      1 missed
  event (1)
   pr watcher  on pane.agent_status_changed · no next…
  disabled (1)

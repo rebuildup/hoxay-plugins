@@ -1,10 +1,13 @@
-# scenario=mouse step=08-after-confirm-click size=100x30 bg_rows=[5]
- inbox — inbox-tui549  2/5                                                                  refresh
+# scenario=mouse step=08-after-confirm-click size=100x30 bg_rows=[7]
+ inbox — inbox-tui549  4/5                                                                  refresh
  inbox  all  hidden  attention  log                                                         filter:
  attention (1)
   Fix flaky retry test  codex · blocked  inbox                                               settled
  working (1)
-▌ Implement TUI theme  claude · working  hoxay                                 pin  links:1  settle
+  Implement TUI theme  claude · working  hoxay
+ inbox (2)
+▌ Polish docs page  pi · idle  docs                                                          settle
+  Review PR #531  devin · idle  crates
 
 
 
@@ -25,7 +28,4 @@
 
 
 
-
-
-
- settle w1:p4 (1 warning) j/k move · enter detail · s settle · n snooze · r restore · p pin…
+ settle w1:p1 (1 warning) j/k move · enter detail · s settle · n snooze · r restore · p pin…

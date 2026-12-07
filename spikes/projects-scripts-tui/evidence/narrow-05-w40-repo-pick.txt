@@ -1,4 +1,4 @@
-# scenario=narrow step=05-w40-repo-pick size=40x32 bg_rows=[2, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+# scenario=narrow step=05-w40-repo-pick size=40x32 bg_rows=[2, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
  choose target — 5              refresh
 
 ▌ hoxay-plugins  hoxay · 2 repos  pinned
@@ -19,8 +19,8 @@
  │                                    │
  │                                    │
  │                                    │
- └────────────────────────────────────┘
-
+ └────────────────────────────���───────
+┘
 
 
 

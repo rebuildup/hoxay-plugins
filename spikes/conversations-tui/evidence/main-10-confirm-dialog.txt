@@ -17,7 +17,7 @@
                     │                                                          │
                     │Re-scans provider transcripts and rewrites normalized     │
                     │event logs.                                               │
-                    │This is the plugin's only mutation; it never touches      │┘
+                    │This is the plugin's only mutation; it never touches      │
                     │PTY or agent state.                                       │
                     │                                                          │
                     │ cancel  n esc                                  y  reindex│

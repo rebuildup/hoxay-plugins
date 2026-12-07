@@ -1,4 +1,4 @@
-# scenario=main step=06-after-prompt-cancel size=100x30 bg_rows=[0, 3]
+# scenario=main step=06-after-prompt-cancel size=100x30 bg_rows=[0, 3, 17]
  controls v0.6.0 — no pinned target 3/3                                             start   refresh
  cwd: /tmp/ctl-seed/api-svc
   permission prompt needed  codex · w1:p3 · hoxay                                            blocked
@@ -16,7 +16,7 @@
 
 
 
-
+                                                                                ─┘
 
 
 

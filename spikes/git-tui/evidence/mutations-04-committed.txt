@@ -1,4 +1,4 @@
-# scenario=mutations step=04-committed size=110x32 bg_rows=[6]
+# scenario=mutations step=04-committed size=110x32 bg_rows=[6, 19]
 gitv2-fixture  ⎇ main · 2 changes                                                                     refresh
  ⠿ git commit  running git commit…
  changes  commit  history  compare  sync
@@ -18,7 +18,7 @@ body: (empty — `B` to edit)
 
 
 
-
+                                                                                     ┘
 
 
 

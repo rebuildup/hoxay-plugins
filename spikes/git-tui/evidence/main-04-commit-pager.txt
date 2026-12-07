@@ -2,23 +2,23 @@
 gitv2-fixture  ⎇ main · 2 changes                                                                     refresh
  changes  commit  history  compare  sync
 ┌────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-│commit 689a7f2 — init                                                                                    esc│
+│commit 47b6a42 — init                                                                                    esc│
 │                                                                                                            │
-│commit 689a7f22cbdf86c2050c202fe1f2aecde91fb7c5                                                             │
-│Author:     t <t@t>                                                                                         │
-│AuthorDate: Sat Dec 5 13:48:24 2026 +0900                                                                   │
-│Commit:     t <t@t>                                                                                         │
-│CommitDate: Sat Dec 5 13:48:24 2026 +0900                                                                   │
+│commit 47b6a42e9907820ec87d9a8c723574b7ffc2a436                                                             │
+│Author:     t <t@example.com>                                                                               │
+│AuthorDate: Tue Dec 8 06:30:34 2026 +0900                                                                   │
+│Commit:     t <t@example.com>                                                                               │
+│CommitDate: Tue Dec 8 06:30:34 2026 +0900                                                                   │
 │                                                                                                            │
 │    init                                                                                                    │
 │                                                                                                            │
 │@@ -0,0 +1 @@                                                                                               │
 │   1 +fn a() {}                                                                                             │
-│@@ -0,0 +1 @@                                                                                               │
-│   1 +fn main() {}                                                                                          │
 │                                                                                                            │
 │j/k scroll · PgUp/PgDn · r reload · b back                                                                  │
 │                                                                                                  esc close │
+│                                                                                                            │
+│                                                                                                            │
 │                                                                                                            │
 │                                                                                                            │
 │                                                                                                            │

@@ -1,6 +1,6 @@
 # scenario=mouse step=05-after-confirm-click size=110x32 bg_rows=[4, 5, 6]
 gitv2-fixture  ⎇ main · 2 changes                                                                     refresh
- ⠿ refresh status  staged all changes
+  staged all changes
  changes  commit  history  compare  sync
  staged (2)                          unstage all  diff — src/extra.rs   vs HEAD
  A  src/extra.rs                     +1 −0  diff

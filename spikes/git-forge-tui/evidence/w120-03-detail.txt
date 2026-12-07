@@ -4,7 +4,7 @@ by @octo · feat/forge-parity → main · +12 −3 · 2 files · updated 2025-01
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 --- body ---
 Body text for the evidence PR.
-head sha: unavailable (reviews read failed — mutations will revalidate)
+head sha (expect-head): 0123456789abcdef0123456789abcdef01234567
 
 
 
@@ -22,4 +22,4 @@ head sha: unavailable (reviews read failed — mutations will revalidate)
 
                                                                                                                      1/3
 c comments · v re      reviewers   url   merge   review   comment   logs   checks   reviews   comments   refresh   back
- Git Forge … pr reviews
+ Git Forge

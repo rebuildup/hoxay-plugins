@@ -4,11 +4,12 @@
  attention (1)
 ▌ Fix flaky retry test  codex · blocked  inbox                 settled
  working (1)
-  Implement TUI theme  claude · working  hoxay            pin  links:1
- organized (3)
+  Implement TUI theme  claude · working  hoxay
+ inbox (2)
+  Polish docs page  pi · idle  docs
+  Review PR #531  devin · idle  crates
+ organized (1)
   Migrate git surface  devin · idle  git                       settled
-  Polish docs page  pi · idle  docs                            settled
-  Review PR #531  devin · idle  crates                         settled
 
 
 
@@ -27,5 +28,4 @@
 
 
 
-
- 2 inbox · 1 attention j/k move · enter detail · s settle · n snooze…
+ 4 inbox · 1 attention j/k move · enter detail · s settle · n snooze…

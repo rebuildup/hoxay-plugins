@@ -17,7 +17,7 @@
                     │  i                 reindex (confirm)                     │
                     │  n/p               next/prev page (events)               │
                     │  r                 reload                                │
-                    │  ?                 help                                  │┘
+                    │  ?                 help                                  │
                     │  esc/q             back / quit                           │
                     │                                                          │
                     │Reads go through the conversations CLI contract; `index` i│

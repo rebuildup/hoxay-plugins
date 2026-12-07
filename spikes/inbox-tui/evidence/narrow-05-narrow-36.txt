@@ -4,11 +4,12 @@
  attn (1)
 ▌ Fix flaky retry test  cod… settled
  working (1)
-  Implement TUI theme   pin  links:1
- org (3)
+  Implement TUI theme  claude · wor…
+ inbox (2)
+  Polish docs page  pi · idle  docs
+  Review PR #531  devin · idle  cra…
+ org (1)
   Migrate git surface  devi… settled
-  Polish docs page  pi · id… settled
-  Review PR #531  devin · i… settled
 
 
 
@@ -17,5 +18,4 @@
 
 
 
-
- 2 inbox · 1 attention j/k move…
+ 4 inbox · 1 attention j/k move…

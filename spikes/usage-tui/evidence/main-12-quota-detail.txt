@@ -1,37 +1,37 @@
-# scenario=main step=12-quota-detail size=120x36 bg_rows=[]
+# scenario=main step=12-quota-detail size=120x36 bg_rows=[22]
  codex                                                                                                         esc close
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 {
-  "cache": {
-    "age_seconds": 71,
-    "hit": true,
-    "ttl_seconds": 300
-  },
-  "checked_at": "2026-12-07T20:39:32.869Z",
-  "detail": null,
-  "fetched_at": "2026-12-07T20:40:43.964Z",
-  "plan": "Plus",
   "provider": "codex",
-  "reset_credits_available": 0.0,
-  "stale": false,
-  "stale_reason": null,
   "status": "ok",
+  "detail": null,
+  "plan": "Plus",
   "windows": [
     {
       "id": "primary",
-      "kind": "session",
       "label": "Session",
+      "kind": "session",
+      "used_percent": 15.0,
       "resets_at": "2026-12-08T00:07:09.000Z",
-      "used_percent": 7.0,
       "window_duration_mins": 300.0
     },
     {
       "id": "secondary",
-      "kind": "weekly",
       "label": "Weekly",
+      "kind": "weekly",
+      "used_percent": 52.0,
       "resets_at": "2026-12-12T04:41:14.000Z",
-      "used_percent": 51.0,
-      "window_duration_mins": 10080.0
+      "window_duration_mins": 10080.0                                                                   ─┘
     }
+  ],
+  "checked_at": "2026-12-07T22:17:39.577Z",
+  "fetched_at": "2026-12-07T22:17:38.286Z",
+  "stale": false,
+  "stale_reason": null,
+  "reset_credits_available": 0.0,
+  "cache": {
+    "hit": false,
+    "age_seconds": null,
+    "ttl_seconds": 300
  j/k scroll · esc close                                                                                             1/34
 
