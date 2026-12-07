@@ -30,5 +30,6 @@ pub mod console;
 pub mod elements;
 pub mod safety;
 pub mod shell;
+pub mod testkit;
 pub mod text;
 pub mod theme;

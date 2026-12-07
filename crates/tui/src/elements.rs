@@ -178,9 +178,11 @@ pub fn pad_row(line: Line<'static>, width: u16, bg: Style) -> Line<'static> {
 }
 
 /// Selected-row treatment: full-width `theme.selected` surface.
-/// Secondary text painted with `theme.muted` is promoted to
-/// `theme.selected_muted` so it stays legible on the selection fill;
-/// dimmed/disabled spans keep their treatment.
+/// Secondary text painted with `theme.muted` — and disabled text
+/// painted with `theme.disabled` — is promoted to
+/// `theme.selected_muted` so it stays legible on the selection fill
+/// (`tui-visual-v2` §2.7 floors apply on `selected` too); modifiers
+/// such as DIM are preserved.
 pub fn selected_row(line: Line<'static>, width: u16, theme: &Theme) -> Line<'static> {
     let promote = theme.muted.fg.is_some()
         && theme
@@ -192,10 +194,9 @@ pub fn selected_row(line: Line<'static>, width: u16, theme: &Theme) -> Line<'sta
             line.spans
                 .into_iter()
                 .map(|s| {
-                    let is_muted = s.style.fg == theme.muted.fg
-                        && !s.style.add_modifier.contains(Modifier::DIM)
-                        && !s.style.sub_modifier.contains(Modifier::DIM);
-                    if is_muted {
+                    let demoted = s.style.fg == theme.muted.fg
+                        || s.style.fg == theme.disabled.fg;
+                    if demoted {
                         Span::styled(s.content, s.style.fg(theme.selected_muted.fg.unwrap()))
                     } else {
                         s

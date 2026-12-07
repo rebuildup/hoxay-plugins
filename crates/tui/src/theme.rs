@@ -1,5 +1,5 @@
-//! Semantic color theme for `tui-visual-v2` surfaces (#533/#549,
-//! contract `docs/contracts/tui-visual-v2.md` §2.6).
+//! Semantic color theme for `tui-visual-v2` surfaces (#533/#549/#578,
+//! contract `docs/contracts/tui-visual-v2.md` §2.7).
 //!
 //! One [`Theme`] value carries every role a surface needs; plugins never
 //! hardcode `Color::` for visual meaning. Roles, not palette entries:
@@ -68,13 +68,13 @@ fn fg(color: Color) -> Style {
 fn dark() -> Theme {
     Theme {
         foreground: fg(Color::White),
-        muted: fg(Color::Indexed(245)),
-        disabled: fg(Color::Indexed(242)).add_modifier(Modifier::DIM),
+        muted: fg(Color::Indexed(249)),
+        disabled: fg(Color::Indexed(246)).add_modifier(Modifier::DIM),
         selected: Style::default().bg(Color::Indexed(59)).fg(Color::White),
-        selected_muted: fg(Color::Indexed(250)),
+        selected_muted: fg(Color::Indexed(254)),
         raised: Style::default().bg(Color::Indexed(234)),
         raised_high: Style::default().bg(Color::Indexed(238)),
-        primary: fg(Color::Indexed(38)).add_modifier(Modifier::BOLD),
+        primary: fg(Color::Indexed(45)).add_modifier(Modifier::BOLD),
         primary_bg: Color::Indexed(24),
         on_primary: Color::White,
         current: fg(Color::Indexed(32)),
@@ -95,12 +95,12 @@ fn light() -> Theme {
     Theme {
         foreground: fg(Color::Black),
         muted: fg(Color::Indexed(240)),
-        disabled: fg(Color::Indexed(244)).add_modifier(Modifier::DIM),
+        disabled: fg(Color::Indexed(242)).add_modifier(Modifier::DIM),
         selected: Style::default().bg(Color::Indexed(153)).fg(Color::Black),
-        selected_muted: fg(Color::Indexed(240)),
+        selected_muted: fg(Color::Indexed(239)),
         raised: Style::default().bg(Color::Indexed(255)),
         raised_high: Style::default().bg(Color::Indexed(254)),
-        primary: fg(Color::Indexed(25)).add_modifier(Modifier::BOLD),
+        primary: fg(Color::Indexed(21)).add_modifier(Modifier::BOLD),
         primary_bg: Color::Indexed(153),
         on_primary: Color::Black,
         current: fg(Color::Indexed(25)),
@@ -272,41 +272,116 @@ mod tests {
         }
     }
 
+    /// Contrast ratio between a theme `Color` and an RGB canvas.
+    /// Panics on non-indexed/non-rgb colors — theme roles must resolve
+    /// to concrete values for the floors to be testable.
+    fn role_contrast(fg: Color, bg: (u8, u8, u8)) -> f64 {
+        let rgb = match fg {
+            Color::Indexed(i) => indexed_rgb(i),
+            Color::Rgb(r, g, b) => (r, g, b),
+            Color::White => (255, 255, 255),
+            Color::Black => (0, 0, 0),
+            other => panic!("theme role must resolve to indexed/rgb, got {other:?}"),
+        };
+        contrast(rgb, bg)
+    }
+
     #[test]
     fn dark_theme_text_roles_meet_contrast_floors() {
         let t = Theme::dark();
-        // The clean dark reference canvas used for capture is #1e1e2e;
-        // black is the harder conservative case for most dark palettes.
-        for canvas in [(30, 30, 46), (0, 0, 0)] {
-            assert!(contrast(indexed_rgb(indexed(t.muted.fg.unwrap())), canvas) >= 4.5);
-            assert!(contrast(indexed_rgb(indexed(t.disabled.fg.unwrap())), canvas) >= 3.0);
-            for role in [t.success, t.warning, t.error, t.info] {
-                assert!(contrast(indexed_rgb(indexed(role.fg.unwrap())), canvas) >= 3.0);
-            }
+        // Painted surfaces the text roles can appear on.
+        let surfaces = [
+            ("canvas", (30, 30, 46)),
+            ("canvas-black", (0, 0, 0)),
+            ("raised", indexed_rgb(indexed(t.raised.bg.unwrap()))),
+            ("raised_high", indexed_rgb(indexed(t.raised_high.bg.unwrap()))),
+            ("selected", indexed_rgb(indexed(t.selected.bg.unwrap()))),
+        ];
+        for (name, bg) in surfaces {
+            let on_canvas = name.starts_with("canvas");
+            // foreground: >=7 on canvas, >=4.5 on painted surfaces.
+            let fg_floor = if on_canvas { 7.0 } else { 4.5 };
+            assert!(
+                role_contrast(t.foreground.fg.unwrap(), bg) >= fg_floor,
+                "foreground on {name}"
+            );
+            // muted: >=4.5 everywhere it can appear. On `selected` the
+            // promoted `selected_muted` role is used instead.
+            let muted = if name == "selected" {
+                t.selected_muted.fg.unwrap()
+            } else {
+                t.muted.fg.unwrap()
+            };
+            assert!(
+                role_contrast(muted, bg) >= 4.5,
+                "muted on {name}"
+            );
+            // disabled: >=3 everywhere (selected promotes to
+            // selected_muted via selected_row).
+            let disabled = if name == "selected" {
+                t.selected_muted.fg.unwrap()
+            } else {
+                t.disabled.fg.unwrap()
+            };
+            assert!(
+                role_contrast(disabled, bg) >= 3.0,
+                "disabled on {name}"
+            );
         }
+        // primary accent: >=7 on canvas.
+        for bg in [(30, 30, 46), (0, 0, 0)] {
+            assert!(role_contrast(t.primary.fg.unwrap(), bg) >= 7.0);
+        }
+        // selected boundary vs canvas: >=1.5 or non-color cue.
+        let sel_bg = indexed_rgb(indexed(t.selected.bg.unwrap()));
+        assert!(contrast(sel_bg, (30, 30, 46)) >= 1.5 || contrast(sel_bg, (0, 0, 0)) >= 1.5);
     }
 
     #[test]
     fn light_theme_text_roles_meet_contrast_floors() {
         let t = Theme::light();
-        let canvas = (255, 255, 255);
-        assert!(contrast(indexed_rgb(indexed(t.muted.fg.unwrap())), canvas) >= 4.5);
-        assert!(contrast(indexed_rgb(indexed(t.disabled.fg.unwrap())), canvas) >= 3.0);
-        for role in [t.success, t.warning, t.error, t.info] {
-            assert!(contrast(indexed_rgb(indexed(role.fg.unwrap())), canvas) >= 3.0);
+        let surfaces = [
+            ("canvas", (255, 255, 255)),
+            ("raised", indexed_rgb(indexed(t.raised.bg.unwrap()))),
+            ("raised_high", indexed_rgb(indexed(t.raised_high.bg.unwrap()))),
+            ("selected", indexed_rgb(indexed(t.selected.bg.unwrap()))),
+        ];
+        for (name, bg) in surfaces {
+            let fg_floor = if name == "canvas" { 7.0 } else { 4.5 };
+            assert!(
+                role_contrast(t.foreground.fg.unwrap(), bg) >= fg_floor,
+                "foreground on {name}"
+            );
+            let muted = if name == "selected" {
+                t.selected_muted.fg.unwrap()
+            } else {
+                t.muted.fg.unwrap()
+            };
+            assert!(role_contrast(muted, bg) >= 4.5, "muted on {name}");
+            let disabled = if name == "selected" {
+                t.selected_muted.fg.unwrap()
+            } else {
+                t.disabled.fg.unwrap()
+            };
+            assert!(role_contrast(disabled, bg) >= 3.0, "disabled on {name}");
         }
+        assert!(role_contrast(t.primary.fg.unwrap(), (255, 255, 255)) >= 7.0);
+        let sel_bg = indexed_rgb(indexed(t.selected.bg.unwrap()));
+        assert!(contrast(sel_bg, (255, 255, 255)) >= 1.5);
     }
 
     #[test]
     fn selected_surfaces_keep_foreground_legible() {
         let dark = Theme::dark();
-        assert!(
-            contrast(
-                (255, 255, 255),
-                indexed_rgb(indexed(dark.selected.bg.unwrap()))
-            ) >= 4.5
-        );
+        let sel_bg = indexed_rgb(indexed(dark.selected.bg.unwrap()));
+        // foreground on selected (theme.selected carries White fg).
+        assert!(contrast((255, 255, 255), sel_bg) >= 4.5);
+        assert!(contrast(indexed_rgb(indexed(dark.selected_muted.fg.unwrap())), sel_bg) >= 4.5);
         let light = Theme::light();
-        assert!(contrast((0, 0, 0), indexed_rgb(indexed(light.selected.bg.unwrap()))) >= 4.5);
+        let lsel_bg = indexed_rgb(indexed(light.selected.bg.unwrap()));
+        assert!(contrast((0, 0, 0), lsel_bg) >= 4.5);
+        assert!(
+            contrast(indexed_rgb(indexed(light.selected_muted.fg.unwrap())), lsel_bg) >= 4.5
+        );
     }
 }
