@@ -1190,7 +1190,7 @@ fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, record_
         Some("loading capability…".to_string())
     };
     let mut left: Vec<Span<'static>> = vec![Span::styled(
-        ellipsize(&title, (width as usize).saturating_sub(30)),
+        ellipsize(&title, width.saturating_sub(30)),
         theme.foreground.add_modifier(Modifier::BOLD),
     )];
     if let Some(n) = notice {

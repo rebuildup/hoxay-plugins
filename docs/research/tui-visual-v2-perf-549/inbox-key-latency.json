@@ -1,10 +1,7 @@
 {
   "label": "inbox-tui-v2-key",
   "command": "plugins/inbox/bin/inbox tui",
-  "keys": [
-    "j",
-    "k"
-  ],
+  "keys": ["j", "k"],
   "samples_per_run": 60,
   "runs": 1,
   "quiet_ms": 100,
