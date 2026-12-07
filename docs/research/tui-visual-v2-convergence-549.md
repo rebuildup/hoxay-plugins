@@ -1,24 +1,58 @@
 # tui-visual-v2 convergence record (#549)
 
-Convergence record for the `herdr-plugins.tui-visual/v2` migration on
-branch `549` (target `release-0-13-0`). The canonical specification is
-`docs/contracts/tui-visual-v2.md` (added in `9a063bb`), which supersedes
-`tui-visual-v1.md`; the v1 convergence record remains at
+Convergence record for the `herdr-plugins.tui-visual/v2` migration,
+including the independent-review corrective phase. The canonical
+specification is `docs/contracts/tui-visual-v2.md` (added in `9a063bb`,
+amended by the #549-review corrective requirements via #584), which
+supersedes `tui-visual-v1.md`; the v1 convergence record remains at
 `docs/research/tui-visual-v1-convergence-549.md`.
 
 ## Scope and authority
 
-Every interactive plugin TUI console was migrated to the v2 four-band
-console grammar (context / scope / body / status), the four-tier action
-model, per-screen §3 wireframes, badge vocabulary, and §2.6 theme
-contrast floors. Shared primitives live in `crates/tui/src/console.rs`
-(`console_bands`, `context_strip`, `render_list_row`,
-`console_group_header`, `fit_hint_text`, `fit_console_hint_text`);
-surfaces keep their own composition — the primitives are not a shared
-screen template.
+Every interactive plugin TUI console was migrated to the v2 console
+grammar: per-screen §3 wireframes, the four-tier action model, badge
+vocabulary, §2.6/§2.7 theme contrast floors, and — after the corrective
+amendment — **content-first rows, domain grouping, master/detail at
+≥92 cols, documented narrow degradation, and no compulsory four-band
+skeleton** (layout composition is per-surface). Shared primitives live
+in `crates/tui/src/console.rs` (`console_bands`, `context_strip`,
+`render_list_row`, `console_group_header`, `fit_hint_text`,
+`fit_console_hint_text`, `master_detail`); surfaces keep their own
+composition — the primitives are not a shared screen template.
 
 `rebuildup.sessions` stays CLI + hoxay GUI only per §3.16 / ADR-0040;
 no interactive surface exists to migrate.
+
+## Corrective phase (#549 independent review → #584–#593)
+
+The independent visual review
+([#549 comment](https://github.com/rebuildup/hoxay-plugins/issues/549#issuecomment-7481479773))
+fixed per-surface corrective requirements. They were reflected into the
+contract and decomposed into tickets on `530`:
+
+| PR | Ticket | Scope |
+| --- | --- | --- |
+| #584 | #577 | contract amendment — corrective requirements canonized, four-band uniformity dropped |
+| #585 | #578 | shared `master_detail` layout helper, `selected_row` promotion, §2.7-aligned floors, testkit styled-cell assertions |
+| #587 | #579 | git repo console + forge consoles: master/detail split, aligned diffstat, section headers, row-status suppression, terminal-width (not pane-width) `WidthMode` |
+| #588 | #580 | inbox: attention-first groups, title-priority rows, snooze relative time, selected-only settle |
+| #589 | #581 | usage: structured overview (totals/cost/coverage/provider bars), `d` raw-detail key |
+| #590 | #582 | artifacts/secrets/machines/mcp: health/invalid-first grouping, human-label rows, endpoint-only metadata, conditional outer status row |
+| #591 | #583 | automations/checkpoints/controls/conversations/handoff/projects/projects-scripts/textgen: group headers, label-first rows, echo-strip removal, conditional footers |
+| #593 | #592 | RC evidence: PTY recapture at final payloads, index renders (`png/`/`ansi/`/`before/`), real-terminal light/dark pixel corpus |
+
+Notable corrective fixes found during evidence regeneration:
+
+- `crates/tui::text::wrap_text` never hard-split an over-wide word at
+  line start, so unbroken long strings (CJK without spaces, URLs)
+  overflowed the width — fixed in `35ab9dd` and guarded by the
+  `crates/tui::text` width-matrix tests.
+- git-forge evidence `mouse` scenario retargeted to the new
+  master/detail chip geometry; in-process `run_domain` loads need
+  longer settles than the old subprocess path.
+- All 15 plugin payloads rebuilt across darwin/linux/windows at each
+  ticket HEAD; final payloads committed at `8eb067e` (source
+  `35ab9dd`), `scripts/check-binary-freshness.sh` OK for all plugins.
 
 ## Commit map (oldest → newest)
 
@@ -51,8 +85,27 @@ Per-surface PTY evidence lives in `spikes/<name>-tui/evidence/`
 Fixtures are scratch repos/state under `/tmp` (documented per driver);
 `spikes/socket-stub.py` serves the herdr socket methods the consoles
 need for pane-driven surfaces. A browsable per-surface render index
-(console + narrow captures as PNGs) for visual acceptance review is
-`docs/readme-assets/tui-visual-v2/README.md`.
+(console + narrow + same-input before/after + ANSI style captures as
+PNGs) for visual acceptance review is
+`docs/readme-assets/tui-visual-v2/README.md`; its Provenance section
+records the final source SHA (`35ab9dd`), payload commit (`8eb067e`),
+fixtures, dimensions, and renderers.
+
+Real-terminal pixels: `docs/research/tui-visual-v2-549/real-pixels/`
+holds `screencapture -l<windowid>` captures of all 16 surfaces in real
+Ghostty windows at the final payloads — dark (`#1e1e2e`) and light
+(`#fdfdfc`) profiles, 960×650 pt. The pre-correction corpus remains at
+`docs/research/tui-visual-v1-549/real-pixels/` for old/new comparison.
+
+Machine-checkable contract coverage: every touched plugin carries
+styled-cell fixture assertions (`hoxay_tui::testkit` cell fg/bg/
+modifier helpers + `TestBackend`) for group ordering, row anatomy,
+selected-only affordances, narrow degradation, the ≥92 master/detail
+boundary, and duplicate-strip/echo absence; `crates/tui::text` width-
+matrix tests cover CJK/long-name clipping at 40/56/60/92/120 cols and
+guard the `wrap_text` hard-split fix; `crates/tui::theme` tests assert
+§2.7 resolved-pair contrast floors on canvas and raised/selected
+surfaces in both themes.
 
 Notable evidence work in this convergence:
 
@@ -111,12 +164,14 @@ Notable evidence work in this convergence:
   x86_64-pc-windows-msvc (cargo-xwin) as local release builds,
   x86_64-unknown-linux-gnu via a zig-cc cross link
   (`x86_64-linux-gnu` target query; ring's `--target=` rewritten
-  accordingly). Payloads encode `build.git_sha` `2dd45a5` (darwin) and
-  `74d0156` (linux/windows); no binary-relevant drift since either
-  revision. Note: on the verification host, exec/mmap of the
-  `artifacts`/`conversations` arm64 payloads is killed by the local
-  sandbox policy (same bytes run fine from `/tmp`); the freshness
-  gate is unaffected in CI.
+  accordingly; `AR`/`ranlib` must point at `zig ar` because host macOS
+  `ranlib` silently produces empty ELF archives). Final payloads
+  committed at `8eb067e` encode `build.git_sha` `35ab9dd`; freshness
+  gate reports OK for all 15 plugins and `freshness-windows` CI is
+  green on every merged PR. Note: on the verification host,
+  exec/mmap of the `artifacts`/`conversations` arm64 payloads is killed
+  by the local sandbox policy (same bytes run fine from `/tmp`); the
+  freshness gate is unaffected in CI.
 
 ## Performance
 
@@ -154,7 +209,12 @@ boundary per program scope.
 
 ## Release boundary
 
-- Branch `549` → `release-0-13-0`; `release-0-13-0` → `main` still
-  requires explicit maintainer authorization.
-- Binary payloads are committed in a follow-up commit per ADR-0037
-  (self-referential sha is impossible by construction).
+- All work lands on `530` (the release integration branch); ticket PRs
+  #584–#593 merged in dependency order. `530` → `main` still requires
+  explicit maintainer authorization.
+- #549 stays open pending **external independent visual acceptance** —
+  the agent-side evidence package (contract, merged PRs, styled-cell
+  assertions, PTY before/after, ANSI style renders, real-terminal
+  light/dark pixels) is complete and indexed for the reviewer.
+- Binary payloads are committed per ADR-0037 (self-referential sha is
+  impossible by construction); the final set is at `8eb067e`.
