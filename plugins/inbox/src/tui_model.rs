@@ -182,6 +182,40 @@ fn organize_label(kind: &str) -> &str {
     kind
 }
 
+/// Human deadline label for a snoozed item's `until` (tui-visual-v2
+/// §3.3.1): relative phrasing under 24h (`in 30m`, `in 2h`), weekday +
+/// local clock under a week (`Fri 18:00`), `Mon DD HH:MM` beyond —
+/// never raw ISO-8601. An expired mark reads `now`; unparsable input
+/// falls back to the sanitized raw string rather than an invented time.
+pub fn snooze_until_label(until: &str, now: chrono::DateTime<chrono::Local>) -> String {
+    use chrono::{Duration, Local, Timelike};
+    let Some(dt) = crate::model::parse_instant(until) else {
+        return sanitize_display(until);
+    };
+    let local = dt.with_timezone(&Local);
+    let delta = local.signed_duration_since(now);
+    if delta <= Duration::zero() {
+        return "now".to_string();
+    }
+    let mins = delta.num_minutes();
+    if mins < 60 {
+        return format!("in {}m", mins.max(1));
+    }
+    let hours = delta.num_hours();
+    if hours < 24 {
+        return format!("in {}h", hours);
+    }
+    if delta.num_days() < 7 {
+        return format!(
+            "{} {:02}:{:02}",
+            local.format("%a"),
+            local.hour(),
+            local.minute()
+        );
+    }
+    format!("{}", local.format("%b %d %H:%M"))
+}
+
 /// Short badge string for one inbox item (pin / attention / organize / links).
 pub fn item_badges(item: &TuiItem) -> String {
     let mut parts: Vec<String> = Vec::new();
@@ -195,7 +229,11 @@ pub fn item_badges(item: &TuiItem) -> String {
         let kind = organize_label(&org.kind);
         if org.kind == "snoozed" {
             if let Some(until) = &org.until {
-                parts.push(format!("{}→{}", kind, until));
+                parts.push(format!(
+                    "{}→{}",
+                    kind,
+                    snooze_until_label(until, chrono::Local::now())
+                ));
                 // fallthrough handled below — kind already pushed
             } else {
                 parts.push(kind.to_string());
@@ -325,7 +363,12 @@ pub fn item_detail_lines(item: &TuiItem, generated_at: Option<&str>) -> Vec<Stri
         let until = o
             .until
             .as_deref()
-            .map(|u| format!(" · snoozed until {}", u))
+            .map(|u| {
+                format!(
+                    " · back {}",
+                    snooze_until_label(u, chrono::Local::now())
+                )
+            })
             .unwrap_or_default();
         lines.push(format!(
             "organize  {}{}{}",

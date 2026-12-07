@@ -2066,9 +2066,13 @@ fn inbox_group_rank(item: &TuiItem) -> u8 {
 
 /// Right-side status badges for one item: glyph+label pairs, never
 /// color-only (tui-visual-v1 §3). All values are real item fields.
-fn inbox_item_badges(item: &TuiItem, theme: &Theme) -> Vec<Badge> {
+/// `include_attention` is false on grouped list rows: the `attention`
+/// group header and the `agent · blocked` secondary already carry the
+/// fact, so the `! attention` badge would be a redundant echo
+/// (tui-visual-v2 §3.3.1). Detail keeps it — there is no group header.
+fn inbox_item_badges(item: &TuiItem, theme: &Theme, include_attention: bool) -> Vec<Badge> {
     let mut out: Vec<Badge> = Vec::new();
-    if item.attention {
+    if include_attention && item.attention {
         out.push(Badge::plain("! attention", theme.warning, 0));
     }
     if item.pinned {
@@ -2078,7 +2082,11 @@ fn inbox_item_badges(item: &TuiItem, theme: &Theme) -> Vec<Badge> {
         let mut label = org.kind.clone();
         if org.kind == "snoozed" {
             if let Some(until) = &org.until {
-                label = format!("{}→{}", org.kind, sanitize_display(until));
+                label = format!(
+                    "{}→{}",
+                    org.kind,
+                    tui_model::snooze_until_label(until, chrono::Local::now())
+                );
             }
         }
         out.push(Badge::plain(&label, theme.info, 10));
@@ -2174,19 +2182,18 @@ fn item_row(
         if is_sel { "▌ " } else { "  " }.to_string(),
         if is_sel { theme.primary } else { theme.muted },
     ));
-    if item.attention {
-        row.prefix.push(("! ".to_string(), theme.warning));
-    }
     row.primary_style = Some(title_style);
     row.metadata = secondary;
-    row.badges = inbox_item_badges(item, theme);
+    row.badges = inbox_item_badges(item, theme, false);
     row.selected = is_sel;
 
     // The row affordance is the single reference mutation for an
-    // unorganized inbox item. Snooze/restore/pin and the action long
-    // tail stay on direct keys or in the actions menu; they are not
-    // additional row buttons (tui-visual-v2 §2.3/§2.8).
-    if item.in_inbox && item.organize.is_none() {
+    // unorganized inbox item, painted only on the selected row —
+    // settle acts on the cursor context, never as a per-row wall of
+    // identical buttons (tui-visual-v2 §2.3/§2.8, #549 review).
+    // Snooze/restore/pin and the action long tail stay on direct keys
+    // or in the actions menu.
+    if is_sel && item.in_inbox && item.organize.is_none() {
         row.action = Some(RowAction::secondary("settle", true));
     }
 
@@ -2215,7 +2222,7 @@ fn render_detail_pager(
 
     // Header: bold title + right badges from the source item.
     let badges = item
-        .map(|i| inbox_item_badges(i, &theme))
+        .map(|i| inbox_item_badges(i, &theme, true))
         .unwrap_or_default();
     let badge_text: String = badges
         .iter()
@@ -2895,6 +2902,135 @@ fn tui_main(args: &[String]) -> i32 {
 #[cfg(test)]
 mod tests {
     use hoxay_tui::console::fit_hint_text as fit_status_hint;
+    use hoxay_tui::testkit::{area_text, find_text, row_text};
+    use ratatui::backend::TestBackend;
+    use ratatui::Terminal;
+
+    use super::*;
+    use crate::state::AgentSessionRef;
+
+    fn test_ctx() -> PinnedContext {
+        PinnedContext {
+            origin_json: None,
+            workspace_id: None,
+            focused_pane_id: None,
+            surface_pane_id: None,
+            socket_path: None,
+            session: Some("test-session".to_string()),
+        }
+    }
+
+    fn tui_item(title: &str, attention: bool) -> TuiItem {
+        TuiItem {
+            pane_id: format!("w1:p{}", title.len()),
+            workspace_id: Some("w1".to_string()),
+            tab_id: None,
+            title: Some(title.to_string()),
+            cwd: Some("/repo/hoxay-plugins".to_string()),
+            agent_status: Some(if attention {
+                "blocked".to_string()
+            } else {
+                "idle".to_string()
+            }),
+            state_change_seq: None,
+            agent_session: Some(AgentSessionRef {
+                agent: Some("devin".to_string()),
+                ..Default::default()
+            }),
+            organize: None,
+            pinned: false,
+            order: None,
+            attention,
+            in_inbox: true,
+            links: Vec::new(),
+        }
+    }
+
+    fn render_app(app: &mut App, width: u16, height: u16) -> ratatui::buffer::Buffer {
+        let backend = TestBackend::new(width, height);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal.draw(|f| render(app, f)).unwrap();
+        terminal.backend().buffer().clone()
+    }
+
+    fn app_with(items: Vec<TuiItem>) -> App {
+        let mut app = App::new(test_ctx());
+        app.items = items;
+        app.state = ViewState::Ready;
+        app.status = String::new();
+        app
+    }
+
+    #[test]
+    fn attention_group_first_without_redundant_bang() {
+        let mut app = app_with(vec![
+            tui_item("Plain inbox task", false),
+            tui_item("Blocked task", true),
+        ]);
+        let buf = render_app(&mut app, 120, 30);
+        let text = area_text(&buf, buf.area);
+        let joined = text.join("\n");
+        let attn_hdr = joined.find("attention (").expect("attention group header");
+        let inbox_hdr = joined.find("inbox (").expect("inbox group header");
+        assert!(attn_hdr < inbox_hdr, "attention group must precede inbox");
+        // Grouped attention rows drop the `!` prefix and `! attention`
+        // badge — the header + `blocked` secondary carry the fact.
+        assert!(!joined.contains("! attention"));
+        let (_, ay) = find_text(&buf, "Blocked task").unwrap();
+        let row = row_text(&buf, ay, 0, 120);
+        assert!(!row.contains('!'), "attention row keeps a redundant !: {row}");
+        assert!(row.contains("blocked"), "blocked status missing: {row}");
+    }
+
+    #[test]
+    fn settle_chip_only_on_selected_row() {
+        let mut app = app_with(vec![
+            tui_item("First task", false),
+            tui_item("Second task", false),
+        ]);
+        let buf = render_app(&mut app, 120, 30);
+        let (_, y_first) = find_text(&buf, "First task").unwrap();
+        let (_, y_second) = find_text(&buf, "Second task").unwrap();
+        assert!(row_text(&buf, y_first, 0, 120).contains("settle"));
+        assert!(!row_text(&buf, y_second, 0, 120).contains("settle"));
+        // Cursor on the second item moves the single settle chip.
+        app.cursor = 1;
+        let buf = render_app(&mut app, 120, 30);
+        let (_, y1) = find_text(&buf, "Second task").unwrap();
+        assert!(row_text(&buf, y1, 0, 120).contains("settle"));
+        let (_, y0) = find_text(&buf, "First task").unwrap();
+        assert!(!row_text(&buf, y0, 0, 120).contains("settle"));
+    }
+
+    #[test]
+    fn snoozed_badge_uses_relative_local_not_iso() {
+        let mut item = tui_item("Snoozed task", false);
+        let until = (chrono::Local::now() + chrono::Duration::hours(2)).to_rfc3339();
+        item.organize = Some(tui_model::TuiOrganize {
+            kind: "snoozed".to_string(),
+            since: chrono::Local::now().to_rfc3339(),
+            until: Some(until.clone()),
+        });
+        item.in_inbox = false;
+        let mut app = app_with(vec![item]);
+        app.section = Section::Hidden;
+        let buf = render_app(&mut app, 120, 30);
+        let joined = area_text(&buf, buf.area).join("\n");
+        assert!(joined.contains("snoozed→in "), "relative label: {joined}");
+        assert!(!joined.contains(&until), "raw ISO until leaked: {joined}");
+        assert!(!joined.contains("T"), "ISO timestamp leaked: {joined}");
+    }
+
+    #[test]
+    fn narrow_keeps_title_and_drops_secondary() {
+        let mut app = app_with(vec![tui_item(
+            "A rather long human readable task title",
+            false,
+        )]);
+        let buf = render_app(&mut app, 40, 24);
+        let joined = area_text(&buf, buf.area).join("\n");
+        assert!(joined.contains("human readable"), "title starved: {joined}");
+    }
 
     #[test]
     fn hint_fits_without_truncation() {
