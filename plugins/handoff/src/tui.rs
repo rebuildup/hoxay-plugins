@@ -68,6 +68,7 @@ use hoxay_tui::elements::{
     button, dialog_footer, dialog_header, pad_row, ButtonKind, HitId, HitMap,
 };
 use hoxay_tui::safety::sanitize_display;
+use hoxay_tui::text::wrap_text;
 use hoxay_tui::shell;
 use hoxay_tui::theme::Theme;
 
@@ -1611,53 +1612,6 @@ fn pad_start(s: &str, width: usize) -> String {
         return s.to_string();
     }
     format!("{}{s}", " ".repeat(width - w))
-}
-
-fn wrap_text(text: &str, width: usize) -> Vec<String> {
-    let width = width.max(1);
-    let mut out = Vec::new();
-    for raw in text.split('\n') {
-        let mut line = String::new();
-        let mut w = 0usize;
-        for word in raw.split(' ') {
-            let ww = UnicodeWidthStr::width(word);
-            if w > 0 && w + 1 + ww > width {
-                out.push(std::mem::take(&mut line));
-                w = 0;
-            }
-            if w > 0 {
-                line.push(' ');
-                w += 1;
-            }
-            let mut rest = word;
-            while UnicodeWidthStr::width(rest) > width.saturating_sub(w) && w > 0 {
-                let mut cut = 0usize;
-                let mut cw = 0usize;
-                for ch in rest.chars() {
-                    let c = unicode_width::UnicodeWidthChar::width(ch).unwrap_or(0);
-                    if cw + c > width - w {
-                        break;
-                    }
-                    cw += c;
-                    cut += ch.len_utf8();
-                }
-                if cut == 0 {
-                    break;
-                }
-                line.push_str(&rest[..cut]);
-                out.push(std::mem::take(&mut line));
-                rest = &rest[cut..];
-                w = 0;
-            }
-            line.push_str(rest);
-            w += UnicodeWidthStr::width(rest);
-        }
-        out.push(line);
-    }
-    if out.is_empty() {
-        out.push(String::new());
-    }
-    out
 }
 
 // --- screens ---------------------------------------------------------------------
