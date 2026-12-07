@@ -188,10 +188,11 @@ def main():
     sc = sys.argv[1] if len(sys.argv) > 1 else "main"
 
     if sc == "main":
-        # tui-visual-v1: console with themed header buttons, selected-
-        # record summary row, `/`-filterable rows; Detail and Scroll
-        # render as chromeless canvases; Prompt/Select/Confirm are
-        # shared-chrome dialogs. Clicks are text-driven.
+        # tui-visual-v2 §3.10.1: four-band console — context strip
+        # actions, scope strip summary/`/` filter, ListRow records,
+        # status-band hints. Detail and Scroll render as chromeless
+        # canvases; Prompt/Select/Confirm are shared-chrome dialogs.
+        # Clicks are text-driven.
         s = Session("main")
         s.pump(1.5)  # boot: capability + list load
         s.snap("01-console")
@@ -228,8 +229,8 @@ def main():
         s.quit()
 
     elif sc == "narrow":
-        # tui-visual-v1 §5.8: the console degrades across the contract
-        # width matrix (120/80/60/40) — header buttons drop
+        # tui-visual-v2 §5: the console degrades across the contract
+        # width matrix (120/80/60/40) — context actions shed
         # right-to-left, rows clip honestly, dialogs clamp to the body.
         s = Session("narrow", cols=120, rows=30)
         s.pump(1.5)
@@ -265,25 +266,24 @@ def main():
         s.quit()
 
     elif sc == "mouse":
-        # tui-visual-v1 §5: click selects rows / activates buttons,
+        # tui-visual-v2 §5: click selects rows / activates chips,
         # wheel scrolls the detail canvas or nudges the selection,
         # dialog rows/buttons are clickable. Clicks are text-driven —
         # the layout carries no fixed offsets.
         s = Session("mouse")
         s.pump(1.5)
         s.snap("01-console")
-        # Click a record row (a non-selected handoff id).
-        pos = s.find_text("ho-mx82kvr1")
-        assert pos, "record row missing"
-        s.mouse(0, pos[0] + 10, pos[1] + 1, settle=0.4)
+        # Click a record row via its unique status badge (the
+        # superseded record is the only one carrying that badge).
+        s.click_text("superseded", settle=0.4)
         s.pump(0.3)
         s.snap("02-after-row-click")
         s.mouse(65, 10, 12)  # wheel down → cursor nudge
         s.pump(0.3)
         s.snap("03-after-wheel")
         # Open the detail canvas via Enter on the delivered record
-        # (cursor pos1 → pos5; move_cursor wraps), then wheel-scroll.
-        s.send("jjjj", settle=0.15)
+        # (oldest row; cursor wraps back to it), then wheel-scroll.
+        s.send("jjjjj", settle=0.15)
         s.send("\r", settle=0.1)
         s.pump(1.5)
         s.snap("04-detail-canvas")
@@ -307,8 +307,9 @@ def main():
         s.click_text(" create ", row=0, settle=0.5)
         s.snap("09-create-dialog")
         # Click a pane row inside the dialog → activates the pick and
-        # advances to the strategy picker.
-        pos = s.find_text("w1:p2")
+        # advances to the strategy picker. The pane title is unique to
+        # the dialog (console rows also carry `src w1:pN` metadata).
+        pos = s.find_text("Fix flaky retry test")
         assert pos, "pane row missing"
         s.mouse(0, pos[0] + 6, pos[1] + 1, settle=0.4)
         s.pump(0.4)

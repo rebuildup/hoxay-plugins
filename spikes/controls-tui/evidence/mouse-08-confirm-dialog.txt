@@ -4,10 +4,10 @@
 pane: w1:p3
 agent: codex
 status: blocked
-state_change_seq: 2
-workspace: w1 · tab: w1:t1
-cwd: /Users/rebui/wo┌──────────────────────────────────────────────────────────┐
-agent_session: unkno│confirm                                                esc│
+state_change_seq: 7
+workspace: unknown · tab: unknown
+cwd: /tmp/ctl-seed/h┌──────────────────────────────────────────────────────────┐
+agent_session: sess-│confirm                                                esc│
 interactive_ready: u│                                                          │
                     │Focus this agent's pane?                                  │
 ops: s send · c comm│pane: w1:p3                                               │us · R refresh

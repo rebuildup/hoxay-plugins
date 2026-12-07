@@ -1,5 +1,5 @@
 # scenario=narrow step=05-w40-breakdown-menu size=40x24 bg_rows=[5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
- usage — usage scroll 1/25       reload
+ usage — usage scroll 1/29       reload
  usage  quota  cost  divergence
 totals:
   events=7 · sessions_with_usage=2
@@ -9,17 +9,17 @@ totals:
 c│                                    │
  │/ filter                            │2
  │▌ by_pr…  2 rows                    │0
- │  by_mo…  1 rows                    │
+ │  by_mo…  1 rows                    │h
  │  by_ho…  1 rows                    │
-c│  by_pr…  2 rows                    │e
+ │  by_pr…  2 rows                    │t
  │  by_se…  2 rows                    │
- │  by_pa…  1 rows                    │
- │                                    │o
- │                                    │=
+c│  by_pa…  1 rows                    │e
  │                                    │
-b└────────────────────────────────────┘
-  by_provider:
-    claude                       ev=
-    codex                        ev=
-  by_model:
- 1-4 sections · tab cycle · p provider ·
+ │                                    │
+ │                                    │o
+ └────────────────────────────────────┘=
+    opencode: status=supported sessions=
+    pi: status=unknown sessions=1 ok=0 i
+
+breakdowns:
+ 1-4 sections · tab cycle · p provider…

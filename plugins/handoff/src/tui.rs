@@ -59,6 +59,10 @@ use hoxay_herdr_client::commands::{session_snapshot, CallOptions};
 use hoxay_herdr_client::snapshot::{PaneInfo, SessionSnapshot, WorkspaceInfo};
 use hoxay_herdr_client::socket;
 use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions};
+use hoxay_tui::console::{
+    console_bands, context_strip, fit_hint_text as fit_console_hint_text, render_list_row,
+    resize_hint, Badge, ListRow, RowAction,
+};
 use hoxay_tui::elements::{
     button, dialog_footer, dialog_header, pad_row, ButtonKind, HitId, HitMap,
 };
@@ -316,8 +320,17 @@ fn cli_error_line(err: &CliFail) -> String {
     format!("{kind}: {}", err.message)
 }
 
+/// List-row payload for one handoff record: the id used for open/detail
+/// flows plus the raw `list` item so the v2 row can compose
+/// id/kind/status/route without re-parsing display strings.
+#[derive(Clone)]
+struct RecordItem {
+    id: String,
+    raw: Map<String, Value>,
+}
+
 /// List-item row for one handoff record (from `list` payload `items[]`).
-fn record_select_item(item: &Map<String, Value>) -> SelectItem<PickValue> {
+fn record_select_item(item: &Map<String, Value>) -> SelectItem<RecordItem> {
     let id = jstr(item.get("id")).unwrap_or_else(|| "?".into());
     let status = jstr(item.get("status")).unwrap_or_else(|| "?".into());
     let strategy = jstr(item.get("strategy")).unwrap_or_else(|| "?".into());
@@ -365,12 +378,115 @@ fn record_select_item(item: &Map<String, Value>) -> SelectItem<PickValue> {
     ]
     .join("\n");
     SelectItem {
-        value: PickValue::Str(id),
+        value: RecordItem {
+            id: id.clone(),
+            raw: item.clone(),
+        },
         label,
         detail,
         disabled: false,
         disabled_reason: String::new(),
     }
+}
+
+/// Compact age from an RFC3339 timestamp (`2h`, `3d`, …); falls back to
+/// the date prefix when the timestamp does not parse.
+fn age_label(created_at: &str) -> String {
+    let Ok(ts) = chrono::DateTime::parse_from_rfc3339(created_at) else {
+        return created_at.chars().take(10).collect();
+    };
+    let secs = (chrono::Utc::now() - ts.with_timezone(&chrono::Utc))
+        .num_seconds()
+        .max(0);
+    if secs < 60 {
+        "now".to_string()
+    } else if secs < 3600 {
+        format!("{}m", secs / 60)
+    } else if secs < 86_400 {
+        format!("{}h", secs / 3600)
+    } else if secs < 86_400 * 30 {
+        format!("{}d", secs / 86_400)
+    } else {
+        format!("{}mo", secs / (86_400 * 30))
+    }
+}
+
+/// Row-prefix id: the random hex suffix of `ho-<base36-ms>-<8hex>`
+/// (the whole id when the shape does not match).
+fn record_short_id(id: &str) -> &str {
+    id.rsplit('-').next().unwrap_or(id)
+}
+
+/// §3.10.1 console row: `short-id` prefix + strategy primary, status
+/// badge, muted `created <age> · src <pane> → dst <pane>` metadata.
+fn record_list_row(
+    item: &SelectItem<RecordItem>,
+    is_sel: bool,
+    theme: &Theme,
+) -> ListRow {
+    let raw = &item.value.raw;
+    let status = jstr(raw.get("status")).unwrap_or_else(|| "?".into());
+    let strategy = jstr(raw.get("strategy")).unwrap_or_else(|| "?".into());
+    let created = jstr(raw.get("created_at")).unwrap_or_default();
+    let transfer = raw.get("transfer").and_then(Value::as_object);
+    let src_pane = transfer.and_then(|t| jstr(t.get("pane_id")));
+    let dst_pane = jstr(raw.get("target_pane_id"));
+    let child_count = raw
+        .get("child_count")
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    let check_state = raw
+        .get("transfer_check")
+        .and_then(Value::as_object)
+        .and_then(|c| jstr(c.get("state")));
+
+    let mut row = ListRow::new(&strategy.replace('_', " "));
+    row.marker = Some((
+        if is_sel { "▌ " } else { "  " }.to_string(),
+        if is_sel { theme.primary } else { theme.muted },
+    ));
+    row.prefix = vec![(
+        format!("{} ", record_short_id(&item.value.id)),
+        theme.muted,
+    )];
+    let mut meta = format!("created {}", age_label(&created));
+    if let Some(src) = src_pane {
+        meta.push_str(&format!(" · src {src}"));
+        if let Some(dst) = dst_pane {
+            meta.push_str(&format!(" → dst {dst}"));
+        }
+    }
+    row.metadata = meta;
+
+    let status_style = match status.as_str() {
+        "done" | "delivered" => theme.success,
+        "failed" => theme.error,
+        "superseded" => theme.disabled,
+        _ => theme.info,
+    };
+    row.badges.push(Badge::plain(&status, status_style, 1));
+    if let Some(rel) = raw.get("relationship").and_then(Value::as_object) {
+        let kind = jstr(rel.get("kind")).unwrap_or_else(|| "link".into());
+        let parent = jstr(rel.get("parent_id"))
+            .map(|p| record_short_id(&p).to_string())
+            .unwrap_or_else(|| "?".into());
+        row.badges
+            .push(Badge::plain(&format!("{kind}→{parent}"), theme.muted, 10));
+    }
+    if child_count > 0 {
+        row.badges
+            .push(Badge::plain(&format!("+{child_count}"), theme.muted, 10));
+    }
+    match check_state.as_deref() {
+        Some("stale") => row
+            .badges
+            .push(Badge::plain("stale", theme.warning, 3)),
+        Some("unchecked") => row
+            .badges
+            .push(Badge::plain("unchecked", theme.muted, 12)),
+        _ => {}
+    }
+    row
 }
 
 /// Header + check lines for a `status` payload (detail view top).
@@ -1286,6 +1402,62 @@ impl<T: Clone> SelectList<T> {
     fn filtered_len(&self) -> usize {
         self.filtered_indices().len()
     }
+
+    /// Whether the `/` filter line is rendered (editing or committed).
+    fn filter_line_visible(&self) -> bool {
+        self.filter_active || !self.committed_filter.is_empty()
+    }
+
+    /// Render filtered rows through the v2 `ListRow` anatomy
+    /// (tui-visual-v2 §2.3). Returns styled lines, `(filtered_pos,
+    /// line_index)` hit pairs for mouse dispatch, and the post-render
+    /// `scroll_top`.
+    fn render_rows(
+        &mut self,
+        width: u16,
+        height: usize,
+        theme: &Theme,
+        make_row: impl Fn(&SelectItem<T>, bool, &Theme) -> ListRow,
+    ) -> (Vec<Line<'static>>, Vec<(usize, usize)>, usize) {
+        let f = self.filtered_indices();
+        let list_len = f.len();
+        let visible = height.max(1);
+        let pos = self.filtered_position();
+        if pos < self.scroll_top {
+            self.scroll_top = pos;
+        }
+        if pos >= self.scroll_top + visible {
+            self.scroll_top = pos + 1 - visible;
+        }
+        if list_len > visible {
+            self.scroll_top = self.scroll_top.min(list_len.saturating_sub(visible));
+        }
+
+        let mut lines: Vec<Line<'static>> = Vec::new();
+        let mut hits: Vec<(usize, usize)> = Vec::new();
+        if list_len == 0 {
+            lines.push(Line::from(Span::styled(
+                format!("  {}", self.empty_text),
+                theme.muted,
+            )));
+        } else {
+            for i in 0..visible.min(list_len.saturating_sub(self.scroll_top)) {
+                let filtered_pos = self.scroll_top + i;
+                let row_idx = f[filtered_pos];
+                let item = &self.items[row_idx];
+                let is_sel = row_idx == self.cursor;
+                let mut row = make_row(item, is_sel, theme);
+                row.selected = is_sel;
+                hits.push((filtered_pos, lines.len()));
+                lines.push(render_list_row(&row, width, theme).line);
+            }
+        }
+        while lines.len() < height {
+            lines.push(Line::from(""));
+        }
+        lines.truncate(height);
+        (lines, hits, self.scroll_top)
+    }
 }
 
 enum ListKeyResult {
@@ -1411,7 +1583,7 @@ enum Phase {
 }
 
 struct ListScreen {
-    list: SelectList<PickValue>,
+    list: SelectList<RecordItem>,
     phase: Phase,
     error_text: String,
     status_filter: String,
@@ -3564,181 +3736,149 @@ impl App {
         }
     }
 
-    /// Console (tui-visual-v1 §5.6/§5.7): themed header `button()`
-    /// actions mirroring the GUI `HandoffsSurface` operations (create /
-    /// status filter / refresh — refresh rightmost so it drops last at
-    /// narrow widths), a muted meta line, the selected-record summary
-    /// row, the `/`-filterable record list with `▌` + `theme.selected`
-    /// rows and hit regions, and a muted hint footer.
+    /// Console (tui-visual-v2 §3.10.1): four-band grammar — the context
+    /// strip carries `handoffs — N records` identity plus the create /
+    /// status-filter / refresh actions; the scope strip shows the `/`
+    /// filter draft or the selected-record summary; the body renders
+    /// `ListRow` records; the status band carries hints and the
+    /// ` n/m ` scroll position.
     fn render_console(&mut self, frame: &mut ratatui::Frame, area: Rect) {
         let theme = self.theme.clone();
-        let width = area.width as usize;
-        if width == 0 || area.height == 0 {
+        let Some(bands) = console_bands(area) else {
+            frame.render_widget(Paragraph::new(resize_hint(area, &theme)), area);
+            return;
+        };
+        let width = bands.context.width;
+        let Some(Screen::List(s)) = self.stack.last_mut() else {
+            return;
+        };
+        if s.phase != Phase::Ready {
+            let lines = loading_error_lines(
+                s.phase,
+                "loading handoff records…",
+                "failed to load records",
+                &s.error_text,
+                area.width as usize,
+                area.height as usize,
+                "R — retry · c create · f status · r refresh",
+                &theme,
+            );
+            frame.render_widget(Paragraph::new(lines), area);
             return;
         }
 
-        // --- header: title + action buttons -----------------------------
-        let (title, meta) = match self.top() {
-            Screen::List(s) => {
-                let count = if s.phase == Phase::Ready {
-                    s.list.filtered_len()
-                } else {
-                    0
-                };
-                let title = if s.status_filter.is_empty() {
-                    format!("handoffs — {count}")
-                } else {
-                    format!(
-                        "handoffs · status:{} — {count}",
-                        sanitize_display(&s.status_filter)
-                    )
-                };
-                let meta = format!(
-                    "{} · {}",
-                    if s.status_filter.is_empty() {
-                        "all statuses".to_string()
-                    } else {
-                        format!("status: {}", sanitize_display(&s.status_filter))
-                    },
-                    format_target_label(&self.target)
-                );
-                (title, meta)
-            }
-            _ => ("handoffs".to_string(), String::new()),
+        // --- context strip: identity · count + surface actions --------
+        let count = s.list.filtered_len();
+        let status_part = if s.status_filter.is_empty() {
+            "all statuses".to_string()
+        } else {
+            format!("status: {}", sanitize_display(&s.status_filter))
         };
-
-        let buttons: Vec<(HitId, &str, u16)> = vec![
-            (HIT_CREATE, "create", 64),
-            (HIT_FILTER, "filter", 52),
-            (HIT_REFRESH, "refresh", 44),
+        let left = vec![Span::styled(
+            format!(
+                " handoffs — {} record{} · {} · {} ",
+                count,
+                if count == 1 { "" } else { "s" },
+                status_part,
+                sanitize_display(&format_target_label(&self.target)),
+            ),
+            theme.foreground.add_modifier(Modifier::BOLD),
+        )];
+        let actions = vec![
+            RowAction::secondary("create", true),
+            RowAction::secondary("status", true),
+            RowAction::secondary("refresh", true),
         ];
-        // Right-to-left placement: the LAST entry (refresh) sits
-        // rightmost and drops last at narrow widths; the title gets
-        // whatever columns remain left of the placed buttons.
-        let mut cx = width;
-        let mut placed: Vec<(HitId, Vec<Span<'static>>, u16, u16)> = Vec::new();
-        for (id, label, min_w) in buttons.iter().rev() {
-            if width < *min_w as usize {
-                continue;
-            }
-            let (spans, w) = button(label, ButtonKind::Secondary, true, false, &theme);
-            if cx < w as usize + 12 {
-                continue;
-            }
-            cx -= w as usize;
-            placed.push((*id, spans, w, cx as u16));
-            cx = cx.saturating_sub(1);
-        }
-        let title_zone = cx.saturating_sub(2).max(8.min(width));
-        frame.render_widget(
-            Paragraph::new(Line::from(Span::styled(
-                clip(&title, title_zone),
-                theme.foreground.add_modifier(Modifier::BOLD),
-            ))),
-            Rect::new(area.x, area.y, area.width.min(title_zone as u16), 1),
-        );
-        for (id, spans, w, rx) in placed {
-            let bx = area.x + rx;
-            frame.render_widget(
-                Paragraph::new(Line::from(spans)),
-                Rect::new(bx, area.y, w, 1),
+        let ctx_hits = [HIT_CREATE, HIT_FILTER, HIT_REFRESH];
+        let (strip, rects) = context_strip(left, &actions, width, &theme);
+        frame.render_widget(Paragraph::new(strip), bands.context);
+        for ((x, w), id) in rects.iter().zip(ctx_hits.iter()) {
+            self.hits.push(
+                *id,
+                Rect::new(bands.context.x + x, bands.context.y, *w, 1),
             );
-            self.hits.push(id, Rect::new(bx, area.y, w, 1));
         }
 
-        let mut y = area.y + 1;
-        let footer_y = area.y + area.height.saturating_sub(1);
-
-        // --- meta line ----------------------------------------------------
-        if y < footer_y && !meta.is_empty() {
-            frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(clip(&meta, width), theme.muted))),
-                Rect::new(area.x, y, area.width, 1),
-            );
-            y += 1;
-        }
-
-        // --- summary row: selected record --------------------------------
-        if y < footer_y {
-            let summary = match self.top() {
-                Screen::List(s) if s.phase == Phase::Ready => match s.list.selected() {
-                    Some(item) => {
-                        let mut text =
-                            format!(" ▸ {}", sanitize_display(&ellipsize(&item.label, 48)));
-                        let first = item.detail.lines().next().unwrap_or("");
-                        if !first.is_empty() {
-                            text.push_str(&format!(
-                                " — {}",
-                                sanitize_display(&ellipsize(first, 60))
-                            ));
-                        }
-                        if item.disabled {
-                            text.push_str(" · disabled");
-                        }
-                        text
-                    }
-                    None => " no handoff records — c create one from a pane".to_string(),
-                },
-                Screen::List(s) if s.phase == Phase::Loading => {
-                    " loading handoff records…".to_string()
-                }
-                Screen::List(s) if s.phase == Phase::Error => {
-                    format!(" failed to load records: {}", s.error_text)
-                }
-                _ => String::new(),
+        // --- scope strip: `/` filter state, else selected summary ------
+        let scope_line = if s.list.filter_line_visible() {
+            let q = s.list.filter_query();
+            let draft = if s.list.filter_active {
+                format!("/ {}▏", sanitize_display(&q))
+            } else {
+                format!(" filter: {}", sanitize_display(&q))
             };
-            frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(clip(&summary, width), theme.muted))),
-                Rect::new(area.x, y, area.width, 1),
-            );
-            y += 1;
-        }
+            Line::from(Span::styled(draft, theme.primary))
+        } else {
+            let summary = match s.list.selected() {
+                Some(item) => {
+                    let raw = &item.value.raw;
+                    let status =
+                        jstr(raw.get("status")).unwrap_or_else(|| "?".into());
+                    let strategy =
+                        jstr(raw.get("strategy")).unwrap_or_else(|| "?".into());
+                    format!(
+                        " ▸ {} {} — {}",
+                        sanitize_display(record_short_id(&item.value.id)),
+                        sanitize_display(&strategy.replace('_', " ")),
+                        sanitize_display(&status),
+                    )
+                }
+                None => " j/k select · enter detail · c create".to_string(),
+            };
+            Line::from(Span::styled(
+                clip(&summary, width as usize),
+                theme.muted,
+            ))
+        };
+        frame.render_widget(Paragraph::new(scope_line), bands.scope);
 
         // --- body: record rows -------------------------------------------
-        let body_h = footer_y.saturating_sub(y) as usize;
+        let body = bands.body;
+        let body_h = body.height as usize;
         if body_h == 0 {
             return;
         }
-        let body = Rect::new(area.x, y, area.width, body_h as u16);
-        if let Screen::List(s) = self.top_mut() {
-            if s.phase == Phase::Ready {
-                let (list_lines, top, chrome, rows) = s.list.render_panel(width, body_h, &theme);
-                frame.render_widget(Paragraph::new(list_lines), body);
-                for i in 0..rows {
-                    let ry = y + chrome as u16 + i as u16;
-                    if ry < footer_y {
-                        self.hits.push(
-                            HIT_ITEM_BASE + (top + i) as HitId,
-                            Rect::new(area.x, ry, area.width, 1),
-                        );
-                    }
-                }
-            } else {
-                let lines = loading_error_lines(
-                    s.phase,
-                    "loading handoff records…",
-                    "failed to load records",
-                    &s.error_text,
-                    width,
-                    body_h,
-                    "R — retry · Esc — quit",
-                    &theme,
-                );
-                frame.render_widget(Paragraph::new(lines), body);
-            }
+        let (lines, item_hits, scroll_pos) = {
+            let (ls, hits, top) =
+                s.list.render_rows(body.width, body_h, &theme, record_list_row);
+            (
+                ls,
+                hits,
+                (
+                    s.list.filtered_position(),
+                    s.list.filtered_len(),
+                    top,
+                ),
+            )
+        };
+        frame.render_widget(Paragraph::new(lines), body);
+        for (pos, ly) in item_hits {
+            self.hits.push(
+                HIT_ITEM_BASE + pos as HitId,
+                Rect::new(body.x, body.y + ly as u16, body.width, 1),
+            );
         }
 
-        // --- footer hint --------------------------------------------------
-        frame.render_widget(
-            Paragraph::new(Line::from(Span::styled(
-                clip(
-                    "enter detail · c create · f status · r refresh · / filter · esc/q quit",
-                    width,
-                ),
-                theme.muted,
-            ))),
-            Rect::new(area.x, footer_y, area.width, 1),
-        );
+        // --- status strip: hints + scroll position ----------------------
+        let hint_src = "enter detail · c create · f status · r refresh · / filter · ? help · q quit";
+        let pos = if scroll_pos.1 > body_h {
+            format!(" {}/{} ", scroll_pos.0 + 1, scroll_pos.1)
+        } else {
+            String::new()
+        };
+        let hint_budget = (bands.status.width as usize).saturating_sub(pos.len() + 1);
+        let fitted = fit_console_hint_text(hint_src, hint_budget.max(10) as u16);
+        let mut fspans = vec![Span::styled(format!(" {fitted}"), theme.muted)];
+        if !pos.is_empty() {
+            let used: usize = fspans
+                .iter()
+                .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
+                .sum();
+            let pad = (bands.status.width as usize).saturating_sub(used + pos.len());
+            fspans.push(Span::raw(" ".repeat(pad)));
+            fspans.push(Span::styled(pos, theme.muted));
+        }
+        frame.render_widget(Paragraph::new(Line::from(fspans)), bands.status);
     }
 
     // --- v2 console surface (tui-surfaces/v2, ADR-0039) ----------------------
@@ -4295,10 +4435,7 @@ fn list_key_action(s: &mut ListScreen, ev: &KeyEvent) -> KeyAct {
         ListKeyResult::Ignored => {}
         ListKeyResult::OpenDetail => {
             return match s.list.selected() {
-                Some(item) => match &item.value {
-                    PickValue::Str(id) => KeyAct::OpenRecord(id.clone()),
-                    _ => KeyAct::None,
-                },
+                Some(item) => KeyAct::OpenRecord(item.value.id.clone()),
                 None => KeyAct::None,
             };
         }

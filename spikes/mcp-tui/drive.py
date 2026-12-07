@@ -41,6 +41,9 @@ def child_env():
     if socket_path:
         env["HERDR_SOCKET_PATH"] = socket_path
     env["TERM"] = "xterm-256color"
+    # Evidence captures simulate a color-capable terminal; drop ambient
+    # NO_COLOR (the binary honors it correctly at runtime).
+    env.pop("NO_COLOR", None)
     return env
 
 

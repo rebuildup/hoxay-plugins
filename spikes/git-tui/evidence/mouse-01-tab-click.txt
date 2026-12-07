@@ -1,12 +1,9 @@
 # scenario=mouse step=01-tab-click size=110x32 bg_rows=[3]
-git-tui-repo  ⎇ main   +0 ~3 ?1                                                                       refresh
- changes  commit  history  compare  sync                                                    1-5 · tab · r · ?
- unstaged (3)                                                                                       stage all
-  M src/auth/session.ts +2 −1  modified · unstaged                                                        diff
-  M src/auth/token.rs +1 −1  modified · unstaged                                                          diff
-  M src/ui/dialog.tsx +2 −1  modified · unstaged                                                          diff
- untracked (1)                                                                                      stage all
- ?? src/auth/oauth.rs  untracked · not in index                                                           diff
+gitv2-fixture  ⎇ main · 2 changes                                                                     refresh
+ changes  commit  history  compare  sync
+filter: author or subject
+ 689a7f2 init  t
+/ filter · j/k · Enter=show · m=more
 
 
 
@@ -30,4 +27,7 @@ git-tui-repo  ⎇ main   +0 ~3 ?1                                               
 
 
 
- git-tui-repo main (no upstream) j/k · s stage · u unstage · d/Enter diff · a all · U unstage-all · D diff
+
+
+
+ Git j/k select · enter show · d diff vs parent · b branches · / filter · ? help

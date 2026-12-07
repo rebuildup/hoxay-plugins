@@ -5,18 +5,18 @@ git-context — task commit_message · pane w1:p2
 repo: /private/tmp/textgen-tui547-repo · branch: main
 
 collected input fields (explicit --input values override these):
+diff: 126 chars
 
 sources:
 [object Object]
 [object Object]
-[object Object]
-                    ┌──────────────────────────────────────────────────────────┐
+                    ┌──────────────────────────────────────────────────────────┐─┐
                     │diff (required) — value or @/path/to/file              esc│
                     │                                                          │
                     │▏                                                         │
                     │                                                          │
                     │enter submit · esc cancel                                 │
-                    └──────────────────────────────────────────────────────────┘
+                    └──────────────────────────────────────────────────────��───┘
 
 
 

@@ -3,7 +3,7 @@
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 binding db-password
 env name: DB_PASSWORD
-ref: infisical:prod:/app/db:password
+ref: infisical:prod:/db:DB_PASSWORD
 
 secret values are NEVER displayed, logged, or placed in argv
 (ADR-0027). Only the name/env/ref metadata above is rendered.

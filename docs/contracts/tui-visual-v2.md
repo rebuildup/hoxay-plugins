@@ -60,10 +60,12 @@ are adopted as **rules**, not inspiration:
   cue, never the sole indicator. The *current value* (e.g. active
   scope, applied filter) is a separate marker (`current`), never
   confused with selection.
-- **R3 Actions are tiered.** The one or two frequent operations on a
-  row appear directly with aligned key hints; everything else lives
-  in a searchable, grouped menu/palette. Row-level action text is
-  reserved for the frequent set — never a chip wall per row.
+- **R3 Actions are tiered.** Frequent operations are direct keys
+  with aligned hints. At most one primary reference action may also
+  appear as the row's trailing affordance; everything else lives in a
+  searchable, grouped menu/palette. Row-level action text is reserved
+  for that single frequent reference action — never a chip wall per
+  row.
 - **R4 Dialogs are bounded and banded.** Overlays are content-sized
   raised surfaces: header (title left, `esc` right), optional body,
   footer band with secondary actions left and the primary action
@@ -123,8 +125,14 @@ last   status strip     — contextual key hints · scroll position · mode
   It never repeats static legends and never duplicates a hint
   already shown in a dialog footer.
 
-Bands may collapse by width (§2.7) but their *order* never changes.
-A surface with a single band still follows the same element rules.
+Console surfaces MUST materialize all four bands in this order. A
+console with no tabs still uses the scope strip for its active scope,
+filter field, or honest result scope (for example `all · 8 items`);
+the band never disappears merely because there is only one scope.
+Bands compress by width/height (§2.7), but their *order and ownership*
+never change. Reading canvases and modal dialogs are not consoles:
+they use the specialized anatomy in §2.5.3/§2.5.4 while keeping the
+same element rules.
 
 ### 2.2 Information hierarchy (normative ordering)
 
@@ -266,7 +274,7 @@ not the call site.
 | --- | --- | --- |
 | ≥92 | wide | full row anatomy; domain content uses width (diff line numbers, two-column detail, meters); never stretch or pad |
 | 56–91 | standard | single-column body; badges shed by priority; detail columns may drop |
-| 40–55 | narrow | context strip keeps identity+counts only; scope tabs abbreviate to short labels; trailing row actions and secondary header buttons drop first; ONE footer hint line, group-truncated |
+| 40–55 | narrow | context strip keeps identity+counts only; scope tabs abbreviate to short labels; the trailing row affordance and secondary header buttons drop first; ONE footer hint line, group-truncated |
 | <40 | minimal | primary list/state + direct actions only; explicit resize hint if honesty is impossible |
 
 Height <24 rows = minimal: critical state + top actions + resize
@@ -304,8 +312,13 @@ live keymap.
 Wireframes show the ≥92-col (or canonical split ~72-col where noted)
 finished form. `▌` = selected row surface, `●` = current marker,
 `!`/`⚠`/`✗`/`✓`/`…` = §2.4 badges. Annotations in *italics* are not
-rendered. Every screen inherits §2 bands it does not explicitly
-show; screens marked **canvas** use §2.5.4.
+rendered. `‹ label ›` in a wireframe denotes a composed painted
+button/control boundary; the angle brackets are notation, not literal
+terminal text. Checkbox notation such as `[x]` is literal. Console
+wireframes show all four bands; subsection wireframes for a tabbed
+console depict the active section's body inside that console's
+invariant frame unless they explicitly include the frame. Screens
+marked **canvas** use §2.5.4.
 
 ### 3.1 `rebuildup.git tui` — repo console (workflow archetype)
 
@@ -347,7 +360,7 @@ Tasks: what changed → stage/commit → inspect diff → branch standing.
  body     ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
  [x] amend last commit
 ──────────────────────────────────────────────────────────────────────────
-   amend                       [ Commit ]  ⏎
+   amend                       ‹ Commit ›  ⏎
  ↑↓ fields · i subject · B body · c commit · a actions · esc changes
 ```
 
@@ -397,7 +410,7 @@ Tasks: what changed → stage/commit → inspect diff → branch standing.
  sync — origin/main                    ⟳ fetched 2m
 ──────────────────────────────────────────────────────────────────────────
   ↑2 ↓1   ahead 2 · behind 1
-  [ Pull ]  [ Push ]  [ Fetch ]
+  ‹ Pull ›  ‹ Push ›  ‹ Fetch ›
   last fetch  2026-12-05 14:02 · remote reachable
   unpushed: a1b2c3d Fix session refresh race
            e4f5g6h Merge pull request #88
@@ -492,7 +505,7 @@ Tasks: scan open work → pick item → read state → act.
 ──────────────────────────────────────────────────────────────────────────
  files changed 4 · commits 3 · reviewers 1
 ──────────────────────────────────────────────────────────────────────────
-   [ Merge ]  [ Comment ]  [ Close ]      refresh · files · checks
+   ‹ Merge ›  ‹ Comment ›  ‹ Close ›      refresh · files · checks
 ```
 
 - Header carries identity+state+checks; meta line muted; body
@@ -518,9 +531,9 @@ Tasks: what needs me → organize the pane → verify.
  working (3)
     Implement TUI theme           claude · idle     ● current · hoxay
     Review PR #531                codex · working   · hoxay
-    Migrate git surface           devin · idle      settle snooze
+    Migrate git surface           devin · idle      settle
  inbox (2)
-    ▌ Polish docs page            pi · idle         settle snooze
+    ▌ Polish docs page            pi · idle         settle
  organized (8)
     Settled pane w1:p3            — settled 2h
 ──────────────────────────────────────────────────────────────────────────
@@ -534,13 +547,14 @@ Tasks: what needs me → organize the pane → verify.
 - Row: title-or-pane-id (honest fallback, `muted` when it IS the
   pane id) + `agent · status` + project label (cwd basename) muted +
   right badges (`!` attention, pin, organize kind, snooze-until,
-  link count). The selected row shows its two most frequent ops as
-  trailing text buttons (`settle snooze`); everything else in `a`.
+  link count). Actionable unorganized rows show at most one trailing
+  reference action (`settle`); snooze stays the tier-0 `n` key and
+  everything else lives in `a`.
 - `a` menu (palette): restore, pin/unpin, archive/unarchive,
   snooze presets, link/unlink, order, watch, transitions — grouped,
   disabled rows show reasons.
 - Narrow (44): badges → glyphs only, project drops, group headers
-  abbreviate (`attn`), trailing buttons drop (keys remain).
+  abbreviate (`attn`), the trailing affordance drops (keys remain).
 
 #### 3.3.2 Item detail (canvas)
 
@@ -582,7 +596,7 @@ field on the scope strip (`/` also focuses it). Help = keymap dialog.
  archived (2)
     legacy       old admin · archived 30d
 ──────────────────────────────────────────────────────────────────────────
- [ register ]  [ discover ]  [ archived ]        filter:▏
+ ‹ register ›  ‹ discover ›  ‹ archived ›        filter:▏
  ↑↓ select · enter detail · n register · d discover · ? help
 ```
 
@@ -602,7 +616,7 @@ field on the scope strip (`/` also focuses it). Help = keymap dialog.
  scripts   check · test · build (defaultProjectScripts)
  settings  theme=dark · notifications=on
 ──────────────────────────────────────────────────────────────────────────
-   [ edit ]  [ pin ]  [ archive ]  [ +repo ]  [ -repo ]  [ scripts ]
+   ‹ edit ›  ‹ pin ›  ‹ archive ›  ‹ +repo ›  ‹ -repo ›  ‹ scripts ›
  j/k scroll · esc back · ? help
 ```
 
@@ -633,7 +647,7 @@ field on the scope strip (`/` also focuses it). Help = keymap dialog.
   test      bun run test       repo    last: fail 1d   ⚠
   build     bun run build      repo    never run
 ──────────────────────────────────────────────────────────────────────────
- [ run ]  [ runs ]  [ refresh ]                    filter:▏
+ ‹ run ›  ‹ runs ›  ‹ refresh ›                    filter:▏
  ↑↓ select · enter detail · x run · R runs · ? help
 ```
 
@@ -649,7 +663,7 @@ field on the scope strip (`/` also focuses it). Help = keymap dialog.
 ──────────────────────────────────────────────────────────────────────────
  <output lines, wrapped, scrollable>
 ──────────────────────────────────────────────────────────────────────────
-   [ stop ]  [ logs ]  [ refresh ]        j/k scroll · esc back · 1/3
+   ‹ stop ›  ‹ logs ›  ‹ refresh ›        j/k scroll · esc back · 1/3
 ```
 
 - Same canvas for run detail, run logs, and script detail
@@ -664,7 +678,7 @@ Tasks: capture now → find a point → inspect diff → restore/delete.
 ```
  checkpoints — /Users/…/hoxay-plugins       ⟳
 ──────────────────────────────────────────────────────────────────────────
- repo: hoxay-plugins▏   group: all ▾   [ limit 50 ]        filter:▏
+ repo: hoxay-plugins▏   group: all ▾   ‹ limit 50 ›        filter:▏
 ──────────────────────────────────────────────────────────────────────────
   nightly pair · grp-mx7z          2 repos · saved 1d      group
   pre-refactor        ck-9f2       main · a1b2c3d · 2h
@@ -672,7 +686,7 @@ Tasks: capture now → find a point → inspect diff → restore/delete.
   auto · every 30m    ck-31bb      main · 8h
   … 46 more
 ──────────────────────────────────────────────────────────────────────────
- [ capture ]  [ save group ]  [ groups ]  [ maint ]  [ drain 3 ]
+ ‹ capture ›  ‹ save group ›  ‹ groups ›  ‹ maint ›  ‹ drain 3 ›
  ↑↓ select · enter detail · d diff · g groups · ? help
 ```
 
@@ -691,7 +705,7 @@ Tasks: capture now → find a point → inspect diff → restore/delete.
 ──────────────────────────────────────────────────────────────────────────
  <show payload: file list with per-file +/- stats>
 ──────────────────────────────────────────────────────────────────────────
-   [ restore ]  [ diff ]  [ delete ]     j/k scroll · esc back
+   ‹ restore ›  ‹ diff ›  ‹ delete ›     j/k scroll · esc back
 ```
 
 - `diff` pushes the diff canvas (same line-number anatomy as §3.1.6,
@@ -712,7 +726,7 @@ Tasks: capture now → find a point → inspect diff → restore/delete.
   deploy-staging   fixed 18:00       next 6h   last ✗ fail 2d  ⚠
   cleanup-tmp      once · disabled   —         never run      draft
 ──────────────────────────────────────────────────────────────────────────
- [ actions ]  [ drivers ]  [ new ]  [ reconcile ]  [ refresh ]
+ ‹ actions ›  ‹ drivers ›  ‹ new ›  ‹ reconcile ›  ‹ refresh ›
  ↑↓ select · enter detail · a actions · n new · R runs · ? help
 ```
 
@@ -729,7 +743,7 @@ Tasks: capture now → find a point → inspect diff → restore/delete.
 ──────────────────────────────────────────────────────────────────────────
  <definition: command, env names, conditions, recent run summaries>
 ──────────────────────────────────────────────────────────────────────────
-   [ run now ]  [ runs ]  [ edit ]  [ disable ]   j/k scroll · esc back
+   ‹ run now ›  ‹ runs ›  ‹ edit ›  ‹ disable ›   j/k scroll · esc back
 ```
 
 - Runs canvas keeps its two-column list+detail anatomy (run rows
@@ -751,7 +765,7 @@ Tasks: which session → what happened → inspect events.
     Old migration             pi · missing      ⚠ no transcript
     Scratch notes             opencode · idle   3 events · 5d
 ──────────────────────────────────────────────────────────────────────────
- [ search ]  [ index ]  [ refresh ]              filter:▏
+ ‹ search ›  ‹ index ›  ‹ refresh ›              filter:▏
  ↑↓ select · enter events · / filter · i index · ? help
 ```
 
@@ -802,7 +816,7 @@ Tasks: which provider/window → how much used → drill into numbers.
  codex      5h    ███░░░░░░░  31%   resets 1h   ⚠ credential_expired
  opencode   —     unsupported on this host          info
 ──────────────────────────────────────────────────────────────────────────
- provider: all▏   window: 5h ▾        [ reload ]  [ force ]
+ provider: all▏   window: 5h ▾        ‹ reload ›  ‹ force ›
  ↑↓ select · enter detail · tab sections · w window · ? help
 ```
 
@@ -832,7 +846,7 @@ Tasks: which agent needs me → act on it → watch output.
    w1:p3  codex    blocked   ⚠ permission prompt       hoxay
    w1:p5  pi       idle      —                         scratch
 ──────────────────────────────────────────────────────────────────────────
- [ start ]  [ refresh ]                       filter:▏
+ ‹ start ›  ‹ refresh ›                       filter:▏
  ↑↓ select · enter detail · / filter · t start · ? help
 ```
 
@@ -849,7 +863,7 @@ Tasks: which agent needs me → act on it → watch output.
 ──────────────────────────────────────────────────────────────────────────
  <recent output tail, wrapped>
 ──────────────────────────────────────────────────────────────────────────
-   [ send ]  [ command ]  [ wait ]  [ interrupt ]  [ read ]  [ rename ]
+   ‹ send ›  ‹ command ›  ‹ wait ›  ‹ interrupt ›  ‹ read ›  ‹ rename ›
  j/k scroll · esc back · s send · i interrupt · ? help
 ```
 
@@ -881,7 +895,7 @@ Tasks: which agent needs me → act on it → watch output.
   hf-77de  context pack       failed    3d · ⚠ remote unreachable
   hf-12ff  review bundle      settled   5d
 ──────────────────────────────────────────────────────────────────────────
- [ create ]  [ filter ]  [ refresh ]
+ ‹ create ›  ‹ filter ›  ‹ refresh ›
  ↑↓ select · enter detail · n create · f filter · ? help
 ```
 
@@ -896,7 +910,7 @@ Tasks: which agent needs me → act on it → watch output.
 ──────────────────────────────────────────────────────────────────────────
  <record payload: summary, files, resume info>
 ──────────────────────────────────────────────────────────────────────────
-   [ execute ]  [ delegate ]  [ merge ]  [ reload ]
+   ‹ execute ›  ‹ delegate ›  ‹ merge ›  ‹ reload ›
  j/k scroll · esc back · e execute · ? help
 ```
 
@@ -917,7 +931,7 @@ Tasks: which agent needs me → act on it → watch output.
   rename-session    title → better title      cheap
   … 2 more
 ──────────────────────────────────────────────────────────────────────────
- [ generate ]  [ refresh ]                       filter:▏
+ ‹ generate ›  ‹ refresh ›                       filter:▏
  ↑↓ select · enter preview · g generate · ? help
 ```
 
@@ -937,7 +951,7 @@ Tasks: which agent needs me → act on it → watch output.
  The refresh path could return a stale session when two callers…
  <generated text, wrapped, scrollable>
 ──────────────────────────────────────────────────────────────────────────
-   [ copy ]        j/k scroll · esc back · c copy · 1/4
+   ‹ copy ›        j/k scroll · esc back · c copy · 1/4
 ```
 
 - Display+copy only (generation ≠ application — safety contract).
@@ -957,7 +971,7 @@ Tasks: which agent needs me → act on it → watch output.
   logo.svg        svg    1 KB
   … 3 more
 ──────────────────────────────────────────────────────────────────────────
- [ register ]  [ gc ]  [ verify ]  [ search ]  [ refresh ]
+ ‹ register ›  ‹ gc ›  ‹ verify ›  ‹ search ›  ‹ refresh ›
  ↑↓ select · enter detail · / search · ? help
 ```
 
@@ -978,7 +992,7 @@ Tasks: which agent needs me → act on it → watch output.
   issue #531 · attachment
  warnings none — metadata only, content not stored (ADR-0024)
 ──────────────────────────────────────────────────────────────────────────
-   [ open ]  [ verify ]  [ deliver ]  [ delete ]   j/k · esc back
+   ‹ open ›  ‹ verify ›  ‹ deliver ›  ‹ delete ›   j/k · esc back
 ```
 
 - Verify/gc/deliver results = chromeless canvases with `n/m`
@@ -998,7 +1012,7 @@ Tasks: which agent needs me → act on it → watch output.
   herdr-env       HERDR_X    → env:HERDR_X         ✗ reserved
   … 4 more
 ──────────────────────────────────────────────────────────────────────────
- [ resolve ]  [ run ]  [ inject ]  [ capability ]  [ init ]  [ refresh ]
+ ‹ resolve ›  ‹ run ›  ‹ inject ›  ‹ capability ›  ‹ init ›  ‹ refresh ›
  ↑↓ select · enter detail · / filter · w init · ? help
 ```
 
@@ -1028,7 +1042,7 @@ boundary unchanged — no secret value ever renders.
   Charlie      old-vps     → ssh charlie  disabled  probe — skipped
   Delta Lab    gpu-node    → ssh delta    enabled   never probed
 ──────────────────────────────────────────────────────────────────────────
- [ info ]  [ probe ]  [ probe all ]  [ refresh ]
+ ‹ info ›  ‹ probe ›  ‹ probe all ›  ‹ refresh ›
  ↑↓ select · enter detail · p probe · i info · ? help
 ```
 
@@ -1045,7 +1059,7 @@ boundary unchanged — no secret value ever renders.
 ──────────────────────────────────────────────────────────────────────────
  <capability/detail fields>
 ──────────────────────────────────────────────────────────────────────────
-   [ probe ]  [ info ]          j/k scroll · p probe · esc back
+   ‹ probe ›  ‹ info ›          j/k scroll · p probe · esc back
 ```
 
 ### 3.15 `rebuildup.mcp tui` (catalog archetype, read-only diagnostics)
@@ -1062,7 +1076,7 @@ boundary unchanged — no secret value ever renders.
   plugin rebuildup.git   git plugin                  ✓ loaded
   … 8 more
 ──────────────────────────────────────────────────────────────────────────
- [ kind:all ]  [ overview ]  [ reference ]  [ raw ]  [ refresh ]
+ ‹ kind:all ›  ‹ overview ›  ‹ reference ›  ‹ raw ›  ‹ refresh ›
  ↑↓ select · enter detail · k kind · ? help
 ```
 

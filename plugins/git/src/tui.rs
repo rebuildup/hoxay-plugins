@@ -28,6 +28,7 @@
 //! `forge` — GitHub PR/issue browser (Issue #239), ported in
 //! `tui_forge.rs`.
 
+use std::collections::HashMap;
 use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -39,7 +40,7 @@ use crossterm::event::{
     self, Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use ratatui::layout::Rect;
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use ratatui::Terminal;
@@ -47,6 +48,10 @@ use unicode_width::UnicodeWidthStr;
 
 use hoxay_herdr_client::commands::{self, CallOptions};
 use hoxay_herdr_client::snapshot::SessionSnapshot;
+use hoxay_tui::console::{
+    fit_hint_text as fit_console_hint_text, group_header as console_group_header, render_list_row,
+    ListRow, RowAction,
+};
 use hoxay_tui::elements::{
     button, dialog_footer, dialog_header, pad_row, selected_row, ButtonKind, FieldState, HitMap,
 };
@@ -56,12 +61,11 @@ use hoxay_tui::text::ellipsize;
 use hoxay_tui::theme::Theme;
 
 use crate::git::{
-    self, BranchEntry, DiffRequest, FileChange, FileChangeKind, LogCommit, RemoteInfo, RunOptions,
-    StatusReport,
+    self, BranchEntry, DiffRequest, FileChange, FileChangeKind, LogCommit, NameStatusEntry,
+    RemoteInfo, RunOptions, StatusReport,
 };
 use crate::tui_model::{
-    self, describe_error, format_branch_line, short_sha7, PinnedTarget, TuiError,
-    TuiTargetSpec,
+    self, describe_error, short_sha7, PinnedTarget, TuiError, TuiTargetSpec,
 };
 
 const GIT_TIMEOUT_MS: u64 = 10_000;
@@ -73,22 +77,6 @@ fn git_opts(timeout_ms: u64) -> RunOptions {
         timeout_ms: Some(timeout_ms),
         ..Default::default()
     }
-}
-
-/// Local legibility pass over the shared theme (tui-visual-v1 review,
-/// #549): `muted`/`disabled` stay subordinate but rise above the
-/// near-black canvas so footer hints and secondary actions keep
-/// contrast. Scoped to this surface — the shared palette is unchanged
-/// for other plugins. Light and monochrome themes are untouched.
-pub(crate) fn legible_theme() -> Theme {
-    let mut t = Theme::for_terminal();
-    if !t.monochrome && t.foreground.fg == Some(Color::White) {
-        t.muted = Style::default().fg(Color::Indexed(245));
-        t.disabled = Style::default()
-            .fg(Color::Indexed(245))
-            .add_modifier(Modifier::DIM);
-    }
-    t
 }
 
 // ---------------------------------------------------------------------------
@@ -309,8 +297,30 @@ struct SurfaceView {
     amend: bool,
     compare_base: FieldState,
     compare_head: FieldState,
+    /// In-body compare results (tui-visual-v2 §3.1.4): summary +
+    /// file rows rendered here instead of a raw patch pager.
+    compare: Option<CompareSummary>,
+    compare_loading: bool,
+    compare_cursor: usize,
+    unpushed: Vec<LogCommit>,
+    unpushed_loading: bool,
+    unpushed_loaded: bool,
     upstream: FieldState,
     field_focus: FieldFocus,
+}
+
+/// In-body compare section state — the useful slice of
+/// `git::CompareResult` (patch intentionally dropped; the per-file
+/// diff opens the compare pager on demand).
+#[derive(Debug, Clone)]
+struct CompareSummary {
+    base: String,
+    merge_base: String,
+    head: String,
+    ahead: i64,
+    behind: i64,
+    files: Vec<NameStatusEntry>,
+    stats: HashMap<String, (i64, i64)>,
 }
 
 impl SurfaceView {
@@ -342,6 +352,12 @@ impl SurfaceView {
             amend: false,
             compare_base: FieldState::empty(),
             compare_head: FieldState::empty(),
+            compare: None,
+            compare_loading: false,
+            compare_cursor: 0,
+            unpushed: Vec::new(),
+            unpushed_loading: false,
+            unpushed_loaded: false,
             upstream: FieldState::empty(),
             field_focus: FieldFocus::None,
         }
@@ -362,7 +378,7 @@ impl SurfaceView {
 #[derive(Debug)]
 enum Screen {
     /// The sectioned operations console (base view).
-    Surface(SurfaceView),
+    Surface(Box<SurfaceView>),
     /// `expanded` element: diff/commit-show/compare/remotes pager.
     Pager(PagerScreen),
     /// `field`/overlay: text prompt (commit body, branch name, upstream).
@@ -371,6 +387,10 @@ enum Screen {
     Confirm(PendingMutation),
     /// `menu` overlay: remote picker for fetch/push.
     Select(SelectScreen),
+    /// `overlay`: tier-2 actions menu (tui-visual-v2 §2.8) — grouped
+    /// entries over the current section's object, existing capabilities
+    /// only, disabled rows carry reasons.
+    Menu(MenuScreen),
     /// `overlay`: keymap help.
     Help,
 }
@@ -393,6 +413,10 @@ enum GitHit {
     Field(usize), // 0=commit-subject 1=compare-base 2=compare-head 3=upstream 4=history-filter
     HistoryRow(usize),
     LogMore,
+    /// Compare section file row (per-file compare diff).
+    CompareFile(usize),
+    /// Tier-2 actions menu entry index.
+    MenuItem(usize),
     BranchRow(usize),
     BranchNew,
     BranchSwitch(usize),
@@ -424,6 +448,8 @@ impl GitHit {
             GitHit::Field(i) => 100 + 10 + i as u32,
             GitHit::HistoryRow(i) => 100_000 + i as u32,
             GitHit::LogMore => 7,
+            GitHit::CompareFile(i) => 600_000 + i as u32,
+            GitHit::MenuItem(i) => 700_000 + i as u32,
             GitHit::ConfirmYes => 990_000,
             GitHit::ConfirmNo => 990_001,
             GitHit::SelectItem(i) => 900_000 + i as u32,
@@ -461,10 +487,12 @@ impl GitHit {
             i if (100_000..200_000).contains(&i) => GitHit::HistoryRow((i - 100_000) as usize),
             i if (200_000..300_000).contains(&i) => GitHit::BranchRow((i - 200_000) as usize),
             i if (300_000..500_000).contains(&i) => GitHit::BranchSwitch((i - 300_000) as usize),
-            i if (500_000..900_000).contains(&i) => {
+            i if (500_000..600_000).contains(&i) => {
                 let v = i - 500_000;
                 GitHit::FileAction((v / 8) as usize, (v % 8) as u8)
             }
+            i if (600_000..700_000).contains(&i) => GitHit::CompareFile((i - 600_000) as usize),
+            i if (700_000..800_000).contains(&i) => GitHit::MenuItem((i - 700_000) as usize),
             990_000 => GitHit::ConfirmYes,
             990_001 => GitHit::ConfirmNo,
             i if (900_000..990_000).contains(&i) => GitHit::SelectItem((i - 900_000) as usize),
@@ -524,9 +552,12 @@ enum PagerLoad {
         sha: String,
         subject: String,
     },
+    /// Compare diff between two revisions; `file` scopes it to one
+    /// path (the compare section's per-file `diff` affordance).
     Compare {
         base: Option<String>,
         head: Option<String>,
+        file: Option<String>,
     },
     Remotes,
     /// Precomputed lines (notices, honest errors, no-diff messages).
@@ -573,11 +604,13 @@ impl PagerScreen {
             PagerLoad::CommitShow { sha, subject } => {
                 format!("commit {} — {}", short_sha7(sha), subject)
             }
-            PagerLoad::Compare { base, head } => format!(
+            PagerLoad::Compare { base, head, file } => format!(
                 "compare — {}",
-                base.clone()
-                    .or_else(|| head.clone())
-                    .unwrap_or_else(|| "upstream (auto)".to_string())
+                file.clone().unwrap_or_else(|| {
+                    base.clone()
+                        .or_else(|| head.clone())
+                        .unwrap_or_else(|| "upstream (auto)".to_string())
+                })
             ),
             PagerLoad::Remotes => "remotes".to_string(),
             PagerLoad::Static { .. } => self.static_title.clone().unwrap_or_default(),
@@ -695,6 +728,57 @@ struct SelectScreen {
     branch: Option<String>,
 }
 
+/// One tier-2 menu entry. Only existing plugin capabilities appear;
+/// unavailable actions stay visible but disabled with a reason.
+#[derive(Debug, Clone)]
+struct GitMenuEntry {
+    label: String,
+    detail: String,
+    enabled: bool,
+    reason: Option<String>,
+    action: GitMenuAction,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum GitMenuAction {
+    StageFile,
+    UnstageFile,
+    StageAll,
+    UnstageAll,
+    DiffFile,
+    DiffTree,
+    GotoSection(Section),
+    ToggleAmend,
+    RunCommit,
+    ShowCommit,
+    MoreCommits,
+    DiffVsParent,
+    RunCompare,
+    SwapRefs,
+    Fetch,
+    Push,
+    NewBranch,
+    SetUpstream,
+    ViewRemotes,
+}
+
+#[derive(Debug, Clone)]
+struct MenuScreen {
+    title: String,
+    entries: Vec<GitMenuEntry>,
+    cursor: usize,
+}
+
+impl MenuScreen {
+    fn move_cursor(&mut self, delta: isize) {
+        let n = self.entries.len();
+        if n == 0 {
+            return;
+        }
+        self.cursor = ((self.cursor as isize + delta).rem_euclid(n as isize)) as usize;
+    }
+}
+
 impl SelectScreen {
     fn move_cursor(&mut self, delta: isize) {
         let n = self.items.len();
@@ -738,6 +822,10 @@ enum BgResult {
     Branches(Result<Vec<BranchEntry>, TuiError>),
     /// Remote list finished (for the fetch/push select screen).
     Remotes(Result<Vec<RemoteInfo>, TuiError>),
+    /// Compare section summary load finished (in-body file list).
+    Compare(Result<CompareSummary, TuiError>),
+    /// Sync section unpushed-commit list finished.
+    Unpushed(Result<Vec<LogCommit>, TuiError>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -773,7 +861,7 @@ pub struct GitTui {
     status_right: String,
     /// Pointer hit regions collected during the last frame.
     hits: HitMap,
-    /// Semantic theme resolved once at startup (tui-visual-v1).
+    /// Semantic theme resolved once at startup (tui-visual-v2).
     theme: Theme,
 }
 
@@ -786,14 +874,14 @@ impl GitTui {
             resolve_error: None,
             last_spec: spec,
             call,
-            stack: vec![Screen::Surface(SurfaceView::new())],
+            stack: vec![Screen::Surface(Box::new(SurfaceView::new()))],
             tasks: Vec::new(),
             next_pager_id: 1,
             pending_select: None,
             status_left: "Git".to_string(),
             status_right: String::new(),
             hits: HitMap::new(),
-            theme: legible_theme(),
+            theme: Theme::for_terminal(),
         }
     }
 
@@ -854,16 +942,10 @@ impl GitTui {
     }
 
     fn sync_status_line(&mut self) {
-        let left = match (&self.status, &self.resolve_error) {
-            (Some(s), _) => format!(
-                "{} {}",
-                repo_dir_name(&s.repo.root),
-                format_branch_line(&s.branch)
-            ),
-            (None, Some(_)) => "Git".to_string(),
-            (None, None) => "Git".to_string(),
-        };
-        self.status_left = left;
+        // Identity and branch standing live once, on the context strip
+        // (tui-visual-v2 §2.1). The status strip carries hints and
+        // transient notices only.
+        self.status_left = "Git".to_string();
         self.status_right = self.notice.clone().unwrap_or_default();
     }
 
@@ -1018,6 +1100,25 @@ impl GitTui {
                             self.open_remote_select(purpose, branch, remotes);
                         }
                     }
+                    Err(err) => self.show_data_error(err),
+                }
+            }
+            BgResult::Compare(result) => {
+                self.surface_mut().compare_loading = false;
+                self.surface_mut().compare = match result {
+                    Ok(summary) => Some(summary),
+                    Err(err) => {
+                        self.show_data_error(err);
+                        None
+                    }
+                };
+            }
+            BgResult::Unpushed(result) => {
+                let s = self.surface_mut();
+                s.unpushed_loading = false;
+                s.unpushed_loaded = true;
+                match result {
+                    Ok(commits) => s.unpushed = commits,
                     Err(err) => self.show_data_error(err),
                 }
             }
@@ -1260,19 +1361,22 @@ impl GitTui {
                 }
             }
             Section::Sync => {
-                let (need_branches, need_remotes) = {
+                let (need_branches, need_remotes, need_unpushed) = {
                     let s = self.surface_mut();
                     let nb = !s.branches_loaded && !s.branches_loading;
                     if nb {
                         s.branches_loading = true;
                     }
-                    (nb, !s.remotes_loaded)
+                    (nb, !s.remotes_loaded, !s.unpushed_loading && !s.unpushed_loaded)
                 };
                 if need_branches {
                     self.spawn_branches_load();
                 }
                 if need_remotes {
                     self.spawn_remotes_load();
+                }
+                if need_unpushed {
+                    self.spawn_unpushed_load();
                 }
             }
             Section::Commit | Section::Compare => {}
@@ -1358,6 +1462,95 @@ impl GitTui {
             let res =
                 git::collect_remotes(Path::new(&target.repo_root), &o).map_err(TuiError::from);
             BgResult::Remotes(res)
+        });
+    }
+
+    /// Load the compare section's in-body summary + file list. Empty
+    /// base falls back to the branch's upstream (same rule as the
+    /// compare mutation path).
+    fn spawn_compare_load(&mut self) {
+        let Some(target) = self.target.clone() else {
+            return;
+        };
+        let base = {
+            let s = self.surface();
+            let raw = s.compare_base.text.trim().to_string();
+            if raw.is_empty() {
+                self.status
+                    .as_ref()
+                    .and_then(|st| st.branch.upstream.clone())
+            } else {
+                Some(raw)
+            }
+        };
+        let head = {
+            let raw = self.surface().compare_head.text.trim().to_string();
+            if raw.is_empty() {
+                None
+            } else {
+                Some(raw)
+            }
+        };
+        if base.is_none() {
+            self.notice = Some("no upstream — set a base ref".to_string());
+            return;
+        }
+        self.surface_mut().compare_loading = true;
+        self.spawn_task(BgKind::List, "run compare", move |opts| {
+            let mut o = opts;
+            o.timeout_ms = Some(GIT_TIMEOUT_MS);
+            let res = git::collect_compare(
+                Path::new(&target.repo_root),
+                base.as_deref(),
+                head.as_deref(),
+                None,
+                &o,
+            )
+            .map(|r| CompareSummary {
+                base: r.base,
+                merge_base: r.merge_base,
+                head: r.head,
+                ahead: r.ahead,
+                behind: r.behind,
+                files: r.files,
+                stats: r.stats,
+            })
+            .map_err(TuiError::from);
+            BgResult::Compare(res)
+        });
+    }
+
+    /// Unpushed commits for the sync section: commits on HEAD that the
+    /// upstream does not have. No upstream → the list stays empty
+    /// (honest state, no fake data).
+    fn spawn_unpushed_load(&mut self) {
+        let Some(target) = self.target.clone() else {
+            return;
+        };
+        let upstream = self
+            .status
+            .as_ref()
+            .and_then(|st| st.branch.upstream.clone());
+        let Some(upstream) = upstream else {
+            let s = self.surface_mut();
+            s.unpushed.clear();
+            s.unpushed_loading = false;
+            s.unpushed_loaded = true;
+            return;
+        };
+        self.surface_mut().unpushed_loading = true;
+        self.spawn_task(BgKind::List, "load unpushed", move |opts| {
+            let mut o = opts;
+            o.timeout_ms = Some(GIT_TIMEOUT_MS);
+            let req = git::LogRequest {
+                limit: Some(20),
+                range: Some(format!("{upstream}..HEAD")),
+                ..Default::default()
+            };
+            let res = git::collect_log(Path::new(&target.repo_root), &req, &o)
+                .map(|r| r.commits)
+                .map_err(TuiError::from);
+            BgResult::Unpushed(res)
         });
     }
 
@@ -1578,6 +1771,332 @@ impl GitTui {
 
     // --- file/commit/branch actions -------------------------------------------------
 
+    /// Build the tier-2 actions menu for the current section
+    /// (tui-visual-v2 §2.8 tier 2). Only existing plugin capabilities
+    /// are offered; unavailable actions stay visible, disabled, with
+    /// the honest reason.
+    fn open_actions_menu(&mut self) {
+        if self.require_target().is_none() {
+            return;
+        }
+        let s = self.surface();
+        let section = s.section;
+        let changes = self.status.as_ref().map(|st| st.changes);
+        let (staged_ct, unstaged_ct, untracked_ct) = match changes {
+            Some(c) => (c.staged, c.unstaged, c.untracked),
+            None => (0, 0, 0),
+        };
+        let (title, entries) = match section {
+            Section::Changes => {
+                let file = s.files.get(s.files_cursor).cloned();
+                let mut entries = vec![
+                    match &file {
+                        Some(f) if !f.staged => GitMenuEntry {
+                            label: "stage selected file".into(),
+                            detail: sanitize_display(&f.path),
+                            enabled: true,
+                            reason: None,
+                            action: GitMenuAction::StageFile,
+                        },
+                        Some(f) => GitMenuEntry {
+                            label: "stage selected file".into(),
+                            detail: sanitize_display(&f.path),
+                            enabled: false,
+                            reason: Some("already staged".into()),
+                            action: GitMenuAction::StageFile,
+                        },
+                        None => GitMenuEntry {
+                            label: "stage selected file".into(),
+                            detail: String::new(),
+                            enabled: false,
+                            reason: Some("no file selected".into()),
+                            action: GitMenuAction::StageFile,
+                        },
+                    },
+                    match &file {
+                        Some(f) if f.kind == FileChangeKind::Untracked => GitMenuEntry {
+                            label: "unstage selected file".into(),
+                            detail: sanitize_display(&f.path),
+                            enabled: false,
+                            reason: Some("untracked — nothing to unstage".into()),
+                            action: GitMenuAction::UnstageFile,
+                        },
+                        Some(f) => GitMenuEntry {
+                            label: "unstage selected file".into(),
+                            detail: sanitize_display(&f.path),
+                            enabled: f.staged,
+                            reason: (!f.staged).then(|| "not staged".to_string()),
+                            action: GitMenuAction::UnstageFile,
+                        },
+                        None => GitMenuEntry {
+                            label: "unstage selected file".into(),
+                            detail: String::new(),
+                            enabled: false,
+                            reason: Some("no file selected".into()),
+                            action: GitMenuAction::UnstageFile,
+                        },
+                    },
+                    GitMenuEntry {
+                        label: "stage all".into(),
+                        detail: format!("stage every change ({unstaged_ct} + {untracked_ct})"),
+                        enabled: unstaged_ct + untracked_ct > 0,
+                        reason: (unstaged_ct + untracked_ct == 0)
+                            .then(|| "nothing to stage".to_string()),
+                        action: GitMenuAction::StageAll,
+                    },
+                    GitMenuEntry {
+                        label: "unstage all".into(),
+                        detail: format!("unstage every staged change ({staged_ct})"),
+                        enabled: staged_ct > 0,
+                        reason: (staged_ct == 0).then(|| "nothing staged".to_string()),
+                        action: GitMenuAction::UnstageAll,
+                    },
+                    GitMenuEntry {
+                        label: "diff whole tree".into(),
+                        detail: "all changes in one pager".into(),
+                        enabled: true,
+                        reason: None,
+                        action: GitMenuAction::DiffTree,
+                    },
+                    GitMenuEntry {
+                        label: "go to commit".into(),
+                        detail: "write the commit message".into(),
+                        enabled: staged_ct > 0,
+                        reason: (staged_ct == 0).then(|| "nothing staged".to_string()),
+                        action: GitMenuAction::GotoSection(Section::Commit),
+                    },
+                ];
+                if let Some(f) = &file {
+                    entries.insert(
+                        0,
+                        GitMenuEntry {
+                            label: "diff selected file".into(),
+                            detail: sanitize_display(&f.path),
+                            enabled: true,
+                            reason: None,
+                            action: GitMenuAction::DiffFile,
+                        },
+                    );
+                }
+                ("actions — changes", entries)
+            }
+            Section::Commit => {
+                let amend = s.amend;
+                (
+                    "actions — commit",
+                    vec![
+                        GitMenuEntry {
+                            label: if amend {
+                                "amend: on".to_string()
+                            } else {
+                                "amend: off".to_string()
+                            },
+                            detail: "fold into the last commit".into(),
+                            enabled: true,
+                            reason: None,
+                            action: GitMenuAction::ToggleAmend,
+                        },
+                        GitMenuEntry {
+                            label: "run commit".into(),
+                            detail: "create the commit".into(),
+                            enabled: staged_ct > 0,
+                            reason: (staged_ct == 0).then(|| "nothing staged".to_string()),
+                            action: GitMenuAction::RunCommit,
+                        },
+                        GitMenuEntry {
+                            label: "back to changes".into(),
+                            detail: "review staged files".into(),
+                            enabled: true,
+                            reason: None,
+                            action: GitMenuAction::GotoSection(Section::Changes),
+                        },
+                    ],
+                )
+            }
+            Section::History => {
+                let commit = s.log.get(s.log_cursor).cloned();
+                (
+                    "actions — history",
+                    vec![
+                        GitMenuEntry {
+                            label: "show commit".into(),
+                            detail: commit
+                                .as_ref()
+                                .map(|c| sanitize_display(&c.subject))
+                                .unwrap_or_default(),
+                            enabled: commit.is_some(),
+                            reason: (!commit.is_some()).then(|| "no commit selected".to_string()),
+                            action: GitMenuAction::ShowCommit,
+                        },
+                        GitMenuEntry {
+                            label: "diff vs parent".into(),
+                            detail: "compare against the first parent".into(),
+                            enabled: commit.is_some(),
+                            reason: (!commit.is_some()).then(|| "no commit selected".to_string()),
+                            action: GitMenuAction::DiffVsParent,
+                        },
+                        GitMenuEntry {
+                            label: "load more".into(),
+                            detail: "older commits".into(),
+                            enabled: s.log_has_more,
+                            reason: (!s.log_has_more).then(|| "all commits loaded".to_string()),
+                            action: GitMenuAction::MoreCommits,
+                        },
+                    ],
+                )
+            }
+            Section::Compare => {
+                (
+                    "actions — compare",
+                    vec![
+                        GitMenuEntry {
+                            label: "run compare".into(),
+                            detail: "merge-base diff of base…head".into(),
+                            enabled: true,
+                            reason: None,
+                            action: GitMenuAction::RunCompare,
+                        },
+                        GitMenuEntry {
+                            label: "swap base/head".into(),
+                            detail: "exchange the two refs".into(),
+                            enabled: true,
+                            reason: None,
+                            action: GitMenuAction::SwapRefs,
+                        },
+                    ],
+                )
+            }
+            Section::Sync => (
+                "actions — sync",
+                vec![
+                    GitMenuEntry {
+                        label: "fetch".into(),
+                        detail: "update remote refs".into(),
+                        enabled: true,
+                        reason: None,
+                        action: GitMenuAction::Fetch,
+                    },
+                    GitMenuEntry {
+                        label: "push".into(),
+                        detail: "publish the current branch".into(),
+                        enabled: true,
+                        reason: None,
+                        action: GitMenuAction::Push,
+                    },
+                    GitMenuEntry {
+                        label: "new branch".into(),
+                        detail: "create and switch".into(),
+                        enabled: true,
+                        reason: None,
+                        action: GitMenuAction::NewBranch,
+                    },
+                    GitMenuEntry {
+                        label: "set upstream".into(),
+                        detail: "track a remote branch".into(),
+                        enabled: true,
+                        reason: None,
+                        action: GitMenuAction::SetUpstream,
+                    },
+                    GitMenuEntry {
+                        label: "view remotes".into(),
+                        detail: "remote inventory".into(),
+                        enabled: true,
+                        reason: None,
+                        action: GitMenuAction::ViewRemotes,
+                    },
+                ],
+            ),
+        };
+        self.push(Screen::Menu(MenuScreen {
+            title: title.to_string(),
+            entries,
+            cursor: 0,
+        }));
+    }
+
+    fn run_menu_action(&mut self, action: GitMenuAction) {
+        // The menu closes on every executed action; `a` reopens it.
+        self.pop();
+        match action {
+            GitMenuAction::StageFile => {
+                if let Some(f) = self.current_file() {
+                    if f.staged {
+                        self.notice = Some("already staged".to_string());
+                    } else {
+                        self.stage_file(f, true);
+                    }
+                }
+            }
+            GitMenuAction::UnstageFile => {
+                if let Some(f) = self.current_file() {
+                    if f.kind == FileChangeKind::Untracked {
+                        self.notice = Some("untracked — nothing to unstage".to_string());
+                    } else {
+                        self.stage_file(f, false);
+                    }
+                }
+            }
+            GitMenuAction::StageAll => self.stage_all(),
+            GitMenuAction::UnstageAll => self.unstage_all(),
+            GitMenuAction::DiffFile => {
+                if let Some(f) = self.current_file() {
+                    self.open_file_diff(f);
+                }
+            }
+            GitMenuAction::DiffTree => self.open_whole_diff(),
+            GitMenuAction::GotoSection(sec) => self.set_section(sec),
+            GitMenuAction::ToggleAmend => {
+                self.surface_mut().amend = !self.surface().amend;
+            }
+            GitMenuAction::RunCommit => self.commit_start(),
+            GitMenuAction::ShowCommit => {
+                if let Some(c) = self.current_commit() {
+                    self.show_commit(c);
+                }
+            }
+            GitMenuAction::MoreCommits => self.load_more_log(),
+            GitMenuAction::DiffVsParent => {
+                if let Some(c) = self.current_commit() {
+                    let base = c
+                        .parents
+                        .first()
+                        .cloned()
+                        .unwrap_or_else(|| format!("{}^", &c.sha[..c.sha.len().min(7)]));
+                    self.push_pager(PagerLoad::Compare {
+                        base: Some(base),
+                        head: Some(c.sha.clone()),
+                        file: None,
+                    });
+                }
+            }
+            GitMenuAction::RunCompare => {
+                let base = self.surface().compare_base.text.trim().to_string();
+                let head = self.surface().compare_head.text.trim().to_string();
+                self.surface_mut().compare_base.text = base;
+                self.surface_mut().compare_head.text = head;
+                self.spawn_compare_load();
+            }
+            GitMenuAction::SwapRefs => {
+                let s = self.surface_mut();
+                let base = s.compare_base.text.clone();
+                s.compare_base.text = s.compare_head.text.clone();
+                s.compare_head.text = base;
+            }
+            GitMenuAction::Fetch => self.fetch_flow(),
+            GitMenuAction::Push => self.push_flow(),
+            GitMenuAction::NewBranch => self.create_branch(),
+            GitMenuAction::SetUpstream => {
+                let branch = self
+                    .target
+                    .as_ref()
+                    .and_then(|t| t.branch_name.clone())
+                    .or_else(|| self.status.as_ref().map(|s| s.branch.name.clone()));
+                self.set_upstream_for(branch);
+            }
+            GitMenuAction::ViewRemotes => self.push_pager(PagerLoad::Remotes),
+        }
+    }
+
     fn open_file_diff(&mut self, file: FileChange) {
         if self.require_target().is_none() {
             return;
@@ -1717,6 +2236,7 @@ impl GitTui {
                         Some(trimmed)
                     },
                     head: if head.is_empty() { None } else { Some(head) },
+                    file: None,
                 });
             }
             PromptKind::BranchName => {
@@ -2000,9 +2520,11 @@ impl GitTui {
                     self.open_file_diff(f);
                 }
             }
-            KeyCode::Char('a') => self.stage_all(),
+            KeyCode::Char('S') => self.stage_all(),
             KeyCode::Char('U') => self.unstage_all(),
             KeyCode::Char('D') => self.open_whole_diff(),
+            KeyCode::Char('c') => self.set_section(Section::Commit),
+            KeyCode::Char('a') => self.open_actions_menu(),
             _ => {}
         }
         true
@@ -2031,9 +2553,7 @@ impl GitTui {
                     label: "commit body".to_string(),
                 }));
             }
-            KeyCode::Char('a') => {
-                self.surface_mut().amend = !self.surface().amend;
-            }
+            KeyCode::Char('a') => self.open_actions_menu(),
             KeyCode::Char('c') | KeyCode::Enter => {
                 self.commit_start();
             }
@@ -2049,11 +2569,29 @@ impl GitTui {
             }
             KeyCode::Down | KeyCode::Char('j') => self.move_log_cursor(1),
             KeyCode::Up | KeyCode::Char('k') => self.move_log_cursor(-1),
-            KeyCode::Char('d') | KeyCode::Enter => {
+            KeyCode::Enter => {
                 if let Some(c) = self.current_commit() {
                     self.show_commit(c);
                 }
             }
+            // Diff the commit against its first parent (tui-visual-v2
+            // §3.1.3) via the same compare pager used by the compare
+            // section.
+            KeyCode::Char('d') => {
+                if let Some(c) = self.current_commit() {
+                    let base = c
+                        .parents
+                        .first()
+                        .cloned()
+                        .unwrap_or_else(|| format!("{}^", &c.sha[..c.sha.len().min(7)]));
+                    self.push_pager(PagerLoad::Compare {
+                        base: Some(base),
+                        head: Some(c.sha.clone()),
+                        file: None,
+                    });
+                }
+            }
+            KeyCode::Char('b') => self.set_section(Section::Sync),
             KeyCode::Char('m') | KeyCode::PageDown => self.load_more_log(),
             _ => {}
         }
@@ -2072,17 +2610,101 @@ impl GitTui {
             KeyCode::Char('h') => {
                 self.surface_mut().field_focus = FieldFocus::CompareHead;
             }
+            // tui-visual-v2 §3.1.4: once results exist the file rows are
+            // selectable and Enter opens the selected file's diff.
+            KeyCode::Down | KeyCode::Char('j') if self.surface().compare.is_some() => {
+                let n = self
+                    .surface()
+                    .compare
+                    .as_ref()
+                    .map(|c| c.files.len())
+                    .unwrap_or(0);
+                if n > 0 {
+                    let s = self.surface_mut();
+                    s.compare_cursor = (s.compare_cursor + 1).min(n - 1);
+                }
+            }
+            KeyCode::Up | KeyCode::Char('k') if self.surface().compare.is_some() => {
+                let s = self.surface_mut();
+                s.compare_cursor = s.compare_cursor.saturating_sub(1);
+            }
             KeyCode::Char('c') | KeyCode::Enter => {
-                let base = self.surface().compare_base.text.trim().to_string();
-                let head = self.surface().compare_head.text.trim().to_string();
-                self.push_pager(PagerLoad::Compare {
-                    base: if base.is_empty() { None } else { Some(base) },
-                    head: if head.is_empty() { None } else { Some(head) },
-                });
+                if self.surface().compare.is_some() {
+                    self.open_compare_file_diff();
+                } else {
+                    let base = self.surface().compare_base.text.trim().to_string();
+                    let head = self.surface().compare_head.text.trim().to_string();
+                    self.surface_mut().compare_base.text = base;
+                    self.surface_mut().compare_head.text = head;
+                    self.spawn_compare_load();
+                }
             }
             _ => {}
         }
         true
+    }
+
+    fn handle_menu_key(&mut self, key: KeyEvent) -> bool {
+        let Screen::Menu(_menu) = self.current() else {
+            return true;
+        };
+        match key.code {
+            KeyCode::Esc | KeyCode::Char('a') | KeyCode::Char('q') => self.pop(),
+            KeyCode::Down | KeyCode::Char('j') => {
+                if let Screen::Menu(m) = self.current_mut() {
+                    m.move_cursor(1);
+                }
+            }
+            KeyCode::Up | KeyCode::Char('k') => {
+                if let Screen::Menu(m) = self.current_mut() {
+                    m.move_cursor(-1);
+                }
+            }
+            KeyCode::Enter => {
+                if let Screen::Menu(m) = self.current() {
+                    let entry = m.entries.get(m.cursor).cloned();
+                    if let Some(e) = entry {
+                        if e.enabled {
+                            self.run_menu_action(e.action);
+                        } else {
+                            let reason = e.reason.clone().unwrap_or_default();
+                            self.pop();
+                            if !reason.is_empty() {
+                                self.notice = Some(reason);
+                            }
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+        true
+    }
+
+    fn open_compare_file_diff(&mut self) {
+        let (summary, idx) = {
+            let s = self.surface();
+            (
+                s.compare.clone(),
+                s.compare_cursor.min(
+                    s.compare
+                        .as_ref()
+                        .map(|c| c.files.len().saturating_sub(1))
+                        .unwrap_or(0),
+                ),
+            )
+        };
+        let Some(c) = summary else {
+            return;
+        };
+        let Some(f) = c.files.get(idx) else {
+            return;
+        };
+        self.push_pager(PagerLoad::Compare {
+            base: Some(c.merge_base.clone()),
+            head: Some(c.head.clone()),
+            file: Some(f.path.clone()),
+        });
     }
 
     fn handle_sync_key(&mut self, key: KeyEvent) -> bool {
@@ -2214,10 +2836,12 @@ impl GitTui {
             GitHit::CompareRun => {
                 let base = self.surface().compare_base.text.trim().to_string();
                 let head = self.surface().compare_head.text.trim().to_string();
-                self.push_pager(PagerLoad::Compare {
-                    base: if base.is_empty() { None } else { Some(base) },
-                    head: if head.is_empty() { None } else { Some(head) },
-                });
+                // tui-visual-v2 §3.1.4: compare results render in the
+                // body (summary + file rows); the raw patch stays one
+                // `diff` away per file.
+                self.surface_mut().compare_base.text = base;
+                self.surface_mut().compare_head.text = head;
+                self.spawn_compare_load();
             }
             GitHit::Field(i) => {
                 let focus = match i {
@@ -2280,6 +2904,27 @@ impl GitTui {
             GitHit::PullRemote => {
                 self.notice = Some("pull is not supported by the git plugin contract".to_string());
             }
+            GitHit::CompareFile(i) => {
+                // Clicking a compare file row selects it and opens its
+                // diff (tui-visual-v2 §3.1.4).
+                self.surface_mut().compare_cursor = i;
+                self.open_compare_file_diff();
+            }
+            GitHit::MenuItem(i) => {
+                if let Screen::Menu(m) = self.current() {
+                    if let Some(e) = m.entries.get(i).cloned() {
+                        if e.enabled {
+                            self.run_menu_action(e.action);
+                        } else {
+                            let reason = e.reason.clone().unwrap_or_default();
+                            self.pop();
+                            if !reason.is_empty() {
+                                self.notice = Some(reason);
+                            }
+                        }
+                    }
+                }
+            }
             GitHit::RemotesView => self.push_pager(PagerLoad::Remotes),
             GitHit::DiffAll => self.open_whole_diff(),
             GitHit::FileAction(_, _) => {}
@@ -2320,6 +2965,7 @@ impl GitTui {
             Screen::Confirm(_) => self.handle_confirm_key(key),
             Screen::Prompt(_) => self.handle_prompt_key(key),
             Screen::Select(_) => self.handle_select_key(key),
+            Screen::Menu(_) => self.handle_menu_key(key),
             Screen::Pager(_) => self.handle_pager_key(key),
             Screen::Help => {
                 match key.code {
@@ -2452,7 +3098,11 @@ fn load_pager_lines(
             }
             Ok(lines)
         }
-        PagerLoad::Compare { base, head } => {
+        PagerLoad::Compare {
+            base,
+            head,
+            file,
+        } => {
             let res = git::collect_compare(
                 repo,
                 base.as_deref(),
@@ -2460,6 +3110,19 @@ fn load_pager_lines(
                 Some(DIFF_MAX_BYTES),
                 opts,
             )?;
+            let patch_res = match &file {
+                Some(path) => git::collect_diff(
+                    repo,
+                    &git::DiffRequest {
+                        revisions: vec![res.merge_base.clone(), res.head.clone()],
+                        paths: vec![path.clone()],
+                        max_bytes: Some(DIFF_MAX_BYTES),
+                        ..Default::default()
+                    },
+                    opts,
+                )?,
+                None => res.patch.clone(),
+            };
             let mut lines = vec![
                 format!(
                     "{}...{}  (merge-base {})",
@@ -2472,8 +3135,7 @@ fn load_pager_lines(
                 res.stat.clone(),
                 String::new(),
             ];
-            let mut patch = res
-                .patch
+            let mut patch = patch_res
                 .output
                 .split('\n')
                 .map(|s| s.to_string())
@@ -2481,7 +3143,10 @@ fn load_pager_lines(
             if patch.last().map(|l| l.is_empty()).unwrap_or(false) {
                 patch.pop();
             }
-            if res.patch.truncated {
+            if patch.is_empty() {
+                lines.push("(no diff for this path)".to_string());
+            }
+            if patch_res.truncated {
                 lines.insert(0, "(patch truncated at byte cap)".to_string());
                 lines.insert(1, String::new());
             }
@@ -2773,6 +3438,8 @@ struct BodyRow {
     log_pos: Option<usize>,
     /// Branch index (sync section).
     branch_idx: Option<usize>,
+    /// Compare file index (compare section).
+    compare_idx: Option<usize>,
     /// (hit, x_offset, width) clickable regions within this row.
     hits: Vec<(GitHit, u16, u16)>,
 }
@@ -2784,6 +3451,7 @@ impl BodyRow {
             file_idx: None,
             log_pos: None,
             branch_idx: None,
+            compare_idx: None,
             hits: Vec::new(),
         }
     }
@@ -2793,6 +3461,7 @@ impl BodyRow {
             file_idx: None,
             log_pos: None,
             branch_idx: None,
+            compare_idx: None,
             hits,
         }
     }
@@ -2802,6 +3471,7 @@ impl BodyRow {
             file_idx: Some(idx),
             log_pos: None,
             branch_idx: None,
+            compare_idx: None,
             hits,
         }
     }
@@ -2811,6 +3481,7 @@ impl BodyRow {
             file_idx: None,
             log_pos: Some(pos),
             branch_idx: None,
+            compare_idx: None,
             hits: Vec::new(),
         }
     }
@@ -2820,6 +3491,17 @@ impl BodyRow {
             file_idx: None,
             log_pos: None,
             branch_idx: Some(idx),
+            compare_idx: None,
+            hits,
+        }
+    }
+    fn compare_file(line: Line<'static>, idx: usize, hits: Vec<(GitHit, u16, u16)>) -> Self {
+        BodyRow {
+            line,
+            file_idx: None,
+            log_pos: None,
+            branch_idx: None,
+            compare_idx: Some(idx),
             hits,
         }
     }
@@ -2893,6 +3575,7 @@ fn render(app: &mut GitTui, frame: &mut ratatui::Frame) {
                         .position(|&i| i == app.surface().log_cursor)
             }
             Section::Sync => row.branch_idx == Some(app.surface().branch_cursor),
+            Section::Compare => row.compare_idx == Some(app.surface().compare_cursor),
             _ => false,
         };
         if is_cursor {
@@ -2936,7 +3619,7 @@ fn render(app: &mut GitTui, frame: &mut ratatui::Frame) {
     let hint_avail = area
         .width
         .saturating_sub(status_left.chars().count() as u16);
-    let hint = fit_status_hint(&status_hint(app), hint_avail);
+    let hint = fit_console_hint_text(&status_hint(app), hint_avail);
     frame.render_widget(
         Paragraph::new(Line::from(vec![
             Span::styled(status_left, app.theme.muted),
@@ -2998,15 +3681,19 @@ fn state_strip_lines(app: &mut GitTui, area: Rect) -> Vec<Line<'static>> {
         if !ab.is_empty() {
             spans.push(Span::styled(ab, theme.info));
         }
-        // change counts live on the same state line (tui-visual-v1 §5.1)
+        // Aggregate standing only: per-group counts live once, in the
+        // body's group headers (tui-visual-v2 §2.2 — the same fact is
+        // never encoded twice on one screen).
         let c = s.changes;
+        let total = c.staged + c.unstaged + c.untracked + c.conflicted;
         spans.push(Span::styled(
-            format!("   +{} ~{} ?{}", c.staged, c.unstaged, c.untracked),
+            if total == 0 {
+                " · clean tree".to_string()
+            } else {
+                format!(" · {total} changes")
+            },
             theme.muted,
         ));
-        if c.conflicted > 0 {
-            spans.push(Span::styled(format!(" !{}", c.conflicted), theme.error));
-        }
     } else {
         spans.push(Span::styled(
             "Git",
@@ -3080,15 +3767,9 @@ fn render_tab_strip(app: &mut GitTui, frame: &mut ratatui::Frame, x: u16, y: u16
         }
         cx += w;
     }
-    let hint = " 1-5 · tab · r · ? ";
-    let hint_w = hint.chars().count() as u16;
-    if cx + hint_w <= x + width {
-        while cx < x + width - hint_w {
-            spans.push(Span::raw(" "));
-            cx += 1;
-        }
-        spans.push(Span::styled(hint, theme.muted));
-    }
+    // Scope strip carries only the tabs (+ an inline filter where the
+    // surface has one). Navigation hints and the section position live
+    // in the status strip (tui-visual-v2 §2.1 band ownership).
     frame.render_widget(
         Paragraph::new(Line::from(spans)),
         Rect {
@@ -3185,6 +3866,7 @@ fn cursor_content_row(app: &GitTui, rows: &[BodyRow]) -> Option<usize> {
                     .position(|&i| i == s.log_cursor)
         }
         Section::Sync => r.branch_idx == Some(s.branch_cursor),
+        Section::Compare => r.compare_idx == Some(s.compare_cursor),
         _ => false,
     })
 }
@@ -3221,7 +3903,7 @@ fn file_group(f: &FileChange) -> FileGroup {
 }
 
 /// Group-header row: `group (n)` left, bulk action as a right-aligned
-/// secondary button (tui-visual-v1 §5.1 — no chip wall).
+/// secondary button (tui-visual-v2 §3.1.1 — no chip wall).
 fn group_header_row(
     app: &GitTui,
     group: FileGroup,
@@ -3230,26 +3912,20 @@ fn group_header_row(
     bulk: Option<(GitHit, &str)>,
     width: u16,
 ) -> BodyRow {
-    let text = format!(" {} ({})", label, count);
-    let mut spans = vec![Span::styled(
-        text.clone(),
-        match group {
-            FileGroup::Conflicted => app.theme.error.add_modifier(Modifier::BOLD),
-            _ => app.theme.foreground.add_modifier(Modifier::BOLD),
-        },
-    )];
-    let mut hits = Vec::new();
-    if let Some((hit, btn_label)) = bulk {
-        let (bspans, bw) = button(btn_label, ButtonKind::Secondary, true, false, &app.theme);
-        let used = text.chars().count() as u16;
-        if used + bw + 2 <= width {
-            let pad = width - used - bw;
-            spans.push(Span::raw(" ".repeat(pad as usize)));
-            spans.extend(bspans);
-            hits.push((hit, width - bw, bw));
-        }
-    }
-    BodyRow::with_hits(Line::from(spans), hits)
+    let style = match group {
+        FileGroup::Conflicted => app.theme.error.add_modifier(Modifier::BOLD),
+        _ => app.theme.foreground.add_modifier(Modifier::BOLD),
+    };
+    let action = bulk
+        .as_ref()
+        .map(|(_, label)| RowAction::secondary(label, true));
+    let (line, action_rect) =
+        console_group_header(label, count, style, action.as_ref(), width, &app.theme);
+    let hits = match (bulk, action_rect) {
+        (Some((hit, _)), Some((x, w))) => vec![(hit, x, w)],
+        _ => Vec::new(),
+    };
+    BodyRow::with_hits(line, hits)
 }
 
 fn changes_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
@@ -3259,7 +3935,7 @@ fn changes_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
         return;
     }
     if s.files.is_empty() {
-        rows.push(dim_row(app, "no changes"));
+        rows.push(dim_row(app, "working tree clean — nothing to stage"));
         rows.push(chips_row(
             app,
             &[(GitHit::DiffAll, "whole diff", true)],
@@ -3299,46 +3975,23 @@ fn file_row(app: &GitTui, idx: usize, width: u16) -> BodyRow {
     let f = &app.surface().files[idx];
     let g = file_group(f);
     let tag = tui_model::file_status_tag(f);
-    // path display: rename shows `old -> new`
     let path = match &f.old_path {
         Some(old) => format!("{} -> {}", ellipsize(old, 24), f.path),
         None => f.path.clone(),
     };
     let theme = &app.theme;
-    let mut spans = vec![
-        Span::styled(format!(" {} ", tag), tag_style(g, theme)),
-        Span::raw(ellipsize(&path, 48)),
-    ];
-    // diffstat from numstat (+a −d), muted; drop before the path detail
-    // when the row is narrow.
-    if width >= 56 {
-        if let (Some(a), Some(d)) = (f.adds, f.dels) {
-            spans.push(Span::styled(format!(" +{}", a), theme.diff_add));
-            spans.push(Span::styled(format!(" −{}", d), theme.diff_del));
-        }
+    let mut row = ListRow::new(&path);
+    row.prefix.push((format!(" {} ", tag), tag_style(g, theme)));
+    if let (Some(adds), Some(dels)) = (f.adds, f.dels) {
+        row.metadata = format!("+{} −{}", adds, dels);
     }
-    // one frequent action, right-aligned as a composed button (Enter
-    // does the same). Dropped entirely on narrow rows rather than
-    // clipped. Group header + XY tag already carry the change state,
-    // so no redundant "modified·staged" text is repeated per row.
-    let mut hits = Vec::new();
-    hits.push((GitHit::FileRow(idx), 0, width));
-    let (bspans, bw) = button("diff", ButtonKind::Secondary, true, false, theme);
-    // Cell width, not char count: `ellipsize` clips by display cells,
-    // so wide (e.g. CJK) paths would otherwise push the button and its
-    // hit region off the row (Devin Review on #573).
-    let used: usize = spans
-        .iter()
-        .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
-        .sum();
-    if width >= 48 && (used as u16) + bw + 4 <= width {
-        let pad = width - used as u16 - bw;
-        spans.push(Span::raw(" ".repeat(pad as usize)));
-        let dx = width - bw;
-        spans.extend(bspans);
-        hits.push((GitHit::FileAction(idx, 2), dx, bw));
+    row.action = Some(RowAction::secondary("diff", true));
+    let composed = render_list_row(&row, width, theme);
+    let mut hits = vec![(GitHit::FileRow(idx), 0, width)];
+    if let Some((x, w)) = composed.action_rect {
+        hits.push((GitHit::FileAction(idx, 2), x, w));
     }
-    BodyRow::file(Line::from(spans), idx, hits)
+    BodyRow::file(composed.line, idx, hits)
 }
 
 fn tag_style(g: FileGroup, theme: &Theme) -> Style {
@@ -3404,12 +4057,6 @@ fn commit_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
         hits.push((GitHit::CommitRun, cx, commit_w));
     }
     rows.push(BodyRow::with_hits(Line::from(spans), hits));
-    let hint = if s.field_focus == FieldFocus::None {
-        "i subject · B body · a amend · c commit · Enter=commit"
-    } else {
-        "i subject · B body · a amend · c commit · Enter=done"
-    };
-    rows.push(dim_row(app, hint));
 }
 
 fn history_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
@@ -3441,17 +4088,12 @@ fn history_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
     }
     for (pos, &idx) in visible.iter().enumerate() {
         let c = &s.log[idx];
-        // subject is the primary text; sha + author are muted metadata
-        // (tui-visual-v1 role hierarchy).
-        let line = Line::from(vec![
-            Span::styled(format!(" {} ", short_sha7(&c.sha)), app.theme.muted),
-            Span::raw(ellipsize(&c.subject, (width as usize).saturating_sub(30))),
-            Span::styled(
-                format!("  {}", ellipsize(&c.author_name, 20)),
-                app.theme.muted,
-            ),
-        ]);
-        let mut r = BodyRow::log(line, pos);
+        let mut row = ListRow::new(&c.subject);
+        row.prefix
+            .push((format!(" {} ", short_sha7(&c.sha)), app.theme.muted));
+        row.metadata = c.author_name.clone();
+        let composed = render_list_row(&row, width, &app.theme);
+        let mut r = BodyRow::log(composed.line, pos);
         r.hits.push((GitHit::HistoryRow(pos), 0, width));
         rows.push(r);
     }
@@ -3470,7 +4112,6 @@ fn history_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
 fn compare_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
     let s = app.surface();
     rows.push(header_row(app, "compare"));
-    rows.push(dim_row(app, "merge-base diff between two revisions"));
     rows.push(field_row(
         app,
         "base",
@@ -3494,87 +4135,134 @@ fn compare_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
         &[(GitHit::CompareRun, "run compare", true)],
         width,
     ));
+    if s.compare_loading && s.compare.is_none() {
+        rows.push(dim_row(app, "comparing…"));
+        return;
+    }
+    // tui-visual-v2 §3.1.4: `ahead n · behind n · n files · +a −d`
+    // summary, then the file list in the changes row anatomy.
+    let Some(c) = s.compare.clone() else {
+        return;
+    };
+    let adds: i64 = c.stats.values().map(|(a, _)| *a).sum();
+    let dels: i64 = c.stats.values().map(|(_, d)| *d).sum();
     rows.push(dim_row(
         app,
-        "b base · h head · c run · empty base = upstream auto",
+        format!(
+            "{}...{} · ahead {} · behind {} · {} files · +{} −{}",
+            c.base,
+            c.head,
+            c.ahead,
+            c.behind,
+            c.files.len(),
+            adds,
+            dels
+        ),
     ));
+    for (i, f) in c.files.iter().enumerate() {
+        let tag = f.status.chars().next().unwrap_or('M').to_ascii_uppercase();
+        let path = match &f.old_path {
+            Some(old) => format!("{} -> {}", ellipsize(old, 24), f.path),
+            None => f.path.clone(),
+        };
+        let mut row = ListRow::new(&path);
+        row.prefix
+            .push((format!(" {} ", tag), compare_tag_style(&f.status, &app.theme)));
+        if let Some((a, d)) = c.stats.get(&f.path) {
+            row.metadata = format!("+{} −{}", a, d);
+        }
+        row.action = Some(RowAction::secondary("diff", true));
+        let composed = render_list_row(&row, width, &app.theme);
+        let mut hits = vec![(GitHit::CompareFile(i), 0, width)];
+        if let Some((x, w)) = composed.action_rect {
+            hits.push((GitHit::CompareFile(i), x, w));
+        }
+        rows.push(BodyRow::compare_file(composed.line, i, hits));
+    }
+    if c.files.is_empty() {
+        rows.push(dim_row(app, "no differences"));
+    }
+}
+
+fn compare_tag_style(status: &str, theme: &Theme) -> Style {
+    match status.chars().next().unwrap_or('M') {
+        'A' => theme.success,
+        'D' => theme.error,
+        'R' | 'C' => theme.info,
+        _ => theme.warning,
+    }
 }
 
 fn sync_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
     let s = app.surface();
-    if let Some(st) = &app.status {
-        let b = &st.branch;
-        let mut spans = vec![Span::styled("current  ", app.theme.muted)];
-        spans.push(Span::styled(
-            format!("⎇ {}", b.name),
-            app.theme.info.add_modifier(Modifier::BOLD),
-        ));
-        if let Some(up) = &b.upstream {
-            spans.push(Span::styled(format!(" → {}", up), app.theme.muted));
-        }
-        rows.push(BodyRow::plain(Line::from(spans)));
-    }
+    // tui-visual-v2 §3.1.5: the branch standing lives once — compact
+    // `⎇ branch ↑2 ↓1` on the context strip — so the body goes straight
+    // to actions and the unpushed/branch lists. Pull is absent: the git
+    // plugin contract has no pull mutation (fetch + merge only).
     rows.push(chips_row(
         app,
         &[
             (GitHit::FetchRemote, "fetch", true),
             (GitHit::PushRemote, "push", true),
-            (GitHit::RemotesView, "remotes", true),
-            (GitHit::BranchNew, "new branch", true),
         ],
         width,
     ));
-    rows.push(header_row(app, format!("branches ({})", s.branches.len())));
-    if s.branches_loading && s.branches.is_empty() {
+    // Unpushed commits under the standing summary (honest: empty when
+    // there is no upstream).
+    if s.unpushed_loading && !s.unpushed_loaded {
+        rows.push(dim_row(app, "loading unpushed…"));
+    } else if !s.unpushed.is_empty() {
+        rows.push(header_row(app, format!("unpushed ({})", s.unpushed.len())));
+        for (i, c) in s.unpushed.iter().enumerate().take(8) {
+            let mut row = ListRow::new(&c.subject);
+            row.prefix
+                .push((format!(" {} ", short_sha7(&c.sha)), app.theme.muted));
+            row.metadata = c.author_name.clone();
+            let composed = render_list_row(&row, width, &app.theme);
+            rows.push(BodyRow::plain(composed.line));
+            let _ = i;
+        }
+        if s.unpushed.len() > 8 {
+            rows.push(dim_row(app, format!("… {} more", s.unpushed.len() - 8)));
+        }
+    }
+    if s.branches_loading && !s.branches_loaded {
         rows.push(dim_row(app, "loading branches…"));
     } else if s.branches.is_empty() {
         rows.push(dim_row(app, "no local branches"));
     } else {
         for (i, b) in s.branches.iter().enumerate() {
-            let mut spans = vec![Span::raw(if b.current { "● " } else { "  " }.to_string())];
-            if b.current {
-                // current marker styled with the `current` role
-                spans[0] = Span::styled("● ".to_string(), app.theme.current);
-            }
-            spans.push(Span::styled(
-                b.name.clone(),
+            let mut row = ListRow::new(&b.name);
+            row.marker = Some((
+                if b.current { "● " } else { "  " }.to_string(),
                 if b.current {
-                    app.theme.foreground.add_modifier(Modifier::BOLD)
+                    app.theme.current
                 } else {
-                    app.theme.foreground
+                    app.theme.muted
                 },
             ));
-            spans.push(Span::styled(
-                format!("  {}", short_sha7(&b.sha)),
-                app.theme.muted,
-            ));
-            if let Some(u) = &b.upstream {
-                spans.push(Span::styled(format!("  → {}", u), app.theme.muted));
+            if b.current {
+                row.primary_style = Some(app.theme.foreground.add_modifier(Modifier::BOLD));
             }
-            if let Some(t) = &b.track {
-                spans.push(Span::styled(format!("  {}", t), app.theme.info));
+            let mut metadata = short_sha7(&b.sha);
+            if let Some(upstream) = &b.upstream {
+                metadata.push_str(" → ");
+                metadata.push_str(upstream);
             }
-            let mut hits = Vec::new();
-            hits.push((GitHit::BranchRow(i), 0, width.min(60)));
+            row.metadata = metadata;
+            if let Some(track) = &b.track {
+                row.badges
+                    .push(hoxay_tui::console::Badge::plain(track, app.theme.info, 20));
+            }
             if !b.current {
-                // `switch` affordance right-aligned, dropped when narrow
-                let label = "switch";
-                let lw = label.chars().count() as u16;
-                let used: usize = spans
-                    .iter()
-                    .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
-                    .sum();
-                if width >= 56 && (used as u16) + lw + 2 <= width {
-                    let pad = width - used as u16 - lw;
-                    spans.push(Span::raw(" ".repeat(pad as usize)));
-                    spans.push(Span::styled(
-                        label.to_string(),
-                        app.theme.muted.add_modifier(Modifier::UNDERLINED),
-                    ));
-                    hits.push((GitHit::BranchSwitch(i), width - lw, lw));
-                }
+                row.action = Some(RowAction::secondary("switch", true));
             }
-            rows.push(BodyRow::branch(Line::from(spans), i, hits));
+            let composed = render_list_row(&row, width, &app.theme);
+            let mut hits = vec![(GitHit::BranchRow(i), 0, width)];
+            if let Some((x, w)) = composed.action_rect {
+                hits.push((GitHit::BranchSwitch(i), x, w));
+            }
+            rows.push(BodyRow::branch(composed.line, i, hits));
         }
     }
     rows.push(chips_row(
@@ -3582,25 +4270,6 @@ fn sync_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
         &[(GitHit::UpstreamSet, "set upstream", true)],
         width,
     ));
-    rows.push(dim_row(
-        app,
-        "j/k · Enter=switch · n=new · u=upstream · f=fetch · p=push",
-    ));
-}
-
-/// Fit the status hint into the remaining width, cutting at a `·`
-/// group boundary so a label is never sliced mid-word (tui-visual-v1
-/// §5.2: hints truncate as a group).
-fn fit_status_hint(hint: &str, avail: u16) -> String {
-    let avail = avail as usize;
-    if hint.chars().count() <= avail {
-        return hint.to_string();
-    }
-    let cut: String = hint.chars().take(avail).collect();
-    match cut.rfind(" · ") {
-        Some(pos) if pos > 0 => format!("{}…", &cut[..pos]),
-        _ => cut,
-    }
 }
 
 fn status_hint(app: &GitTui) -> String {
@@ -3609,12 +4278,21 @@ fn status_hint(app: &GitTui) -> String {
     }
     match app.surface().section {
         Section::Changes => {
-            "j/k · s stage · u unstage · d/Enter diff · a all · U unstage-all · D diff".to_string()
+            "j/k select · enter diff · s/u stage·unstage · S/U all · c commit · a actions · ? help"
+                .to_string()
         }
-        Section::Commit => "i subject · B body · a amend · c commit".to_string(),
-        Section::History => "/ filter · j/k · Enter show · m more".to_string(),
-        Section::Compare => "b base · h head · c run".to_string(),
-        Section::Sync => "j/k · Enter switch · n new · u upstream · f fetch · p push".to_string(),
+        Section::Commit => {
+            "i subject · B body · a actions · c commit · esc changes · ? help".to_string()
+        }
+        Section::History => {
+            "j/k select · enter show · d diff vs parent · b branches · / filter · ? help".to_string()
+        }
+        Section::Compare => {
+            "b base · h head · enter run/diff · j/k select · ? help".to_string()
+        }
+        Section::Sync => {
+            "j/k select · enter switch · n new · u upstream · f fetch · p push · ? help".to_string()
+        }
     }
 }
 
@@ -3808,11 +4486,72 @@ fn render_overlay(app: &mut GitTui, frame: &mut ratatui::Frame, body: Rect) {
                 );
             }
         }
+        Screen::Menu(menu) => {
+            let menu = menu.clone();
+            let theme = app.theme.clone();
+            let inner_w = shell::DialogWidth::Large.cols().saturating_sub(2);
+            let mut lines: Vec<Line> = Vec::new();
+            for (i, e) in menu.entries.iter().enumerate() {
+                let selected = i == menu.cursor;
+                let marker_style = if selected { theme.primary } else { theme.muted };
+                let label_style = if e.enabled {
+                    theme.foreground
+                } else {
+                    theme.disabled
+                };
+                let mut spans = vec![
+                    Span::styled(if selected { "▌" } else { " " }, marker_style),
+                    Span::raw(" "),
+                    Span::styled(e.label.clone(), label_style),
+                ];
+                if !e.detail.is_empty() {
+                    spans.push(Span::styled(format!("  {}", e.detail), theme.muted));
+                }
+                if !e.enabled {
+                    if let Some(reason) = &e.reason {
+                        spans.push(Span::styled(
+                            format!("  — {}", sanitize_display(reason)),
+                            theme.muted,
+                        ));
+                    }
+                }
+                let line = Line::from(spans);
+                let bg = if selected {
+                    theme.selected
+                } else {
+                    theme.raised
+                };
+                lines.push(pad_row(line, inner_w, bg));
+            }
+            let item_count = menu.entries.len();
+            let area = render_dialog(
+                app,
+                frame,
+                body,
+                shell::DialogWidth::Large,
+                &menu.title,
+                lines,
+                &[("j/k", "move"), ("enter", "run")],
+                &[("esc", "cancel")],
+            );
+            for i in 0..item_count {
+                app.hits.push(
+                    GitHit::MenuItem(i).id(),
+                    Rect::new(
+                        area.x + 1,
+                        area.y + 3 + i as u16,
+                        area.width.saturating_sub(2),
+                        1,
+                    ),
+                );
+            }
+        }
         Screen::Help => {
             let lines = vec![
                 Line::from("1-5 / Tab        switch section"),
                 Line::from("j/k or ↑/↓       move cursor / scroll"),
                 Line::from("r                refresh status + section"),
+                Line::from("a                actions menu (per section)"),
                 Line::from("?                this help"),
                 Line::from("q / Esc          close overlay / quit at root"),
                 Line::from(""),
@@ -4136,6 +4875,101 @@ fn tui_main(args: &[String]) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn test_app() -> GitTui {
+        GitTui::new(CallOptions::default(), TuiTargetSpec::default())
+    }
+
+    #[test]
+    fn changes_hint_follows_tier_model() {
+        let app = test_app();
+        let hint = status_hint(&app);
+        // Tier 2 `a actions` and the `S/U` bulk keys are advertised;
+        // stage-all is no longer bound to `a` (tui-visual-v2 §2.8).
+        assert!(hint.contains("a actions"), "{hint}");
+        assert!(hint.contains("S/U all"), "{hint}");
+        assert!(!hint.contains("a all"), "{hint}");
+    }
+
+    #[test]
+    fn compare_hint_mentions_run_and_diff() {
+        let mut app = test_app();
+        app.set_section(Section::Compare);
+        let hint = status_hint(&app);
+        assert!(hint.contains("enter run/diff"), "{hint}");
+    }
+
+    #[test]
+    fn compare_rows_render_summary_and_files_without_patch() {
+        let mut app = test_app();
+        {
+            let s = app.surface_mut();
+            s.compare = Some(CompareSummary {
+                base: "main".into(),
+                merge_base: "abc1234".into(),
+                head: "HEAD".into(),
+                ahead: 2,
+                behind: 1,
+                files: vec![NameStatusEntry {
+                    status: "M".into(),
+                    path: "src/main.rs".into(),
+                    old_path: None,
+                }],
+                stats: [("src/main.rs".to_string(), (12i64, 3i64))].into(),
+            });
+        }
+        let mut rows = Vec::new();
+        compare_rows(&app, 92, &mut rows);
+        let texts: Vec<String> = rows
+            .iter()
+            .map(|r| {
+                r.line
+                    .spans
+                    .iter()
+                    .map(|s| s.content.to_string())
+                    .collect::<String>()
+            })
+            .collect();
+        let joined = texts.join("\n");
+        assert!(joined.contains("ahead 2 · behind 1"), "{joined}");
+        assert!(joined.contains("src/main.rs"), "{joined}");
+        assert!(joined.contains("+12 −3"), "{joined}");
+        // Raw patch material never renders in the compare body.
+        assert!(!joined.contains("diff --git"), "{joined}");
+    }
+
+    #[test]
+    fn changes_rows_use_single_trailing_action() {
+        let mut app = test_app();
+        {
+            let s = app.surface_mut();
+            s.files = vec![FileChange {
+                path: "src/main.rs".into(),
+                old_path: None,
+                index: " M".into(),
+                worktree: "M ".into(),
+                kind: FileChangeKind::Modified,
+                staged: false,
+                unstaged: true,
+                binary: Some(false),
+                adds: Some(1),
+                dels: Some(1),
+            }];
+            s.files_loaded = true;
+        }
+        let mut rows = Vec::new();
+        changes_rows(&app, 92, &mut rows);
+        let file_rows = rows.iter().filter(|r| r.file_idx.is_some()).count();
+        assert_eq!(file_rows, 1);
+        for r in &rows {
+            let action_hits = r
+                .hits
+                .iter()
+                .filter(|(h, _, _)| matches!(h, GitHit::FileAction(_, _)))
+                .count();
+            assert!(action_hits <= 1, "at most one trailing action per row");
+        }
+    }
 
     #[test]
     fn hunk_range_parses_starts() {

@@ -1,12 +1,12 @@
 # scenario=overlay step=02-prompt-draft size=120x32 bg_rows=[0, 2, 12, 13, 14, 15, 16, 17, 18]
- checkpoints — no pinned target · all repos · pend:?                    refresh   capture   save group   groups   maint
- repo: (all)     group: (all)     limit 500
-▌ mx7z1jkk [manual] nightly pair group:grp-mx7z — 2026-12-03T19:52:29.012Z
-  mx7z1ji3 [manual] nightly pair group:grp-mx7z — 2026-12-03T19:52:28.923Z
-  mx7yxgoq [manual] repo2 checkpoint — 2026-12-03T19:49:18.650Z
-  mx7yxd2n [manual] — 2026-12-03T19:49:13.967Z
-  mx7yxc5b [manual] second checkpoint — 2026-12-03T19:49:12.767Z
-  mx7yxb87 [manual] first checkpoint — 2026-12-03T19:49:11.575Z
+ checkpoints — no pinned target · all repos · pend:? ·                  capture   save group   groups   maint   refresh
+ repo: (all)  group: (all)  limit 500
+▌ mxb96kti nightly pair  repo2 · main · 3ec36a8 · 6m                                                      group:grp-mxb9
+  mxb96jv5 nightly pair  repo1 · main · d947505 · 6m                                                      group:grp-mxb9
+  mxb96bk2 repo2 checkpoint  repo2 · main · 1292ed0 · 6m
+  mxb96a4s  repo1 · main · fd19df8 · 6m
+  mxb9664z second checkpoint  repo1 · main · 3cac8f3 · 6m
+  mxb9626x first checkpoint  repo1 · main · eba1436 · 6m
 
 
 
@@ -17,7 +17,7 @@
                               │  > /tmp/ck-repo▏                                         │
                               │                                                          │
                               │esc cancel                                   enter submit │
-                              └──────────────────────────────────────────────────────────┘
+                              └──────────────────────────────────────���───────────────────┘
 
 
 
@@ -29,5 +29,5 @@
 
 
 
-enter detail · j/k move · / filter · f/F fields · l limit · r reload · c/w new · s group · g groups · m maint · a drain
+ enter detail · j/k move · / filter · f/F fields · l limit · c/w new · s group · g groups · m maint · a drain…
 

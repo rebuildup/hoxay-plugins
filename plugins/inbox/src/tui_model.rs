@@ -297,76 +297,70 @@ pub fn visible_items(items: &[TuiItem], scope: InboxScope, query: &str) -> Vec<T
 
 /// Human-readable detail lines for the read-only detail view.
 pub fn item_detail_lines(item: &TuiItem, generated_at: Option<&str>) -> Vec<String> {
+    // tui-visual-v2 §3.3.2: aligned `label  value` rows, human-work
+    // first; internal ids (workspace/tab/seq) stay out of the canvas —
+    // the pane id is carried by the header, where it belongs.
     let mut lines: Vec<String> = Vec::new();
-    lines.push(format!("pane:      {}", item.pane_id));
-    if let Some(w) = &item.workspace_id {
-        lines.push(format!("workspace: {}", w));
-    }
-    if let Some(t) = &item.tab_id {
-        lines.push(format!("tab:       {}", t));
-    }
-    if let Some(t) = &item.title {
-        lines.push(format!("title:     {}", t));
-    }
+    let agent = item
+        .agent_session
+        .as_ref()
+        .and_then(|s| s.agent.clone())
+        .unwrap_or_else(|| "unknown agent".to_string());
+    let status = item
+        .agent_status
+        .clone()
+        .unwrap_or_else(|| "status unknown".to_string());
+    lines.push(format!("agent     {} · {}", agent, status));
     if let Some(c) = &item.cwd {
-        lines.push(format!("cwd:       {}", c));
+        // project label = cwd basename; the absolute path stays muted
+        // context (tui-visual-v2 §2.2 diagnostics-only identifiers).
+        let project = std::path::Path::new(c)
+            .file_name()
+            .map(|p| p.to_string_lossy().to_string())
+            .unwrap_or_else(|| c.clone());
+        lines.push(format!("project   {} · {}", project, c));
     }
-    if let Some(s) = &item.agent_status {
-        lines.push(format!("agent:     {}", s));
-    }
-    if let Some(seq) = item.state_change_seq {
-        lines.push(format!("seq:       {}", seq));
-    }
-    if let Some(sess) = &item.agent_session {
-        let parts: Vec<&str> = [
-            sess.agent.as_deref(),
-            sess.kind.as_deref(),
-            sess.value.as_deref(),
-        ]
-        .into_iter()
-        .flatten()
-        .filter(|s| !s.is_empty())
-        .collect();
-        if !parts.is_empty() {
-            lines.push(format!("session:  {}", parts.join("/")));
-        }
-    }
-    lines.push(format!(
-        "pinned:    {}",
-        if item.pinned { "yes" } else { "no" }
-    ));
-    if let Some(order) = item.order {
-        lines.push(format!("order:     {}", order));
-    }
-    lines.push(format!(
-        "attention: {}",
-        if item.attention { "yes" } else { "no" }
-    ));
-    lines.push(format!(
-        "inbox:     {}",
-        if item.in_inbox { "visible" } else { "hidden" }
-    ));
+    lines.push(format!("cwd       {}", item.cwd.as_deref().unwrap_or("—")));
     if let Some(o) = &item.organize {
         let until = o
             .until
             .as_deref()
-            .map(|u| format!(" until {}", u))
+            .map(|u| format!(" · snoozed until {}", u))
             .unwrap_or_default();
-        lines.push(format!("organize: {} since {}{}", o.kind, o.since, until));
+        lines.push(format!(
+            "organize  {}{}{}",
+            o.kind,
+            if item.pinned { " · pinned" } else { "" },
+            until
+        ));
+    } else if item.pinned {
+        lines.push("organize  pinned".to_string());
+    } else {
+        lines.push("organize  none — visible in inbox".to_string());
     }
     if !item.links.is_empty() {
-        lines.push("links:".to_string());
+        lines.push(format!("links     {}", item.links.len()));
         for link in &item.links {
-            lines.push(format!(
-                "  {}  {}  (declared {})",
-                link.kind, link.ref_, link.at
-            ));
+            lines.push(format!("  {}  {}  (declared {})", link.kind, link.ref_, link.at));
         }
     } else {
-        lines.push("links:     none".to_string());
+        lines.push("links     none".to_string());
     }
+    lines.push(format!(
+        "attention {}",
+        if item.attention {
+            "needs you"
+        } else {
+            "none"
+        }
+    ));
+    lines.push(format!(
+        "inbox     {}",
+        if item.in_inbox { "visible" } else { "hidden" }
+    ));
     if let Some(gen) = generated_at {
-        lines.push(format!("generated: {}", gen));
+        lines.push(String::new());
+        lines.push(format!("generated {}", gen));
     }
     lines.push(String::new());
     lines.push("Mutations go through the inbox domain — the TUI never".to_string());

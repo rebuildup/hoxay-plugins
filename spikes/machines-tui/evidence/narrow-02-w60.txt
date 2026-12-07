@@ -1,10 +1,10 @@
 # scenario=narrow step=02-w60 size=60x18 bg_rows=[2]
- machines v0.1.0 — n…    info   probe   probe all   refresh
- ▸ Alpha — aa11bb22cc33dd44ee55ff6600011122 → alpha.example…
-▌ Alpha (aa11bb22cc33dd44ee55ff6600011122) [selected]
-  Bravo (bb22cc33dd44ee55ff66000111223344) [probe:unreachab…
-  Charlie (cc33dd44ee55ff660001112233445566) [disabled, pro…
-  Delta Lab (dd44ee55ff6600112233445566778899)
+ machines — session tui549 · 4 machines        info   probe
+ all · 4
+▌ Alpha  aa11bb22… → alpha…            ● current  ✓ probe ok
+  Bravo  bb22cc33… → bravo.…             ✗ probe unreachable
+  Charlie  cc33dd44… → charlie.exa…                 disabled
+  Delta Lab  dd44ee55… → delta-la…            — never probed
 
 
 
@@ -15,5 +15,5 @@
 
 
 
- enter detail · p probe · a probe all · i capability · / fil
+ j/k move · enter detail · p probe · a probe all · i info…
 4 machine(s) — p probe selected · a probe all · i capability

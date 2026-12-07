@@ -4,10 +4,10 @@
 pane: w1:p2
 agent: claude
 status: working
-state_change_seq: 1
-workspace: w1 · tab: w1:t1
-cwd: /Users/rebui/work/herdr-plugin
-agent_session: unknown (unknown/unknown)
+state_change_seq: 41
+workspace: unknown · tab: unknown
+cwd: /tmp/ctl-seed/api-svc
+agent_session: sess-claude-1 (unknown/unknown)
 interactive_ready: unknown · launch_pending: unknown
 
 ops: s send · c command · w wait · i interrupt · v scrollback · n rename · f focus · R refresh

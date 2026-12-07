@@ -1,5 +1,5 @@
 # scenario=main step=06-window-menu size=120x36 bg_rows=[12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
- usage — usage scroll 2/25                                                                                       reload
+ usage — usage scroll 2/29                                                                               reload   force
  usage  quota  cost  divergence                                                             provider: (all)   all time
 totals:
   events=7 · sessions_with_usage=2
@@ -9,19 +9,23 @@ totals:
 cache tokens:
   claude: reported · read=48,000 write=2,400
   codex: reported · read=8,000 write=400
+  devin: unknown · read=0 write=0 · cache-token capability not verified for provider "devin"
   opencode: reported · read=0 write=0
-
-coverage: sessio┌──────────────────────────────────────────────────────────────────────────────────────┐
-  providers:    │window                                                                             esc│
-    claude: stat│                                                                                      │
-    codex: statu│▌ all time  no --from bound                                                           │
-    opencode: st│  last 24h  bounded window                                                            │
-                │  last 7d  bounded window                                                             │
-breakdowns:     │  last 30d  bounded window                                                            │
-  by_provider:  │                                                                                      │
-    claude      │                                                                                      │34
-    codex       │                                                                                      │2400
-  by_model:     └──────────────────────────────────────────────────────────────────────────────────────┘
+  pi: unknown · ┌──────────────────────────────────────────────────────────────────────────────────────┐
+                │window                                                                             esc│
+coverage: sessio│                                                                                      │
+  providers:    │▌ all time  no --from bound                                                           │
+    claude: stat│  last 24h  bounded window                                                            │
+    codex: statu│  last 7d  bounded window                                                             │
+    devin: statu│  last 30d  bounded window                                                            │
+    opencode: st│                                                                                      │
+    pi: status=u│                                                                                      │
+                │                                                                                      │
+breakdowns:     └─────────────────────────────────────────────────────────────────────────────────���────┘
+  by_provider:
+    claude                       ev=      6 in=     7,314 out=     1,914 total=      59,628 · cost $0.0234
+    codex                        ev=      1 in=     1,204 out=       304 total=       9,908 · cost $0.002400
+  by_model:
     (none)                       ev=      7 in=     8,518 out=     2,218 total=      69,536 · cost $0.0258
 
 sessions contributing: 2
@@ -30,8 +34,4 @@ source: rebuildup.conversations via override · pages=1 complete=true
 
 
 
-
-
-
-
- 1-4 sections · tab cycle · p provider · w window · b breakdowns · r reload · j/k move · enter detail
+ 1-4 sections · tab cycle · p provider · w window · b breakdowns · r reload · j/k scroll

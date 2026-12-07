@@ -1,12 +1,12 @@
-# scenario=narrow step=05-w40-repo-pick size=40x32 bg_rows=[3, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
- choose target 5/5
- refresh
+# scenario=narrow step=05-w40-repo-pick size=40x32 bg_rows=[2, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+ choose target — 5              refresh
  hoxay — hoxay-plugins
-▌ hoxay-plugins (hoxay) [pinned]
-  Legacy billing import (legacy) [arc…
-  Marketing site refresh (web)
-  repo path…
-  all runs
+▌ hoxay-plugins  hoxay · 2 repos  pinned
+  Legacy billi…  legacy · 1 re… archived
+  Marketing site refresh  web · 1 repo
+  repo path…  explicit repo path…
+  all runs  every recorded scr…
+
 
 
 
@@ -29,5 +29,5 @@
 
 
 
- enter open · / filter · j/k move · x ru
 
+ enter choose · / filter · j/k move…

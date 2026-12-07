@@ -1,13 +1,12 @@
-# scenario=main step=01-console size=100x30 bg_rows=[3]
-handoffs — 6                                                              create   filter   refresh
-all statuses · no pinned target
- ▸ ho-mx82m9pp-9dde65e4  [pending portable_context… — status: pending · strategy: portable_context
-▌ ho-mx82m9pp-9dde65e4  [pending portable_context subagent_spawn→ho-mx82kr9k-322fcfc2]
-  ho-mx82kvrt-4e064547  [pending portable_context]
-  ho-mx82kvrj-2ad46718  [superseded manual]
-  ho-mx82kvra-b9f552a1  [ready checkpoint_ref]
-  ho-mx82kvr1-1819ff72  [failed native_resume]
-  ho-mx82kr9k-322fcfc2  [delivered portable_context children:1]
+# scenario=main step=01-console size=100x30 bg_rows=[2]
+ handoffs — 6 records · all statuses · no pinned target                   create   status   refresh
+ ▸ 30ca5153 native resume — pending
+▌ 30ca5153 native resume  created 37m · src w1:p3                   pending  subagent_spawn→085493ee
+  085493ee portable context  created 2h · src w1:p2                                        ready  +1
+  7d51848d manual  created 1d · src w1:p4 → dst w1:p5                                           done
+  07952fa4 checkpoint ref  created 3d · src w1:p3                                         superseded
+  e0f273c2 native resume  created 4d · src w1:p2 → dst w1:p6                                  failed
+  f001ffcc portable context  created 5d · src w1:p1 → dst w1:p6                            delivered
 
 
 
@@ -27,5 +26,6 @@ all statuses · no pinned target
 
 
 
-enter detail · c create · f status · r refresh · / filter · esc/q quit
+
+ enter detail · c create · f status · r refresh · / filter · ? help · q quit
 

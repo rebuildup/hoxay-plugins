@@ -1,8 +1,8 @@
-# scenario=main step=09-register-flow size=100x30 bg_rows=[3, 11, 12, 13, 14, 15, 16, 17]
- artifacts — no pinned target 1/7                     register    gc    verify    search    refresh
- art-125d3315… · /tmp/artifacts-tui-state-537/artifacts/art-125d3315348203868fa7ab44/stdin
-filter: artifact-3
-▌ artifact-3 · file · art-125d3315…                                                             10 B
+# scenario=main step=09-register-flow size=100x30 bg_rows=[2, 11, 12, 13, 14, 15, 16, 17, 21]
+ artifacts — session iso549 · 1/5                         register   gc   verify   search   refresh
+ filter: art-cccc3333
+▌ API spec  other · 2.0 KiB · art-cccc3333                                   ! stale  warn:2  refs:1
+
 
 
 
@@ -20,7 +20,7 @@ filter: artifact-3
 
 
 
-
+                                                                                ─┘
 
 
 

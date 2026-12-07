@@ -1,18 +1,14 @@
 # scenario=main step=06-detail size=100x30 bg_rows=[]
- detail Alpha (aa11bb22cc33dd44ee55ff6600011122)
-machine Alpha (aa11bb22cc33dd44ee55ff6600011122)
-target: alpha.example.test
-session: default
-enabled: true · selected: true
-last probe (2026-03-14T09:30:00.000Z):
+ detail Alpha (aa11bb22…)
+id aa11bb22cc33dd44ee55ff6600011122 · target alpha.example.test · session default · enabled ·
+selected
+last probe (2026-12-06T09:12:00.000Z):
   state: ok · reachable: true
   server: 0.14.2 · protocol: 3
   plugin surface: supported
   remote plugins (2):
-    rebuildup.inbox (inbox) v0.13.0
-    rebuildup.machines (machines) v0.13.0
-
-p probe this machine · R refresh list
+    rebuildup.inbox (Inbox) v0.2.0
+    rebuildup.git (Git) v0.3.1
 
 
 
@@ -27,5 +23,9 @@ p probe this machine · R refresh list
 
 
 
- j/k/pgup/pgdn scroll · p probe this machine · esc back                                        1/13
+
+
+
+
+ j/k/pgup/pgdn scroll · p probe this machine · esc back                                         1/9
 4 machine(s) — p probe selected · a probe all · i capability

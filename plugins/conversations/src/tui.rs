@@ -32,7 +32,7 @@ use crossterm::event::{
     self, Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use ratatui::layout::Rect;
-use ratatui::style::{Modifier, Style};
+use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Clear, Paragraph};
 use ratatui::Terminal;
@@ -41,7 +41,11 @@ use unicode_width::UnicodeWidthStr;
 
 // Shared safety helpers (ADR-0036): every untrusted string that can
 // reach the renderer goes through `sanitize_display` first.
-use hoxay_tui::elements::{button, dialog_footer, dialog_header, pad_row, ButtonKind, HitMap};
+use hoxay_tui::console::{
+    console_bands, context_strip, fit_hint_text as fit_console_hint_text, render_list_row,
+    resize_hint, Badge, ListRow, RowAction,
+};
+use hoxay_tui::elements::{button, dialog_footer, dialog_header, ButtonKind, HitMap};
 use hoxay_tui::safety::{bound_text, sanitize_display};
 use hoxay_tui::shell;
 use hoxay_tui::text::{ellipsize, wrap_text};
@@ -1142,21 +1146,28 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
     let area = frame.area();
     app.hits.clear();
     let theme = app.theme.clone();
-    let chunks = ratatui::layout::Layout::vertical([
-        ratatui::layout::Constraint::Min(1),
-        ratatui::layout::Constraint::Length(1),
-    ])
-    .split(area);
-
-    // Base surfaces (tui-visual-v1 §5): the sessions console, or a
-    // chromeless canvas for the event browser / event detail. Modals
+    // Base surfaces: the sessions console owns the full area under
+    // tui-visual-v2 (its status band is the last row); event canvases
+    // keep the chromeless canvas + status strip split. Modals
     // (prompt/confirm/help) float over the sessions console.
     let modal = matches!(
         app.screen,
         Screen::Prompt { .. } | Screen::ConfirmIndex | Screen::Help
     );
+    let console_surface = matches!(app.screen, Screen::Sessions) || modal;
+    if console_surface {
+        app.render_console(frame, area);
+        if modal {
+            app.render_modal(frame, area);
+        }
+        return;
+    }
+    let chunks = ratatui::layout::Layout::vertical([
+        ratatui::layout::Constraint::Min(1),
+        ratatui::layout::Constraint::Length(1),
+    ])
+    .split(area);
     match &mut app.screen {
-        Screen::Sessions => app.render_console(frame, chunks[0]),
         Screen::Events(list) => {
             frame.render_widget(Clear, chunks[0]);
             render_events_canvas(&theme, &mut app.hits, frame, chunks[0], list);
@@ -1169,10 +1180,7 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
             frame.render_widget(Clear, chunks[0]);
             render_detail_canvas(&theme, frame, chunks[0], title, lines, *scroll);
         }
-        _ => app.render_console(frame, chunks[0]),
-    }
-    if modal {
-        app.render_modal(frame, chunks[0]);
+        _ => unreachable!("console surfaces returned early"),
     }
 
     // Footer — per-top-screen hint plus notice/capability status.
@@ -1223,160 +1231,147 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
 }
 
 impl App {
-    /// Console (`tui-visual-v1` §5.6/§5.7): themed header `button()`
-    /// actions right-aligned (dropped right-to-left at narrow widths),
-    /// selected-session summary row, `/` filter line, and session rows
-    /// with the shared `▌` + `theme.selected` anatomy.
+    /// v2 console (tui-visual-v2 §2.1/§3.7.1): four bands — context
+    /// strip with session count + surface actions (search / index /
+    /// refresh; index capability-gated, shedding right-to-left), scope
+    /// strip with the `/` filter field, committed filter, transient
+    /// notice, or the selected session's detail line, body rows via
+    /// `render_list_row` (session label primary, `agent · status ·
+    /// events · last · cwd` muted, `⚠` transcript/stale badges),
+    /// status strip with boundary-safe hints, notice, and scroll
+    /// position. Event browser/detail stay chromeless canvases
+    /// (§3.7.2/§3.7.3); prompt/confirm/help are §2.5.3 modal overlays.
     fn render_console(&mut self, frame: &mut ratatui::Frame, area: Rect) {
         let theme = self.theme.clone();
-        let width = area.width as usize;
-        let height = area.height as usize;
-        if height == 0 {
+        let Some(bands) = console_bands(area) else {
+            frame.render_widget(Paragraph::new(resize_hint(area, &theme)), area);
+            return;
+        };
+        let width = bands.context.width;
+        let ready = matches!(self.state, ViewState::Ready);
+
+        // --- context strip: identity + surface actions -----------------
+        let n_sessions = if ready { self.filtered().len() } else { 0 };
+        let count = if ready {
+            format!(
+                "{} session{}",
+                n_sessions,
+                if n_sessions == 1 { "" } else { "s" }
+            )
+        } else {
+            "loading…".to_string()
+        };
+        let left = vec![Span::styled(
+            format!(" conversations — {} ", count),
+            theme.foreground.add_modifier(Modifier::BOLD),
+        )];
+        let index_ok = self.caps_ok && self.mutation_commands.contains("index");
+        let actions = vec![
+            RowAction::secondary("search", true),
+            RowAction::secondary("index", index_ok),
+            RowAction::secondary("refresh", true),
+        ];
+        let ctx_hits = [HIT_SEARCH, HIT_INDEX, HIT_REFRESH];
+        let (strip, rects) = context_strip(left, &actions, width, &theme);
+        frame.render_widget(Paragraph::new(strip), bands.context);
+        for ((x, w), id) in rects.iter().zip(ctx_hits) {
+            self.hits
+                .push(id, Rect::new(bands.context.x + x, bands.context.y, *w, 1));
+        }
+
+        // --- scope strip: filter field or honest scope -----------------
+        let scope_line = if self.filter_mode {
+            Line::from(vec![
+                Span::styled(" / ", theme.primary),
+                Span::styled(
+                    format!("{}▏", sanitize_display(&self.filter_draft)),
+                    theme.primary,
+                ),
+            ])
+        } else if !self.query.is_empty() {
+            Line::from(Span::styled(
+                format!(" filter: /{}", sanitize_display(&self.query)),
+                theme.primary,
+            ))
+        } else {
+            let status = if self.notice.is_empty() {
+                self.caps_error.clone().unwrap_or_default()
+            } else {
+                self.notice.clone()
+            };
+            let status = sanitize_display(&status);
+            if !status.is_empty() {
+                Line::from(Span::styled(
+                    format!(" {}", ellipsize(&status, width as usize - 1)),
+                    theme.warning,
+                ))
+            } else {
+                let summary = match self.current() {
+                    Some(entry) => {
+                        let label = session_label(entry);
+                        let mut detail = session_detail(entry);
+                        if entry.stale {
+                            if let Some(reason) = &entry.stale_reason {
+                                detail.push_str(&format!(" · stale: {}", reason));
+                            }
+                        }
+                        format!(
+                            " {} — {}",
+                            sanitize_display(&ellipsize(&label, 36)),
+                            sanitize_display(&ellipsize(&detail, 90)),
+                        )
+                    }
+                    None => {
+                        if self.entries.is_empty() {
+                            " no indexed sessions — i reindex · s search".to_string()
+                        } else {
+                            " no sessions match the current filter".to_string()
+                        }
+                    }
+                };
+                Line::from(Span::styled(
+                    format!(" {}", ellipsize(&summary, width as usize - 1)),
+                    theme.muted,
+                ))
+            }
+        };
+        frame.render_widget(Paragraph::new(scope_line), bands.scope);
+
+        // --- body: session rows -----------------------------------------
+        let body = bands.body;
+        let body_h = body.height as usize;
+        if body_h == 0 {
             return;
         }
-        match &self.state {
-            ViewState::Loading => {
-                frame.render_widget(
-                    Paragraph::new(Line::from(Span::styled("  loading…", theme.muted))),
-                    area,
-                );
-                return;
-            }
-            ViewState::Error(e) => {
-                let text = vec![
+        if !ready {
+            let lines = match &self.state {
+                ViewState::Loading => vec![Line::from(Span::styled(
+                    "  loading…",
+                    theme.muted,
+                ))],
+                ViewState::Error(e) => vec![
                     Line::from(vec![
                         Span::styled("  error: ", theme.error),
                         Span::styled(sanitize_display(e), theme.foreground),
                     ]),
                     Line::from(Span::styled("  r — retry · q — quit", theme.muted)),
-                ];
-                frame.render_widget(Paragraph::new(text), area);
-                return;
-            }
-            ViewState::Ready => {}
-        }
-
-        // --- header: title + action buttons -----------------------------
-        // Button set mirrors the GUI header (search + Index now +
-        // refresh). Vec order = left-to-right display; placement runs
-        // right-to-left so the LAST entry (refresh) is dropped last.
-        let index_ok = self.caps_ok && self.mutation_commands.contains("index");
-        let buttons: Vec<(u32, &str, bool, u16)> = vec![
-            (HIT_SEARCH, "search", true, 0),
-            (HIT_INDEX, "index", index_ok, 44),
-            (HIT_REFRESH, "refresh", true, 0),
-        ];
-        let n_sessions = self.filtered().len();
-        let mut cx = area.x + area.width;
-        let mut chip_zone = area.x + area.width;
-        for (_, label, enabled, min_w) in buttons.iter().rev() {
-            let (_, w) = button(label, ButtonKind::Secondary, *enabled, false, &theme);
-            if area.width < *min_w {
-                continue;
-            }
-            if cx < area.x + w + 8 {
-                continue;
-            }
-            cx = cx.saturating_sub(w + 1);
-            chip_zone = cx;
-        }
-        let left = format!(
-            " conversations — {} session{} ",
-            n_sessions,
-            if n_sessions == 1 { "" } else { "s" },
-        );
-        let left_max = (chip_zone - area.x).saturating_sub(4) as usize;
-        frame.render_widget(
-            Paragraph::new(Line::from(Span::styled(
-                ellipsize(&left, left_max.max(8)),
-                theme.foreground.add_modifier(Modifier::BOLD),
-            ))),
-            Rect::new(area.x, area.y, area.width, 1),
-        );
-        let mut cx = area.x + area.width;
-        for (id, label, enabled, min_w) in buttons.iter().rev() {
-            let (spans, w) = button(label, ButtonKind::Secondary, *enabled, false, &theme);
-            if area.width < *min_w {
-                continue;
-            }
-            if cx.saturating_sub(w) < chip_zone {
-                continue;
-            }
-            cx = cx.saturating_sub(w);
-            frame.render_widget(
-                Paragraph::new(Line::from(spans)),
-                Rect::new(cx, area.y, w, 1),
-            );
-            self.hits.push(*id, Rect::new(cx, area.y, w, 1));
-            cx = cx.saturating_sub(1);
-        }
-
-        // --- selected-session summary row -------------------------------
-        let mut y = area.y + 1;
-        if y < area.y + area.height {
-            let summary = match self.current() {
-                Some(entry) => {
-                    let label = session_label(entry);
-                    let mut detail = session_detail(entry);
-                    if entry.stale {
-                        if let Some(reason) = &entry.stale_reason {
-                            detail.push_str(&format!(" · stale: {}", reason));
-                        }
-                    }
-                    format!(
-                        " ▸ {} — {}",
-                        sanitize_display(&ellipsize(&label, 36)),
-                        sanitize_display(&ellipsize(&detail, 90)),
-                    )
-                }
-                None => {
-                    if self.entries.is_empty() {
-                        " no indexed sessions — i reindex · s search".to_string()
-                    } else {
-                        " no sessions match the current filter".to_string()
-                    }
-                }
+                ],
+                ViewState::Ready => Vec::new(),
             };
-            frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(clip(&summary, width), theme.muted))),
-                Rect::new(area.x, y, area.width, 1),
-            );
-            y += 1;
-        }
-
-        // --- filter line --------------------------------------------------
-        if (self.filter_mode || !self.query.is_empty()) && y < area.y + area.height {
-            let text = if self.filter_mode {
-                format!(
-                    " filter: /{}█ — enter apply · esc cancel",
-                    sanitize_display(&self.filter_draft)
-                )
-            } else {
-                format!(" filter: /{}", sanitize_display(&self.query))
-            };
-            frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(text, theme.muted))),
-                Rect::new(area.x, y, area.width, 1),
-            );
-            y += 1;
-        }
-
-        // --- session rows --------------------------------------------------
-        let footer_y = area.y + area.height.saturating_sub(1);
-        let body_h = footer_y.saturating_sub(y) as usize;
-        if body_h == 0 || y >= footer_y {
+            frame.render_widget(Paragraph::new(lines), body);
             return;
         }
+
         let list: Vec<&SessionEntry> = self
             .entries
             .iter()
             .filter(|e| session_matches(e, &self.query))
             .collect();
-        if list.is_empty() {
-            return; // summary row already explains the empty state
-        }
-        let visible = body_h.saturating_sub(1).max(1); // reserve pos line
         let n = list.len();
+        if n == 0 {
+            return; // scope strip already explains the empty state
+        }
+        let visible = body_h;
         if self.cursor < self.scroll_top {
             self.scroll_top = self.cursor;
         }
@@ -1385,50 +1380,70 @@ impl App {
         }
         self.scroll_top = self.scroll_top.min(n.saturating_sub(visible));
         let rows = visible.min(n.saturating_sub(self.scroll_top));
-        let mut lines: Vec<Line> = Vec::with_capacity(rows + 1);
         for i in 0..rows {
             let pos = self.scroll_top + i;
             let entry = list[pos];
             let is_sel = pos == self.cursor;
-            let prefix = if is_sel { "▌ " } else { "  " };
-            let prefix_style = if is_sel { theme.primary } else { theme.muted };
-            let label = session_label(entry);
-            let detail = session_detail(entry);
-            let used = 2 + UnicodeWidthStr::width(label.as_str()) + 1;
-            let mut spans = vec![
-                Span::styled(prefix, prefix_style),
-                Span::styled(sanitize_display(&label), theme.foreground),
-            ];
-            if used < width {
-                spans.push(Span::styled(
-                    format!(" {}", clip(&sanitize_display(&detail), width - used)),
-                    theme.muted,
-                ));
+            // §3.7.1 row anatomy: session label primary + `status ·
+            // events · last · cwd` muted + transcript/stale badges.
+            let mut row = ListRow::new(&session_label(entry));
+            row.marker = Some((
+                if is_sel { "▌ " } else { "  " }.to_string(),
+                if is_sel { theme.primary } else { theme.muted },
+            ));
+            row.metadata = session_detail(entry);
+            if entry.stale {
+                row.badges.push(Badge::new("!", "stale", theme.warning, 10));
             }
-            let line = Line::from(spans);
-            let line = if is_sel {
-                pad_row(line, area.width, theme.selected)
-            } else {
-                line
-            };
-            lines.push(line);
+            if !entry.transcript_present {
+                row.badges
+                    .push(Badge::new("⚠", "no transcript", theme.warning, 0));
+            }
+            row.selected = is_sel;
+            let composed = render_list_row(&row, body.width, &theme);
             self.hits.push(
                 HIT_ITEM_BASE + pos as u32,
-                Rect::new(area.x, y + i as u16, area.width, 1),
+                Rect::new(body.x, body.y + i as u16, body.width, 1),
+            );
+            frame.render_widget(
+                Paragraph::new(composed.line),
+                Rect::new(body.x, body.y + i as u16, body.width, 1),
             );
         }
-        if n > visible {
-            let pos_text = format!(" {}/{} ", self.cursor + 1, n);
-            let pos_w = UnicodeWidthStr::width(pos_text.as_str());
-            let gap = width.saturating_sub(pos_w + 2);
-            lines.push(Line::from(vec![
-                Span::styled(" ".repeat(gap), Style::default()),
-                Span::styled(pos_text, theme.muted),
-            ]));
+
+        // --- status strip: hints + scroll position ----------------------
+        let status = if self.notice.is_empty() {
+            self.caps_error.clone().unwrap_or_default()
+        } else {
+            self.notice.clone()
+        };
+        let status = sanitize_display(&status);
+        let keys = "j/k move · enter open · / filter · s search · i reindex · r reload · ? help · q quit";
+        let hint_src = if status.is_empty() {
+            keys.to_string()
+        } else {
+            format!("{} · {}", status, keys)
+        };
+        let pos = if n > visible {
+            format!(" {}/{} ", self.cursor + 1, n)
+        } else {
+            String::new()
+        };
+        let hint_budget = (body.width as usize).saturating_sub(pos.len() + 1);
+        let fitted = fit_console_hint_text(&hint_src, hint_budget.max(10) as u16);
+        let mut fspans = vec![Span::styled(format!(" {}", fitted), theme.muted)];
+        if !pos.is_empty() {
+            let used: usize = fspans
+                .iter()
+                .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
+                .sum();
+            let gap = (body.width as usize).saturating_sub(used + pos.len());
+            fspans.push(Span::raw(" ".repeat(gap)));
+            fspans.push(Span::styled(pos, theme.muted));
         }
         frame.render_widget(
-            Paragraph::new(lines),
-            Rect::new(area.x, y, area.width, body_h as u16),
+            Paragraph::new(Line::from(fspans)),
+            bands.status,
         );
     }
 

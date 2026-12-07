@@ -2,21 +2,21 @@
  claude                                                                                                        esc close
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 {
-  "provider": "claude",
-  "status": "credential_expired",
-  "detail": "Claude OAuth token expired at 2026-11-25T13:31:20.781Z; token refresh is out of scope",
-  "plan": null,
-  "windows": [],
+  "cache": {
+    "age_seconds": null,
+    "hit": false,
+    "ttl_seconds": 300
+  },
   "checked_at": null,
-  "fetched_at": "2026-12-04T04:57:25.237Z",
+  "detail": "Claude OAuth token expired at 2026-11-25T13:31:20.781Z; token refresh is out of scope",
+  "fetched_at": "2026-12-06T04:14:05.746Z",
+  "plan": null,
+  "provider": "claude",
+  "reset_credits_available": null,
   "stale": false,
   "stale_reason": null,
-  "reset_credits_available": null,
-  "cache": {
-    "hit": false,
-    "age_seconds": null,
-    "ttl_seconds": 300
-  }
+  "status": "credential_expired",
+  "windows": []
 }
 
 

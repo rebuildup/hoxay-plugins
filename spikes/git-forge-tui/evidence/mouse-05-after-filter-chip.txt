@@ -1,9 +1,8 @@
-# scenario=mouse step=05-after-filter-chip size=110x32 bg_rows=[4]
+# scenario=mouse step=05-after-filter-chip size=110x32 bg_rows=[3]
  forge pane w1:p1  v0.7.0
- issues (closed) — 1                                    pane   repo   new   state   labels   filter   refresh
- closed (1)
+ forge · issues (closed) — 1 — pane w1:p1               pane   repo   new   state   labels   filter   refresh
  /stale
-▌ #5 Forge TUI shows stale pane id                                                                      ● open
+▌ #5 Forge TUI shows stale pane id  23mo                                                                ● open
 
 
 
@@ -28,6 +27,7 @@
 
 
 
-                                                                                                         1/1
- enter open · s state · l labels · n create · / filter · R refresh · esc back
+
+
+ enter open · s state · l labels · n create · / filter · R refresh · esc back                             1/1
  issue state filter → closed

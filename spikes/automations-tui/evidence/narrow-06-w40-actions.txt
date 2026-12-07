@@ -1,9 +1,9 @@
-# scenario=narrow step=06-w40-actions size=40x18 bg_rows=[0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
- automat      new   reconcile   refresh
+# scenario=narrow step=06-w40-actions size=40x18 bg_rows=[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+ automations — no pinned target · 4 task
  ▸ nightly review — every 3600000ms — ne
 ▌┌────────────────────────────────────┐
  │actions — nightly review            │
- │                                    │
+ │                                    │d
  │▌ disable                           │
  │  run now                           │
  │  edit                              │
@@ -15,5 +15,5 @@
  │j/k move  enter select              │
  └────────────────────────────────────┘
 
-enter detail · a actions · n new · H run
+ enter detail · a actions · n new…
 

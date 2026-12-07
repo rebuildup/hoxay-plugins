@@ -1,6 +1,6 @@
-# scenario=mouse step=06-groups-canvas size=120x32 bg_rows=[1]
+# scenario=mouse step=06-groups-canvas size=120x32 bg_rows=[1, 20]
  groups — named checkpoint sets
-▌ group grp-mx7z — 2 checkpoint(s) · 2 repo(s)                    │ group grp-mx7z — 2 checkpoint(s) · 2 repo(s)
+▌ group grp-mxb9 — 2 checkpoint(s) · 2 repo(s)                    │ group grp-mxb9 — 2 checkpoint(s) · 2 repo(s)
 
 
 
@@ -19,7 +19,7 @@
 
 
 
-
+                                                                                                        ─┘
 
 
 

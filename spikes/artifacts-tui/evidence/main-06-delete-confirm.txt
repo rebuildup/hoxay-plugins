@@ -1,31 +1,31 @@
-# scenario=main step=06-delete-confirm size=100x30 bg_rows=[7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
- artifacts — no pinned target 1/7                     register    gc    verify    search    refresh
- artifact art-125d3315348203868fa7ab44 — artifact-3
- file  10 B text/plain
+# scenario=main step=06-delete-confirm size=100x30 bg_rows=[6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
+ artifacts — session iso549 · 1/5                         register   gc   verify   search   refresh
+ artifact art-cccc3333 — API spec
+ other  2.0 KiB application/yaml ! stale refs:1
 
- created 2026-12-03T18:09:55.147Z · mac · default
- owner pane unknown · by cli
- storage state_copy
- sha256 3868216ac417┌──────────────────────────────────────────────────────────┐
- path /tmp/artifacts│confirm                                                esc│
+ created 2026-12-03T08:00:00.000Z · iso549 · iso549
+ owner pane pane-gone · by script
+ storage state_copy ┌──────────────────────────────────────────────────────────┐
+ sha256 cccccccccccc│confirm                                                esc│
+ path /tmp/artifacts│                                                          │
+ refs (1)           │Delete artifact?                                          │
+   issue:#530       │artifact: art-cccc3333                                    │
+                    │kind: other · application/yaml · /tmp/artifacts-tui-state/│
+ ! mime_mismatch    │cccc3333/api-spec.yaml                                    │
+ ! owner_stale      │storage: state_copy · refs: 1                             │
                     │                                                          │
- metadata only — the│Delete artifact?                                          │
- open externally (o)│artifact: art-125d3315348203868fa7ab44                    │
-                    │kind: file · text/plain · /tmp/artifacts-tui-state-537/art│
- d delete · l delive│d3315348203868fa7ab44/stdin                               │
-                    │storage: state_copy                                       │
-                    │                                                          │
-                    │removes the index record and the state_copy payload; path_│
-                    │ile is never touched                                      │
-                    │                                                          │
+ metadata only — the│attempts removal; a referenced artifact is refused unless │
+ open externally (o)│cit force confirmation is given; state_copy payload is del│
+                    │ external file is untouched                               │
+ d delete · l delive│                                                          │
                     │                                                          │
                     │ Cancel  n                                      y  Delete │
-                    └──────────────────────────────────────────────────────────┘
+                    └──────────────────────────────────────���───────────────────┘
 
 
 
 
 
 
- open    verify    deliver    delete    refresh                                                1/13
+ open    verify    deliver    delete    refresh                                                1/18
 

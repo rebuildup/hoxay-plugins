@@ -1,13 +1,12 @@
-# scenario=narrow step=05-w40 size=40x18 bg_rows=[8]
-handoffs — 6
-all statuses · no pinned target
- ▸ ho-mx82kr9k-322fcfc2  [delivered port
-  ho-mx82m9pp-9dde65e4  [pending port…
-  ho-mx82kvrt-4e064547  [pending port…
-  ho-mx82kvrj-2ad46718  [superseded m…
-  ho-mx82kvra-b9f552a1  [ready checkp…
-  ho-mx82kvr1-1819ff72  [failed nativ…
-▌ ho-mx82kr9k-322fcfc2  [delivered po…
+# scenario=narrow step=05-w40 size=40x18 bg_rows=[7]
+ handoffs — 6 records · all statuses · n
+ ▸ f001ffcc portable context — delivered
+  30ca5153 native r…  created 3… pending
+  085493ee portabl…  created … ready  +1
+  7d51848d manual  created 1d …     done
+  07952fa4 checkp…  created … superseded
+  e0f273c2 native r…  created 4d… failed
+▌ f001ffcc portabl…  created … delivered
 
 
 
@@ -15,5 +14,6 @@ all statuses · no pinned target
 
 
 
-enter detail · c create · f status · r r
+
+ enter detail · c create · f status…
 

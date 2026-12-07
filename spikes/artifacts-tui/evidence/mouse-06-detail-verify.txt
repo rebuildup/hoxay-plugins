@@ -1,13 +1,13 @@
 # scenario=mouse step=06-detail-verify size=100x30 bg_rows=[]
- artifacts — no pinned target 7/7                     register    gc    verify    search    refresh
- verify — art-125d3315348203868fa7ab44
+ artifacts — session iso549 · 5/5                         register   gc   verify   search   refresh
+ verify — art-cccc3333
 
-verify summary — total 1 · ok 1 · corrupt 0 · missing 0
-art-125d3315348203868fa7ab44 — ok
+verify summary — total 1 · ok 0 · corrupt 1 · missing 0
+art-cccc3333 — corrupt (sha256_mismatch, size_mismatch, mime_drift)
+  mime_match: unknown
   payload_exists: unknown
   sha256_match: unknown
   size_match: unknown
-  mime_match: unknown
 
 
 

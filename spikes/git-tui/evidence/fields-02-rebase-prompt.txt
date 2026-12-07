@@ -1,23 +1,12 @@
-# scenario=fields step=02-rebase-prompt size=110x32 bg_rows=[14, 15, 16, 17, 18]
-git-tui-repo  ⎇ main   +0 ~3 ?1                                                                       refresh
- changes  commit  history  compare  sync                                                    1-5 · tab · r · ?
+# scenario=fields step=02-rebase-prompt size=110x32 bg_rows=[]
+gitv2-fixture  ⎇ main · 2 changes                                                                     refresh
+ changes  commit  history  compare  sync
 compare
-merge-base diff between two revisions
-base: HEAD~0
+base: HEAD~0▏
 head: e.g. HEAD
  run compare
-b base · h head · c run · empty base = upstream auto
-
-
-
-
-
-
-                         ┌──────────────────────────────────────────────────────────┐
-                         │base revision (e.g. origin/main, HEAD~5):              esc│
-                         │                                                          │
-                         │▏                                                         │
-                         └──────────────────────────────────────────────────────────┘
+HEAD~0...HEAD · ahead 0 · behind 0 · 0 files · +0 −0
+no differences
 
 
 
@@ -30,4 +19,15 @@ b base · h head · c run · empty base = upstream auto
 
 
 
- git-tui-repo main (no upstream) b base · h head · c run
+
+
+
+
+
+
+
+
+
+
+
+ Git editing field — Esc cancel · Enter done

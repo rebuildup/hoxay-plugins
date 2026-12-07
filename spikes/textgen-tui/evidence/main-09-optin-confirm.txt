@@ -1,22 +1,22 @@
 # scenario=main step=09-optin-confirm size=100x30 bg_rows=[6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
- textgen — 6 tasks                                                               generate   refresh
- ▸ review_guide · OPT-IN (expensive) — Read-only multi-step review guide for a checkout/PR (agent …
-  thread_title
-  branch_name
-  commit_message
-  pr_content
-▌ review_guide · OPT-IN (expensive)
-  next_prompt
+ textgen — 6 tasks  capability ✓                                                 generate   refresh
+  review_guide · OPT-IN (expensive) — Read-only multi-step review guide for a checkout/PR (agent …
+  thread_title  Short title summarizing a conversation/thread co…
+  branch_name  Slug-style git branch name for a change.
+  commit_message  Conventional-commit-style message candidates for…
+  pr_content  Pull request title + body for a set of changes.
+▌ review_guide  Read-only multi-step review guide for …                           OPT-IN (expensive)
+  next_prompt  Predicted next user prompt for a finished agent …
                     ┌──────────────────────────────────────────────────────────┐
                     │confirm                                                esc│
                     │                                                          │
-                    │review_guide requires opt-in                              │
+                    │review_guide requires opt-in                              │─┐
                     │task: review_guide                                        │
                     │runs a multi-step read-only agent investigation           │
                     │largest subscription cost of any textgen task             │
                     │                                                          │
                     │pass --allow-expensive for THIS run only? (config         │
-                    │guards.expensiveTaskOptIn stays unchanged)                │
+                    │guards.expensiveTaskOptIn stays unchanged)                │┘
                     │                                                          │
                     │ cancel  n esc                           y  Allow this run│
                     └──────────────────────────────────────────────────────────┘
@@ -27,5 +27,5 @@
 
 
 
- enter generate · / filter · r refresh · c copy · esc/q quit
 
+ enter generate · / filter · r refresh · c copy · esc/q quit

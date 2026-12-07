@@ -40,6 +40,10 @@ use unicode_width::UnicodeWidthStr;
 
 // Shared safety helpers (ADR-0036): every untrusted string that can
 // reach the renderer goes through `sanitize_display` first.
+use hoxay_tui::console::{
+    console_bands, context_strip, fit_hint_text as fit_console_hint_text, render_list_row,
+    resize_hint, Badge, ConsoleBands, ListRow, MeterSpec, RowAction,
+};
 use hoxay_tui::elements::{button, dialog_header, pad_row, ButtonKind, HitId, HitMap};
 use hoxay_tui::safety::sanitize_display;
 use hoxay_tui::shell::{self, DialogWidth};
@@ -842,6 +846,106 @@ fn window_used(windows: Option<&Value>) -> String {
         })
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+fn first_quota_window(data: &Value) -> Option<&Value> {
+    arr(data.get("windows")).first().copied().or_else(|| {
+        data.get("account")
+            .and_then(|a| arr(a.get("windows")).first().copied())
+    })
+}
+
+fn quota_status(data: &Value) -> String {
+    jstr(data.get("status"))
+        .or_else(|| data.get("account").and_then(|a| jstr(a.get("status"))))
+        .or_else(|| jstr(data.get("hub_status")))
+        .unwrap_or_else(|| "?".to_string())
+}
+
+fn quota_reset_label(window: &Value) -> Option<String> {
+    if let Some(raw) = jstr(window.get("resets_at")) {
+        let parsed = chrono::DateTime::parse_from_rfc3339(&raw).ok()?;
+        let delta = parsed.with_timezone(&chrono::Utc) - chrono::Utc::now();
+        let mins = delta.num_minutes().max(0);
+        return Some(if mins >= 120 {
+            format!("resets {}h", (mins + 30) / 60)
+        } else if mins >= 1 {
+            format!("resets {}m", mins)
+        } else {
+            "resets now".to_string()
+        });
+    }
+    window
+        .get("reset_at")
+        .and_then(|v| v.as_i64())
+        .map(|epoch| {
+            let delta = epoch - chrono::Utc::now().timestamp();
+            if delta >= 7200 {
+                format!("resets {}h", (delta + 1800) / 3600)
+            } else if delta >= 60 {
+                format!("resets {}m", delta / 60)
+            } else {
+                "resets now".to_string()
+            }
+        })
+}
+
+fn quota_row_model(item: &ListItem, width: u16, theme: &Theme) -> ListRow {
+    let mut row = ListRow::new(&item.label);
+    let status = quota_status(&item.data);
+    let normalized = status.to_ascii_lowercase();
+    let (glyph, style, priority) = if normalized == "ok" || normalized == "available" {
+        ("✓", theme.success, 20)
+    } else if normalized.contains("unsupported") || normalized.contains("unavailable") {
+        ("…", theme.info, 10)
+    } else if normalized.contains("expired")
+        || normalized.contains("fail")
+        || normalized.contains("error")
+    {
+        ("✗", theme.error, 0)
+    } else {
+        ("⚠", theme.warning, 5)
+    };
+    row.badges.push(Badge::new(glyph, &status, style, priority));
+
+    if let Some(window) = first_quota_window(&item.data) {
+        if let Some(percent) = window.get("used_percent").and_then(|v| v.as_f64()) {
+            if width >= 56 {
+                let ratio = (percent / 100.0).clamp(0.0, 1.0);
+                let fill = if percent >= 90.0 {
+                    theme.error
+                } else if percent >= 75.0 {
+                    theme.warning
+                } else {
+                    theme.success
+                };
+                row.meter = Some(MeterSpec {
+                    width: if width >= 92 { 10 } else { 8 },
+                    ratio,
+                    fill,
+                    empty: theme.muted,
+                });
+            }
+            let mut metadata = format!(
+                "{} · {:.0}%",
+                jstr(window.get("label"))
+                    .or_else(|| jstr(window.get("id")))
+                    .unwrap_or_else(|| "window".to_string()),
+                percent
+            );
+            if let Some(reset) = quota_reset_label(window) {
+                metadata.push_str(" · ");
+                metadata.push_str(&reset);
+            }
+            row.metadata = metadata;
+        }
+    } else if let Some(detail) = jstr(item.data.get("detail")) {
+        row.metadata = detail;
+    }
+    if jbool(item.data.get("stale")) {
+        row.badges.push(Badge::new("⚠", "stale", theme.warning, 1));
+    }
+    row
 }
 
 /// `divergenceItems` from tui.ts.
@@ -1755,41 +1859,24 @@ impl App {
                 )));
                 return rows;
             }
-            let show_detail = width >= 56;
             for (pos, &idx) in indices.iter().enumerate() {
                 let item = &view.items[idx];
                 let cursor = pos == view.sel;
-                let marker_style = if cursor { theme.primary } else { theme.muted };
-                let label_style = if cursor {
-                    theme.foreground.add_modifier(Modifier::BOLD)
+                let mut row = if matches!(view.kind, ReportKind::Quota) {
+                    quota_row_model(item, width, theme)
                 } else {
-                    theme.foreground
+                    let mut row = ListRow::new(&item.label);
+                    row.metadata = sanitize_display(&item.detail);
+                    row
                 };
-                let mut spans = vec![Span::styled(
+                row.selected = cursor;
+                row.marker = Some((
                     if cursor { "▌ " } else { "  " }.to_string(),
-                    marker_style,
-                )];
-                spans.push(Span::styled(
-                    ellipsize(
-                        &item.label,
-                        (width as usize).saturating_sub(if show_detail { 40 } else { 2 }),
-                    ),
-                    label_style,
+                    if cursor { theme.primary } else { theme.muted },
                 ));
-                if show_detail && !item.detail.is_empty() {
-                    spans.push(Span::styled(
-                        format!("  {}", ellipsize(&sanitize_display(&item.detail), 60)),
-                        theme.muted,
-                    ));
-                }
-                let line = Line::from(spans);
-                let line = if cursor {
-                    pad_row(line, width, theme.selected)
-                } else {
-                    line
-                };
+                let composed = render_list_row(&row, width, theme);
                 rows.push(BodyRow {
-                    line,
+                    line: composed.line,
                     hits: vec![(HIT_ITEM_BASE + pos as u32, 0, width)],
                 });
             }
@@ -1845,9 +1932,6 @@ fn dim_line(text: &str, theme: &Theme) -> Line<'static> {
 fn render(app: &mut App, frame: &mut ratatui::Frame) {
     app.hits.clear();
     let area = frame.area();
-    if area.width < 20 || area.height < 6 {
-        return;
-    }
     app.poll_loads();
 
     // A pushed Detail screen replaces the whole console with a
@@ -1864,16 +1948,12 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
         return;
     }
 
-    // Chrome: state strip (1) + tab/filter strip (1) + status (1).
-    let chrome = 3u16;
-    let body = Rect {
-        x: area.x,
-        y: area.y + 2,
-        width: area.width,
-        height: area.height.saturating_sub(chrome),
+    let Some(bands) = console_bands(area) else {
+        frame.render_widget(Paragraph::new(resize_hint(area, &app.theme)), area);
+        return;
     };
 
-    render_console(app, frame, area, body);
+    render_console(app, frame, bands);
 
     // Select menus draw as a raised dialog over the console.
     if matches!(app.screens.last(), Some(Screen::Select(_))) {
@@ -1881,10 +1961,15 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
     }
 }
 
-fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, body: Rect) {
-    let width = area.width;
+fn render_console(app: &mut App, frame: &mut ratatui::Frame, bands: ConsoleBands) {
+    let body = bands.body;
+    let width = bands.context.width;
     let theme = app.theme.clone();
-    // Row 0: state strip — title, load state, action chips.
+    // Context strip (tui-visual-v2 §3.8.1): `usage — <section>` + load
+    // state/notice left, `reload`/`force` actions right-aligned through
+    // `context_strip`. `force` stays visible but disabled on reports
+    // without --refresh support (§3.8.1: disabled with reason, never
+    // hidden into a different affordance).
     let view_title = app.view_ref().map(|v| v.title()).unwrap_or("usage");
     let state = match app.view_ref() {
         Some(v) if v.loading => "loading…".to_string(),
@@ -1893,7 +1978,8 @@ fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, body: R
         Some(v) => format!("scroll {}/{}", v.scroll + 1, report_line_count(v)),
         None => String::new(),
     };
-    let mut spans = vec![
+    let refreshable = app.view_ref().map(|v| v.refreshable).unwrap_or(false);
+    let mut left: Vec<Span<'static>> = vec![
         Span::styled(
             format!(" {} — {} ", view_title, app.section.label()),
             theme.foreground.add_modifier(Modifier::BOLD),
@@ -1901,53 +1987,28 @@ fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, body: R
         Span::styled(state, theme.muted),
     ];
     if !app.notice.is_empty() {
-        spans.push(Span::styled(
+        left.push(Span::styled(
             format!("  {}", sanitize_display(&app.notice)),
             theme.warning,
         ));
     }
-    // Right-aligned action chips: ` reload ` always, ` force ` when the
-    // report supports --refresh (quota/cost). Real button() spans so
-    // hit rects match the rendered cells.
-    let refreshable = app.view_ref().map(|v| v.refreshable).unwrap_or(false);
-    let chips: &[(HitId, &str)] = if refreshable {
-        &[(HIT_REFRESH, "reload"), (HIT_FORCE, "force")]
-    } else {
-        &[(HIT_REFRESH, "reload")]
-    };
-    let chip_block: u16 = chips
-        .iter()
-        .map(|(_, label)| button(label, ButtonKind::Secondary, true, false, &theme).1 + 1)
-        .sum::<u16>()
-        .saturating_sub(1);
-    let left_w: usize = spans
-        .iter()
-        .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
-        .sum();
-    if (left_w as u16 + chip_block + 2) <= width {
-        let mut cx = area.x + width - chip_block;
-        for (id, label) in chips {
-            let (sp, w) = button(label, ButtonKind::Secondary, true, false, &theme);
-            frame.render_widget(Paragraph::new(Line::from(sp)), Rect::new(cx, area.y, w, 1));
-            app.hits.push(*id, Rect::new(cx, area.y, w, 1));
-            cx += w + 1;
-        }
-        // Chips overlay the (unused) right tail of the state strip.
-        frame.render_widget(
-            Paragraph::new(Line::from(spans)),
-            Rect::new(area.x, area.y, width.saturating_sub(chip_block + 1), 1),
-        );
-    } else {
-        frame.render_widget(
-            Paragraph::new(Line::from(spans)),
-            Rect::new(area.x, area.y, width, 1),
-        );
+    let actions = vec![
+        RowAction::secondary("reload", true),
+        RowAction::secondary("force", refreshable),
+    ];
+    let ctx_hits = [HIT_REFRESH, HIT_FORCE];
+    let (strip, rects) = context_strip(left, &actions, bands.context.width, &theme);
+    frame.render_widget(Paragraph::new(strip), bands.context);
+    for ((x, w), hit) in rects.iter().zip(ctx_hits.iter()) {
+        app.hits
+            .push(*hit, Rect::new(bands.context.x + x, bands.context.y, *w, 1));
     }
 
-    // Row 1: section tabs + provider field + window chip.
-    let y = area.y + 1;
+    // Scope strip: section tabs + provider field + window chip.
+    let scope = bands.scope;
+    let y = scope.y;
     let mut spans: Vec<Span> = Vec::new();
-    let mut x = area.x;
+    let mut x = scope.x;
     // Reserve room for the provider field + window chip on the right so
     // tabs never collide with them at narrow widths.
     // Below 56 cols the provider/window cluster is hidden entirely —
@@ -1960,7 +2021,7 @@ fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, body: R
     } else {
         12
     };
-    let tab_limit = area.x + width.saturating_sub(right_reserve);
+    let tab_limit = scope.x + width.saturating_sub(right_reserve);
     for (i, s) in Section::ALL.iter().enumerate() {
         let label = s.label();
         let active = *s == app.section;
@@ -1979,7 +2040,7 @@ fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, body: R
     }
     frame.render_widget(
         Paragraph::new(Line::from(spans)),
-        Rect::new(area.x, y, width, 1),
+        Rect::new(scope.x, y, width, 1),
     );
 
     // Right side: provider field + window chip.
@@ -2003,7 +2064,7 @@ fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, body: R
     };
     let cluster_w = field_w + if windowed { win_w + 2 } else { 0 };
     if show_cluster && cluster_w + 8 < width {
-        let rx = area.x + width - cluster_w - 1;
+        let rx = scope.x + width - cluster_w - 1;
         let mut line_spans = vec![
             Span::styled(" provider: ", theme.muted),
             Span::styled(
@@ -2061,10 +2122,10 @@ fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, body: R
     };
     frame.render_widget(
         Paragraph::new(Line::from(Span::styled(
-            format!(" {}", clip(hints, width as usize)),
+            format!(" {}", fit_console_hint_text(hints, width.saturating_sub(1))),
             theme.muted,
         ))),
-        Rect::new(area.x, area.y + area.height - 1, width, 1),
+        Rect::new(bands.status.x, bands.status.y, bands.status.width, 1),
     );
 }
 

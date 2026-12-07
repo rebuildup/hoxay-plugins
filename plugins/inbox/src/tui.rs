@@ -45,7 +45,7 @@ use crossterm::event::{
     self, Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use ratatui::layout::Rect;
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use ratatui::Terminal;
@@ -53,8 +53,13 @@ use serde_json::Value;
 
 // Shared safety helpers (ADR-0036): every untrusted string that can
 // reach the renderer goes through `sanitize_display` first.
+use hoxay_tui::console::{
+    console_bands, context_strip, fit_hint_text as fit_console_hint_text,
+    group_header as console_group_header, render_list_row, resize_hint, Badge, ListRow,
+    RowAction,
+};
 use hoxay_tui::elements::{
-    button, dialog_footer, dialog_header, pad_row, selected_row, ButtonKind, FieldState, HitMap,
+    button, dialog_footer, dialog_header, pad_row, ButtonKind, FieldState, HitMap,
 };
 use hoxay_tui::safety::sanitize_display;
 use hoxay_tui::shell;
@@ -402,27 +407,11 @@ struct App {
     log_scroll: usize,
     /// Mouse hit regions registered during the last render.
     hits: HitMap,
-    /// Semantic theme resolved once at startup (tui-visual-v1).
+    /// Semantic theme resolved once at startup (tui-visual-v2).
     theme: Theme,
     /// Session display name reported by the last `list` payload —
     /// the human label for the header, never a socket path.
     session_name: Option<String>,
-}
-
-/// Local legibility pass over the shared theme (tui-visual-v1 review,
-/// #549): `muted`/`disabled` stay subordinate but rise above the
-/// near-black canvas so footer hints and secondary actions keep
-/// contrast. Scoped to this surface — the shared palette is unchanged
-/// for other plugins. Light and monochrome themes are untouched.
-fn legible_theme() -> Theme {
-    let mut t = Theme::for_terminal();
-    if !t.monochrome && t.foreground.fg == Some(Color::White) {
-        t.muted = Style::default().fg(Color::Indexed(245));
-        t.disabled = Style::default()
-            .fg(Color::Indexed(245))
-            .add_modifier(Modifier::DIM);
-    }
-    t
 }
 
 impl App {
@@ -445,7 +434,7 @@ impl App {
             log_loading: false,
             log_scroll: 0,
             hits: HitMap::new(),
-            theme: legible_theme(),
+            theme: Theme::for_terminal(),
             session_name: None,
         }
     }
@@ -509,10 +498,7 @@ impl App {
                 self.status = "list failed — R to retry".to_string();
             }
             ListOutcome::Ok { payload } => {
-                self.session_name = payload
-                    .session
-                    .as_ref()
-                    .and_then(|s| s.name.clone());
+                self.session_name = payload.session.as_ref().and_then(|s| s.name.clone());
                 self.items = payload.items.unwrap_or_default();
                 self.generated_at = payload.generated_at;
                 self.state = ViewState::Ready;
@@ -534,8 +520,14 @@ impl App {
     fn show_detail(&mut self, item: &TuiItem) {
         let lines = item_detail_lines(item, self.generated_at.as_deref());
         self.expanded_scroll = 0;
+        // tui-visual-v2 §3.3.2: `pane <id> — <title>`; the pane id is
+        // the identity badge, the title is the human label.
+        let title = match &item.title {
+            Some(t) => format!("pane {} — {}", item.pane_id, t),
+            None => format!("pane {}", item.pane_id),
+        };
         self.screen = Screen::Detail {
-            title: format!("Inbox item — {}", item.pane_id),
+            title,
             lines,
             item: Some(Box::new(item.clone())),
         };
@@ -1651,37 +1643,23 @@ fn next_menu_index(entries: &[MenuEntry], cursor: usize, delta: isize) -> usize 
 fn render(app: &mut App, frame: &mut ratatui::Frame) {
     app.hits.clear();
     let area = frame.area();
-    if area.width < 4 || area.height < 6 {
+    let Some(bands) = console_bands(area) else {
+        frame.render_widget(Paragraph::new(resize_hint(area, &app.theme)), area);
         return;
-    }
-
-    // Layout: header (1) + section/filter strip (1) + body + status (1).
-    let strip_h = 2u16;
-    let status_h = 1u16;
-    let body_h = area.height.saturating_sub(strip_h + status_h);
-    if body_h == 0 {
-        return;
-    }
-    let body = Rect {
-        x: area.x,
-        y: area.y + strip_h,
-        width: area.width,
-        height: body_h,
     };
-    let status_y = area.y + area.height - 1;
 
-    render_state_strip(app, frame, area);
-    render_section_strip(app, frame, area.x, area.y + 1, area.width);
+    render_state_strip(app, frame, bands.context);
+    render_section_strip(app, frame, bands.scope);
 
     // Take the screen out so overlay renderers can borrow `app` for
     // hit registration; restored before the status hint reads it.
     let screen = std::mem::replace(&mut app.screen, Screen::Surface);
     match &screen {
-        Screen::Surface => render_surface_body(app, frame, body),
+        Screen::Surface => render_surface_body(app, frame, bands.body),
         Screen::Detail { title, lines, item } => {
-            render_detail_pager(app, frame, body, title, lines, item.as_deref());
+            render_detail_pager(app, frame, bands.body, title, lines, item.as_deref());
         }
-        Screen::Help => render_help_overlay(app, frame, body),
+        Screen::Help => render_help_overlay(app, frame, bands.body),
         Screen::Prompt {
             kind,
             draft,
@@ -1692,10 +1670,10 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
                 PromptKind::Unlink { hints, .. } => hints.clone(),
                 _ => Vec::new(),
             };
-            render_prompt_overlay(app, frame, body, label, draft, placeholder, &hints);
+            render_prompt_overlay(app, frame, bands.body, label, draft, placeholder, &hints);
         }
         Screen::Confirm { mutation } => {
-            render_confirm_overlay(app, frame, body, mutation);
+            render_confirm_overlay(app, frame, bands.body, mutation);
         }
         Screen::Menu {
             title,
@@ -1703,91 +1681,77 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
             cursor,
             ..
         } => {
-            render_menu_overlay(app, frame, body, title, entries, *cursor);
+            render_menu_overlay(app, frame, bands.body, title, entries, *cursor);
         }
     }
     app.screen = screen;
 
+    // --- status band: transient status + fitted key hints -----------
     let status_text = format!(" {} ", sanitize_display(&app.status));
     // Fit the hint into the remaining width, cutting at a `·` group
     // boundary so a label is never sliced mid-word (tui-visual-v1
     // §5.2 — same rule as the git surface).
-    let hint_avail = area
+    let hint_avail = bands
+        .status
         .width
         .saturating_sub(status_text.chars().count() as u16);
-    let hint = fit_status_hint(&status_hint(app), hint_avail);
+    let hint = fit_console_hint_text(&status_hint(app), hint_avail);
     frame.render_widget(
         Paragraph::new(Line::from(vec![
             Span::styled(status_text, app.theme.muted),
             Span::styled(hint, app.theme.muted),
         ])),
-        Rect {
-            x: area.x,
-            y: status_y,
-            width: area.width,
-            height: 1,
-        },
+        bands.status,
     );
 }
 
-/// Header row (tui-visual-v1 §5.7): `inbox — session` + `n/m` count +
-/// a composed refresh `button` with a matching hit region. All
-/// untrusted strings sanitized.
-fn render_state_strip(app: &mut App, frame: &mut ratatui::Frame, area: Rect) {
-    let width = area.width;
+/// Context strip (tui-visual-v2 §3.3.1): `inbox — session` + `n/m`
+/// count/loading/error left, the refresh action right-aligned through
+/// `context_strip` with a matching hit region. All untrusted strings
+/// sanitized.
+fn render_state_strip(app: &mut App, frame: &mut ratatui::Frame, strip: Rect) {
     let sess = sanitize_display(&app.session_label());
-    let mut spans: Vec<Span> = vec![
+    let mut left: Vec<Span<'static>> = vec![
         Span::styled(" inbox ", app.theme.primary),
         Span::styled(format!("— {sess}"), app.theme.muted),
     ];
     match &app.state {
         ViewState::Ready => {
             let vis = app.filtered().len();
-            spans.push(Span::styled(
+            left.push(Span::styled(
                 format!("  {vis}/{}", app.items.len()),
                 app.theme.muted,
             ));
         }
         ViewState::Loading => {
-            spans.push(Span::styled("  loading…", app.theme.muted));
+            left.push(Span::styled("  loading…", app.theme.muted));
         }
         ViewState::Error(e) => {
-            spans.push(Span::styled(
+            left.push(Span::styled(
                 format!("  ✗ {}", sanitize_display(e)),
                 app.theme.error,
             ));
         }
     }
-    let (btn_spans, btn_w) = button("refresh", ButtonKind::Secondary, true, false, &app.theme);
-    let used: usize = spans
-        .iter()
-        .map(|s| unicode_width::UnicodeWidthStr::width(s.content.as_ref()))
-        .sum();
-    let need = used + 2 + btn_w as usize;
-    if need <= width as usize {
-        let pad = width as usize - need;
-        spans.push(Span::raw(" ".repeat(pad)));
-        let bx = area.x + width - btn_w;
-        spans.extend(btn_spans);
-        if matches!(app.screen, Screen::Surface) {
-            app.hits
-                .push(InboxHit::Refresh.id(), Rect::new(bx, area.y, btn_w, 1));
+    let actions = vec![RowAction::secondary("refresh", true)];
+    let (line, rects) = context_strip(left, &actions, strip.width, &app.theme);
+    frame.render_widget(Paragraph::new(line), strip);
+    if matches!(app.screen, Screen::Surface) {
+        for (x, w) in rects {
+            app.hits.push(
+                InboxHit::Refresh.id(),
+                Rect::new(strip.x + x, strip.y, w, 1),
+            );
         }
     }
-    frame.render_widget(
-        Paragraph::new(Line::from(spans)),
-        Rect {
-            x: area.x,
-            y: area.y,
-            width,
-            height: 1,
-        },
-    );
 }
 
-/// Section tab strip + inline filter field. Tabs are clickable; the
-/// filter row focuses the field for typing.
-fn render_section_strip(app: &mut App, frame: &mut ratatui::Frame, x: u16, y: u16, width: u16) {
+/// Scope strip: section tabs + inline filter field. Tabs are
+/// clickable; the filter row focuses the field for typing.
+fn render_section_strip(app: &mut App, frame: &mut ratatui::Frame, scope: Rect) {
+    let x = scope.x;
+    let y = scope.y;
+    let width = scope.width;
     let mut spans: Vec<Span> = Vec::new();
     let mut cx = x;
     let interactive = matches!(app.screen, Screen::Surface);
@@ -1957,14 +1921,27 @@ fn render_surface_body(app: &mut App, frame: &mut ratatui::Frame, body: Rect) {
         }
         match &plan[app.scroll_top + i] {
             PlanRow::Group { label, count } => {
+                // Narrow (≤44): group headers abbreviate (tui-visual-v2
+                // §3.3.1) — the full label stays in the scope tabs.
+                let label = if body.width <= 44 {
+                    match *label {
+                        "attention" => "attn",
+                        "organized" => "org",
+                        other => other,
+                    }
+                } else {
+                    label
+                };
+                let (line, _) = console_group_header(
+                    label,
+                    *count,
+                    app.theme.foreground.add_modifier(Modifier::BOLD),
+                    None,
+                    body.width,
+                    &app.theme,
+                );
                 frame.render_widget(
-                    Paragraph::new(Line::from(vec![
-                        Span::styled(
-                            format!(" {label}"),
-                            app.theme.foreground.add_modifier(Modifier::BOLD),
-                        ),
-                        Span::styled(format!(" ({count})"), app.theme.muted),
-                    ])),
+                    Paragraph::new(line),
                     Rect::new(body.x, row_y, body.width, 1),
                 );
             }
@@ -2089,13 +2066,13 @@ fn inbox_group_rank(item: &TuiItem) -> u8 {
 
 /// Right-side status badges for one item: glyph+label pairs, never
 /// color-only (tui-visual-v1 §3). All values are real item fields.
-fn inbox_item_badges(item: &TuiItem, theme: &Theme) -> Vec<(String, Style)> {
-    let mut out: Vec<(String, Style)> = Vec::new();
+fn inbox_item_badges(item: &TuiItem, theme: &Theme) -> Vec<Badge> {
+    let mut out: Vec<Badge> = Vec::new();
     if item.attention {
-        out.push(("! attention".to_string(), theme.warning));
+        out.push(Badge::plain("! attention", theme.warning, 0));
     }
     if item.pinned {
-        out.push(("pin".to_string(), theme.muted));
+        out.push(Badge::plain("pin", theme.muted, 20));
     }
     if let Some(org) = &item.organize {
         let mut label = org.kind.clone();
@@ -2104,13 +2081,17 @@ fn inbox_item_badges(item: &TuiItem, theme: &Theme) -> Vec<(String, Style)> {
                 label = format!("{}→{}", org.kind, sanitize_display(until));
             }
         }
-        out.push((sanitize_display(&label), theme.info));
+        out.push(Badge::plain(&label, theme.info, 10));
     }
     if !item.in_inbox && item.organize.is_none() {
-        out.push(("hidden".to_string(), theme.muted));
+        out.push(Badge::plain("hidden", theme.muted, 25));
     }
     if !item.links.is_empty() {
-        out.push((format!("links:{}", item.links.len()), theme.muted));
+        out.push(Badge::plain(
+            &format!("links:{}", item.links.len()),
+            theme.muted,
+            30,
+        ));
     }
     out
 }
@@ -2170,66 +2151,6 @@ fn item_row(
     width: u16,
 ) -> (Line<'static>, Vec<(InboxHit, u16, u16)>) {
     let theme = &app.theme;
-    let w = width as usize;
-
-    // Right cluster: badges, then selected-row action buttons.
-    let mut badges = inbox_item_badges(item, theme);
-    let badge_w = |b: &[(String, Style)]| -> usize {
-        b.iter()
-            .map(|(t, _)| unicode_width::UnicodeWidthStr::width(t.as_str()))
-            .sum::<usize>()
-            + b.len().saturating_sub(1) * 2
-    };
-
-    // Direct-action buttons only on the selected row and only when the
-    // width can hold badges + buttons; otherwise keyboard verbs carry.
-    let mut btn_specs: Vec<(InboxHit, &str, bool)> = Vec::new();
-    if is_sel && width >= 72 {
-        let kind = item.organize.as_ref().map(|o| o.kind.as_str());
-        btn_specs.push((
-            InboxHit::ItemChip(idx, 0),
-            "settle",
-            kind != Some("settled"),
-        ));
-        btn_specs.push((InboxHit::ItemChip(idx, 1), "snooze", true));
-        btn_specs.push((InboxHit::ItemChip(idx, 4), "actions", true));
-    }
-    let btn_w = |specs: &[(InboxHit, &str, bool)]| -> usize {
-        specs
-            .iter()
-            .map(|(_, l, en)| button(l, ButtonKind::Secondary, *en, false, theme).1 as usize)
-            .sum::<usize>()
-            + specs.len().saturating_sub(1)
-    };
-    let cluster_w = |b: usize, specs: &[(InboxHit, &str, bool)]| -> usize {
-        b + if b > 0 && !specs.is_empty() { 2 } else { 0 } + btn_w(specs)
-    };
-    // Drop buttons first (actions menu is the last to go), then
-    // trailing badges, until the cluster leaves room for a minimal
-    // title — an overflowing cluster would merge into the title text.
-    while cluster_w(badge_w(&badges), &btn_specs) > w.saturating_sub(14) {
-        if !btn_specs.is_empty() {
-            btn_specs.remove(0);
-        } else if !badges.is_empty() {
-            badges.pop();
-        } else {
-            break;
-        }
-    }
-    let cluster_w = cluster_w(badge_w(&badges), &btn_specs);
-    let badge_w = badge_w(&badges);
-
-    // Left content budget: the cluster must always fit, so secondary
-    // meta (agent/status + cwd) yields to the title and is clipped.
-    let left_budget = w.saturating_sub(cluster_w + 1);
-    let title_budget = left_budget.saturating_sub(24).max(12);
-    let mut spans: Vec<Span> = vec![Span::styled(if is_sel { "▌ " } else { "  " }, theme.muted)];
-    if item.attention {
-        spans.push(Span::styled("! ", theme.warning));
-    }
-    // Title is the human label; a pane-id fallback renders muted so an
-    // opaque identifier never masquerades as a title (tui-visual-v1
-    // review, #549).
     let has_title = item.title.is_some();
     let title = item_title(item);
     let title_style = if !has_title {
@@ -2239,9 +2160,7 @@ fn item_row(
     } else {
         theme.foreground
     };
-    spans.push(Span::styled(clip(&title, title_budget), title_style));
-    // `agent · status` and the project label share one muted tail
-    // segment; the absolute cwd stays in the detail view.
+
     let mut secondary = item_agent_status(item);
     if let Some(project) = item_project_label(item) {
         if !secondary.is_empty() {
@@ -2249,71 +2168,34 @@ fn item_row(
         }
         secondary.push_str(&project);
     }
-    let used: usize = spans
-        .iter()
-        .map(|s| unicode_width::UnicodeWidthStr::width(s.content.as_ref()))
-        .sum();
-    let sec_budget = left_budget.saturating_sub(used);
-    if sec_budget > 1 && !secondary.is_empty() {
-        spans.push(Span::styled(
-            format!("  {}", clip(&secondary, sec_budget.saturating_sub(2))),
-            theme.muted,
-        ));
+
+    let mut row = ListRow::new(&title);
+    row.marker = Some((
+        if is_sel { "▌ " } else { "  " }.to_string(),
+        if is_sel { theme.primary } else { theme.muted },
+    ));
+    if item.attention {
+        row.prefix.push(("! ".to_string(), theme.warning));
     }
-    // Extreme narrow: the title itself may exceed the budget — clip it
-    // so the right cluster can never be pushed off the row.
-    let left_w0: usize = spans
-        .iter()
-        .map(|s| unicode_width::UnicodeWidthStr::width(s.content.as_ref()))
-        .sum();
-    let over = left_w0.saturating_sub(left_budget);
-    if over > 0 {
-        let ti = if item.attention { 2 } else { 1 };
-        let tw = unicode_width::UnicodeWidthStr::width(spans[ti].content.as_ref());
-        spans[ti] = Span::styled(
-            clip(spans[ti].content.as_ref(), tw.saturating_sub(over)),
-            title_style,
-        );
+    row.primary_style = Some(title_style);
+    row.metadata = secondary;
+    row.badges = inbox_item_badges(item, theme);
+    row.selected = is_sel;
+
+    // The row affordance is the single reference mutation for an
+    // unorganized inbox item. Snooze/restore/pin and the action long
+    // tail stay on direct keys or in the actions menu; they are not
+    // additional row buttons (tui-visual-v2 §2.3/§2.8).
+    if item.in_inbox && item.organize.is_none() {
+        row.action = Some(RowAction::secondary("settle", true));
     }
 
-    // Emit the right cluster left-to-right, recording button hits.
-    // `cx` tracks the actual emission column so hit rects always match
-    // the rendered cells even when the gap collapses.
-    let mut hits: Vec<(InboxHit, u16, u16)> = Vec::new();
-    let left_w: usize = spans
-        .iter()
-        .map(|s| unicode_width::UnicodeWidthStr::width(s.content.as_ref()))
-        .sum();
-    let gap = w.saturating_sub(left_w + cluster_w);
-    if gap > 0 {
-        spans.push(Span::raw(" ".repeat(gap)));
-    }
-    let mut cx = (left_w + gap) as u16;
-    for (j, (text, style)) in badges.iter().enumerate() {
-        if j > 0 {
-            spans.push(Span::raw("  "));
-            cx += 2;
-        }
-        let bw = unicode_width::UnicodeWidthStr::width(text.as_str()) as u16;
-        spans.push(Span::styled(sanitize_display(text), *style));
-        cx += bw;
-    }
-    for (j, (hit, label, enabled)) in btn_specs.iter().enumerate() {
-        if badge_w > 0 || j > 0 {
-            spans.push(Span::raw(" "));
-            cx += 1;
-        }
-        let (bspans, bw) = button(label, ButtonKind::Secondary, *enabled, false, theme);
-        hits.push((*hit, cx, bw));
-        cx += bw;
-        spans.extend(bspans);
-    }
-
-    let mut line = Line::from(spans);
-    if is_sel {
-        line = selected_row(line, width, theme);
-    }
-    (line, hits)
+    let composed = render_list_row(&row, width, theme);
+    let hits = composed
+        .action_rect
+        .map(|(x, w)| vec![(InboxHit::ItemChip(idx, 0), x, w)])
+        .unwrap_or_default();
+    (composed.line, hits)
 }
 
 /// `expanded` detail (tui-visual-v1 §5.7): `#pane title` header +
@@ -2337,7 +2219,7 @@ fn render_detail_pager(
         .unwrap_or_default();
     let badge_text: String = badges
         .iter()
-        .map(|(t, _)| t.clone())
+        .map(|b| b.text.clone())
         .collect::<Vec<_>>()
         .join("  ");
     let badge_w = unicode_width::UnicodeWidthStr::width(badge_text.as_str()) as u16;
@@ -2359,11 +2241,11 @@ fn render_detail_pager(
             .sum();
         let gap = (body.width as usize).saturating_sub(used + badge_w as usize);
         spans.push(Span::raw(" ".repeat(gap)));
-        for (j, (text, style)) in badges.iter().enumerate() {
+        for (j, badge) in badges.iter().enumerate() {
             if j > 0 {
                 spans.push(Span::raw("  "));
             }
-            spans.push(Span::styled(text.clone(), *style));
+            spans.push(Span::styled(badge.text.clone(), badge.style));
         }
     }
     frame.render_widget(
@@ -2564,21 +2446,6 @@ fn danger_style(danger: bool, theme: &Theme) -> Style {
         theme.error
     } else {
         theme.foreground
-    }
-}
-
-/// Fit the status hint into the remaining width, cutting at a `·`
-/// group boundary so a label is never sliced mid-word (tui-visual-v1
-/// §5.2: hints truncate as a group).
-fn fit_status_hint(hint: &str, avail: u16) -> String {
-    let avail = avail as usize;
-    if hint.chars().count() <= avail {
-        return hint.to_string();
-    }
-    let cut: String = hint.chars().take(avail).collect();
-    match cut.rfind(" · ") {
-        Some(pos) if pos > 0 => format!("{}…", &cut[..pos]),
-        _ => cut,
     }
 }
 
@@ -3027,7 +2894,7 @@ fn tui_main(args: &[String]) -> i32 {
 
 #[cfg(test)]
 mod tests {
-    use super::fit_status_hint;
+    use hoxay_tui::console::fit_hint_text as fit_status_hint;
 
     #[test]
     fn hint_fits_without_truncation() {

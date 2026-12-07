@@ -1,9 +1,10 @@
-# scenario=mouse step=03-after-wheel size=120x32 bg_rows=[4]
- projects 2/2
- register    discover    archived    refresh
+# scenario=mouse step=03-after-wheel size=120x32 bg_rows=[5]
+ projects — 2                                                                  register   discover   archived   refresh
  web — 1 repo · unpinned · active
-  hoxay-plugins (hoxay) [pinned]
-▌ Marketing site refresh (web)
+ pinned (1)
+  hoxay-plugins  hoxay · 2 repos                                                                                  pinned
+ active (1)
+▌ Marketing site refresh  web · 1 repo
 
 
 
@@ -29,5 +30,4 @@
 
 
 
- enter open · / filter · j/k move · n register · d discover · a archived · r refresh · q quit
-
+ enter open · / filter · j/k move · n register · d discover · a archived · r refresh · esc/q quit

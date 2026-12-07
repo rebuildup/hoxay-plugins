@@ -1,25 +1,25 @@
 # scenario=narrow step=01-w120 size=120x24 bg_rows=[2]
- mcp — no pinned target 30/30                                           kind:all   overview   reference   raw   refresh
- ▸ tool herdr_capability — read · implemented · access read-only · backs onto contract + session.snapshot liveness · ne…
-▌ tool herdr_capability                                                                                      implemented
-  tool session_snapshot                                                                                      implemented
-  tool agent_list                                                                                            implemented
-  tool agent_get                                                                                             implemented
-  tool agent_read                                                                                            implemented
-  tool workspace_list                                                                                        implemented
-  tool pane_list                                                                                             implemented
-  tool conversations_search                                                                                  implemented
-  tool conversations_show                                                                                    implemented
-  tool git_status                                                                                            implemented
-  tool git_files                                                                                             implemented
-  tool git_log                                                                                               implemented
-  tool projects_list                                                                                         implemented
-  tool usage_report                                                                                          implemented
-  tool agent_prompt                                                                                          implemented
-  tool agent_wait                                                                                            implemented
-  tool agent_interrupt                                                                                       implemented
-  tool agent_start                                                                                           implemented
-  tool workspace_create                                                                                      implemented
-                                                                                                                    1/30
- enter detail · o/i/v views · f kind · / filter · r reload · ? help · q quit
+ ✓ mcp — no pinned target 30/30                                                    overview   reference   raw   refresh
+ kind:all
+▌ tool herdr_capability  read · implemented · access read-only · backs on…                                 ✓ implemented
+  tool session_snapshot  read · implemented · access read-only · backs on…                                 ✓ implemented
+  tool agent_list  read · implemented · access read-only · backs on…                                       ✓ implemented
+  tool agent_get  read · implemented · access read-only · backs on…                                        ✓ implemented
+  tool agent_read  read · implemented · access read-only · backs on…                                       ✓ implemented
+  tool workspace_list  read · implemented · access read-only · backs on…                                   ✓ implemented
+  tool pane_list  read · implemented · access read-only · backs on…                                        ✓ implemented
+  tool conversations_search  read · implemented · access read-only · backs on…                             ✓ implemented
+  tool conversations_show  read · implemented · access read-only · backs on…                               ✓ implemented
+  tool git_status  read · implemented · access read-only · backs on…                                       ✓ implemented
+  tool git_files  read · implemented · access read-only · backs on…                                        ✓ implemented
+  tool git_log  read · implemented · access read-only · backs on…                                          ✓ implemented
+  tool projects_list  read · implemented · access read-only · backs on…                                    ✓ implemented
+  tool usage_report  read · implemented · access read-only · backs on…                                     ✓ implemented
+  tool agent_prompt  mutation · implemented · access supervised · bac…                                     ✓ implemented
+  tool agent_wait  read · implemented · access read-only · backs on…                                       ✓ implemented
+  tool agent_interrupt  mutation · implemented · access supervised · bac…                                  ✓ implemented
+  tool agent_start  mutation · implemented · access supervised · bac…                                      ✓ implemented
+  tool workspace_create  mutation · implemented · access supervised · bac…                                 ✓ implemented
+  tool handoff_invoke  mutation · implemented · access supervised · bac…                                   ✓ implemented
+ enter detail · o/i/v views · f kind · / filter · r reload · ? help · 1/30
 

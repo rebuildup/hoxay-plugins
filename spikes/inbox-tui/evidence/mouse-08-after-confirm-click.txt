@@ -1,10 +1,10 @@
-# scenario=mouse step=08-after-confirm-click size=100x30 bg_rows=[5, 21, 22]
- inbox — /tmp/herdr-iso-tui394/xdg-config/herdr/sessions/tui394/herdr.sock  2/4           refresh
+# scenario=mouse step=08-after-confirm-click size=100x30 bg_rows=[5]
+ inbox — inbox-tui549  2/5                                                                  refresh
  inbox  all  hidden  attention  log                                                         filter:
  attention (1)
-  ! w1:p3  blocked  /Users/rebui/work/herdr-plugin                              ! attention  settled
- inbox (1)
-▌ w1:p1  /Users/rebui/work/herdr-plugin                                   settle   snooze   actions
+  ! Fix flaky retry test  codex · blocked  inbox                                ! attention  settled
+ working (1)
+▌ Implement TUI theme  claude · working  hoxay                                 pin  links:1  settle
 
 
 
@@ -20,12 +20,12 @@
 
 
 
-                                                                                ─┘
-                                                                                              ─┘
 
 
 
 
 
 
- settle w1:p2 j/k move · enter detail · s settle · n snooze · r restore · p pin · a archive · m acti
+
+
+ settle w1:p1 (1 warning) j/k move · enter detail · s settle · n snooze · r restore · p pin…

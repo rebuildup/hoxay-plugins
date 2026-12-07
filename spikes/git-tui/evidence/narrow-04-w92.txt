@@ -1,12 +1,10 @@
 # scenario=narrow step=04-w92 size=92x30 bg_rows=[3]
-git-tui-repo  ⎇ main   +0 ~3 ?1                                                     refresh
- changes  commit  history  compare  sync                                  1-5 · tab · r · ?
- unstaged (3)                                                                     stage all
-  M src/auth/session.ts +2 −1  modified · unstaged                                      diff
-  M src/auth/token.rs +1 −1  modified · unstaged                                        diff
-  M src/ui/dialog.tsx +2 −1  modified · unstaged                                        diff
- untracked (1)                                                                    stage all
- ?? src/auth/oauth.rs  untracked · not in index                                         diff
+gitv2-fixture  ⎇ main · 2 changes                                                   refresh
+ changes  commit  history  compare  sync
+ staged (1)                                                                     unstage all
+ A  src/extra.rs  +1 −0                                                                diff
+ unstaged (1)                                                                     stage all
+  M src/main.rs  +1 −1                                                                 diff
 
 
 
@@ -28,4 +26,6 @@ git-tui-repo  ⎇ main   +0 ~3 ?1                                               
 
 
 
- git-tui-repo main (no upstream) j/k · s stage · u unstage · d/Enter diff �� a all…
+
+
+ Git j/k select · enter diff · s/u stage·unstage · S/U all · c commit · a actions · ? help

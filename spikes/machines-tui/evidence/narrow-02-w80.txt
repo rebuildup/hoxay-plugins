@@ -1,10 +1,10 @@
 # scenario=narrow step=02-w80 size=80x18 bg_rows=[2]
- machines v0.1.0 — no pinned target 4/4      info   probe   probe all   refresh
- ▸ Alpha — aa11bb22cc33dd44ee55ff6600011122 → alpha.example.test · session defa…
-▌ Alpha (aa11bb22cc33dd44ee55ff6600011122) [selected]
-  Bravo (bb22cc33dd44ee55ff66000111223344) [probe:unreachable]
-  Charlie (cc33dd44ee55ff660001112233445566) [disabled, probe:disabled]
-  Delta Lab (dd44ee55ff6600112233445566778899)
+ machines — session tui549 · 4 machines      info   probe   probe all   refresh
+ all · 4
+▌ Alpha  aa11bb22… → alpha.example.t…                      ● current  ✓ probe ok
+  Bravo  bb22cc33… → bravo.example.te…                       ✗ probe unreachable
+  Charlie  cc33dd44… → charlie.example.test …                           disabled
+  Delta Lab  dd44ee55… → delta-lab.example.…                      — never probed
 
 
 
@@ -15,5 +15,5 @@
 
 
 
- enter detail · p probe · a probe all · i capability · / filter · R refresh · ?
+ j/k move · enter detail · p probe · a probe all · i info · / filter…
 4 machine(s) — p probe selected · a probe all · i capability

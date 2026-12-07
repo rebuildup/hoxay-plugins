@@ -1,22 +1,22 @@
-# scenario=main step=07-result-canvas size=100x30 bg_rows=[]
+# scenario=main step=07-result-canvas size=100x30 bg_rows=[11, 17]
  git context preview
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 git-context — task commit_message · pane w1:p2
 repo: /private/tmp/textgen-tui547-repo · branch: main
 
 collected input fields (explicit --input values override these):
+diff: 126 chars
 
 sources:
 [object Object]
 [object Object]
-[object Object]
+                                                                                ─┐
 
 
 
 
 
-
-
+                                                                                ┘
 
 
 

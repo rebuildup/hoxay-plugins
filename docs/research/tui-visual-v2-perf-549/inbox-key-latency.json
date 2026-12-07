@@ -1,0 +1,64 @@
+{
+  "label": "inbox-tui-v2-key",
+  "command": "plugins/inbox/bin/inbox tui",
+  "keys": ["j", "k"],
+  "samples_per_run": 60,
+  "runs": 1,
+  "quiet_ms": 100,
+  "burst_ms": 50,
+  "key_timeout_ms": 2000,
+  "budget": {
+    "p95_ms": 16,
+    "p99_ms": 33
+  },
+  "note": "first_byte = key write -> first response byte; settled = key write -> last byte of the post-key burst (gap > burst_ms ends it; periodic UI ticks excluded). misses = keypresses with no output within key_timeout (boundary/empty-list no-ops).",
+  "first_byte_ms": {
+    "n": 60,
+    "min": 0.23,
+    "p50": 0.53,
+    "p95": 0.65,
+    "p99": 4.14,
+    "max": 4.14,
+    "mean": 0.64,
+    "stdev": 0.54
+  },
+  "settled_ms": {
+    "n": 60,
+    "min": 0.46,
+    "p50": 411.09,
+    "p95": 1540.25,
+    "p99": 2049.32,
+    "max": 2049.32,
+    "mean": 557.11,
+    "stdev": 544.57
+  },
+  "misses": 0,
+  "samples": 60,
+  "per_run": [
+    {
+      "samples": 60,
+      "misses": 0,
+      "first_byte_ms": {
+        "n": 60,
+        "min": 0.23,
+        "p50": 0.53,
+        "p95": 0.65,
+        "p99": 4.14,
+        "max": 4.14,
+        "mean": 0.64,
+        "stdev": 0.54
+      },
+      "settled_ms": {
+        "n": 60,
+        "min": 0.46,
+        "p50": 411.09,
+        "p95": 1540.25,
+        "p99": 2049.32,
+        "max": 2049.32,
+        "mean": 557.11,
+        "stdev": 544.57
+      },
+      "output_bytes": 44483
+    }
+  ]
+}

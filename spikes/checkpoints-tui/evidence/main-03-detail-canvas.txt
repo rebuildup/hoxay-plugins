@@ -1,31 +1,31 @@
 # scenario=main step=03-detail-canvas size=120x30 bg_rows=[]
- checkpoint nightly pair — mx7z1ji3
+ checkpoint nightly pair — mxb96jv5
 
-id: mx7z1ji3-4b85c5b1
-kind: manual · group: grp-mx7z1jhm-27722c8e
+id: mxb96jv5-4fa46cb0
+kind: manual · group: grp-mxb96jna-c3aa2cc2
 repo: /private/tmp/ckpt-seed/repo1
-ref: refs/herdr-plugins/checkpoints/3753de24990c9e17/mx7z1ji3-4b85c5b1
-commit: 07d3920c67bf7ac85fa1a55b3b0f4239773763d6
-head: e4571f6f99c0dd169ea2938baef7b40f70c14085 · branch: main
-created: 2026-12-03T19:52:28.923Z
+ref: refs/herdr-plugins/checkpoints/3753de24990c9e17/mxb96jv5-4fa46cb0
+commit: d947505034b77a610b0508475dcb1efefb696a23
+head: 8e5b5c73e14d42e51ac0ad700340c69f3c63a191 · branch: main
+created: 2026-12-06T02:59:37.361Z
 label: nightly pair
-files: Ma.txt
+files: AMa.txt
+AP1.txt
+Ma.txt
 
-ref refs/herdr-plugins/checkpoints/3753de24990c9e17/mx7z1ji3-4b85c5b1: exists
-(07d3920c67bf7ac85fa1a55b3b0f4239773763d6)
+ref refs/herdr-plugins/checkpoints/3753de24990c9e17/mxb96jv5-4fa46cb0: exists
+(d947505034b77a610b0508475dcb1efefb696a23)
 --- git show ---
-commit 07d3920c67bf7ac85fa1a55b3b0f4239773763d6
+commit d947505034b77a610b0508475dcb1efefb696a23
 Author: herdr checkpoints <checkpoints@hoxay-plugins.invalid>
-Date:   Fri Dec 4 04:52:28 2026 +0900
+Date:   Sun Dec 6 11:59:37 2026 +0900
 
-herdr checkpoint mx7z1ji3-4b85c5b1
+herdr checkpoint mxb96jv5-4fa46cb0
 
-ref=refs/herdr-plugins/checkpoints/3753de24990c9e17/mx7z1ji3-4b85c5b1
-head=e4571f6f99c0dd169ea2938baef7b40f70c14085
+ref=refs/herdr-plugins/checkpoints/3753de24990c9e17/mxb96jv5-4fa46cb0
+head=8e5b5c73e14d42e51ac0ad700340c69f3c63a191
 label=nightly pair
 
-a.txt | 3 +++
-1 file changed, 3 insertions(+)
-
- p plan · d diff HEAD · o diff side · r restore · x delete · g group · j/k scroll · esc back                         1/2
+Ma.txt | 2 ++
+ p plan · d diff HEAD · o diff side · r restore · x delete · g group · j/k scroll · esc back                         1/3
 

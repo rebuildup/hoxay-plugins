@@ -1,17 +1,12 @@
-# scenario=mouse step=02-after-click-row size=100x30 bg_rows=[7]
- secrets — no pinned target 8/8                resolve   run   inject   capability   init   refresh
-config: /tmp/secrets-tui-config/config.json
-warning: invalid binding bad-ref: ref "op://vault/item/field" is not a valid infisical:<env>:<path>:
-warning: invalid binding herdr-env: env name "HERDR_FOO" collides with the reserved HERDR_* prefix
- ▸ db-password · DB_PASSWORD → infisical:prod:/app/db:password
-  api-token → API_TOKEN
-  bad-ref → ?
-▌ db-password → DB_PASSWORD
-  github-pat → GITHUB_PAT
-  herdr-env → ?
-  openai-key → OPENAI_API_KEY
-  slack-webhook → SLACK_WEBHOOK_URL
-  stripe-key → STRIPE_SECRET_KEY
+# scenario=mouse step=02-after-click-row size=100x30 bg_rows=[3]
+ secrets — session iso549 · 6 bindings         resolve   run   inject   capability   init   refresh
+ config /tmp/secrets-tui-config/config.json · ⚠ 2
+  api-token  API_TOKEN → infisical:dev:/api:TOKEN                                                  ✓
+▌ db-password  DB_PASSWORD → infisical:prod:/db:DB_PASSWORD                                        ✓
+  github-token  GITHUB_TOKEN → infisical:prod:/ci:GITHUB_TOKEN                                     ✓
+  herdr-env  HERDR_AGENT_TOKEN → infisical:dev:/agent:T…                                  ✗ reserved
+  legacy-ref  LEGACY_KEY → op://vault/legacy/item                                      ✗ invalid ref
+  stripe-key  STRIPE_KEY → infisical:prod:/billing:STRIPE_KEY                                      ✓
 
 
 
@@ -27,5 +22,10 @@ warning: invalid binding herdr-env: env name "HERDR_FOO" collides with the reser
 
 
 
- enter detail · / filter · r resolve · n run · i inject · c capability · w init · R refresh · ? help
-8 binding(s) — enter detail · r resolve · n run · i inject · c capability · w init config
+
+
+
+
+
+ enter detail · / filter · r resolve · n run · i inject · c capability · w init · R refresh…
+6 binding(s) — enter detail · r resolve · n run · i inject · c capability · w init config

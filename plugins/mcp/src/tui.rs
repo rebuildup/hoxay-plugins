@@ -43,12 +43,14 @@ use serde_json::{json, Map, Value};
 
 use hoxay_herdr_client::socket;
 use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions};
-use hoxay_tui::elements::{
-    button, dialog_footer, dialog_header, selected_row, ButtonKind, HitId, HitMap,
+use hoxay_tui::console::{
+    console_bands, context_strip, fit_hint_text as fit_console_hint_text, render_list_row,
+    resize_hint, Badge, ListRow, RowAction,
 };
+use hoxay_tui::elements::{dialog_footer, dialog_header, HitId, HitMap};
 use hoxay_tui::safety::{bound_text, sanitize_display};
 use hoxay_tui::shell::{self, DialogWidth};
-use hoxay_tui::text::{clip, ellipsize, pad_start, wrap_text};
+use hoxay_tui::text::{clip, ellipsize, wrap_text};
 use hoxay_tui::theme::Theme;
 
 use crate::cli;
@@ -1150,47 +1152,24 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
 fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, record_hits: bool) {
     let theme = app.theme.clone();
     let width = area.width as usize;
-    if area.height < 3 {
+    if area.height < 4 {
         return;
     }
+    let Some(bands) = console_bands(area) else {
+        frame.render_widget(Paragraph::new(resize_hint(area, &theme)), area);
+        return;
+    };
     let ready = matches!(app.phase, Phase::Ready);
 
-    // --- header: title + chips ----------------------------------------
-    // Vec order = left-to-right display; placement runs right-to-left
-    // so the LAST entries (refresh — the GUI header button) are the
-    // last dropped at narrow widths.
-    let chips: Vec<(HitId, String, bool, u16)> = vec![
-        (
-            HIT_KIND,
-            format!("kind:{}", app.kind_filter.label()),
-            true,
-            44,
-        ),
-        (HIT_OVERVIEW, "overview".to_string(), ready, 56),
-        (HIT_REFERENCE, "reference".to_string(), ready, 64),
-        (HIT_RAW, "raw".to_string(), ready, 48),
-        (HIT_REFRESH, "refresh".to_string(), true, 0),
-    ];
-    let mut cx = width;
-    let mut placed: Vec<(HitId, Vec<Span<'static>>, u16, u16)> = Vec::new();
-    for (id, label, enabled, min_w) in chips.iter().rev() {
-        if width < *min_w as usize {
-            continue;
-        }
-        let (spans, w) = button(label, ButtonKind::Secondary, *enabled, false, &theme);
-        if cx < w as usize + 8 {
-            continue;
-        }
-        cx -= w as usize;
-        placed.push((*id, spans, w, cx as u16));
-        cx = cx.saturating_sub(1);
-    }
-    let title_zone = cx.saturating_sub(2).max(8.min(width));
+    // --- context strip: identity · counts · notices + surface actions --
+    // (tui-visual-v2 §2.1). Scope actions (`kind`) live on the scope
+    // strip; document views + refresh are surface actions and shed
+    // right-to-left at narrow widths.
     let target_label = sanitize_display(&format_target_label(&app.target));
     let counts = if ready {
         format!("{}/{}", app.filtered().len(), app.items.len())
     } else {
-        String::new()
+        "loading…".to_string()
     };
     let query = sanitize_display(&app.query);
     let query_part = if query.is_empty() {
@@ -1198,81 +1177,78 @@ fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, record_
     } else {
         format!(" · /{}", query)
     };
-    let title = format!(" mcp — {} {}{} ", target_label, counts, query_part);
-    frame.render_widget(
-        Paragraph::new(Line::from(Span::styled(
-            ellipsize(&title, title_zone.max(8)),
-            theme.foreground.add_modifier(Modifier::BOLD),
-        ))),
-        Rect::new(area.x, area.y, area.width.min(title_zone as u16), 1),
+    let title = format!(
+        " {} mcp — {} {}{}",
+        if ready { "✓" } else { "…" },
+        target_label,
+        counts,
+        query_part
     );
-    for (id, spans, w, rx) in placed {
-        let bx = area.x + rx;
-        frame.render_widget(
-            Paragraph::new(Line::from(spans)),
-            Rect::new(bx, area.y, w, 1),
-        );
+    let notice = if ready {
+        None
+    } else {
+        Some("loading capability…".to_string())
+    };
+    let mut left: Vec<Span<'static>> = vec![Span::styled(
+        ellipsize(&title, width.saturating_sub(30)),
+        theme.foreground.add_modifier(Modifier::BOLD),
+    )];
+    if let Some(n) = notice {
+        left.push(Span::styled(
+            format!("  {}", sanitize_display(&n)),
+            theme.warning,
+        ));
+    }
+    let actions = vec![
+        RowAction::secondary("overview", ready),
+        RowAction::secondary("reference", ready),
+        RowAction::secondary("raw", ready),
+        RowAction::secondary("refresh", true),
+    ];
+    let (strip, rects) = context_strip(left, &actions, bands.context.width, &theme);
+    frame.render_widget(Paragraph::new(strip), bands.context);
+    let ctx_hits = [HIT_OVERVIEW, HIT_REFERENCE, HIT_RAW, HIT_REFRESH];
+    for ((x, w), id) in rects.iter().zip(ctx_hits) {
         if record_hits {
-            app.hits.push(id, Rect::new(bx, area.y, w, 1));
+            app.hits.push(id, Rect::new(bands.context.x + x, bands.context.y, *w, 1));
         }
     }
 
-    // --- summary row: selected item -------------------------------
-    let sy = area.y + 1;
-    if sy < area.y + area.height {
-        let summary = match app.current() {
-            Some(item) => format!(
-                " ▸ {} {} — {}",
-                item.kind.label(),
-                sanitize_display(&ellipsize(&item.name, 40)),
-                sanitize_display(&item.summary),
-            ),
-            None if ready => {
-                if app.items.is_empty() {
-                    " no tools or plugins reported by capability".to_string()
-                } else {
-                    " no items match the current filter — / to edit · f kind".to_string()
-                }
-            }
-            None => String::new(),
-        };
-        frame.render_widget(
-            Paragraph::new(Line::from(Span::styled(
-                ellipsize(&summary, width),
-                theme.muted,
-            ))),
-            Rect::new(area.x, sy, area.width, 1),
+    // --- scope strip: kind scope chip + inline filter field -----------
+    let scope_style = if app.filter_mode || !query.is_empty() {
+        theme.primary.add_modifier(Modifier::BOLD)
+    } else {
+        theme.muted
+    };
+    let kind_chip = format!(" kind:{} ", app.kind_filter.label());
+    let mut scope_spans = vec![Span::styled(kind_chip.clone(), scope_style)];
+    let kind_w = kind_chip.chars().count() as u16;
+    if record_hits {
+        app.hits.push(
+            HIT_KIND,
+            Rect::new(bands.scope.x, bands.scope.y, kind_w, 1),
         );
     }
-
-    // --- body: filter line + item rows ------------------------------
-    let body_y = area.y + 2;
-    let footer_y = area.y + area.height.saturating_sub(1);
-    let body_h = footer_y.saturating_sub(body_y) as usize;
-    if body_h == 0 || body_y >= footer_y {
-        return;
-    }
-
-    // `/` filter draft line (tui-visual-v1 §5.7), when active.
-    let mut row_y = body_y;
+    // Inline filter field (R6): rendered when active, otherwise the
+    // honest scope (what the list currently contains).
     if app.filter_mode {
         let draft = sanitize_display(&app.filter_draft);
-        frame.render_widget(
-            Paragraph::new(Line::from(vec![
-                Span::styled("/ ", theme.primary),
-                Span::styled(
-                    clip(&draft, width.saturating_sub(4)),
-                    theme.foreground,
-                ),
-                Span::styled("▌", theme.primary),
-            ])),
-            Rect::new(area.x, row_y, area.width, 1),
-        );
-        row_y = row_y.saturating_add(1);
+        let mut field = format!(" / {}", draft);
+        let budget = (bands.scope.width as usize).saturating_sub(kind_w as usize + 6);
+        field.truncate(budget.max(6));
+        scope_spans.push(Span::styled(format!("{field}▏"), theme.primary));
+    } else if !query.is_empty() {
+        scope_spans.push(Span::styled(
+            format!(" filter: {}", query),
+            theme.primary,
+        ));
     }
-    let rows_y = row_y;
-    let rows_h = footer_y.saturating_sub(rows_y) as usize;
-    if rows_h == 0 {
+    frame.render_widget(Paragraph::new(Line::from(scope_spans)), bands.scope);
+
+    // --- body: item rows (tui-visual-v2 §2.3 row anatomy) ------------
+    let body = bands.body;
+    let body_h = body.height as usize;
+    if body_h == 0 {
         return;
     }
 
@@ -1283,14 +1259,14 @@ fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, record_
                     "  loading capability…",
                     theme.muted,
                 ))),
-                Rect::new(area.x, rows_y, area.width, rows_h as u16),
+                body,
             );
         }
         Phase::Error(e) => {
             frame.render_widget(
                 Paragraph::new(vec![
                     Line::from(Span::styled(
-                        "  error: ",
+                        "  ✗ error: ",
                         theme.error.add_modifier(Modifier::BOLD),
                     )),
                     Line::from(Span::styled(
@@ -1302,28 +1278,28 @@ fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, record_
                         theme.muted,
                     )),
                 ]),
-                Rect::new(area.x, rows_y, area.width, rows_h as u16),
+                body,
             );
         }
         Phase::Ready => {
             let list = app.filtered();
             if list.is_empty() {
+                let empty = if app.items.is_empty() {
+                    "no tools or plugins reported — check `herdr plugin list`"
+                } else {
+                    "no items match the current filter — / filter · f kind"
+                };
                 frame.render_widget(
-                    Paragraph::new(vec![
-                        Line::from(Span::styled("  (empty)", theme.muted)),
-                        Line::from(Span::styled(
-                            "  no items match the current filter",
-                            theme.muted,
-                        )),
-                    ]),
-                    Rect::new(area.x, rows_y, area.width, rows_h as u16),
+                    Paragraph::new(Line::from(Span::styled(
+                        format!("  {empty}"),
+                        theme.muted,
+                    ))),
+                    body,
                 );
                 return;
             }
-            // Scroll window: reserve the last row for the position
-            // indicator when the list overflows.
             let n = list.len();
-            let visible = if n > rows_h { rows_h - 1 } else { rows_h };
+            let visible = body_h;
             if app.cursor >= n {
                 app.cursor = n - 1;
             }
@@ -1333,7 +1309,7 @@ fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, record_
             if app.cursor >= app.scroll_top + visible {
                 app.scroll_top = app.cursor + 1 - visible;
             }
-            app.scroll_top = app.scroll_top.min(n.saturating_sub(visible));
+            app.scroll_top = app.scroll_top.min(n.saturating_sub(visible.max(1)));
             let mut lines: Vec<Line> = Vec::new();
             for i in 0..visible.min(n.saturating_sub(app.scroll_top)) {
                 let pos = app.scroll_top + i;
@@ -1343,81 +1319,64 @@ fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, record_
                 let kind = item.kind.label();
                 let name = sanitize_display(&item.name);
                 let status = sanitize_display(&item.status);
-                // Row anatomy (§5.7): `▌` marker + kind tag + name,
-                // right-aligned muted status. Name ellipsizes before
-                // the status is dropped.
-                let status_w = status.chars().count();
-                let fixed = 2 + kind.len() + 1 + status_w + 2;
-                let name_w = if width > fixed {
-                    width - fixed
+                // Row anatomy (§2.3): 2-cell marker + kind tag + name
+                // (primary) + muted summary; status as a glyph+label
+                // badge right. Selection is the full-row surface; the
+                // marker is the redundant cue (R2).
+                let mut row = ListRow::new(&name);
+                row.marker = Some((
+                    if is_sel { "▌ " } else { "  " }.to_string(),
+                    if is_sel { theme.primary } else { theme.muted },
+                ));
+                row.prefix
+                    .push((format!("{} ", kind), theme.muted));
+                row.metadata = sanitize_display(&item.summary);
+                let (glyph, style) = if status.starts_with("unavailable")
+                    || status.starts_with("missing")
+                {
+                    ("✗", theme.error)
                 } else {
-                    width.saturating_sub(2 + kind.len() + 1)
+                    ("✓", theme.success)
                 };
-                let shown = ellipsize(&name, name_w.max(4));
-                let name_w = shown.chars().count();
-                let mut spans = vec![
-                    Span::styled(
-                        if is_sel { "▌ " } else { "  " },
-                        if is_sel { theme.primary } else { theme.muted },
-                    ),
-                    Span::styled(format!("{} ", kind), theme.muted),
-                    Span::styled(
-                        shown,
-                        if is_sel {
-                            theme.selected
-                        } else {
-                            theme.foreground
-                        },
-                    ),
-                ];
-                let used = 2 + kind.len() + 1 + name_w;
-                if used + status_w + 1 < width {
-                    let pad = width - used - status_w;
-                    spans.push(Span::raw(" ".repeat(pad)));
-                    spans.push(Span::styled(status, theme.muted));
-                }
-                let mut line = Line::from(spans);
-                if is_sel {
-                    line = selected_row(line, area.width, &theme);
-                }
-                lines.push(line);
+                row.badges
+                    .push(Badge::new(glyph, &status, style, 10));
+                row.selected = is_sel;
+                let composed = render_list_row(&row, body.width, &theme);
+                lines.push(composed.line);
                 if record_hits {
                     app.hits.push(
                         HIT_ITEM_BASE + pos as HitId,
-                        Rect::new(area.x, rows_y + i as u16, area.width, 1),
+                        Rect::new(body.x, body.y + i as u16, body.width, 1),
                     );
                 }
             }
-            if n > visible {
-                let pos_text = format!("{}/{}", app.cursor + 1, n);
-                lines.push(Line::from(Span::styled(
-                    pad_start(&pos_text, width),
-                    theme.muted,
-                )));
-            }
             frame.render_widget(
                 Paragraph::new(lines),
-                Rect::new(area.x, rows_y, area.width, rows_h as u16),
+                body,
             );
         }
     }
 
-    // --- footer hint ---------------------------------------------------
-    if footer_y > area.y && footer_y < area.y + area.height {
-        let hint = if app.filter_mode {
-            " enter apply · esc cancel".to_string()
-        } else {
-            " enter detail · o/i/v views · f kind · / filter · r reload · ? help · q quit"
-                .to_string()
-        };
-        frame.render_widget(
-            Paragraph::new(Line::from(Span::styled(
-                clip(&hint, width),
-                theme.muted,
-            ))),
-            Rect::new(area.x, footer_y, area.width, 1),
-        );
-    }
+    // --- status strip: contextual hints + scroll position -------------
+    let base_hint = if app.filter_mode {
+        "enter apply · esc cancel".to_string()
+    } else {
+        "enter detail · o/i/v views · f kind · / filter · r reload · ? help".to_string()
+    };
+    let shown = app.filtered().len();
+    let hint_src = if shown > body_h {
+        format!("{} · {}/{}", base_hint, app.cursor + 1, shown)
+    } else {
+        base_hint
+    };
+    let hint = fit_console_hint_text(&hint_src, bands.status.width.saturating_sub(2).max(10));
+    frame.render_widget(
+        Paragraph::new(Line::from(Span::styled(
+            format!(" {}", hint),
+            theme.muted,
+        ))),
+        bands.status,
+    );
 }
 
 /// Chromeless scroll canvas for `expanded` document views

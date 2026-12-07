@@ -1,9 +1,8 @@
-# scenario=main step=08-runs-console size=120x32 bg_rows=[3, 23]
- runs — hoxay-plugins (hoxay) 2/2
- refresh
+# scenario=main step=08-runs-console size=120x32 bg_rows=[2]
+ runs — hoxay-plugins (hoxay)                                                                                   refresh
  run-20250310-002 — test (failed)
-▌ run-20250310-002 — test (failed)
-  run-20250310-001 — check (success)
+▌ test  run-20250310-002 · 2025-03-10T15:10:00.000Z                                                             ✗ failed
+  check  run-20250310-001 · 2025-03-10T14:55:00.000Z                                                                ✓ ok
 
 
 
@@ -22,12 +21,13 @@
 
 
 
-                                                                                          ─┘
 
 
 
 
 
 
- enter open · / filter · j/k move · x run · R runs · r refresh · q quit
 
+
+
+ enter detail · / filter · j/k move · r refresh

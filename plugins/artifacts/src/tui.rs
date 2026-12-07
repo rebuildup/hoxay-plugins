@@ -51,15 +51,19 @@ use crossterm::event::{
     MouseEventKind,
 };
 use ratatui::layout::Rect;
-use ratatui::style::{Modifier, Style};
+use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use ratatui::Terminal;
 use serde_json::{json, Value};
 use unicode_width::UnicodeWidthStr;
 
+use hoxay_tui::console::{
+    console_bands, context_strip, fit_hint_text as fit_console_hint_text, render_list_row,
+    resize_hint, Badge, ListRow, RowAction,
+};
 use hoxay_tui::elements::{
-    button, dialog_footer, dialog_header, pad_row, selected_row, ButtonKind, HitId, HitMap,
+    button, dialog_footer, dialog_header, pad_row, ButtonKind, HitId, HitMap,
 };
 use hoxay_tui::safety::sanitize_display;
 use hoxay_tui::shell;
@@ -696,117 +700,91 @@ impl App {
         }
     }
 
-    /// v2 console (`tui-visual-v1` §5): header action `button()`s
-    /// mirroring the GUI `ArtifactsSurface` header (register / gc /
-    /// verify / search / refresh — refresh rightmost so it drops last
-    /// at narrow widths), dim index-meta lines, a selected-artifact
-    /// context row, the scrollable artifact list with themed rows and
-    /// hit regions, and a hint footer. Mutations keep their v1 flows
-    /// (prompt/select/confirm overlays); this surface only projects
-    /// them.
+    /// v2 console (tui-visual-v2 §2.1/§3.12): four bands — context
+    /// strip with target identity + registry counts and the surface
+    /// actions (register / gc / verify / search / refresh, mutations
+    /// capability-gated, shedding right-to-left), scope strip with the
+    /// `/` filter field, committed filter/search banner, index
+    /// warnings, or the selected artifact's id+path preview, body rows
+    /// via `render_list_row` (title primary — full id only when
+    /// untitled — `kind · size` muted, health badges), status strip
+    /// with boundary-safe hints and scroll position. Mutations keep
+    /// their v1 flows (prompt/select/confirm overlays); this surface
+    /// only projects them.
     fn render_console(&mut self, frame: &mut ratatui::Frame, area: Rect) {
-        let width = area.width as usize;
-        if area.height < 5 {
-            return;
-        }
-        let ready = matches!(self.phase, Phase::Ready);
         let theme = self.theme.clone();
+        let Some(bands) = console_bands(area) else {
+            frame.render_widget(Paragraph::new(resize_hint(area, &theme)), area);
+            return;
+        };
+        let ready = matches!(self.phase, Phase::Ready);
+        let width = bands.context.width;
 
-        // --- header: title + action buttons --------------------------
-        // Vec order = left-to-right display; placement runs
-        // right-to-left so the LAST entries (refresh — the GUI header
-        // button) are the last dropped at narrow widths.
-        let reg_gate = mutation_allowed(self.capability.as_ref(), "register");
-        let gc_gate = mutation_allowed(self.capability.as_ref(), "gc");
-        let btns: [(HitId, &str, bool, u16); 5] = [
-            (HIT_REGISTER, "register", reg_gate.allowed, 40),
-            (HIT_GC, "gc", gc_gate.allowed, 26),
-            (HIT_VERIFY, "verify", true, 32),
-            (HIT_SEARCH, "search", true, 32),
-            (HIT_REFRESH, "refresh", true, 0),
-        ];
-        // Plan placements right-to-left: (id, spans, x, w).
-        let mut placements: Vec<(HitId, Vec<Span<'static>>, u16, u16)> = Vec::new();
-        let mut cx = area.x + area.width;
-        for (id, label, enabled, min_w) in btns.iter().rev() {
-            let (spans, w) = button(label, ButtonKind::Secondary, *enabled, false, &theme);
-            if area.width < *min_w {
-                continue;
-            }
-            if cx < area.x + w + 10 {
-                continue;
-            }
-            cx = cx.saturating_sub(w);
-            placements.push((*id, spans, cx, w));
-            cx = cx.saturating_sub(2);
-        }
-        placements.reverse();
-        let title_zone = placements
-            .first()
-            .map(|(_, _, x, _)| (*x).saturating_sub(area.x).saturating_sub(2) as usize)
-            .unwrap_or(width);
-
+        // --- context strip: identity · counts + surface actions ------
         let target_label = sanitize_display(&format_target_label(&self.ctx));
         let count = if ready {
-            format!(" {}/{}", self.filtered_len(), self.items.len())
+            format!("{}/{}", self.filtered_len(), self.items.len())
         } else {
-            String::new()
+            "loading…".to_string()
         };
-        let left = format!("{}{}", target_label, count);
-        // " artifacts — " prefix is 13 cells; the rest is the budget.
-        let left = ellipsize(&left, title_zone.saturating_sub(13).max(10));
-        let spans: Vec<Span> = vec![
-            Span::styled(" artifacts ".to_string(), theme.primary),
-            Span::styled(format!("— {}", sanitize_display(&left)), theme.muted),
+        let left = vec![Span::styled(
+            format!(" artifacts — {} · {} ", target_label, count),
+            theme.foreground.add_modifier(Modifier::BOLD),
+        )];
+        let reg_gate = mutation_allowed(self.capability.as_ref(), "register");
+        let gc_gate = mutation_allowed(self.capability.as_ref(), "gc");
+        let actions = vec![
+            RowAction::secondary("register", reg_gate.allowed),
+            RowAction::secondary("gc", gc_gate.allowed),
+            RowAction::secondary("verify", true),
+            RowAction::secondary("search", true),
+            RowAction::secondary("refresh", true),
         ];
-        let mut spans = clip_spans(spans, title_zone);
-        // Pad the title out to the first button so buttons sit flush
-        // right; when there are no buttons the row just ends.
-        if let Some((_, _, fx, _)) = placements.first() {
-            let used: usize = spans
-                .iter()
-                .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
-                .sum();
-            let pad = (*fx as usize).saturating_sub(area.x as usize + used + 8);
-            if pad > 0 {
-                spans.push(Span::raw(" ".repeat(pad)));
+        let ctx_hits = [
+            HIT_REGISTER,
+            HIT_GC,
+            HIT_VERIFY,
+            HIT_SEARCH,
+            HIT_REFRESH,
+        ];
+        let (strip, rects) = context_strip(left, &actions, width, &theme);
+        frame.render_widget(Paragraph::new(strip), bands.context);
+        for ((x, w), id) in rects.iter().zip(ctx_hits) {
+            self.hits
+                .push(id, Rect::new(bands.context.x + x, bands.context.y, *w, 1));
+        }
+
+        // --- scope strip: filter field or honest scope -----------------
+        let scope_line = if self.filter_mode {
+            Line::from(vec![
+                Span::styled(" / ", theme.primary),
+                Span::styled(
+                    format!("{}▏", sanitize_display(&self.filter_draft)),
+                    theme.primary,
+                ),
+            ])
+        } else if !self.committed_filter.is_empty() {
+            Line::from(Span::styled(
+                format!(" filter: {}", sanitize_display(&self.committed_filter)),
+                theme.primary,
+            ))
+        } else if let Some(q) = &self.search_query {
+            Line::from(Span::styled(
+                format!(" search \"{}\"", sanitize_display(q)),
+                theme.primary,
+            ))
+        } else if !self.meta_lines.is_empty() {
+            // Index warnings outrank the selection preview — they are
+            // the honest scope notice for the whole registry.
+            let mut text = sanitize_display(&self.meta_lines[0]);
+            if self.meta_lines.len() > 1 {
+                text.push_str(&format!("  +{}", self.meta_lines.len() - 1));
             }
-        }
-        frame.render_widget(
-            Paragraph::new(Line::from(spans)),
-            Rect::new(area.x, area.y, area.width, 1),
-        );
-        for (id, spans, x, w) in &placements {
-            frame.render_widget(
-                Paragraph::new(Line::from(spans.clone())),
-                Rect::new(*x, area.y, *w, 1),
-            );
-            self.hits.push(*id, Rect::new(*x, area.y, *w, 1));
-        }
-
-        let mut y = area.y + 1;
-
-        // --- dim meta lines (search banner + index warnings) -----------
-        let mut meta: Vec<String> = Vec::new();
-        if let Some(q) = &self.search_query {
-            meta.push(format!("search \"{}\"", sanitize_display(q)));
-        }
-        for m in self.meta_lines.iter().take(2) {
-            meta.push(sanitize_display(m));
-        }
-        for m in meta {
-            if y >= area.y + area.height {
-                return;
-            }
-            frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(clip(&m, width), theme.muted))),
-                Rect::new(area.x, y, area.width, 1),
-            );
-            y += 1;
-        }
-
-        // --- context row: selected artifact path ------------------------
-        if y < area.y + area.height {
+            Line::from(Span::styled(
+                format!(" {}", ellipsize(&text, width as usize - 1)),
+                theme.warning,
+            ))
+        } else {
             let summary = if ready {
                 match self
                     .filtered_indices()
@@ -830,39 +808,19 @@ impl App {
             } else {
                 sanitize_display(&self.status)
             };
-            frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(clip(&summary, width), theme.muted))),
-                Rect::new(area.x, y, area.width, 1),
-            );
-            y += 1;
-        }
+            Line::from(Span::styled(
+                format!(" {}", ellipsize(&summary, width as usize - 1)),
+                theme.muted,
+            ))
+        };
+        frame.render_widget(Paragraph::new(scope_line), bands.scope);
 
-        // --- body: filter row + artifact rows ---------------------------
-        let footer_y = area.y + area.height.saturating_sub(1);
-        if (self.filter_mode || !self.committed_filter.is_empty()) && y < footer_y {
-            let filter_line = if self.filter_mode {
-                Line::from(vec![
-                    Span::styled("/", theme.primary),
-                    Span::styled(sanitize_display(&self.filter_draft), theme.foreground),
-                    Span::styled("▏", theme.foreground),
-                ])
-            } else {
-                Line::from(Span::styled(
-                    format!("filter: {}", self.committed_filter),
-                    theme.muted,
-                ))
-            };
-            frame.render_widget(
-                Paragraph::new(filter_line),
-                Rect::new(area.x, y, area.width, 1),
-            );
-            y += 1;
-        }
-        let body_h = footer_y.saturating_sub(y) as usize;
+        // --- body: artifact rows ---------------------------------------
+        let body = bands.body;
+        let body_h = body.height as usize;
         if body_h == 0 {
             return;
         }
-        let body = Rect::new(area.x, y, area.width, body_h as u16);
         if !ready {
             let mut lines: Vec<Line<'static>> = Vec::new();
             match self.phase {
@@ -879,7 +837,7 @@ impl App {
                     ]));
                     if !self.error_text.is_empty() {
                         lines.push(Line::from(Span::styled(
-                            clip(&sanitize_display(&self.error_text), width),
+                            clip(&sanitize_display(&self.error_text), width as usize),
                             theme.error,
                         )));
                     }
@@ -910,81 +868,99 @@ impl App {
                 Paragraph::new(Line::from(Span::styled(format!(" {}", empty), theme.muted))),
                 body,
             );
-        } else {
-            let size_col_w = self
-                .items
-                .iter()
-                .map(|i| text_w(&human_bytes(i.artifact.size)))
-                .max()
-                .unwrap_or(0);
-            for (view_pos, &item_idx) in filtered
-                .iter()
-                .skip(self.scroll_top)
-                .take(body_h)
-                .enumerate()
-            {
-                let item = &self.items[item_idx];
-                let is_sel = self.scroll_top + view_pos == self.cursor;
-                let line = item_row(
-                    &self.theme,
-                    &item.artifact,
-                    is_sel,
-                    area.width,
-                    size_col_w,
-                );
-                // Full-row click target first — later hits win via
-                // topmost resolution.
-                let ry = y + view_pos as u16;
-                if ry < footer_y {
-                    self.hits.push(
-                        HIT_ITEM_BASE + (self.scroll_top + view_pos) as HitId,
-                        Rect::new(area.x, ry, area.width, 1),
-                    );
-                }
-                frame.render_widget(
-                    Paragraph::new(line),
-                    Rect {
-                        x: area.x,
-                        y: ry,
-                        width: area.width,
-                        height: 1,
-                    },
-                );
-            }
+            return;
         }
 
-        // --- footer hint -------------------------------------------------
-        if footer_y > area.y && footer_y < area.y + area.height {
-            let hint = if self.filter_mode {
-                " / filter — enter apply · esc cancel".to_string()
-            } else {
-                " enter detail · / filter · s search · n register · g gc · v verify · r refresh · ? help · q quit"
-                    .to_string()
-            };
-            // Position `cursor/n` rides the footer's right edge when the
-            // list is scrollable; the hint clips to make room.
-            let pos = if ready && n > body_h {
-                format!(" {}/{} ", self.cursor + 1, n)
-            } else {
-                String::new()
-            };
-            let pos_w = text_w(&pos);
-            let hint_budget = width.saturating_sub(pos_w + 1);
-            let mut fspans = vec![Span::styled(
-                clip(&hint, hint_budget),
-                theme.muted,
-            )];
-            if !pos.is_empty() {
-                let used: usize = fspans.iter().map(|s| text_w(&s.content)).sum();
-                let gap = width.saturating_sub(used + pos_w);
-                fspans.push(Span::raw(" ".repeat(gap)));
-                fspans.push(Span::styled(pos, theme.muted));
+        for (view_pos, &item_idx) in filtered
+            .iter()
+            .skip(self.scroll_top)
+            .take(body_h)
+            .enumerate()
+        {
+            let item = &self.items[item_idx];
+            let is_sel = self.scroll_top + view_pos == self.cursor;
+            let a = &item.artifact;
+            // §3.12.1 row anatomy: title primary (full id only when
+            // untitled, as muted suffix), `kind · size` muted, health
+            // badges shedding lowest-priority-first.
+            let mut row = ListRow::new(match &a.title {
+                Some(t) => t.as_str(),
+                None => a.artifact_id.as_str(),
+            });
+            row.marker = Some((
+                if is_sel { "▌ " } else { "  " }.to_string(),
+                if is_sel { theme.primary } else { theme.muted },
+            ));
+            let mut metadata = format!("{} · {}", a.kind, human_bytes(a.size));
+            if a.title.is_some() {
+                metadata.push_str(&format!(" · {}", short_artifact_id(&a.artifact_id)));
             }
+            row.metadata = metadata;
+            if !a.refs.is_empty() {
+                row.badges
+                    .push(Badge::plain(&format!("refs:{}", a.refs.len()), theme.info, 40));
+            }
+            if !a.warnings.is_empty() {
+                row.badges.push(Badge::plain(
+                    &format!("warn:{}", a.warnings.len()),
+                    theme.warning,
+                    30,
+                ));
+            }
+            if a.oversize {
+                row.badges.push(Badge::new("!", "oversize", theme.warning, 20));
+            }
+            if a.owner_stale {
+                row.badges.push(Badge::new("!", "stale", theme.warning, 10));
+            }
+            if a.missing_ref {
+                row.badges.push(Badge::new("✗", "missing", theme.error, 0));
+            }
+            row.selected = is_sel;
+            let composed = render_list_row(&row, body.width, &theme);
+            let ry = body.y + view_pos as u16;
+            // Full-row click target first — later hits win via
+            // topmost resolution.
+            self.hits.push(
+                HIT_ITEM_BASE + (self.scroll_top + view_pos) as HitId,
+                Rect::new(body.x, ry, body.width, 1),
+            );
             frame.render_widget(
-                Paragraph::new(Line::from(fspans)),
-                Rect::new(area.x, footer_y, area.width, 1),
+                Paragraph::new(composed.line),
+                Rect {
+                    x: body.x,
+                    y: ry,
+                    width: body.width,
+                    height: 1,
+                },
             );
         }
+
+        // --- status strip: hints + scroll position ---------------------
+        let hint = if self.filter_mode {
+            "/ filter — enter apply · esc cancel".to_string()
+        } else {
+            "enter detail · / filter · s search · n register · g gc · v verify · r refresh · ? help · q quit"
+                .to_string()
+        };
+        let pos = if n > body_h {
+            format!(" {}/{} ", self.cursor + 1, n)
+        } else {
+            String::new()
+        };
+        let hint_budget = (body.width as usize).saturating_sub(pos.len() + 1);
+        let fitted = fit_console_hint_text(&hint, hint_budget.max(10) as u16);
+        let mut fspans = vec![Span::styled(format!(" {}", fitted), theme.muted)];
+        if !pos.is_empty() {
+            let used: usize = fspans.iter().map(|s| text_w(&s.content)).sum();
+            let gap = (body.width as usize).saturating_sub(used + pos.len());
+            fspans.push(Span::raw(" ".repeat(gap)));
+            fspans.push(Span::styled(pos, theme.muted));
+        }
+        frame.render_widget(
+            Paragraph::new(Line::from(fspans)),
+            bands.status,
+        );
     }
 
     // --- detail view ----------------------------------------------------------------
@@ -2598,86 +2574,8 @@ fn wrap_chars(s: &str, width: usize) -> Vec<String> {
     out
 }
 
-/// Right-aligned badge on a list row: `shed` orders narrow-width
-/// degradation (higher sheds first); `missing` (0) is shed only when
-/// nothing else remains — it is the strongest health signal.
-struct RowBadge {
-    text: String,
-    style: Style,
-    shed: u8,
-}
-
-fn item_badges(theme: &Theme, a: &ArtifactView) -> Vec<RowBadge> {
-    let mut badges = vec![RowBadge {
-        text: human_bytes(a.size),
-        style: theme.muted,
-        shed: 3,
-    }];
-    if !a.refs.is_empty() {
-        badges.push(RowBadge {
-            text: format!("refs:{}", a.refs.len()),
-            style: theme.info,
-            shed: 5,
-        });
-    }
-    if !a.warnings.is_empty() {
-        badges.push(RowBadge {
-            text: format!("warn:{}", a.warnings.len()),
-            style: theme.warning,
-            shed: 4,
-        });
-    }
-    if a.oversize {
-        badges.push(RowBadge {
-            text: "! oversize".to_string(),
-            style: theme.warning,
-            shed: 2,
-        });
-    }
-    if a.owner_stale {
-        badges.push(RowBadge {
-            text: "! stale".to_string(),
-            style: theme.warning,
-            shed: 1,
-        });
-    }
-    if a.missing_ref {
-        badges.push(RowBadge {
-            text: "✗ missing".to_string(),
-            style: theme.error,
-            shed: 0,
-        });
-    }
-    badges
-}
-
 fn text_w(s: &str) -> usize {
     UnicodeWidthStr::width(s)
-}
-
-/// Truncate a span list to `max_w` cells — the header title must never
-/// bleed under the right-aligned action buttons.
-fn clip_spans(spans: Vec<Span<'static>>, max_w: usize) -> Vec<Span<'static>> {
-    let mut out: Vec<Span<'static>> = Vec::new();
-    let mut used = 0usize;
-    for s in spans {
-        let sw = text_w(&s.content);
-        if used + sw <= max_w {
-            used += sw;
-            out.push(s);
-        } else {
-            let rem = max_w.saturating_sub(used);
-            if rem > 0 {
-                out.push(Span::styled(clip(&s.content, rem), s.style));
-            }
-            break;
-        }
-    }
-    out
-}
-
-fn badge_cluster_w(badges: &[RowBadge]) -> usize {
-    badges.iter().map(|b| text_w(&b.text)).sum::<usize>() + badges.len().saturating_sub(1)
 }
 
 /// Short artifact handle for row/context suffixes: `art-7e0a976b…` —
@@ -2689,119 +2587,6 @@ fn short_artifact_id(id: &str) -> String {
         format!("{}…", head)
     } else {
         id.to_string()
-    }
-}
-
-/// Artifact list row (tui-visual-v1 §5): `▌` marker, title-first
-/// primary text (the full artifact id only when untitled), kind +
-/// short-id suffix muted, size/health badges right-aligned, selected
-/// row a full-width `theme.selected` surface. Badges shed by
-/// priority, then the primary text clips.
-fn item_row(
-    theme: &Theme,
-    a: &ArtifactView,
-    is_sel: bool,
-    width: u16,
-    size_col_w: usize,
-) -> Line<'static> {
-    let w = width as usize;
-    let marker = if is_sel { "▌ " } else { "  " };
-    let marker_style = if is_sel { theme.primary } else { theme.muted };
-
-    // Size renders in a shared right-aligned column so byte counts
-    // line up across rows; the remaining badges trail it.
-    let mut badges = item_badges(theme, a);
-    badges.remove(0);
-    let size_text = human_bytes(a.size);
-    // Reserve marker + gap + a sliver of primary text; shed until the
-    // cluster fits, then let the text absorb what remains.
-    while badge_cluster_w(&badges) + size_col_w + 10 > w && !badges.is_empty() {
-        let pos = badges
-            .iter()
-            .enumerate()
-            .filter(|(_, b)| b.shed > 0)
-            .max_by_key(|(_, b)| b.shed)
-            .map(|(i, _)| i)
-            .or_else(|| {
-                badges
-                    .iter()
-                    .enumerate()
-                    .max_by_key(|(_, b)| b.shed)
-                    .map(|(i, _)| i)
-            });
-        match pos {
-            Some(i) => {
-                badges.remove(i);
-            }
-            None => break,
-        }
-    }
-    let cw = badge_cluster_w(&badges);
-    let show_size = size_col_w > 0 && w >= size_col_w + 16;
-    let size_cell_w = if show_size { size_col_w } else { 0 };
-    let cluster_reserve = size_cell_w + cw + usize::from(show_size && cw > 0);
-    let content_budget = w.saturating_sub(cluster_reserve).saturating_sub(2);
-
-    let primary_style = if is_sel {
-        theme.foreground.add_modifier(Modifier::BOLD)
-    } else {
-        theme.foreground
-    };
-    let (primary, has_title) = match &a.title {
-        Some(t) => (sanitize_display(t), true),
-        None => (sanitize_display(&a.artifact_id), false),
-    };
-    let mut suffix = format!(" · {}", a.kind);
-    if has_title {
-        suffix.push_str(&format!(" · {}", short_artifact_id(&a.artifact_id)));
-    }
-    let pw = text_w(&primary);
-    let sw = text_w(&suffix);
-
-    let mut spans: Vec<Span<'static>> = vec![Span::styled(marker, marker_style)];
-    if pw + sw <= content_budget {
-        spans.push(Span::styled(primary, primary_style));
-        spans.push(Span::styled(suffix, theme.muted));
-    } else {
-        let avail = content_budget.saturating_sub(sw);
-        if avail >= 4 {
-            spans.push(Span::styled(ellipsize(&primary, avail), primary_style));
-            spans.push(Span::styled(suffix, theme.muted));
-        } else if pw <= content_budget {
-            spans.push(Span::styled(primary, primary_style));
-        } else {
-            spans.push(Span::styled(
-                ellipsize(&primary, content_budget),
-                primary_style,
-            ));
-        }
-    }
-
-    let mut line = Line::from(spans);
-    let cluster_w = size_cell_w + cw + usize::from(show_size && cw > 0);
-    if cluster_w > 0 {
-        let used: usize = line.spans.iter().map(|s| text_w(&s.content)).sum();
-        let gap = w.saturating_sub(used + cluster_w);
-        let mut spans = line.spans;
-        spans.push(Span::raw(" ".repeat(gap)));
-        if show_size {
-            spans.push(Span::styled(
-                format!("{:>width$}", size_text, width = size_cell_w),
-                theme.muted,
-            ));
-        }
-        for (i, b) in badges.iter().enumerate() {
-            if show_size || i > 0 {
-                spans.push(Span::raw(" ".to_string()));
-            }
-            spans.push(Span::styled(b.text.clone(), b.style));
-        }
-        line = Line::from(spans);
-    }
-    if is_sel {
-        selected_row(line, width, theme)
-    } else {
-        line
     }
 }
 

@@ -1,10 +1,10 @@
-# scenario=main step=07-run-confirm-overlay size=120x32 bg_rows=[4, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
- scripts — hoxay-plugins (hoxay) 3/3
- run    runs    refresh
+# scenario=main step=07-run-confirm-overlay size=120x32 bg_rows=[3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+ scripts — hoxay-plugins (hoxay)                                                                   run   runs   refresh
  test — cargo test --workspace (t3.json)
-  check
-▌ test
-  build
+  check  cargo check --workspace · t3.json
+▌ test  cargo test --workspace · t3.json
+  build  cargo build --workspace · t3.json
+
 
                               ┌──────────────────────────────────────────────────────────┐
                               │confirm                                                esc│
@@ -22,12 +22,12 @@
                               │the completion marker is observed                         │
                               │                                                          │
                               │ Cancel  n esc                                      y  Run│
-                              └──────────────────────���───────────────────────────────────┘
+                              └──────────────────────────────────────────────────────────┘
 
 
 
 
 
 
- enter open · / filter · j/k move · x run · R runs · r refresh · q quit
 
+ enter detail · x run · R runs · / filter · j/k move · r refresh

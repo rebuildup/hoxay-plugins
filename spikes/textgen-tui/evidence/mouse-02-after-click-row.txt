@@ -1,12 +1,13 @@
 # scenario=mouse step=02-after-click-row size=100x30 bg_rows=[4]
- textgen — 6 tasks                                                               generate   refresh
- ▸ commit_message — Conventional-commit-style message candidates for staged cha…
-  thread_title
-  branch_name
-▌ commit_message
-  pr_content
-  review_guide · OPT-IN (expensive)
-  next_prompt
+ textgen — 6 tasks  capability ✓                                                 generate   refresh
+  commit_message — Conventional-commit-style message candidates for staged cha…
+  thread_title  Short title summarizing a conversation/thread co…
+  branch_name  Slug-style git branch name for a change.
+▌ commit_message  Conventional-commit-style message candidates for…
+  pr_content  Pull request title + body for a set of changes.
+  review_guide  Read-only multi-step review guide for …                           OPT-IN (expensive)
+  next_prompt  Predicted next user prompt for a finished agent …
+
 
 
 
@@ -28,4 +29,3 @@
 
 
  enter generate · / filter · r refresh · c copy · esc/q quit
-

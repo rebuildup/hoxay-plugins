@@ -1,12 +1,9 @@
-# scenario=main step=06-sync size=110x32 bg_rows=[5]
-git-tui-repo  ⎇ main   +0 ~3 ?1                                                                       refresh
- changes  commit  history  compare  sync                                                    1-5 · tab · r · ?
-current  ⎇ main
- fetch   push   remotes   new branch
-branches (1)
-● main  84bed48
+# scenario=main step=06-sync size=110x32 bg_rows=[3]
+gitv2-fixture  ⎇ main · 2 changes                                                                     refresh
+ changes  commit  history  compare  sync
+ fetch   push
+● main  689a7f2
  set upstream
-j/k · Enter=switch · n=new · u=upstream · f=fetch · p=push
 
 
 
@@ -30,4 +27,7 @@ j/k · Enter=switch · n=new · u=upstream · f=fetch · p=push
 
 
 
- git-tui-repo main (no upstream) j/k · Enter switch · n new · u upstream · f fetch · p push
+
+
+
+ Git j/k select · enter switch · n new · u upstream · f fetch · p push · ? help

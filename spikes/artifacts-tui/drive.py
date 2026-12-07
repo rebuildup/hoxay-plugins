@@ -49,6 +49,11 @@ def child_env():
     if not socket_path:
         sys.exit("ARTIFACTS_TUI_SOCKET is required (isolated herdr session socket)")
     env["HERDR_SOCKET_PATH"] = socket_path
+    session = os.environ.get("ARTIFACTS_TUI_SESSION")
+    if session:
+        # Named-session pin: the resolved session socket must equal
+        # HERDR_SOCKET_PATH or target resolution fails closed.
+        env["HERDR_SESSION"] = session
     state_dir = os.environ.get("ARTIFACTS_TUI_STATE")
     if state_dir:
         env["HERDR_PLUGIN_STATE_DIR"] = state_dir
@@ -198,7 +203,7 @@ def main():
         s.snap("02-selected")
         # '/' list filter.
         s.send("/", settle=0.2)
-        s.send("artifact-3", settle=0.2)
+        s.send("art-cccc3333", settle=0.2)
         s.snap("03-filter-draft")
         s.send("\r", settle=0.3)
         s.snap("04-filtered")
@@ -262,9 +267,9 @@ def main():
         s = Session("mouse")
         s.pump(1.5)
         s.snap("01-before-click")
-        # Click the artifact-3 row → selects it.
-        pos = s.find_text("artifact-3")
-        assert pos, "artifact-3 row missing"
+        # Click the art-cccc3333 row → selects it.
+        pos = s.find_text("art-cccc3333")
+        assert pos, "art-cccc3333 row missing"
         s.mouse(0, pos[0] + 5, pos[1] + 1)
         s.snap("02-after-click-row")
         # Wheel down over the list → cursor nudge.
@@ -276,7 +281,7 @@ def main():
         s.snap("04-chip-search")
         s.send("\x1b", settle=0.3)
         # Open detail via Enter on the selected row; wheel scrolls it.
-        pos = s.find_text("artifact-3")
+        pos = s.find_text("art-cccc3333")
         s.mouse(0, pos[0] + 5, pos[1] + 1)
         s.send("\r", settle=0.5)
         s.pump(0.8)

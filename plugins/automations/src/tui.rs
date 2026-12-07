@@ -52,6 +52,10 @@ use unicode_width::UnicodeWidthStr;
 
 use hoxay_herdr_client::socket;
 use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions};
+use hoxay_tui::console::{
+    console_bands, context_strip, fit_hint_text as fit_console_hint_text, render_list_row,
+    resize_hint, Badge, ListRow, RowAction,
+};
 use hoxay_tui::elements::{button, dialog_footer, dialog_header, pad_row, ButtonKind, HitMap};
 use hoxay_tui::safety::sanitize_display;
 use hoxay_tui::shell;
@@ -388,6 +392,57 @@ fn task_select_item(task: &Value) -> SelectItem<Value> {
         detail,
         disabled: false,
     }
+}
+
+/// §3.6.1 console row: task name primary, `task_id · schedule ·
+/// next · runs` muted metadata, state badges (disabled / missed /
+/// driver state).
+fn task_list_row(item: &SelectItem<Value>, is_sel: bool, theme: &Theme) -> ListRow {
+    let t = &item.value;
+    let name = fmt_value(task_field(t, "name"));
+    let task_id = fmt_value(task_field(t, "task_id"));
+    let enabled = task_field(t, "enabled").and_then(Value::as_bool) == Some(true);
+    let next = match task_field(t, "next_run_at") {
+        Some(Value::String(s)) if !s.is_empty() => format!("next {s}"),
+        _ => "no next".to_string(),
+    };
+    let runs = fmt_value(task_field(t, "run_count"));
+    let mut row = ListRow::new(if name.is_empty() {
+        task_id.as_str()
+    } else {
+        name.as_str()
+    });
+    row.marker = Some((
+        if is_sel { "▌ " } else { "  " }.to_string(),
+        if is_sel { theme.primary } else { theme.muted },
+    ));
+    row.metadata = format!(
+        "{} · {} · {} run{}",
+        schedule_summary(task_field(t, "schedule")),
+        next,
+        runs,
+        if runs == "1" { "" } else { "s" },
+    );
+    if !enabled {
+        row.badges.push(Badge::plain("disabled", theme.disabled, 10));
+        row.primary_style = Some(theme.disabled);
+    }
+    let missed = task_field(t, "missed_total")
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
+    if missed > 0 {
+        row.badges
+            .push(Badge::plain(&format!("{missed} missed"), theme.muted, 12));
+    }
+    let driver_state = as_record(task_field(t, "driver"))
+        .and_then(|d| d.get("state"))
+        .map(|v| fmt_value(Some(v)))
+        .unwrap_or_else(|| "none".to_string());
+    if driver_state != "none" && driver_state != "ready" {
+        row.badges
+            .push(Badge::plain(&driver_state, theme.muted, 6));
+    }
+    row
 }
 
 /// Header lines describing one task (detail view top section).
@@ -921,6 +976,57 @@ impl<T: Clone> SelectList<T> {
         self.scroll_top
     }
 
+    /// Render filtered rows through the v2 `ListRow` anatomy
+    /// (tui-visual-v2 §2.3). Returns styled lines, `(filtered_pos,
+    /// line_index)` hit pairs for mouse dispatch, and the post-render
+    /// `scroll_top`.
+    fn render_rows(
+        &mut self,
+        width: u16,
+        height: usize,
+        theme: &Theme,
+        make_row: impl Fn(&SelectItem<T>, bool, &Theme) -> ListRow,
+    ) -> (Vec<Line<'static>>, Vec<(usize, usize)>, usize) {
+        let f = self.filtered_indices();
+        let list_len = f.len();
+        let visible = height.max(1);
+        let pos = self.filtered_position();
+        if pos < self.scroll_top {
+            self.scroll_top = pos;
+        }
+        if pos >= self.scroll_top + visible {
+            self.scroll_top = pos + 1 - visible;
+        }
+        if list_len > visible {
+            self.scroll_top = self.scroll_top.min(list_len.saturating_sub(visible));
+        }
+
+        let mut lines: Vec<Line<'static>> = Vec::new();
+        let mut hits: Vec<(usize, usize)> = Vec::new();
+        if list_len == 0 {
+            lines.push(Line::from(Span::styled(
+                format!("  {}", self.empty_text),
+                theme.muted,
+            )));
+        } else {
+            for i in 0..visible.min(list_len.saturating_sub(self.scroll_top)) {
+                let filtered_pos = self.scroll_top + i;
+                let row_idx = f[filtered_pos];
+                let item = &self.items[row_idx];
+                let is_sel = row_idx == self.cursor;
+                let mut row = make_row(item, is_sel, theme);
+                row.selected = is_sel;
+                hits.push((filtered_pos, lines.len()));
+                lines.push(render_list_row(&row, width, theme).line);
+            }
+        }
+        while lines.len() < height {
+            lines.push(Line::from(""));
+        }
+        lines.truncate(height);
+        (lines, hits, self.scroll_top)
+    }
+
     /// Move the cursor to a filtered-view position (mouse click).
     fn set_cursor_filtered(&mut self, pos: usize) {
         let f = self.filtered_indices();
@@ -1045,18 +1151,6 @@ impl<T: Clone> SelectList<T> {
     /// Render the list into styled lines for `width`×`height`.
     fn render(&mut self, width: usize, height: usize, theme: &Theme) -> Vec<Line<'static>> {
         self.render_impl(width, height, true, theme)
-    }
-
-    /// Render only the list column — no trailing detail pane. Used by
-    /// `tui-surfaces/v1` primary panels, where the `context` panel
-    /// carries the selection detail instead.
-    fn render_list_only(
-        &mut self,
-        width: usize,
-        height: usize,
-        theme: &Theme,
-    ) -> Vec<Line<'static>> {
-        self.render_impl(width, height, false, theme)
     }
 
     fn render_impl(
@@ -3529,14 +3623,18 @@ impl App {
         }
     }
 
-    /// v2 console (`tui-surfaces/v2` §3): header action chips, a
-    /// selected-task summary row, scrollable task rows with recorded
-    /// hit regions, and a hint footer. Mirrors
-    /// `AutomationsSurface.tsx`'s header actions + task cards.
+    /// v2 console (`tui-visual-v2` §3.6): context strip with surface
+    /// actions, scope strip with the selected-task summary, `ListRow`
+    /// task rows, and a status strip carrying key hints + scroll
+    /// position. The wireframe's bottom action bar folds into the
+    /// context strip per the four-band grammar (§2.1).
     fn render_console(&mut self, frame: &mut ratatui::Frame, area: Rect) {
-        let width = area.width as usize;
-        let height = area.height as usize;
         let theme = self.theme.clone();
+        let Some(bands) = console_bands(area) else {
+            frame.render_widget(Paragraph::new(resize_hint(area, &theme)), area);
+            return;
+        };
+        let width = bands.context.width;
         let reconcile_ok = mutation_allowed(self.capability.as_ref(), "reconcile").allowed;
         let Some(Screen::TaskList(s)) = self.stack.first_mut() else {
             return;
@@ -3547,8 +3645,8 @@ impl App {
                 "loading automation tasks…",
                 "failed to load tasks",
                 &s.error_text,
-                width,
-                height,
+                area.width as usize,
+                area.height as usize,
                 "R — retry · n new · d drivers",
                 &theme,
             );
@@ -3556,81 +3654,52 @@ impl App {
             return;
         }
 
-        // --- header: title + action buttons ------------------------------
+        // --- context strip: identity · count + surface actions --------
         let target_label = format_target_label(&self.target);
         let task_count = s.tasks.len();
         let has_selection = s.list.selected().is_some();
-        // Button set mirrors the GUI header (reconcile + refresh) plus
-        // the plugin's create/drivers entry points and the per-task
-        // actions menu. Width tiers hide secondary buttons first;
-        // keys remain live at every width. Vec order = left-to-right
-        // display; placement runs right-to-left so the LAST entries
-        // (refresh/reconcile — the GUI header buttons) are the last to
-        // be dropped at narrow widths.
-        let buttons: Vec<(u32, &str, ButtonKind, bool, u16)> = vec![
-            (HIT_ACTIONS, "actions", ButtonKind::Secondary, has_selection, 72),
-            (HIT_DRIVERS, "drivers", ButtonKind::Secondary, true, 56),
-            (HIT_NEW, "new", ButtonKind::Primary, true, 0),
-            (
-                HIT_RECONCILE,
-                "reconcile",
-                ButtonKind::Secondary,
-                reconcile_ok,
-                0,
+        let left = vec![Span::styled(
+            format!(
+                " automations — {} · {} task{} ",
+                sanitize_display(&target_label),
+                task_count,
+                if task_count == 1 { "" } else { "s" },
             ),
-            (HIT_REFRESH, "refresh", ButtonKind::Secondary, true, 0),
+            theme.foreground.add_modifier(Modifier::BOLD),
+        )];
+        let actions = vec![
+            RowAction::secondary("actions", has_selection),
+            RowAction::secondary("drivers", true),
+            RowAction::primary("new", true),
+            RowAction::secondary("reconcile", reconcile_ok),
+            RowAction::secondary("refresh", true),
         ];
-        // Right-to-left placement simulation → leftmost button x, so
-        // the title can clip before the button zone.
-        let mut bx = area.x + area.width;
-        let mut button_zone = area.x + area.width;
-        for (_, label, kind, enabled, min_w) in buttons.iter().rev() {
-            let (_, w) = button(label, *kind, *enabled, false, &theme);
-            if area.width < *min_w {
-                continue;
-            }
-            if bx < area.x + w + 8 {
-                continue;
-            }
-            bx = bx.saturating_sub(w + 1);
-            button_zone = bx;
-        }
-        let left = format!(
-            " automations — {} · {} task{} ",
-            sanitize_display(&target_label),
-            task_count,
-            if task_count == 1 { "" } else { "s" },
-        );
-        let left_max = (button_zone - area.x).saturating_sub(4) as usize;
-        frame.render_widget(
-            Paragraph::new(Line::from(Span::styled(
-                clip(&left, left_max.max(8)),
-                theme.foreground.add_modifier(Modifier::BOLD),
-            ))),
-            Rect::new(area.x, area.y, area.width, 1),
-        );
-        // Real pass: draw + record hits.
-        let mut bx = area.x + area.width;
-        for (id, label, kind, enabled, min_w) in buttons.iter().rev() {
-            let (spans, w) = button(label, *kind, *enabled, false, &theme);
-            if area.width < *min_w {
-                continue;
-            }
-            if bx.saturating_sub(w) < button_zone {
-                continue;
-            }
-            bx = bx.saturating_sub(w);
-            frame.render_widget(
-                Paragraph::new(Line::from(spans)),
-                Rect::new(bx, area.y, w, 1),
+        let ctx_hits = [
+            HIT_ACTIONS,
+            HIT_DRIVERS,
+            HIT_NEW,
+            HIT_RECONCILE,
+            HIT_REFRESH,
+        ];
+        let (strip, rects) = context_strip(left, &actions, width, &theme);
+        frame.render_widget(Paragraph::new(strip), bands.context);
+        for ((x, w), id) in rects.iter().zip(ctx_hits.iter()) {
+            self.hits.push(
+                *id,
+                Rect::new(bands.context.x + x, bands.context.y, *w, 1),
             );
-            self.hits.push(*id, Rect::new(bx, area.y, w, 1));
-            bx = bx.saturating_sub(1);
         }
 
-        // --- controls row: selected-task summary ------------------------
-        let cy = area.y + 1;
-        if cy < area.y + area.height {
+        // --- scope strip: `/` filter state, else selected-task summary -
+        let scope_line = if s.list.filter_line_visible() {
+            let q = s.list.filter_query();
+            let draft = if s.list.filter_active {
+                format!("/ {}▏", sanitize_display(&q))
+            } else {
+                format!(" filter: {}", sanitize_display(&q))
+            };
+            Line::from(Span::styled(draft, theme.primary))
+        } else {
             let summary = match s.list.selected() {
                 Some(item) => {
                     let t = &item.value;
@@ -3652,55 +3721,62 @@ impl App {
                 }
                 None => " j/k select · enter detail · a actions".to_string(),
             };
-            frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(
-                    clip(&summary, width),
-                    theme.muted,
-                ))),
-                Rect::new(area.x, cy, area.width, 1),
+            Line::from(Span::styled(
+                clip(&summary, width as usize),
+                theme.muted,
+            ))
+        };
+        frame.render_widget(Paragraph::new(scope_line), bands.scope);
+
+        // --- body: task rows --------------------------------------------
+        let body = bands.body;
+        let body_h = body.height as usize;
+        if body_h == 0 {
+            return;
+        }
+        let (lines, item_hits, scroll_pos) = {
+            let (ls, hits, _top) =
+                s.list.render_rows(body.width, body_h, &theme, task_list_row);
+            (
+                ls,
+                hits,
+                (
+                    s.list.filtered_position(),
+                    s.list.filtered_len(),
+                    s.list.scroll_top(),
+                ),
+            )
+        };
+        frame.render_widget(Paragraph::new(lines), body);
+        for (pos, ly) in item_hits {
+            self.hits.push(
+                HIT_ITEM_BASE + pos as u32,
+                Rect::new(body.x, body.y + ly as u16, body.width, 1),
             );
         }
 
-        // --- body: task rows ---------------------------------------------
-        let body_y = area.y + 2;
-        let footer_y = area.y + area.height.saturating_sub(1);
-        let body_h = footer_y.saturating_sub(body_y) as usize;
-        if body_h > 0 && body_y < footer_y {
-            let body = s.list.render_list_only(width, body_h, &theme);
-            frame.render_widget(
-                Paragraph::new(body),
-                Rect::new(area.x, body_y, area.width, body_h as u16),
-            );
-            // Row hit regions mirror SelectList::render_impl geometry:
-            // filter line, then `visible` item rows, then the position
-            // indicator.
-            let filter_visible = usize::from(s.list.filter_line_visible());
-            let len = s.list.filtered_len();
-            let chrome = filter_visible + usize::from(len > 0);
-            let visible = (body_h as u16).saturating_sub(chrome as u16 + 1).max(1) as usize;
-            let top = s.list.scroll_top();
-            for i in 0..visible.min(len.saturating_sub(top)) {
-                let pos = top + i;
-                let ry = body_y + filter_visible as u16 + i as u16;
-                self.hits.push(
-                    HIT_ITEM_BASE + pos as u32,
-                    Rect::new(area.x, ry, area.width, 1),
-                );
-            }
+        // --- status strip: hints + scroll position ----------------------
+        let hint_src = "enter detail · a actions · n new · H runs · d drivers · c reconcile · r reload · j/k move · / filter · ? help · q quit";
+        let pos = if scroll_pos.1 > body_h {
+            format!(" {}/{} ", scroll_pos.0 + 1, scroll_pos.1)
+        } else {
+            String::new()
+        };
+        let hint_budget = (bands.status.width as usize).saturating_sub(pos.len() + 1);
+        let fitted = fit_console_hint_text(hint_src, hint_budget.max(10) as u16);
+        let mut fspans = vec![Span::styled(format!(" {fitted}"), theme.muted)];
+        if !pos.is_empty() {
+            let used: usize = fspans
+                .iter()
+                .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
+                .sum();
+            let gap = (bands.status.width as usize).saturating_sub(used + pos.len());
+            fspans.push(Span::raw(" ".repeat(gap)));
+            fspans.push(Span::styled(pos, theme.muted));
         }
-
-        // --- footer hint ---------------------------------------------------
-        if footer_y > area.y && footer_y < area.y + area.height {
-            let hint = "enter detail · a actions · n new · H runs · d drivers · c reconcile · r reload · j/k move · / filter";
-            frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(
-                    clip(hint, width),
-                    theme.muted,
-                ))),
-                Rect::new(area.x, footer_y, area.width, 1),
-            );
-        }
+        frame.render_widget(Paragraph::new(Line::from(fspans)), bands.status);
     }
+
 
     fn render_screen(&mut self, frame: &mut ratatui::Frame, area: Rect) {
         let width = area.width as usize;

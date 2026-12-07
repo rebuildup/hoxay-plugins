@@ -6,10 +6,10 @@ id: web
 title: Marketing site refresh
 pinned: false · archived: false
 repos: 1
-created: 2025-02-14T08:15:00.000Z
-updated: 2025-03-10T15:45:00.000Z
+created: 2025-02-01T08:00:00.000Z
+updated: 2025-02-20T16:45:00.000Z
 repos:
-/tmp/projects-tui-repos/docs-site
+/tmp/projects-tui-repos/marketing-site  ← github.com/acme/marketing-site
 live repo state:
 1/16
 

@@ -1,9 +1,9 @@
 # scenario=main step=12-help-overlay size=100x30 bg_rows=[0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]
  controls v0.6.0 — no pinned target 3/3                                             start   refresh
- ▸ w1:p3  codex  blocked · cwd: /Users/rebui/work/herdr-plugin
-▌ w1:p3  codex  blocked
-  w1:p2  claude  wor┌──────────────────────────────────────────────────────────┐
-  w1:p4  pi  idle   │help                                                   esc│
+ ▸ w1:p3  codex  blocked  permission prompt needed · cwd: /tmp/ctl-seed/hoxay
+▌ w1:p3 permission prompt needed  codex · hoxay                                              blocked
+  w1:p2 Fix flaky re┌──────────────────────────────────────────────────────────┐             working
+  w1:p4 scratch note│help                                                   esc│                idle
                     │                                                          │
                     │  ↑/k ↓/j               move                              │
                     │  /                     filter                            │

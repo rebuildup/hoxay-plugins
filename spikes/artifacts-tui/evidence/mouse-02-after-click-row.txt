@@ -1,13 +1,13 @@
-# scenario=mouse step=02-after-click-row size=100x30 bg_rows=[6]
- artifacts — no pinned target 7/7                     register    gc    verify    search    refresh
- art-125d3315… · /tmp/artifacts-tui-state-537/artifacts/art-125d3315348203868fa7ab44/stdin
-  gone-file · file · art-dd372f22…                                             13 B warn:1 ✗ missing
-  report-page · html · art-7e0a976b…                                                     32 B refs:2
-  artifact-5 · file · art-d05c749c…                                                             10 B
-  artifact-4 · file · art-87b4dd60…                                                             10 B
-▌ artifact-3 · file · art-125d3315…                                                             10 B
-  artifact-2 · file · art-ab2b3114…                                                             10 B
-  artifact-1 · file · art-2607902e…                                                             10 B
+# scenario=mouse step=02-after-click-row size=100x30 bg_rows=[4]
+ artifacts — session iso549 · 5/5                         register   gc   verify   search   refresh
+  art-cccc3333 · /tmp/artifacts-tui-state/artifacts/art-cccc3333/api-spec.yaml · warn:2
+  Report page  html · 10.0 KiB · art-aaaa1111                                                 refs:2
+  Gone file  file · 4.0 KiB · art-bbbb2222                                         ✗ missing  warn:1
+▌ API spec  other · 2.0 KiB · art-cccc3333                                   ! stale  warn:2  refs:1
+  Logo  image · 1.0 KiB · art-dddd4444
+  art-eeeee555  pdf · 512.0 KiB
+
+
 
 
 

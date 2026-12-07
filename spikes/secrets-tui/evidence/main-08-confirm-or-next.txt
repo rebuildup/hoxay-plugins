@@ -1,12 +1,12 @@
-# scenario=main step=08-confirm-or-next size=100x30 bg_rows=[6, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
- secrets — no pinned target 2/8                resolve   run   inject   capability   init   refresh
-config: /tmp/secrets-tui-config/config.json
-warning: invalid binding bad-ref: ref "op://vault/item/field" is not a valid infisical:<env>:<path>:
-warning: invalid binding herdr-env: env name "HERDR_FOO" collides with the reserved HERDR_* prefix
- ▸ api-token · API_TOKEN → infisical:prod:/app/api:token
-/api
-▌ api-token → API_TOKEN
-  openai-key → OPENAI_API_KEY
+# scenario=main step=08-confirm-or-next size=100x30 bg_rows=[2, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+ secrets — session iso549 · 6 bindings         resolve   run   inject   capability   init   refresh
+ filter: api
+▌ api-token  API_TOKEN → infisical:dev:/api:TOKEN                                                  ✓
+
+
+
+
+
 
                     ┌──────────────────────────────────────────────────────────┐
                     │confirm                                                esc│
@@ -27,5 +27,5 @@ warning: invalid binding herdr-env: env name "HERDR_FOO" collides with the reser
 
 
 
- enter detail · / filter · r resolve · n run · i inject · c capability · w init · R refresh · ? help
+ enter detail · / filter · r resolve · n run · i inject · c capability · w init · R refresh…
 no bindings selected — cancelled

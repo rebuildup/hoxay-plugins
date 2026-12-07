@@ -1,23 +1,23 @@
 # scenario=main step=03-detail size=100x30 bg_rows=[]
- inbox — /tmp/herdr-iso-tui394/xdg-config/herdr/sessions/tui394/herdr.sock  3/4           refresh
+ inbox — inbox-tui549  3/5                                                                  refresh
  inbox  all  hidden  attention  log                                                         filter:
- Inbox item — w1:p2                                                                     pin  links:1
+ pane w1:p2 — Implement TUI theme                                                       pin  links:1
 ────────────────────────────────────────────────────────────────────────────────────────────────────
-pane:      w1:p2
-workspace: w1
-tab:       w1:t1
-cwd:       /Users/rebui/work/herdr-plugin
-agent:     working
-seq:       1
-pinned:    yes
-attention: no
-inbox:     visible
-links:
-pr  rebuildup/hoxay-plugins#555  (declared 2026-12-03T16:55:31.515Z)
-generated: 2026-12-03T17:19:43.809Z
+agent     claude · working
+project   hoxay · /Users/rebui/work/hoxay
+cwd       /Users/rebui/work/hoxay
+organize  pinned
+links     1
+pr  rebuildup/hoxay-plugins#531  (declared 2026-12-06T04:05:53.932Z)
+attention none
+inbox     visible
+
+generated 2026-12-06T04:05:57.603Z
 
 Mutations go through the inbox domain — the TUI never
 writes organize state directly. `?` shows the keymap.
+
+
 
 
 

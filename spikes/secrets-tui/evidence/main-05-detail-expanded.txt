@@ -3,7 +3,7 @@
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 binding api-token
 env name: API_TOKEN
-ref: infisical:prod:/app/api:token
+ref: infisical:dev:/api:TOKEN
 
 secret values are NEVER displayed, logged, or placed in argv
 (ADR-0027). Only the name/env/ref metadata above is rendered.
@@ -28,4 +28,4 @@ r resolve preview · n run w/ env · i inject into surface
 
 
 ? — help · r resolve · n run · i inject · esc — back                                             1/8
-8 binding(s) — enter detail · r resolve · n run · i inject · c capability · w init config
+6 binding(s) — enter detail · r resolve · n run · i inject · c capability · w init config

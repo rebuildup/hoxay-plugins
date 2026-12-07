@@ -53,6 +53,11 @@ use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use hoxay_herdr_client::socket;
 use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions};
+use hoxay_tui::console::{
+    console_bands, context_strip, fit_hint_text as fit_console_hint_text,
+    group_header as console_group_header, render_list_row, resize_hint, Badge, ListRow,
+    RowAction,
+};
 use hoxay_tui::elements::{
     button, ButtonKind, dialog_footer, dialog_header, pad_row, selected_row, HitId, HitMap,
 };

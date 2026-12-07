@@ -1,11 +1,11 @@
-# scenario=narrow step=04-narrow-40 size=40x10 bg_rows=[5]
- secrets — n…      run   init   refresh
-config: /tmp/secrets-tui-config/config.j
-warning: invalid binding bad-ref: ref "o
-warning: invalid binding herdr-env: env
- ▸ api-token · API_TOKEN → infisical:pro
-▌ api-token → API_TOKEN
-                                     1/8
-
- enter detail · / filter · r resolve · n
-8 binding(s) — enter detail · r resolve
+# scenario=narrow step=04-narrow-40 size=40x10 bg_rows=[2]
+ secrets — session iso549 · 6 bindings
+ config /tmp/secrets-tui-config/c… · ⚠ 2
+▌ api-token  API_TOKEN → infis…        ✓
+  db-password  DB_PASSWORD → inf…      ✓
+  github-token  GITHUB_TOKEN → in…     ✓
+  herdr-env  HERDR_AGENT_…    ✗ reserved
+  legacy-ref  LEGACY_KEY … ✗ invalid ref
+  stripe-key  STRIPE_KEY → infi…       ✓
+ enter detail · / filter · r resolve…
+6 binding(s) — enter detail · r resolve

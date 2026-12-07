@@ -1,13 +1,13 @@
 # scenario=narrow step=04-w60-detail size=60x22 bg_rows=[0]
- controls v0.6.0 — no pinned target 3…      start   refresh
+ controls v0.6.0 — no pinned target 3/3     start   refresh
  agent w1:p3
 pane: w1:p3
 agent: codex
 status: blocked
-state_change_seq: 2
-workspace: w1 · tab: w1:t1
-cwd: /Users/rebui/work/herdr-plugin
-agent_session: unknown (unknown/unknown)
+state_change_seq: 7
+workspace: unknown · tab: unknown
+cwd: /tmp/ctl-seed/hoxay
+agent_session: sess-codex-1 (unknown/unknown)
 interactive_ready: unknown · launch_pending: unknown
 
 ops: s send · c command · w wait · i interrupt · v

@@ -1,33 +1,33 @@
-# scenario=mouse step=02-row-click-pager size=110x32 bg_rows=[4]
-git-tui-repo  ⎇ main   +0 ~3 ?1                                                                       refresh
- changes  commit  history  compare  sync                                                    1-5 · tab · r · ?
- unstaged (3)                                                                                       stage all
-  M src/auth/session.ts +2 −1  modified · unstaged                                                        diff
-  M src/auth/token.rs +1 −1  modified · unstaged                                                          diff
-  M src/ui/dialog.tsx +2 −1  modified · unstaged                                                          diff
- untracked (1)                                                                                      stage all
- ?? src/auth/oauth.rs  untracked · not in index                                                           diff
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
- git-tui-repo main (no upstream) j/k · s stage · u unstage · d/Enter diff · a all · U unstage-all · D diff
+# scenario=mouse step=02-row-click-pager size=110x32 bg_rows=[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+gitv2-fixture  ⎇ main · 2 changes                                                                     refresh
+ changes  commit  history  compare  sync
+┌────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│commit 689a7f2 — init                                                                                    esc│
+│                                                                                                            │
+│commit 689a7f22cbdf86c2050c202fe1f2aecde91fb7c5                                                             │
+│Author:     t <t@t>                                                                                         │
+│AuthorDate: Sat Dec 5 13:48:24 2026 +0900                                                                   │
+│Commit:     t <t@t>                                                                                         │
+│CommitDate: Sat Dec 5 13:48:24 2026 +0900                                                                   │
+│                                                                                                            │
+│    init                                                                                                    │
+│                                                                                                            │
+│@@ -0,0 +1 @@                                                                                               │
+│   1 +fn a() {}                                                                                             │
+│@@ -0,0 +1 @@                                                                                               │
+│   1 +fn main() {}                                                                                          │
+│                                                                                                            │
+│j/k scroll · PgUp/PgDn · r reload · b back                                                                  │
+│                                                                                                  esc close │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ Git j/k select · enter show · d diff vs parent · b branches · / filter · ? help

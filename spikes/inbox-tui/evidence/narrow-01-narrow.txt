@@ -1,10 +1,10 @@
 # scenario=narrow step=01-narrow size=70x30 bg_rows=[3]
- inbox — /tmp/herdr-iso-tui394/xdg-config/herdr/sessions/tui394/herdr.
+ inbox — inbox-tui549  2/5                                    refresh
  inbox  all  hidden  attention  log                           filter:
  attention (1)
-▌ ! w1:p3  blocked  /Users/rebui/work/herdr-plugi ! attention  settled
- inbox (1)
-  w1:p1  /Users/rebui/work/herdr-plugin
+▌ ! Fix flaky retry test  codex · blocked  inbox  ! attention  settled
+ working (1)
+  Implement TUI theme  claude · working  hoxay   pin  links:1  settle
 
 
 
@@ -28,4 +28,4 @@
 
 
 
- 2 inbox · 1 attention j/k move · enter detail · s settle · n snooze ·
+ 2 inbox · 1 attention j/k move · enter detail · s settle · n snooze…

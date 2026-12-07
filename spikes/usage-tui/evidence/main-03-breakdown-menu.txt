@@ -1,5 +1,5 @@
 # scenario=main step=03-breakdown-menu size=120x36 bg_rows=[11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
- usage — usage scroll 2/25                                                                                       reload
+ usage — usage scroll 2/29                                                                               reload   force
  usage  quota  cost  divergence                                                             provider: (all)   all time
 totals:
   events=7 · sessions_with_usage=2
@@ -9,29 +9,29 @@ totals:
 cache tokens:
   claude: reported · read=48,000 write=2,400
   codex: reported · read=8,000 write=400
-  opencode: reported · read=0 write=0
-                ┌──────────────────────────────────────────────────────────────────────────────────────┐
-coverage: sessio│breakdowns                                                                         esc│
-  providers:    │                                                                                      │
-    claude: stat│/ filter                                                                              │
-    codex: statu│▌ by_provider  2 rows                                                                 │
-    opencode: st│  by_model  1 rows                                                                    │
-                │  by_host  1 rows                                                                     │
-breakdowns:     │  by_project  2 rows                                                                  │
-  by_provider:  │  by_session  2 rows                                                                  │
-    claude      │  by_pane  1 rows                                                                     │34
-    codex       │                                                                                      │2400
-  by_model:     │                                                                                      │
-    (none)      │                                                                                      │58
-                └──────────────────────────────────────────────────────────────────────────────────────┘
+  devin: unknown · read=0 write=0 · cache-token capability not verified for provider "devin"
+  opencode: repo┌──────────────────────────────────────────────────────────────────────────────────────┐
+  pi: unknown · │breakdowns                                                                         esc│
+                │                                                                                      │
+coverage: sessio│/ filter                                                                              │
+  providers:    │▌ by_provider  2 rows                                                                 │
+    claude: stat│  by_model  1 rows                                                                    │
+    codex: statu│  by_host  1 rows                                                                     │
+    devin: statu│  by_project  2 rows                                                                  │
+    opencode: st│  by_session  2 rows                                                                  │
+    pi: status=u│  by_pane  1 rows                                                                     │
+                │                                                                                      │
+breakdowns:     │                                                                                      │
+  by_provider:  │                                                                                      │
+    claude      └──────────────────────────────────────────────────────────────────────────────────────┘34
+    codex                        ev=      1 in=     1,204 out=       304 total=       9,908 · cost $0.002400
+  by_model:
+    (none)                       ev=      7 in=     8,518 out=     2,218 total=      69,536 · cost $0.0258
+
 sessions contributing: 2
 source: rebuildup.conversations via override · pages=1 complete=true
 
 
 
 
-
-
-
-
- 1-4 sections · tab cycle · p provider · w window · b breakdowns · r reload · j/k move · enter detail
+ 1-4 sections · tab cycle · p provider · w window · b breakdowns · r reload · j/k scroll

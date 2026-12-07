@@ -1,15 +1,15 @@
-# scenario=narrow step=02-wide-80 size=80x14 bg_rows=[5]
- secrets — no pinned…      resolve   run   inject   capability   init   refresh
-config: /tmp/secrets-tui-config/config.json
-warning: invalid binding bad-ref: ref "op://vault/item/field" is not a valid inf
-warning: invalid binding herdr-env: env name "HERDR_FOO" collides with the reser
- ▸ api-token · API_TOKEN → infisical:prod:/app/api:token
-▌ api-token → API_TOKEN
-  bad-ref → ?
-  db-password → DB_PASSWORD
-  github-pat → GITHUB_PAT
-  herdr-env → ?
-                                                                             1/8
+# scenario=narrow step=02-wide-80 size=80x14 bg_rows=[2]
+ secrets — session iso549 · 6 bindings      resolve   run   inject   capability
+ config /tmp/secrets-tui-config/config.json · ⚠ 2
+▌ api-token  API_TOKEN → infisical:dev:/api:TOKEN                              ✓
+  db-password  DB_PASSWORD → infisical:prod:/db:DB_P…                          ✓
+  github-token  GITHUB_TOKEN → infisical:prod:/ci:GIT…                         ✓
+  herdr-env  HERDR_AGENT_TOKEN → infisical:de…                        ✗ reserved
+  legacy-ref  LEGACY_KEY → op://vault/legacy/…                     ✗ invalid ref
+  stripe-key  STRIPE_KEY ��� infisical:prod:/billing:…                         ✓
 
- enter detail · / filter · r resolve · n run · i inject · c capability · w init
-8 binding(s) — enter detail · r resolve · n run · i inject · c capability · w in
+
+
+
+ enter detail · / filter · r resolve · n run · i inject · c capability…
+6 binding(s) — enter detail · r resolve · n run · i inject · c capability · w in

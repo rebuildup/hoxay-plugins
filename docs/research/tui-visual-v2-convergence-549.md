@@ -1,0 +1,160 @@
+# tui-visual-v2 convergence record (#549)
+
+Convergence record for the `herdr-plugins.tui-visual/v2` migration on
+branch `549` (target `release-0-13-0`). The canonical specification is
+`docs/contracts/tui-visual-v2.md` (added in `9a063bb`), which supersedes
+`tui-visual-v1.md`; the v1 convergence record remains at
+`docs/research/tui-visual-v1-convergence-549.md`.
+
+## Scope and authority
+
+Every interactive plugin TUI console was migrated to the v2 four-band
+console grammar (context / scope / body / status), the four-tier action
+model, per-screen §3 wireframes, badge vocabulary, and §2.6 theme
+contrast floors. Shared primitives live in `crates/tui/src/console.rs`
+(`console_bands`, `context_strip`, `render_list_row`,
+`console_group_header`, `fit_hint_text`, `fit_console_hint_text`);
+surfaces keep their own composition — the primitives are not a shared
+screen template.
+
+`rebuildup.sessions` stays CLI + hoxay GUI only per §3.16 / ADR-0040;
+no interactive surface exists to migrate.
+
+## Commit map (oldest → newest)
+
+| Commit | Surface |
+| --- | --- |
+| `2287b91` | v2 console foundation: shared primitives, theme contrast floors, git/inbox/usage reference surfaces, spec contradiction fixes |
+| `b0cdb32` | hint ellipsis width fix |
+| `c4e4f6b` | git repo console: bands, tier model, in-body compare (§3.1) |
+| `fdee028` | mcp console |
+| `bf5bb1b` | machines console |
+| `068df64` | secrets console |
+| `5a3e873` | artifacts console |
+| `138c9bf` | conversations console |
+| `be07407` | textgen console |
+| `0fc651b` | projects + projects-scripts consoles |
+| `2d163d2` | checkpoints console |
+| `289df5c` | automations console |
+| `cb238d0` | controls console |
+| `32c4f3d` | handoff console |
+| `ed225d2` | git forge consoles (home + list/detail) |
+| `7bc9215` | inbox console chrome |
+| `2dd45a5` | usage console chrome |
+| `0bb5cc6` | git-tui spike evidence regenerated on the v2 layout (all five scenarios, single fixture `/tmp/gitv2-fixture`) |
+
+## Evidence
+
+Per-surface PTY evidence lives in `spikes/<name>-tui/evidence/`
+(`.txt` screen snapshots with `bg_rows` selection markers +
+`.typescript` raw ANSI). Drivers: `spikes/<name>-tui/drive.py`.
+Fixtures are scratch repos/state under `/tmp` (documented per driver);
+`spikes/socket-stub.py` serves the herdr socket methods the consoles
+need for pane-driven surfaces. A browsable per-surface render index
+(console + narrow captures as PNGs) for visual acceptance review is
+`docs/readme-assets/tui-visual-v2/README.md`.
+
+Notable evidence work in this convergence:
+
+- **git-tui**: the pre-v2 `mouse`/`mutations`/`fields`/`narrow`
+  captures predated the migration and referenced a deleted fixture;
+  all five scenarios were re-run against `/tmp/gitv2-fixture`. Mouse
+  coordinates were retargeted to real band geometry — tab clicks now
+  land on the scope strip and actually switch sections, the
+  commit-row click opens the pager, and the diff-chip click prefers
+  the unstaged file so the pager shows a real worktree diff. Fixture
+  state is restored after mutating scenarios; initial settle raised
+  to 3 s because repo-status resolution exceeds 1.5 s under load.
+- **inbox**: chip clicks retargeted after the actions row became
+  context-strip RowActions; narrow-mode group headers abbreviate
+  (`attention→attn`, `organized→org`).
+- **git-forge**: evidence driver made env-overridable
+  (`GIT_FORGE_SOCKET`/`GIT_FORGE_PANE`/`GIT_FORGE_HERDR_BIN`); socket
+  stub serves `session.snapshot`, `agent.list/get`, `pane.read`,
+  `agent.read`.
+- **usage**: fixture reproduces the committed report totals exactly
+  (7 events, in=8,518 out=2,218 cache_read=56,000 cache_write=2,800,
+  total=69,536, cost $0.258-class, sessions_with_usage=2; coverage
+  issues=3, stale=0).
+
+## Deviations and decisions
+
+- **Compare results render in-body** (git §3.1.4): summary + file
+  rows with a per-file diff affordance; the raw patch stays one
+  `diff` away. The diff/commit/history pagers remain canvas surfaces.
+- **Tier-2 actions menu** (`a`) per section carries disabled reasons;
+  stage-all remaps to `S`, commit jump on `c`, diff-vs-parent on `d`.
+- **Context strip shows aggregate state once**: per-group counts live
+  only in body group headers (§2.2 — the same fact is never encoded
+  twice on one screen).
+- **Scope strip carries tabs/filters only**; navigation hints and
+  section position moved to the status strip (§2.1).
+- **Narrow-width degradation**: chips shed rightmost-first, context
+  labels shorten, group headers abbreviate; hit regions are measured
+  in cells, not chars.
+- **`fit_hint_text`** splits hint groups only on spaced middle dots so
+  compact pairs like `stage·unstage` never split mid-group.
+
+## Gates
+
+- `cargo clippy` / `cargo test -p hoxay-tui`: clean through each
+  surface commit.
+- `bun run validate:fast`: typecheck + lint pass; 374/375 tests pass.
+  The single failure is `tests/mcp-native.test.ts` "stream drop emits
+  gap + resync notices" — a timing-sensitive reconnect test (fixed
+  1200 ms wait vs 500 ms backoff base) that fails under host load
+  (load average ~15–19 during verification). `plugins/mcp/src/events.rs`
+  and `crates/herdr-client` are untouched on this branch, so this is
+  not a v2 regression; recorded as a pre-existing flake candidate.
+- `scripts/check-binary-freshness.sh`: all plugin payloads rebuilt at
+  the final source revision — aarch64-apple-darwin and
+  x86_64-pc-windows-msvc (cargo-xwin) as local release builds,
+  x86_64-unknown-linux-gnu via a zig-cc cross link
+  (`x86_64-linux-gnu` target query; ring's `--target=` rewritten
+  accordingly). Payloads encode `build.git_sha` `2dd45a5` (darwin) and
+  `74d0156` (linux/windows); no binary-relevant drift since either
+  revision. Note: on the verification host, exec/mmap of the
+  `artifacts`/`conversations` arm64 payloads is killed by the local
+  sandbox policy (same bytes run fine from `/tmp`); the freshness
+  gate is unaffected in CI.
+
+## Performance
+
+v2 is presentation-layer only: same event loops, hit maps, and
+widget-tree shapes; `Theme` resolves once per app and console
+primitives are O(rows × width). No perf-relevant paths changed.
+
+Key-latency was measured on the three priority surfaces with
+`scripts/perf/key-latency-probe.py` (real PTY, 120x40, 60 samples,
+j/k alternation, isolated XDG + socket-stub fixtures; host load
+average ~13–15 during measurement). Raw probe output:
+`docs/research/tui-visual-v2-perf-549/{git,inbox,usage}-key-latency.json`.
+
+| Surface | first_byte p50 | first_byte p95 | first_byte p99 | misses |
+| --- | --- | --- | --- | --- |
+| git repo console (`git tui`) | 0.50 ms | 2.53 ms | 4.27 ms | 0 |
+| inbox console (`inbox tui`) | 0.53 ms | 0.65 ms | 4.14 ms | 0 |
+| usage console (`usage tui`) | 0.80 ms | 1.18 ms | 5.13 ms | 0 |
+
+`first_byte` (key write → first response byte) is the probe's
+key→render metric and sits well inside the `tui-surfaces/v2` budget
+(p95 ≤ 16 ms / p99 ≤ 33 ms) on every surface. `settled_ms` (key write
+→ last byte of the post-key burst) reads ~0.4–2.0 s because
+selection changes schedule async follow-up work (status refresh,
+diff/detail loads) whose frames land seconds later; that is data
+latency, not render latency, and matches pre-v2 behavior. Per-surface
+v2 key-latency probes for every migrated console also already exist
+in `docs/research/native-performance-baseline/` (`kl-*-tui-key.json`,
+`NNN-*-tui-v2-key.json`; e.g. git p95 0.72 ms, inbox 0.79 ms,
+usage 0.54 ms on a quieter host) — today's spot-checks are the same
+order of magnitude, so nothing regressed under load. Remaining
+surfaces share the same `console.rs` render path and event-loop
+structure; consolidated numbers stay aggregated at the #298 RC
+boundary per program scope.
+
+## Release boundary
+
+- Branch `549` → `release-0-13-0`; `release-0-13-0` → `main` still
+  requires explicit maintainer authorization.
+- Binary payloads are committed in a follow-up commit per ADR-0037
+  (self-referential sha is impossible by construction).

@@ -1,8 +1,9 @@
 # scenario=main step=05-section-hidden size=100x30 bg_rows=[3]
- inbox — /tmp/herdr-iso-tui394/xdg-config/herdr/sessions/tui394/herdr.sock  1/4           refresh
+ inbox — inbox-tui549  2/5                                                                  refresh
  inbox  all  hidden  attention  log                                                         filter:
- organized (1)
-▌ w1:p4  idle  /Users/rebui/work/herdr snoozed→2026-12-03T18:55:31.492Z  settle   snooze   actions
+ organized (2)
+▌ Polish docs page  pi · idle  docs                                 snoozed→2026-12-07T04:05:53.861Z
+  Review PR #531  devin · idle  crates                                                       settled
 
 
 
@@ -27,5 +28,4 @@
 
 
 
-
- 3 inbox · 1 attention j/k move · enter detail · s settle · n snooze · r restore · p pin · a archive
+ 3 inbox · 1 attention j/k move · enter detail · s settle · n snooze · r restore · p pin…

@@ -1,8 +1,8 @@
-# scenario=main step=10-filtered size=100x30 bg_rows=[3, 22]
- inbox — /tmp/herdr-iso-tui394/xdg-config/herdr/sessions/tui394/herdr.sock  1/4           refresh
+# scenario=main step=10-filtered size=100x30 bg_rows=[3]
+ inbox — inbox-tui549  1/5                                                                  refresh
  inbox  all  hidden  attention  log                                                       filter: p1
  inbox (1)
-▌ w1:p1  /Users/rebui/work/herdr-plugin                                   settle   snooze   actions
+▌ Migrate git surface  devin · idle  git                                                     settle
 
 
 
@@ -21,11 +21,11 @@
 
 
 
-                                                                                              ─┘
 
 
 
 
 
 
- 3 inbox · 1 attention j/k move · enter detail · s settle · n snooze · r restore · p pin · a archive
+
+ 3 inbox · 1 attention j/k move · enter detail · s settle · n snooze · r restore · p pin…
