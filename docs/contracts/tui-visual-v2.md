@@ -291,13 +291,17 @@ Roles (resolved once per frame via `Theme::for_terminal()`):
 `diff_add`, `diff_del`, `border`, `link` (OSC-8 validated URLs only).
 
 Normative floors apply to **resolved foreground/background pairs on
-every painted surface**, not only on `canvas`. For each role used on
-a given background (`canvas`, `surface`, `raised`, `raised_high`,
-`selected`), the theme MUST satisfy:
+`canvas` AND on every painted surface** (`raised`, `raised_high`,
+`selected`) — verified from actual ANSI style cells or real terminal
+captures, never monochrome re-renders. For each text role used on a
+given background, the theme MUST satisfy:
 
-- `foreground` ≥ 7:1 on `canvas`; ≥ 4.5:1 on any painted surface
-- `muted` ≥ 4.5:1 on every surface it can appear on (labels,
-  metadata, hints — hints are operable information, not decoration)
+- `foreground` (normal text) ≥ 7:1 on `canvas`; ≥ 4.5:1 on any
+  painted surface
+- `muted` ≥ 4.5:1 on `canvas` and on every painted surface it can
+  appear on (labels, metadata, hints — hints are operable
+  information, not decoration)
+- `primary` (accent actions/tabs) ≥ 7:1 on `canvas`
 - `disabled` ≥ 3:1 on every surface AND always paired with a
   discoverable reason; disabled is a state, not an invitation to be
   unreadable
@@ -305,9 +309,10 @@ a given background (`canvas`, `surface`, `raised`, `raised_high`,
   ≥ 1.5:1, OR an independently measurable non-color cue (e.g.
   border/marker) plus an explicit selected fill; selected rows must
   remain distinguishable from merely-hovered or current rows
-- status roles (`success/warning/error/info`) ≥ 3:1 plus mandatory
-  glyph carrier
-- `primary` (accent actions) ≥ 3:1 against its button surface
+- status roles (`success`/`warning`/`error`/`info`) keep their
+  mandatory glyph+label carrier (R7); they are reinforcement, not
+  the sole carrier, so they are exempt from the text floors but MUST
+  remain distinguishable from `muted`
 
 `NO_COLOR`/`TERM=dumb` degrade to attribute-only (bold/dim/reverse
 carry the same roles); limited color maps to nearest ANSI role.

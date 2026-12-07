@@ -1,12 +1,15 @@
-//! `tui-visual-v2` console-grammar primitives.
+//! `tui-visual-v2` console primitives.
 //!
 //! This module is the shared rendering foundation for interactive
-//! consoles: width modes, the mandatory four-band console layout,
-//! boundary-safe status hints, row anatomy, group headers, context-strip
-//! actions, and honest meters. It is deliberately immediate-mode like
-//! the rest of this crate: plugins own state and input routing, while
-//! these functions make the visual contract hard to accidentally
-//! reimplement differently in fifteen places.
+//! surfaces: width modes, boundary-safe status hints, row anatomy,
+//! group headers, context-strip actions, honest meters, and opt-in
+//! layout helpers (`console_bands`, `master_detail`). `tui-visual-v2`
+//! v2.1 removed the mandatory four-band skeleton — composition belongs
+//! to each surface — so `console_bands` is one available header/body/
+//! footer composition, not a requirement. It is deliberately
+//! immediate-mode like the rest of this crate: plugins own state and
+//! input routing, while these functions make the visual contract hard
+//! to accidentally reimplement differently in fifteen places.
 
 use ratatui::layout::Rect;
 use ratatui::style::Style;
@@ -39,7 +42,7 @@ impl WidthMode {
 
     /// Whether trailing row buttons may be painted. They are the first
     /// row element to disappear in narrow mode; direct keys remain
-    /// available and are advertised in the status strip.
+    /// available and are advertised in the persistent hint line.
     pub fn trailing_row_actions(self) -> bool {
         matches!(self, WidthMode::Wide | WidthMode::Standard)
     }
@@ -48,9 +51,17 @@ impl WidthMode {
     pub fn detail_columns(self) -> bool {
         matches!(self, WidthMode::Wide)
     }
+
+    /// Whether the master/detail composition may be used (`>=92`).
+    pub fn master_detail(self) -> bool {
+        matches!(self, WidthMode::Wide)
+    }
 }
 
-/// The four mandatory bands of a console surface, in canonical order.
+/// One valid console composition — header row, body, footer row —
+/// for surfaces that choose the stacked single-column layout. This is
+/// NOT mandatory under `tui-visual-v2` v2.1; surfaces may compose
+/// master/detail or domain-specific arrangements instead.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ConsoleBands {
     pub context: Rect,
@@ -59,10 +70,11 @@ pub struct ConsoleBands {
     pub status: Rect,
 }
 
-/// Split `area` into the four console bands. Context, scope, and
-/// status are one-row bands; body receives all remaining rows. Returns
-/// `None` when the rectangle cannot honestly materialize the four-band
-/// console and the caller must show a resize hint instead.
+/// Split `area` into header/body/footer bands. `context` and `scope`
+/// are one-row header bands; `status` is the one-row footer;
+/// `body` receives all remaining rows. Returns `None` when the
+/// rectangle cannot honestly materialize the composition and the
+/// caller must show a resize hint instead.
 pub fn console_bands(area: Rect) -> Option<ConsoleBands> {
     if area.width < 4 || area.height < 4 {
         return None;
@@ -73,6 +85,26 @@ pub fn console_bands(area: Rect) -> Option<ConsoleBands> {
         body: Rect::new(area.x, area.y + 2, area.width, area.height - 3),
         status: Rect::new(area.x, area.y + area.height - 1, area.width, 1),
     })
+}
+
+/// Split `area` into a master list pane and a detail pane with a
+/// 1-cell gap (`tui-visual-v2` §2.1/§2.3). `list_width` is the master
+/// pane's cell width; the detail pane takes the remainder. Returns
+/// `None` when either pane would be unusable — callers fall back to
+/// the stacked composition below `WidthMode::Wide`.
+pub fn master_detail(area: Rect, list_width: u16) -> Option<(Rect, Rect)> {
+    const MIN_PANE: u16 = 20;
+    const GAP: u16 = 1;
+    if area.width < MIN_PANE + GAP + MIN_PANE || list_width < MIN_PANE {
+        return None;
+    }
+    let list = Rect::new(area.x, area.y, list_width.min(area.width), area.height);
+    let detail_x = area.x + list.width + GAP;
+    let detail_w = area.width.saturating_sub(list.width + GAP);
+    if detail_w < MIN_PANE {
+        return None;
+    }
+    Some((list, Rect::new(detail_x, area.y, detail_w, area.height)))
 }
 
 /// Minimal-mode fallback for rectangles too small for a console.
@@ -561,6 +593,18 @@ mod tests {
         assert_eq!(WidthMode::for_width(55), WidthMode::Narrow);
         assert_eq!(WidthMode::for_width(40), WidthMode::Narrow);
         assert_eq!(WidthMode::for_width(39), WidthMode::Minimal);
+    }
+
+    #[test]
+    fn master_detail_splits_with_one_cell_gap() {
+        let area = Rect::new(0, 0, 100, 20);
+        let (list, detail) = master_detail(area, 40).unwrap();
+        assert_eq!(list, Rect::new(0, 0, 40, 20));
+        assert_eq!(detail, Rect::new(41, 0, 59, 20));
+        assert!(master_detail(Rect::new(0, 0, 60, 20), 40).is_none());
+        assert!(master_detail(area, 10).is_none());
+        assert!(WidthMode::Wide.master_detail());
+        assert!(!WidthMode::Standard.master_detail());
     }
 
     #[test]
