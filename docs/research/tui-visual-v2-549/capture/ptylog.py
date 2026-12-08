@@ -30,13 +30,53 @@ def outer_winsize():
         return None
 
 
+def fixed_winsize():
+    """(rows, cols) from PTYLOG_ROWS/PTYLOG_COLS, else None."""
+    try:
+        rows = int(os.environ.get("PTYLOG_ROWS", "0"))
+        cols = int(os.environ.get("PTYLOG_COLS", "0"))
+    except ValueError:
+        return None
+    return (rows, cols) if rows > 0 and cols > 0 else None
+
+
 def apply_winsize(fd):
-    ws = outer_winsize()
+    fixed = fixed_winsize()
+    if fixed:
+        rows, cols = fixed
+        ws = struct.pack("4H", rows, cols, 0, 0)
+    else:
+        ws = outer_winsize()
     if ws:
         try:
             fcntl.ioctl(fd, termios.TIOCSWINSZ, ws)
         except OSError:
             pass
+
+
+def disable_echo(fd):
+    """Clear ECHO|ICANON on a tty fd.
+
+    The window-side PTY (our stdin/stdout) inherits the shell's
+    canonical+echo termios, and the child PTY starts life canonical+echo
+    too until the TUI enters raw mode. The child TUI's mouse-report
+    enable sequences pass through to the terminal emulator, which then
+    delivers SGR mouse reports as input; with ECHO still set the line
+    discipline echoes those bytes back and the emulator paints them as
+    literal text — the `^[[<35;49;15M` leak seen in the round-3
+    review. ISIG/OPOST stay enabled so signals and output
+    post-processing keep working.
+    """
+    try:
+        attrs = termios.tcgetattr(fd)
+    except termios.error:
+        return
+    attrs[3] = attrs[3] & ~(termios.ECHO | termios.ICANON)
+    try:
+        termios.tcsetattr(fd, termios.TCSANOW, attrs)
+        termios.tcflush(fd, termios.TCIFLUSH)
+    except termios.error:
+        pass
 
 
 def on_winch(_sig, _frame):
@@ -60,6 +100,8 @@ def main():
     master_fd = fd
 
     apply_winsize(fd)
+    disable_echo(fd)  # child PTY: no echo before the TUI sets raw mode
+    disable_echo(0)   # our stdin tty (the window-side PTY)
     signal.signal(signal.SIGWINCH, on_winch)
 
     ts = os.open(ts_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)

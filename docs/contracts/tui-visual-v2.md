@@ -178,6 +178,20 @@ selected-row strip.
   remain. Truncate only at element boundaries (§2.8 collapse
   order), with an ellipsis, and only when the clipped element is
   secondary metadata — never a title, number, unit, or state badge.
+- **Bounded list region on wide standalone views**: at ≥120 cols, a
+  sparse list's content region (rows + trailing badges/actions +
+  selection fill) is bounded to a maximum of 100 cells unless the
+  surface's primary content is a real table/reading layout that
+  needs more. Row status and actions stay inside the list region;
+  the selection fill covers the list region, not the whole
+  terminal. Below 120 cols the list uses the available width. No
+  filler or mandatory card walls are added to occupy the remainder.
+- **Section rhythm**: one blank line separates meaningful sections
+  where height permits; key hints and status fragments align by
+  semantic grouping, not scattered right-edge placement.
+- **Master/detail gutter**: the wide master/detail split keeps a
+  ≥2-cell gutter between panes; separation uses a subtle surface
+  role, not decorative borders.
 - Labels and units are human-readable (`1h`, `09:30`, `$0.04`,
   `78%`). Raw identifiers, ISO timestamps, millisecond durations,
   and full paths live in detail/raw views or muted metadata —
@@ -313,6 +327,19 @@ given background, the theme MUST satisfy:
   mandatory glyph+label carrier (R7); they are reinforcement, not
   the sole carrier, so they are exempt from the text floors but MUST
   remain distinguishable from `muted`
+
+Floors are evaluated on the **actually composed cell** — the theme
+MUST resolve each role's style against the background it will be
+painted on (`canvas`, `surface`, `raised`, `raised_high`,
+`selected`, and any dim/disabled modifier combination), not against
+the token's nominal canvas pairing. In particular, a status role
+rendered on the `selected` surface MUST still satisfy ≥ 3:1
+contrast (and remain glyph+label distinguishable); a status role
+that cannot meet its floor on a given surface MUST be resolved to a
+compliant semantic role or paired with a redundant non-color cue —
+it MUST NOT be dimmed into unreadability. Regression tests assert
+rendered cell fg/bg pairs (not token definitions) on both themes
+across normal, selected, raised, diff, and dialog/button contexts.
 
 `NO_COLOR`/`TERM=dumb` degrade to attribute-only (bold/dim/reverse
 carry the same roles); limited color maps to nearest ANSI role.
@@ -922,6 +949,12 @@ Tasks: which provider/window → how much used → drill into numbers.
   columns with units.
 - `meter` (§2.5.1) renders only where the limit is known;
   `unsupported`/`unknown` are distinct from `0`.
+- Totals get their own summary band (separated by a rule line),
+  distinct from the per-provider rows. Provider comparison bars use
+  a shared fixed width at a given geometry (≥16 cells at ≥92 cols
+  where feasible) so bars are directly comparable; values and the
+  scale are aligned and explicit. Underlying rendered cells — bar
+  start/end positions — are asserted, not just glyph counts.
 - At 40 cols the label/value pairs stack and wrap; digits and units
   are never cropped. Raw source/debug fields move to detail.
 - `usage`/`cost`/`divergence` sections keep the same aligned-table
@@ -1308,6 +1341,33 @@ decision recorded in `tui-coverage.json` at that time.
     frame, dimensions, fixture, and source SHA
   - invalidated artifacts are marked superseded, not silently
     replaced or left citeable
+- Evidence integrity (added after the #549 round-3 review):
+  - ready-state anchors MUST require data-bearing content (fixture
+    item names, expected group labels/counts), not only chrome
+    (titles, action hints). Populated scenarios MUST reject
+    `loading`, `list failed`, `session_unreachable`, and equivalent
+    error text; intentional error scenarios are labeled as such
+  - capture runners isolate child env (fixture sockets/state) from
+    the terminal emulator's own profile dirs — a named-session
+    resolution MUST NOT conflict with an ambient socket path
+  - real-terminal captures assert the actual PTY cell grid
+    (e.g. 120×36 and a documented split geometry such as 48×30),
+    not merely the pixel window size; sidecars record cols×rows
+  - evidence must not contain leaked terminal control fragments
+    (SGR mouse sequences, partial escape sequences, TTY echo);
+    capture/replay distinguishes owned-PTY/raw-mode handling from
+    renderer bugs — no screenshot filtering
+  - narrow-width evidence MUST be regenerated from the same
+    semantic fixture/state as the wide capture it is compared
+    against; a width-specific code path and a stale capture are
+    never conflated
+  - populated-state captures are required where a surface's first
+    frame is only a chooser/landing (e.g. git-forge PR list/detail,
+    projects-scripts list/detail) — driven by the existing
+    scenario drivers, not ad-hoc screenshots
+  - the evidence manifest binds every index asset to scenario +
+    frame + actual cell dimensions + fixture digest + source/payload
+    SHA + image digest
 - `docs/program/tui-coverage.json` continues to track per-surface
   contract/evidence; this spec does not change placement or safety
   contracts.
