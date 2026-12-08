@@ -340,34 +340,47 @@ fn machine_badges(item: &MachineItem, theme: &Theme) -> Vec<Badge> {
     let m = &item.machine;
     let mut out = Vec::new();
     // §3.14.1: derived health leads (lowest priority number = sheds
-    // last); the raw probe state follows as secondary detail.
+    // last). Health and the raw probe state are one fact — a failed
+    // probe IS the degraded health — so they render as a single
+    // concise badge instead of a `healthy` + `probe ok` pair.
     if !m.enabled {
         out.push(Badge::new("○", "disabled", theme.disabled, 0));
     } else {
         match item.last_probe.as_ref().map(|p| p.state.as_str()) {
             Some("ok") => out.push(Badge::new("✓", "healthy", theme.success, 0)),
-            Some("skipped") | None => out.push(Badge::new("?", "unknown", theme.muted, 0)),
-            Some(_) => out.push(Badge::new("▲", "degraded", theme.warning, 0)),
+            Some("skipped") => out.push(Badge::new("?", "skipped", theme.muted, 0)),
+            // Never probed: the `never probed` badge below carries the
+            // state — no separate `unknown` health tag.
+            None => {}
+            Some(state) => {
+                // `degraded` is derived from this probe state — one
+                // badge carries both facts concisely.
+                out.push(Badge::new("▲", state, theme.warning, 0))
+            }
         }
     }
     if m.selected == Some(true) {
         out.push(Badge::new("●", "current", theme.current, 10));
     }
     match &item.last_probe {
-        None => out.push(Badge::plain("never probed", theme.disabled, 40)),
-        // A `disabled` probe record on a disabled machine restates the
-        // enabled tag — §2.2 forbids encoding one fact twice.
-        Some(p) if p.state == "disabled" && !m.enabled => {}
-        Some(p) => match p.state.as_str() {
-            "ok" => out.push(Badge::new("✓", "probe ok", theme.success, 20)),
-            "disabled" | "skipped" => out.push(Badge::new(
-                "—",
-                &format!("probe {}", p.state),
-                theme.muted,
-                30,
-            )),
-            other => out.push(Badge::new("✗", &format!("probe {other}"), theme.error, 15)),
-        },
+        None => {
+            out.push(Badge::plain("never probed", theme.disabled, 40));
+        }
+        // Disabled machines keep their raw probe state as secondary
+        // detail (unless the probe itself was disabled — §2.2 forbids
+        // encoding one fact twice). Enabled machines already merged
+        // probe state into the health badge above.
+        Some(p) if !m.enabled && p.state != "disabled" => out.push(Badge::new(
+            if p.state == "skipped" { "—" } else { "✗" },
+            &p.state,
+            if p.state == "skipped" {
+                theme.muted
+            } else {
+                theme.error
+            },
+            30,
+        )),
+        _ => {}
     }
     out
 }
@@ -1544,9 +1557,11 @@ impl MachinesApp {
         // Help/ProbeResult are chromeless scroll canvases. Mouse hits
         // are recorded only for the console, so a covering canvas can
         // never leak clicks onto stale console chips.
-        // The status row carries only transient op state; when empty
-        // the console keeps the row — exactly one persistent footer
-        // (tui-visual-v2 shared acceptance).
+        // Transient op state merges into the console's single status
+        // band; pushed view canvases keep their own footer, so the
+        // outer row exists only while a view is up AND status is
+        // non-empty — exactly one footer at all times (tui-visual-v2
+        // shared acceptance).
         let mut status = if self.task_rx.is_some() {
             format!("{}… (esc cancel)", sanitize_display(&self.task_label))
         } else {
@@ -1556,31 +1571,30 @@ impl MachinesApp {
             status.push_str("  ");
             status.push_str(&sanitize_display(&self.status_right));
         }
-        let has_status = !status.is_empty();
-        let chunks = ratatui::layout::Layout::vertical([
-            ratatui::layout::Constraint::Min(0),
-            ratatui::layout::Constraint::Length(if has_status { 1 } else { 0 }),
-        ])
-        .split(area);
-        let console = chunks[0];
-        let status_area = chunks[1];
         if let Some(view) = self.views.last() {
-            frame.render_widget(Clear, console);
-            self.render_view_canvas(frame, console, view);
+            let has_status = !status.is_empty();
+            let chunks = ratatui::layout::Layout::vertical([
+                ratatui::layout::Constraint::Min(0),
+                ratatui::layout::Constraint::Length(if has_status { 1 } else { 0 }),
+            ])
+            .split(area);
+            frame.render_widget(Clear, chunks[0]);
+            self.render_view_canvas(frame, chunks[0], view);
+            // Status line. Status text can carry remote error detail —
+            // sanitize before render (tui-v1 §5 item 8: no CSI/OSC
+            // injection).
+            if has_status {
+                frame.render_widget(
+                    Paragraph::new(Line::from(Span::styled(
+                        clip(&status, chunks[1].width as usize),
+                        theme.muted,
+                    ))),
+                    chunks[1],
+                );
+            }
         } else {
-            frame.render_widget(Clear, console);
-            self.render_console(frame, console);
-        }
-        // Status line. Status text can carry remote error detail —
-        // sanitize before render (tui-v1 §5 item 8: no CSI/OSC injection).
-        if has_status {
-            frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(
-                    clip(&status, status_area.width as usize),
-                    theme.muted,
-                ))),
-                status_area,
-            );
+            frame.render_widget(Clear, area);
+            self.render_console(frame, area, &status);
         }
     }
 
@@ -1592,7 +1606,7 @@ impl MachinesApp {
     /// probe badges), status strip with boundary-safe hints and scroll
     /// position. Detail/capability/help/probe-result are chromeless
     /// scroll canvases (§2.5.4).
-    fn render_console(&mut self, frame: &mut ratatui::Frame, area: Rect) {
+    fn render_console(&mut self, frame: &mut ratatui::Frame, area: Rect, transient: &str) {
         let theme = self.theme.clone();
         let Some(bands) = console_bands(area) else {
             frame.render_widget(Paragraph::new(resize_hint(area, &theme)), area);
@@ -1673,11 +1687,16 @@ impl MachinesApp {
         };
         let shown = self.list.filtered_len();
         let body_h = bands.body.height as usize;
-        let hint_src = if shown > body_h {
+        // One footer: transient op status leads, hints + scroll
+        // position follow; hints alone when idle.
+        let mut hint_src = if shown > body_h {
             format!("{} · {}/{}", hint, self.list.filtered_position() + 1, shown)
         } else {
             hint
         };
+        if !transient.is_empty() {
+            hint_src = format!("{} · {}", transient, hint_src);
+        }
         frame.render_widget(
             Paragraph::new(Line::from(Span::styled(
                 format!(
@@ -2058,7 +2077,7 @@ mod tests {
         let mut app = app;
         let buf = render_app(&mut app, 120, 30);
         let text = area_text(&buf, buf.area).join("\n");
-        for needle in ["✓ healthy", "▲ degraded", "○ disabled"] {
+        for needle in ["✓ healthy", "▲ unreachable", "○ disabled"] {
             assert!(text.contains(needle), "missing health badge {needle}");
         }
         // Endpoint is the muted secondary; machine ids stay in detail.
@@ -2076,7 +2095,32 @@ mod tests {
         let mut app = app_with(vec![degraded]);
         let buf = render_app(&mut app, 40, 16);
         let text = area_text(&buf, buf.area).join("\n");
-        assert!(text.contains("Bravo Build Box"), "name starved at 40 cols");
-        assert!(text.contains("degraded"), "health badge shed before name");
+        assert!(
+            text.contains("Bravo Build Box"),
+            "name starved at 40 cols:\n{text}"
+        );
+        assert!(text.contains("unreachable"), "health badge shed before name");
+    }
+
+    #[test]
+    fn transient_status_merges_into_single_footer() {
+        let mut healthy = machine("m-aaaabbbbcccc", "Alpha", "local-mac", true);
+        probed(&mut healthy, "ok");
+        let mut app = app_with(vec![healthy]);
+        app.status_left = "probe all finished".to_string();
+        let buf = render_app(&mut app, 100, 30);
+        let text = area_text(&buf, buf.area).join("\n");
+        // Exactly one footer: transient status leads the hint strip —
+        // no second status row may appear.
+        let hint_rows: Vec<&str> = text
+            .lines()
+            .filter(|l| l.contains("j/k move"))
+            .collect();
+        assert_eq!(hint_rows.len(), 1, "duplicate footer rows:\n{text}");
+        assert!(
+            hint_rows[0].contains("probe all finished"),
+            "transient status missing from footer: {}",
+            hint_rows[0]
+        );
     }
 }

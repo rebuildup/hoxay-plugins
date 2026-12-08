@@ -412,15 +412,12 @@ fn format_plugin_lines(plugin: &PluginRow) -> Vec<String> {
 }
 
 fn tool_item(tool: &ToolRow, negotiated: Option<&Value>) -> Item {
-    let kind_label = if tool.read_only { "read" } else { "mutation" };
-    let mut summary = format!(
-        "{} · {} · access {} · backs onto {}",
-        kind_label, tool.status, tool.access, tool.backs_onto
-    );
-    if tool.status != "implemented" {
-        summary.push_str(&format!(" · note: status {}", tool.status));
-    }
-    summary.push_str(&format!(" · negotiated {}", fmt(negotiated)));
+    // §3.15.1 row anatomy: the group header already carries kind
+    // (read-only/mutation), common status and the access floor, and
+    // the negotiated level is global — repeating them on every row is
+    // group-common noise. The row keeps only the per-tool `backs
+    // onto` fact; exceptional status surfaces as a badge.
+    let summary = format!("backs onto {}", tool.backs_onto);
     Item {
         kind: ItemKind::Tool,
         name: tool.name.clone(),
@@ -1846,6 +1843,26 @@ mod tests {
             row.contains('✗'),
             "exceptional availability badge missing: {row}"
         );
+    }
+
+    #[test]
+    fn tool_summary_omits_group_common_metadata() {
+        let t = ToolRow {
+            name: "pane.list".to_string(),
+            access: "read-only".to_string(),
+            read_only: true,
+            status: "implemented".to_string(),
+            backs_onto: "herdr core".to_string(),
+        };
+        let item = tool_item(&t, Some(&json!("full")));
+        assert_eq!(item.summary, "backs onto herdr core");
+        for banned in ["implemented", "access", "read-only", "negotiated"] {
+            assert!(
+                !item.summary.contains(banned),
+                "group-common metadata in row summary: {}",
+                item.summary
+            );
+        }
     }
 
     #[test]
