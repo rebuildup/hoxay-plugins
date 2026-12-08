@@ -483,7 +483,7 @@ mod tests {
                 }
             }
             // Normal/muted text on raised surfaces: >=4.5.
-            for (surface, bg) in [("raised", raised_bg), ("raised_high", raised_high_bg)] {
+            for bg in [raised_bg, raised_high_bg] {
                 assert!(role_contrast(t.foreground.fg.unwrap(), bg) >= 4.5);
                 assert!(role_contrast(t.muted.fg.unwrap(), bg) >= 4.5);
             }
