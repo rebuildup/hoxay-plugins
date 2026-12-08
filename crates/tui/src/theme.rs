@@ -82,8 +82,10 @@ fn dark() -> Theme {
         warning: fg(Color::Indexed(172)),
         error: fg(Color::Indexed(167)),
         info: fg(Color::Indexed(32)),
-        diff_add: fg(Color::Indexed(34)),
-        diff_del: fg(Color::Indexed(167)),
+        // Diff roles must hold >=4.5:1 against their own row
+        // backgrounds (tui-visual-v2 §2.7 floors, #597 review).
+        diff_add: fg(Color::Indexed(46)),
+        diff_del: fg(Color::Indexed(174)),
         diff_add_bg: Style::default().bg(Color::Indexed(22)),
         diff_del_bg: Style::default().bg(Color::Indexed(52)),
         border: fg(Color::Indexed(242)),
@@ -108,8 +110,9 @@ fn light() -> Theme {
         warning: fg(Color::Indexed(94)),
         error: fg(Color::Indexed(124)),
         info: fg(Color::Indexed(25)),
-        diff_add: fg(Color::Indexed(28)),
-        diff_del: fg(Color::Indexed(124)),
+        // Same >=4.5:1 floor against the light diff row backgrounds.
+        diff_add: fg(Color::Indexed(22)),
+        diff_del: fg(Color::Indexed(52)),
         diff_add_bg: Style::default().bg(Color::Indexed(194)),
         diff_del_bg: Style::default().bg(Color::Indexed(209)),
         border: fg(Color::Indexed(244)),
@@ -332,6 +335,21 @@ mod tests {
         for bg in [(30, 30, 46), (0, 0, 0)] {
             assert!(role_contrast(t.primary.fg.unwrap(), bg) >= 7.0);
         }
+        // diff text on its own row background: >=4.5 (#597).
+        let add_bg = indexed_rgb(indexed(t.diff_add_bg.bg.unwrap()));
+        let del_bg = indexed_rgb(indexed(t.diff_del_bg.bg.unwrap()));
+        assert!(
+            role_contrast(t.diff_add.fg.unwrap(), add_bg) >= 4.5,
+            "diff_add on diff_add_bg"
+        );
+        assert!(
+            role_contrast(t.diff_del.fg.unwrap(), del_bg) >= 4.5,
+            "diff_del on diff_del_bg"
+        );
+        // and on raised, where non-readable pagers paint diff lines.
+        let raised_bg = indexed_rgb(indexed(t.raised.bg.unwrap()));
+        assert!(role_contrast(t.diff_add.fg.unwrap(), raised_bg) >= 4.5);
+        assert!(role_contrast(t.diff_del.fg.unwrap(), raised_bg) >= 4.5);
         // selected boundary vs canvas: >=1.5 or non-color cue.
         let sel_bg = indexed_rgb(indexed(t.selected.bg.unwrap()));
         assert!(contrast(sel_bg, (30, 30, 46)) >= 1.5 || contrast(sel_bg, (0, 0, 0)) >= 1.5);
@@ -366,6 +384,19 @@ mod tests {
             assert!(role_contrast(disabled, bg) >= 3.0, "disabled on {name}");
         }
         assert!(role_contrast(t.primary.fg.unwrap(), (255, 255, 255)) >= 7.0);
+        let add_bg = indexed_rgb(indexed(t.diff_add_bg.bg.unwrap()));
+        let del_bg = indexed_rgb(indexed(t.diff_del_bg.bg.unwrap()));
+        assert!(
+            role_contrast(t.diff_add.fg.unwrap(), add_bg) >= 4.5,
+            "diff_add on diff_add_bg"
+        );
+        assert!(
+            role_contrast(t.diff_del.fg.unwrap(), del_bg) >= 4.5,
+            "diff_del on diff_del_bg"
+        );
+        let raised_bg = indexed_rgb(indexed(t.raised.bg.unwrap()));
+        assert!(role_contrast(t.diff_add.fg.unwrap(), raised_bg) >= 4.5);
+        assert!(role_contrast(t.diff_del.fg.unwrap(), raised_bg) >= 4.5);
         let sel_bg = indexed_rgb(indexed(t.selected.bg.unwrap()));
         assert!(contrast(sel_bg, (255, 255, 255)) >= 1.5);
     }
