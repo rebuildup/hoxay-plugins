@@ -44,7 +44,13 @@ CSS = f"""
 * {{ margin:0; padding:0; box-sizing:border-box; }}
 body {{ background:#0d1117; padding:{PAD_Y//2}px {PAD_X//2 - 8}px;
   font:{FONT}px/{LINE_H}px "SF Mono", Menlo, Consolas, monospace; }}
-pre {{ white-space:pre; }}
+pre {{ white-space:pre;
+  /* pyte reports terminal-default fg as "default" and emits no color;
+     without this the browser's black default lands on the dark canvas
+     (#549 R3-03 — in/out/cache labels rendered black-on-black). The
+     ANSI index renders dark-theme typescripts, so default fg is the
+     light terminal default. */
+  color:#d7dce2; }}
 .blank {{ height:{LINE_H * 0.55:.0f}px; }}
 h1 {{ font:{int(FONT * 0.72)}px/1.4 "SF Mono", Menlo, monospace;
   color:#8b949e; margin-bottom:{LINE_H * 0.4:.0f}px; letter-spacing:0.06em; }}

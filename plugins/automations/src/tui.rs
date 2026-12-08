@@ -554,8 +554,10 @@ fn task_list_row(item: &SelectItem<Value>, is_sel: bool, theme: &Theme) -> ListR
         .and_then(Value::as_i64)
         .unwrap_or(0);
     if missed > 0 {
+        // Missed runs are attention state, not neutral metadata
+        // (#549 R3-03): warning role, shed priority below disabled.
         row.badges
-            .push(Badge::plain(&format!("{missed} missed"), theme.muted, 12));
+            .push(Badge::plain(&format!("{missed} missed"), theme.warning, 3));
     }
     let driver_state = as_record(task_field(t, "driver"))
         .and_then(|d| d.get("state"))

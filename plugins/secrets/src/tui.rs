@@ -2936,25 +2936,9 @@ impl App {
         // canvas (tui-visual-v1 §4.5); the active modal renders as a
         // centered `raised` dialog over the body.
         if self.modal.is_none() && !self.views.is_empty() {
-            let has_status = !status.is_empty();
-            let chunks = ratatui::layout::Layout::vertical([
-                ratatui::layout::Constraint::Min(0),
-                ratatui::layout::Constraint::Length(if has_status { 1 } else { 0 }),
-            ])
-            .split(area);
-            self.render_view(frame, chunks[0]);
-            if has_status {
-                frame.render_widget(
-                    Paragraph::new(Line::from(Span::styled(
-                        pad_end(
-                            &clip(&status, chunks[1].width as usize),
-                            chunks[1].width as usize,
-                        ),
-                        self.theme.muted,
-                    ))),
-                    chunks[1],
-                );
-            }
+            // One footer: transient op status merges into the canvas
+            // footer's hint band — never a second status row (#549 R3-03).
+            self.render_view(frame, area, &status);
         } else {
             self.render_console(frame, area, &status);
         }
@@ -2966,7 +2950,7 @@ impl App {
     /// Chromeless scroll canvas for pushed views (tui-visual-v1 §4.5):
     /// bold title, border-colored rule, wrapped body, and a footer row
     /// carrying the key hint left and the `n/m` position right.
-    fn render_view(&self, frame: &mut ratatui::Frame, area: Rect) {
+    fn render_view(&self, frame: &mut ratatui::Frame, area: Rect, transient: &str) {
         let Some(view) = self.views.last() else {
             return;
         };
@@ -3021,13 +3005,18 @@ impl App {
         } else {
             "esc — back"
         };
+        let hint = if transient.is_empty() {
+            hint.to_string()
+        } else {
+            format!("{} · {}", transient.trim(), hint)
+        };
         let pos = format!(
             "{}/{}",
             (scroll + 1).min(wrapped.len().max(1)),
             wrapped.len()
         );
         let pos_w = UnicodeWidthStr::width(pos.as_str());
-        let hint_text = clip(hint, width.saturating_sub(pos_w + 2));
+        let hint_text = clip(&hint, width.saturating_sub(pos_w + 2));
         let pad = width.saturating_sub(UnicodeWidthStr::width(hint_text.as_str()) + pos_w);
         frame.render_widget(
             Paragraph::new(Line::from(vec![

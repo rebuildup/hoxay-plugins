@@ -343,9 +343,12 @@ fn checkpoint_list_row(
     let age = age_label(&e.created_at);
     let branch = e.branch.as_deref().unwrap_or("detached");
     let unnamed = e.label.as_deref().filter(|l| !l.is_empty()).is_none();
+    // #549 R3-03: an unnamed checkpoint says so — the age alone read
+    // as a title ("2d main"). `unnamed checkpoint · <age>` keeps the
+    // timestamp without implying it is a name.
     let primary = match e.label.as_deref().filter(|l| !l.is_empty()) {
         Some(label) => label.to_string(),
-        None => age.clone(),
+        None => format!("unnamed checkpoint · {}", age),
     };
     let mut row = ListRow::new(&primary);
     row.marker = Some((
@@ -4985,8 +4988,10 @@ mod tests {
             .draw(|f| f.render_widget(Paragraph::new(vec![line]), f.area()))
             .unwrap();
         let text = row_text(terminal.backend().buffer(), 0, 0, 92);
-        // §3.5.1: unnamed primary is the age alone; the repo stays in
-        // the group header and the timestamp appears only once.
+        // §3.5.1 / #549 R3-03: unnamed primary says "unnamed
+        // checkpoint · <age>" — never a bare age that reads as a
+        // title; branch stays metadata, repo in the group header.
+        assert!(text.contains("unnamed checkpoint"), "unnamed label: {text}");
         assert!(text.contains("feat/x"), "branch metadata: {text}");
         assert!(!text.contains("api-server"), "repo stays in group header: {text}");
         assert!(!text.contains("99998888"), "never a bare id: {text}");

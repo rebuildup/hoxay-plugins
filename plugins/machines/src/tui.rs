@@ -1551,7 +1551,6 @@ impl MachinesApp {
 
     fn render(&mut self, frame: &mut ratatui::Frame, area: Rect) {
         self.hits.clear();
-        let theme = self.theme.clone();
         // Console + 1-line status strip (tui-visual-v1 §5): the console
         // renders only while no pushed view is on top; Detail/Info/
         // Help/ProbeResult are chromeless scroll canvases. Mouse hits
@@ -1572,26 +1571,10 @@ impl MachinesApp {
             status.push_str(&sanitize_display(&self.status_right));
         }
         if let Some(view) = self.views.last() {
-            let has_status = !status.is_empty();
-            let chunks = ratatui::layout::Layout::vertical([
-                ratatui::layout::Constraint::Min(0),
-                ratatui::layout::Constraint::Length(if has_status { 1 } else { 0 }),
-            ])
-            .split(area);
-            frame.render_widget(Clear, chunks[0]);
-            self.render_view_canvas(frame, chunks[0], view);
-            // Status line. Status text can carry remote error detail —
-            // sanitize before render (tui-v1 §5 item 8: no CSI/OSC
-            // injection).
-            if has_status {
-                frame.render_widget(
-                    Paragraph::new(Line::from(Span::styled(
-                        clip(&status, chunks[1].width as usize),
-                        theme.muted,
-                    ))),
-                    chunks[1],
-                );
-            }
+            frame.render_widget(Clear, area);
+            // One footer: transient op status merges into the canvas
+            // footer's hint band — never a second status row (#549 R3-03).
+            self.render_view_canvas(frame, area, view, &status);
         } else {
             frame.render_widget(Clear, area);
             self.render_console(frame, area, &status);
@@ -1744,7 +1727,13 @@ impl MachinesApp {
     /// ` <kind> <title> ` header, wrapped foreground body, muted
     /// `hint … n/m` footer. Detail keeps its `p` probe affordance in
     /// the hint; all views scroll with j/k/pgup/pgdn.
-    fn render_view_canvas(&self, frame: &mut ratatui::Frame, area: Rect, view: &View) {
+    fn render_view_canvas(
+        &self,
+        frame: &mut ratatui::Frame,
+        area: Rect,
+        view: &View,
+        transient: &str,
+    ) {
         let theme = self.theme.clone();
         let width = area.width as usize;
         let height = area.height as usize;
@@ -1802,12 +1791,15 @@ impl MachinesApp {
             format!("{}/{}", scroll + 1, wrapped.len())
         };
         let pos_w = UnicodeWidthStr::width(pos.as_str());
-        let hint_text = if matches!(view, View::Detail { .. }) {
-            " j/k/pgup/pgdn scroll · p probe this machine · esc back "
+        let mut hint_text = if matches!(view, View::Detail { .. }) {
+            " j/k/pgup/pgdn scroll · p probe this machine · esc back ".to_string()
         } else {
-            " j/k/pgup/pgdn scroll · esc back "
+            " j/k/pgup/pgdn scroll · esc back ".to_string()
         };
-        let hint = clip(hint_text, width.saturating_sub(pos_w + 2));
+        if !transient.is_empty() {
+            hint_text = format!(" {} ·{}", transient.trim(), hint_text);
+        }
+        let hint = clip(&hint_text, width.saturating_sub(pos_w + 2));
         let hint_w = UnicodeWidthStr::width(hint.as_str());
         let fgap = width.saturating_sub(hint_w + pos_w + 1);
         out.push(Line::from(vec![

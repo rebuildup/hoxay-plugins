@@ -2767,6 +2767,38 @@ mod tests {
         assert!(!joined.contains("estimate_complete"), "{joined}");
     }
 
+    /// #549 R3-03: stacked (narrow) provider bars share one fixed
+    /// geometry too — same start column and cell count on every row,
+    /// so meters cannot render unequal by accident.
+    #[test]
+    fn stacked_provider_bars_share_geometry() {
+        let mut app = app_with_payload(usage_payload());
+        let buf = render_app(&mut app, 60, 30);
+        let mut starts = Vec::new();
+        let mut widths = Vec::new();
+        for name in ["claude", "codex"] {
+            let (_, y) = find_text(&buf, name).unwrap();
+            let mut start = None;
+            let mut total = 0usize;
+            for x in 0..60u16 {
+                let sym = buf[(x, y)].symbol();
+                if sym == "█" || sym == "░" {
+                    if start.is_none() {
+                        start = Some(x);
+                    }
+                    total += 1;
+                } else if start.is_some() {
+                    break;
+                }
+            }
+            starts.push(start.expect("bar missing"));
+            widths.push(total);
+        }
+        assert_eq!(starts[0], starts[1], "stacked bar start columns differ");
+        assert_eq!(widths[0], widths[1], "stacked bar widths differ");
+        assert_eq!(widths[0], 8, "stacked bar is the compact 8-cell meter");
+    }
+
     #[test]
     fn overview_narrow_stacks_without_cropping_digits() {
         let mut app = app_with_payload(usage_payload());

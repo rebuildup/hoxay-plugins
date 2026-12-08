@@ -1705,28 +1705,12 @@ impl App {
                 ))
             }
         } else {
-            // §3.9.1: no row echo — the scope band shows only added
-            // information (the selected agent's kind/status line) or
-            // honest scope/status. The raw cwd stays in the detail
-            // canvas, never in the header strips.
-            let mut summary = if ready {
-                match self.current_agent_item() {
-                    Some(item) => item
-                        .detail
-                        .lines()
-                        .find(|l| l.starts_with("agent: "))
-                        .map(|l| format!(" {}", sanitize_display(l)))
-                        .unwrap_or_default(),
-                    None => {
-                        " no agents reported — s start an agent on a shell pane".to_string()
-                    }
-                }
-            } else {
-                String::new()
-            };
-            if summary.is_empty() {
-                summary = sanitize_display(&self.status);
-            }
+            // §3.9.1 / #549 R3-03: no agent echo — the selected row
+            // already carries `kind · pane · project` + the status
+            // badge, so the scope band shows only transient op status.
+            // The raw cwd stays in the detail canvas, never in the
+            // header strips.
+            let summary = sanitize_display(&self.status);
             Line::from(Span::styled(
                 ellipsize(&summary, bands.scope.width as usize),
                 theme.muted,

@@ -1384,26 +1384,45 @@ impl App {
             let pos = self.scroll_top + i;
             let entry = list[pos];
             let is_sel = pos == self.cursor;
-            // §3.7.1 row anatomy: title (or provider:id) primary +
-            // `agent · status · age · project` muted; counters and
-            // paths live in the events-canvas meta block.
+            // §3.7.1 / #549 R3-03 row anatomy: title (or project·
+            // provider fallback) primary. When the primary is the
+            // untitled fallback it already carries project+provider,
+            // so metadata keeps only `status · age` — timestamp and
+            // exception badges distinguish same-project rows; counters
+            // and paths live in the events-canvas meta block.
+            let titled = entry
+                .title
+                .as_deref()
+                .is_some_and(|t| !t.is_empty());
             let mut row = ListRow::new(&session_label(entry));
             row.marker = Some((
                 if is_sel { "▌ " } else { "  " }.to_string(),
                 if is_sel { theme.primary } else { theme.muted },
             ));
-            let mut meta = format!(
-                "{} · {} · {}",
-                entry.provider,
-                entry.status,
-                age_label(entry.last_event_at.as_deref())
-            );
-            if let Some(project) = project_label(entry) {
-                meta.push_str(&format!(" · {}", sanitize_display(&project)));
-            }
+            let meta = if titled {
+                let mut m = format!(
+                    "{} · {} · {}",
+                    entry.provider,
+                    entry.status,
+                    age_label(entry.last_event_at.as_deref())
+                );
+                if let Some(project) = project_label(entry) {
+                    m.push_str(&format!(" · {}", sanitize_display(&project)));
+                }
+                m
+            } else {
+                format!(
+                    "{} · {}",
+                    entry.status,
+                    age_label(entry.last_event_at.as_deref())
+                )
+            };
             row.metadata = meta;
             if entry.stale {
                 row.badges.push(Badge::new("!", "stale", theme.warning, 10));
+            }
+            if entry.error.is_some() {
+                row.badges.push(Badge::new("✗", "error", theme.error, 0));
             }
             if !entry.transcript_present {
                 row.badges
