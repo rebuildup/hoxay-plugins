@@ -3406,11 +3406,20 @@ fn paint_diff_line(line: &str, theme: &Theme) -> Line<'static> {
     if line.starts_with("+++") || line.starts_with("---") {
         return Line::from(Span::styled(safe(), theme.muted));
     }
-    if line.starts_with('+') {
-        return Line::from(Span::styled(safe(), theme.diff_add));
-    }
-    if line.starts_with('-') {
-        return Line::from(Span::styled(safe(), theme.diff_del));
+    if line.starts_with('+') || line.starts_with('-') {
+        // Colored +/- gutter marker; the code text stays near-neutral
+        // on the muted tinted row background (#549 R3-02).
+        let marker = &line[..1];
+        let rest = bound_text(&sanitize_display(&line[1..]), 500);
+        let role = if marker == "+" {
+            theme.diff_add
+        } else {
+            theme.diff_del
+        };
+        return Line::from(vec![
+            Span::styled(marker.to_string(), role),
+            Span::styled(rest, theme.foreground),
+        ]);
     }
     if line.starts_with("diff ") || line.starts_with("commit ") {
         return Line::from(Span::styled(
@@ -3540,11 +3549,26 @@ fn diff_pager_lines(raw: &[String], theme: &Theme, width: u16) -> Vec<Line<'stat
         };
         let text = bound_text(&sanitize_display(raw_line), content_w);
         let styled = match kind {
-            DiffRow::Add => Span::styled(text, theme.diff_add),
-            DiffRow::Del => Span::styled(text, theme.diff_del),
-            _ => Span::styled(text, theme.foreground),
+            // Colored +/- gutter marker; code text stays near-neutral
+            // on the muted tinted row background (#549 R3-02).
+            DiffRow::Add | DiffRow::Del => {
+                let role = if kind == DiffRow::Add {
+                    theme.diff_add
+                } else {
+                    theme.diff_del
+                };
+                let marker = text.chars().next().unwrap_or(' ');
+                let rest: String = text.chars().skip(1).collect();
+                vec![
+                    Span::styled(marker.to_string(), role),
+                    Span::styled(rest, theme.foreground),
+                ]
+            }
+            _ => vec![Span::styled(text, theme.foreground)],
         };
-        let line = Line::from(vec![Span::styled(gutter, theme.muted), styled]);
+        let mut spans = vec![Span::styled(gutter, theme.muted)];
+        spans.extend(styled);
+        let line = Line::from(spans);
         let bg = match kind {
             DiffRow::Add => theme.diff_add_bg,
             DiffRow::Del => theme.diff_del_bg,
