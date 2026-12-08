@@ -1735,13 +1735,17 @@ fn render_detail_canvas(
     frame.render_widget(Paragraph::new(out), area);
 }
 
-/// §3.7.1 row primary: session title when available, otherwise the
-/// provider + short session id (the only stable identity we have).
+/// §3.7.1 row primary: session title when available; otherwise a
+/// meaningful project/provider fallback — the unique session id stays
+/// in the detail canvas, never the primary.
 fn session_label(entry: &SessionEntry) -> String {
-    entry
-        .title
-        .clone()
-        .unwrap_or_else(|| format!("{}:{}", entry.provider, short_id(&entry.session_id)))
+    if let Some(title) = entry.title.as_deref().filter(|t| !t.is_empty()) {
+        return title.to_string();
+    }
+    if let Some(project) = project_label(entry) {
+        return format!("{project} · {}", entry.provider);
+    }
+    entry.provider.clone()
 }
 
 /// Relative local age for `last_event_at` ("5m", "2h", "3d"); falls
@@ -1775,8 +1779,12 @@ fn project_label(entry: &SessionEntry) -> Option<String> {
 }
 
 fn session_detail(entry: &SessionEntry) -> String {
+    // The unique session identity lives here — the row primary uses
+    // title/project fallbacks only (§3.7.1).
     let mut d = format!(
-        "{} · {} events · {} turns · last {} · {}",
+        "id: {}:{} · {} · {} events · {} turns · last {} · {}",
+        entry.provider,
+        short_id(&entry.session_id),
         entry.status,
         entry.event_count as u64,
         entry.turn_count as u64,
@@ -2096,16 +2104,23 @@ mod tests {
     }
 
     #[test]
-    fn label_prefers_title_then_provider_id() {
+    fn label_prefers_title_then_project_provider() {
         assert_eq!(session_label(&entry(Some("Fix flaky test"), false)), "Fix flaky test");
+        // Untitled: meaningful project/provider fallback — the unique
+        // session id never appears in the row primary (§3.7.1).
         let fallback = session_label(&entry(None, false));
-        assert!(fallback.starts_with("claude:"), "{fallback}");
-        assert!(!fallback.contains("sess-abcdef123456"), "short id only: {fallback}");
+        assert_eq!(fallback, "hoxay-plugins · claude", "{fallback}");
+        assert!(!fallback.contains("sess-abcdef123456"), "{fallback}");
+        // No cwd → provider alone; still no raw session id.
+        let mut no_cwd = entry(None, false);
+        no_cwd.cwd = None;
+        assert_eq!(session_label(&no_cwd), "claude");
     }
 
     #[test]
     fn detail_carries_counters_path_and_stale() {
         let d = session_detail(&entry(Some("t"), true));
+        assert!(d.contains("id: claude:"), "unique id stays in detail: {d}");
         assert!(d.contains("42 events"), "{d}");
         assert!(d.contains("7 turns"), "{d}");
         assert!(d.contains("hoxay-plugins"), "{d}");

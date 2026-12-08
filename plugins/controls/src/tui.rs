@@ -1706,14 +1706,15 @@ impl App {
             }
         } else {
             // §3.9.1: no row echo — the scope band shows only added
-            // information (the selected agent's cwd line) or honest
-            // scope/status.
+            // information (the selected agent's kind/status line) or
+            // honest scope/status. The raw cwd stays in the detail
+            // canvas, never in the header strips.
             let mut summary = if ready {
                 match self.current_agent_item() {
                     Some(item) => item
                         .detail
                         .lines()
-                        .find(|l| l.starts_with("cwd: "))
+                        .find(|l| l.starts_with("agent: "))
                         .map(|l| format!(" {}", sanitize_display(l)))
                         .unwrap_or_default(),
                     None => {

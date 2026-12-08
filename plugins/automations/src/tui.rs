@@ -280,6 +280,22 @@ fn next_run_label(iso: Option<&str>) -> String {
     }
 }
 
+/// Human absolute instant for `once` schedules: local wall time with
+/// an explicit numeric zone (`2026-12-08 14:30 +09:00`). Unparseable
+/// input falls back to the raw value so the row stays honest.
+fn human_instant(raw: String) -> String {
+    if raw.is_empty() {
+        return "never".to_string();
+    }
+    match parse_instant(&raw) {
+        Some(dt) => dt
+            .with_timezone(&chrono::Local)
+            .format("%Y-%m-%d %H:%M %:z")
+            .to_string(),
+        None => raw,
+    }
+}
+
 /// `last_run_at` as `1d` / `2h`; `never run` when absent.
 fn last_run_label(iso: Option<&str>) -> String {
     match iso.filter(|s| !s.is_empty()) {
@@ -354,9 +370,12 @@ fn schedule_summary(schedule: Option<&Value>) -> String {
             }
             parts.join(" · ")
         }
-        "once" => format!("once at {}", fmt_value(s.get("run_at"))),
+        "once" => format!("once {}", human_instant(fmt_value(s.get("run_at")))),
         "event" => {
-            let mut parts = vec![format!("on {}", fmt_value(s.get("on")))];
+            // `on` is a dotted hook name (`pane.agent_status_changed`)
+            // — render it as words; the raw name stays in detail JSON.
+            let on = fmt_value(s.get("on"));
+            let mut parts = vec![format!("on {}", on.replace('.', " "))];
             if let Some(filter) = as_record(s.get("filter")) {
                 if !filter.is_empty() {
                     parts.push(format!(
@@ -526,7 +545,9 @@ fn task_list_row(item: &SelectItem<Value>, is_sel: bool, theme: &Theme) -> ListR
         last,
     );
     if !enabled {
-        row.badges.push(Badge::plain("disabled", theme.disabled, 10));
+        // The `disabled` group header already carries the state — a
+        // per-row badge would repeat it (§2.2). The dimmed primary
+        // style keeps the row honest.
         row.primary_style = Some(theme.disabled);
     }
     let missed = task_field(t, "missed_total")
