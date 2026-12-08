@@ -487,10 +487,18 @@ fn record_list_row(
     }
     if let Some(rel) = raw.get("relationship").and_then(Value::as_object) {
         let kind = jstr(rel.get("kind")).unwrap_or_else(|| "link".into());
-        // Linked record ids stay in detail (§3.10.1); the row keeps
-        // only the relationship kind.
+        // Linked record ids stay in detail (§3.10.1); the row shows a
+        // human relationship label — the raw kind (`subagent_spawn`
+        // etc.) stays in the detail canvas (#549 R3-03).
+        let label = match kind.as_str() {
+            "subagent_spawn" => "delegate",
+            "subagent_result" => "result",
+            "merge_back" => "merge",
+            "provider_handoff" => "handoff",
+            other => other,
+        };
         row.badges
-            .push(Badge::plain(&format!("⇄ {kind}"), theme.muted, 10));
+            .push(Badge::plain(&format!("⇄ {label}"), theme.muted, 10));
     }
     if child_count > 0 {
         row.badges
