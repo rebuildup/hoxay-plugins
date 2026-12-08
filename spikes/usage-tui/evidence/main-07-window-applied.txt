@@ -1,9 +1,9 @@
-# scenario=main step=07-window-applied size=120x36 bg_rows=[]
+# scenario=main step=07-window-applied size=120x36 bg_rows=[22]
  usage — usage                                                                                           reload   force
  usage  quota  cost  divergence                                                             provider: (all)   last 24h
- last 24h · 0 providers reporting
+ last 24h · 0 providers reporting usage
  total tokens   0    cost reported — · not a bill
- coverage  sessions 2/5 · providers 0/5
+ coverage  sessions 2/5 ok · providers 3/5 supported
 
 
 
@@ -21,7 +21,7 @@
 
 
 
-
+                                                                                                        ─┘
 
 
 

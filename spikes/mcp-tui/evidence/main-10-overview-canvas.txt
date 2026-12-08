@@ -17,7 +17,7 @@ config dir: /Users/rebui/.config/herdr/plugins/config/rebuildup.mcp
 
 
 
-                                                                          …
+
 
 
 

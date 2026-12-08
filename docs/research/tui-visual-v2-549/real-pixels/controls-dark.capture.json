@@ -1,0 +1,17 @@
+{
+ "name": "controls-dark",
+ "theme": "dark",
+ "surface": "controls",
+ "cols": 211,
+ "rows": 60,
+ "anchors": [
+  "controls v",
+  "permission prompt needed"
+ ],
+ "window_id": 18833,
+ "ghostty_pid": 69244,
+ "child_pid": 69271,
+ "typescript": "/tmp/tui-capture/work/controls-dark-1796716310.typescript",
+ "runner": "/tmp/tui-capture/runners/controls-dark-1796716310.sh",
+ "captured_at": "2026-12-08T16:51:53+0900"
+}

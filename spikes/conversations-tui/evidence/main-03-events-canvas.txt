@@ -1,7 +1,7 @@
 # scenario=main step=03-events-canvas size=100x30 bg_rows=[]
- events history — claude:retry-test — page 1/1
+ events history — api-svc · claude — page 1/1
  session: claude:retry-test
- ok · 42 events · 2 turns · last 12-05 14:04 · /Users/rebui/work/api-svc
+ id: claude:retry-test · ok · 42 events · 2 turns · last 12-05 14:04 · /Users/rebui/work/api-svc
   [user_message]     t1    12-05 14:02 retry the flaky test in ci
   [assistant_message] t1    12-05 14:02 looking at the retry logic and the cache layer…
   [tool_call]        t1    12-05 14:03 ran bun test (12 pass / 1 fail) [tool:bash]

@@ -1,16 +1,16 @@
 # scenario=main step=10-filter-draft size=100x30 bg_rows=[2, 11, 17]
  textgen — 1 tasks  capability ✓                                                 generate   refresh
  / guide▏
-▌ Review guide  Read-only multi-step review guide for …                           OPT-IN (expensive)
+▌ Review guide  Read-only… OPT-IN (expensive)   task Review guide
+                                                 OPT-IN: expensive — confirm before generate
+                                                 kind: review_guide
+                                                 Read-only multi-step review guide for a checkout/PR
+                                                 (agent providers only).
+                                                 paths: agent · output: text · requires target
+                                                 fields: target, instructions, cwd
 
 
-
-
-
-
-
-
-                                                                                ─┐
+                                                                                ┐
 
 
 

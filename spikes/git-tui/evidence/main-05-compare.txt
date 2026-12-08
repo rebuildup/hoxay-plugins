@@ -1,5 +1,5 @@
 # scenario=main step=05-compare size=110x32 bg_rows=[]
-gitv2-fixture  ⎇ main · 2 changes                                                                     refresh
+git-tui-repo  ⎇ main · 3 changes                                                                      refresh
  changes  commit  history  compare  sync
 compare
 base: e.g. HEAD~1 or upstream

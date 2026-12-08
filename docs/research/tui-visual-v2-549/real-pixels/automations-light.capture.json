@@ -1,0 +1,18 @@
+{
+ "name": "automations-light",
+ "theme": "light",
+ "surface": "automations",
+ "cols": 211,
+ "rows": 60,
+ "anchors": [
+  "automations \u2014",
+  "actions",
+  "drivers"
+ ],
+ "window_id": 19017,
+ "ghostty_pid": 74966,
+ "child_pid": 74986,
+ "typescript": "/tmp/tui-capture/work/automations-light-1796716443.typescript",
+ "runner": "/tmp/tui-capture/runners/automations-light-1796716443.sh",
+ "captured_at": "2026-12-08T16:54:06+0900"
+}

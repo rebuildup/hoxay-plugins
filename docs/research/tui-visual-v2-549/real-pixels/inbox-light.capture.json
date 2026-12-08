@@ -1,0 +1,17 @@
+{
+ "name": "inbox-light",
+ "theme": "light",
+ "surface": "inbox",
+ "cols": 211,
+ "rows": 60,
+ "anchors": [
+  "inbox \u2014",
+  "attention (1)"
+ ],
+ "window_id": 18757,
+ "ghostty_pid": 64849,
+ "child_pid": 64856,
+ "typescript": "/tmp/tui-capture/work/inbox-light-1796716243.typescript",
+ "runner": "/tmp/tui-capture/runners/inbox-light-1796716243.sh",
+ "captured_at": "2026-12-08T16:50:46+0900"
+}

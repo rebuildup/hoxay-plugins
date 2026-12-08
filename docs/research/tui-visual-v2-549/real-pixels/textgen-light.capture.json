@@ -1,0 +1,18 @@
+{
+ "name": "textgen-light",
+ "theme": "light",
+ "surface": "textgen",
+ "cols": 211,
+ "rows": 60,
+ "anchors": [
+  "textgen \u2014",
+  "generate",
+  "Thread title"
+ ],
+ "window_id": 19047,
+ "ghostty_pid": 76106,
+ "child_pid": 76137,
+ "typescript": "/tmp/tui-capture/work/textgen-light-1796716459.typescript",
+ "runner": "/tmp/tui-capture/runners/textgen-light-1796716459.sh",
+ "captured_at": "2026-12-08T16:54:22+0900"
+}

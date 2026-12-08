@@ -1,8 +1,8 @@
 # scenario=main step=03-filter-draft size=100x30 bg_rows=[3]
- secrets — session iso549 · 6 bindings         resolve   run   inject   capability   init   refresh
+ secrets — no pinned target · 6 bindings       resolve   run   inject   capability   init   refresh
  / api▏
  valid (1)
-▌ api-token  API_TOKEN → infisical:dev:/api:TOKEN                                                  ✓
+▌ api-token  API_TOKEN                                                                             ✓
 
 
 
@@ -27,5 +27,5 @@
 
 
 
- / filter — enter apply · esc cancel
-6 binding(s) — enter detail · r resolve · n run · i inject · c capability · w init config
+
+ 6 binding(s) — enter detail · r resolve · n run · i inject · c capability · w init config…

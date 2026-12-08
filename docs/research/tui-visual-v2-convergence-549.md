@@ -54,6 +54,41 @@ Notable corrective fixes found during evidence regeneration:
   ticket HEAD; final payloads committed at `8eb067e` (source
   `35ab9dd`), `scripts/check-binary-freshness.sh` OK for all plugins.
 
+## Round-2 corrective phase (#549 second review → #596–#602)
+
+The second independent visual review
+([#549 comment](https://github.com/rebuildup/hoxay-plugins/issues/549#issuecomment-7502426709))
+found the round-1 evidence invalid (real-pixel captures were shell
+errors, ANSI renders mixed post-alt-screen output, evidence was not
+bound to SHA/fixtures) plus residual per-surface UI defects. Tickets
+on `530`:
+
+| PR | Ticket | Scope |
+| --- | --- | --- |
+| #603 | #596 | evidence harness: `capture/` toolkit (cap.py/ptylog.py/anchors.json/run-all.sh/selftest.sh) with rejection gates; named stable frames in `frames.json`; ANSI renderer replays only up to the named frame and rejects non-alt-screen output |
+| #604 | #597 | git TUI: shared gutter/diff contrast, theme contrast floors, master/detail diff-action suppression, persisted multi-hunk fixture |
+| #605 | #598 | inbox: wide two-line row anatomy, group-common footer dedup, title-priority metadata |
+| #606 | #599 | usage: structured overview corrections |
+| #607 | #600 | artifacts/machines/mcp/secrets: footer merge, probe-badge dedup, ID demotion, contract amendments |
+| #608 | #601 | remaining surfaces: projects wide repo detail pane, controls scope-strip fix, conversations session-label fallback, handoff badge suppression, forge/textgen/automations/checkpoints dedup and human labels |
+| pending | #602 | final RC recapture bound to `46ef81e`: 32 validated real-pixel PNGs + provenance sidecars, PTY evidence regenerated for all 16 surfaces, index renders (`png/`/`ansi/`) re-rendered, README provenance updated |
+
+Round-2 evidence notes:
+
+- `capture/run-all.sh` fixes: `--cwd` moved before the `--`
+  separator (git), explicit `--` separators so env tokens cannot be
+  misparsed, and `HERDR_USAGE_CONVERSATIONS_ROOT` repointed to the
+  plugin root (`plugins/conversations`), which requires
+  `bin/conversations` or `src/cli.ts` + `herdr-plugin.toml`.
+- `spikes/artifacts-tui/drive.py` must not pin `ARTIFACTS_TUI_SESSION`
+  for the socket-stub fixture: the named-session resolver conflicts
+  with the ambient `HERDR_SOCKET_PATH`.
+- Final payloads: all 15 plugins rebuilt at the merged `530` tree
+  (commit `34ed1fc`, payload `build.git_sha` `2d82922`);
+  `scripts/check-binary-freshness.sh` OK for all plugins at `46ef81e`.
+- Real-pixel corpus regenerated under `real-pixels/` (round-1 set
+  retained in `real-pixels/superseded/` for audit only).
+
 ## Commit map (oldest → newest)
 
 | Commit | Surface |
@@ -88,13 +123,16 @@ need for pane-driven surfaces. A browsable per-surface render index
 (console + narrow + same-input before/after + ANSI style captures as
 PNGs) for visual acceptance review is
 `docs/readme-assets/tui-visual-v2/README.md`; its Provenance section
-records the final source SHA (`35ab9dd`), payload commit (`8eb067e`),
-fixtures, dimensions, and renderers.
+records the final source SHA (`46ef81e`), payload build sha
+(`2d82922`), fixtures, dimensions, and renderers.
 
 Real-terminal pixels: `docs/research/tui-visual-v2-549/real-pixels/`
-holds `screencapture -l<windowid>` captures of all 16 surfaces in real
-Ghostty windows at the final payloads — dark (`#1e1e2e`) and light
-(`#fdfdfc`) profiles, 960×650 pt. The pre-correction corpus remains at
+holds validated captures of all 16 surfaces in dedicated Ghostty
+windows at the final payloads — dark (`#1e1e2e`) and light
+(`#fdfdfc`) profiles, 960×650 pt, each gated by `capture/cap.py`
+on window ownership, child liveness, alt-screen state, ready
+anchors, and error absence. The invalidated round-1 set is retained
+under `real-pixels/superseded/`; the pre-correction corpus remains at
 `docs/research/tui-visual-v1-549/real-pixels/` for old/new comparison.
 
 Machine-checkable contract coverage: every touched plugin carries
@@ -210,11 +248,15 @@ boundary per program scope.
 ## Release boundary
 
 - All work lands on `530` (the release integration branch); ticket PRs
-  #584–#593 merged in dependency order. `530` → `main` still requires
-  explicit maintainer authorization.
+  #584–#593 and the round-2 corrective PRs #603–#608 merged in
+  dependency order. `530` → `main` still requires explicit maintainer
+  authorization.
 - #549 stays open pending **external independent visual acceptance** —
   the agent-side evidence package (contract, merged PRs, styled-cell
-  assertions, PTY before/after, ANSI style renders, real-terminal
-  light/dark pixels) is complete and indexed for the reviewer.
+  assertions, PTY before/after, ANSI style renders, validated
+  real-terminal light/dark pixels bound to `46ef81e`) is complete and
+  indexed for the reviewer.
 - Binary payloads are committed per ADR-0037 (self-referential sha is
-  impossible by construction); the final set is at `8eb067e`.
+  impossible by construction); the final set records build sha
+  `2d82922` (source tree identical to `46ef81e` for `plugins/` +
+  `crates/`).

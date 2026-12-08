@@ -2,7 +2,7 @@
  ✓ mcp — no pinned target 1/30 · /herdr                                  overview   reference   raw   refresh
  kind:all  filter: herdr
  tools · read-only (1)
-▌ herdr_capability  read · implemented · access read-only · backs onto co…
+▌ herdr_capability  backs onto contract + session.snapshot liveness
 
 
 

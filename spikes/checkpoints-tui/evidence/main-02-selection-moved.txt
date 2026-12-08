@@ -2,13 +2,13 @@
  checkpoints — no pinned target · all repos · pend:? ·                  capture   save group   groups   maint   refresh
  repo: (all)  group: (all)  limit 500
  repo2 (2)
-  nightly pair  repo2 · main · 1d
-▌ repo2 checkpoint  repo2 · main · 1d
+  nightly pair  main · 2d
+▌ repo2 checkpoint  main · 2d
  repo1 (4)
-  nightly pair  repo1 · main · 1d
-  repo1 · 1d  repo1 · main · 1d
-  second checkpoint  repo1 · main · 1d
-  first checkpoint  repo1 · main · 1d
+  nightly pair  main · 2d
+  2d  main
+  second checkpoint  main · 2d
+  first checkpoint  main · 2d
 
 
 

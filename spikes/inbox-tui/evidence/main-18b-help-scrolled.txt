@@ -1,5 +1,5 @@
 # scenario=main step=18b-help-scrolled size=100x30 bg_rows=[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]
- inbox — inbox-tui549  2/5                                                                  refresh
+ inbox — inbox-tui549  5/5                                                                  refresh
  inbox  all  hidden  attention  log                                                         filter:
       ┌──────────────────────────────────────────────────────────────────────────────────────┐
       │Inbox TUI keymap                                                                   esc│
@@ -20,7 +20,7 @@
       │  5/t               organize-transition log (read-only)                               │
       │  c                 run reconcile now (explicit, confirm)                             │
       │  R                 refresh list (read-only)                                          │
-      │  ?/h               help                                                              │
+      │  ?/h               help                                                              │┘
       │  esc               back / close overlay / unfocus (top level: quit)                  │
       │  q                 quit                                                              │
       │  mouse             click tabs/chips/buttons · wheel scrolls                          │

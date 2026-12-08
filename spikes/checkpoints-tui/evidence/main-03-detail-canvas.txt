@@ -25,7 +25,7 @@ ref=refs/herdr-plugins/checkpoints/a38db2e5e24081f8/mxb96bk2-926e310e
 head=7b0e56630d20a5de2e5fcad9c74862b7c7bac8a5
 label=repo2 checkpoint
 
-P2.txt | 1 +
-b.txt  | 1 +
- p plan · d diff HEAD · o diff side · r restore · x delete · g group · j/k scroll · esc back                         1/2
+P2
 
+
+running…

@@ -1,8 +1,8 @@
 # scenario=main step=08-confirm-or-next size=100x30 bg_rows=[3, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
- secrets — session iso549 · 6 bindings         resolve   run   inject   capability   init   refresh
+ secrets — no pinned target · 6 bindings       resolve   run   inject   capability   init   refresh
  filter: api
  valid (1)
-▌ api-token  API_TOKEN → infisical:dev:/api:TOKEN                                                  ✓
+▌ api-token  API_TOKEN                                                                             ✓
 
 
 
@@ -27,5 +27,5 @@
 
 
 
- enter detail · / filter · r resolve · n run · i inject · c capability · w init · R refresh…
-no bindings selected — cancelled
+
+ no bindings selected — cancelled · enter detail · / filter · r resolve · n run · i inject…

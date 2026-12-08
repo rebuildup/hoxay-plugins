@@ -1,12 +1,12 @@
 # scenario=main step=07-help size=110x32 bg_rows=[3, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
-gitv2-fixture  ⎇ main · 2 changes                                                                     refresh
+git-tui-repo  ⎇ main · 3 changes                                                                      refresh
  changes  commit  history  compare  sync
  staged (1)                                                                                       unstage all
- A  src/extra.rs                                                                                  +1 −0  diff
+ M  src/lib.rs                                                                                    +2 −2  diff
  unstaged (1)                                                                                       stage all
-  M src/main.rs                                                                                   +1 −1  diff
-
-
+  M src/main.rs                                                                                   +5 −4  diff
+ untracked (1)                                                                                      stage all
+ ?? src/scratch.txt                                                                                      diff
 
 
                          ┌──────────────────────────────────────────────────────────┐

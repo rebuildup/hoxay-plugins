@@ -1,7 +1,7 @@
 # scenario=main step=04-filtered size=100x30 bg_rows=[2]
  machines — no pinned target · 4 machines                        info   probe   probe all   refresh
  filter: bravo · 1
-▌ Bravo  bravo.example.test                                          ▲ degraded  ✗ probe unreachable
+▌ Bravo  bravo.example.test                                                            ▲ unreachable
 
 
 
@@ -27,5 +27,5 @@
 
 
 
- j/k move · enter detail · p probe · a probe all · i info · / filter · r refresh · ? help
-4 machine(s) — p probe selected · a probe all · i capability
+
+ 4 machine(s) — p probe selected · a probe all · i capability · j/k move · enter detail · p probe…

@@ -2,16 +2,16 @@
  handoffs — 6 records · all statuses · no pinned target                   create   status   refresh
 
  pending (1)
-  native resume  created 1d · src w1:p3                                    pending  ⇄ subagent_spawn
+  native resume  created 2d · src w1:p3                                             ⇄ subagent_spawn
  ready (1)
-  portable context  created 2d · src w1:p2                                                 ready  +1
+  portable context  created 2d · src w1:p2                                                        +1
  completed (2)
-  manual  created 2d┌──────────────────────────────────────────────────────────┐                done
+  manual  created 3d┌──────────────────────────────────────────────────────────┐                done
   portable context  │status filter                                          esc│           delivered
  superseded (1)     │                                                          │
-  checkpoint ref  cr│▌ all statuses                                            │          superseded
+  checkpoint ref  cr│▌ all statuses                                            │
  failed (1)         │  pending                                                 │
-▌ native resume  cre│  ready                                                   │              failed
+▌ native resume  cre│  ready                                                   │
                     │  delivered                                               │
                     │  done                                                    │
                     │  failed                                                  │

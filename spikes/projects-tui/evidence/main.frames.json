@@ -1,8 +1,8 @@
 {
-  "01-console": 1259,
-  "02-selection-moved": 1743,
-  "03-filtered": 2603,
-  "04-filtered-committed": 2737,
-  "05-expanded-detail": 4879,
-  "06-back-to-console": 6550
+ "01-console": 1439,
+ "02-selection-moved": 2004,
+ "03-filtered": 2955,
+ "04-filtered-committed": 3089,
+ "05-expanded-detail": 5308,
+ "06-back-to-console": 7171
 }

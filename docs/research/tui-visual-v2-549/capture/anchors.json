@@ -1,51 +1,109 @@
 {
   "_comment": "Ready-state anchors for validated real-pixel captures (#596). Each surface lists substrings that MUST all appear in the replayed screen text, plus optional extra forbidden patterns. Anchors are taken from the fixture-driven first console frame (spikes/*-tui/evidence/main-01-*.txt); keep them stable across cosmetic changes — prefer titles, action labels, and fixture names over counts or timestamps.",
   "git": {
-    "anchors": ["gitv2-fixture", "staged (1)", "src/extra.rs"]
+    "anchors": [
+      "git-tui-repo",
+      "staged (1)",
+      "src/main.rs"
+    ]
   },
   "git-forge": {
-    "anchors": ["forge — pane", "Pull requests"]
+    "anchors": [
+      "forge — pane",
+      "Pull requests"
+    ]
   },
   "inbox": {
-    "anchors": ["inbox —", "attention (1)"]
+    "anchors": [
+      "inbox —",
+      "attention (1)"
+    ]
   },
   "usage": {
-    "anchors": ["usage —", "all time · 2 providers reporting", "divergence"]
+    "anchors": [
+      "usage —",
+      "all time · 2 providers reporting",
+      "divergence"
+    ]
   },
   "secrets": {
-    "anchors": ["secrets —", "resolve", "inject"]
+    "anchors": [
+      "secrets —",
+      "resolve",
+      "inject"
+    ]
   },
   "artifacts": {
-    "anchors": ["artifacts —", "register", "verify"]
+    "anchors": [
+      "artifacts —",
+      "register",
+      "verify"
+    ]
   },
   "conversations": {
-    "anchors": ["conversations —", "search", "index"]
+    "anchors": [
+      "conversations —",
+      "search",
+      "index"
+    ]
   },
   "controls": {
-    "anchors": ["controls v", "permission prompt needed"]
+    "anchors": [
+      "controls v",
+      "permission prompt needed"
+    ]
   },
   "machines": {
-    "anchors": ["machines —", "Alpha", "probe ok"]
+    "anchors": [
+      "machines —",
+      "Alpha",
+      "healthy"
+    ]
   },
   "mcp": {
-    "anchors": ["mcp —", "overview", "reference"]
+    "anchors": [
+      "mcp —",
+      "overview",
+      "reference"
+    ]
   },
   "projects": {
-    "anchors": ["projects —", "pinned (1)"]
+    "anchors": [
+      "projects —",
+      "pinned (1)"
+    ]
   },
   "projects-scripts": {
-    "anchors": ["choose target", "hoxay-plugins"]
+    "anchors": [
+      "choose target",
+      "hoxay-plugins"
+    ]
   },
   "automations": {
-    "anchors": ["automations —", "actions", "drivers"]
+    "anchors": [
+      "automations —",
+      "actions",
+      "drivers"
+    ]
   },
   "checkpoints": {
-    "anchors": ["checkpoints —", "capture", "groups"]
+    "anchors": [
+      "checkpoints —",
+      "capture",
+      "groups"
+    ]
   },
   "handoff": {
-    "anchors": ["handoffs —", "pending (1)"]
+    "anchors": [
+      "handoffs —",
+      "pending (1)"
+    ]
   },
   "textgen": {
-    "anchors": ["textgen —", "generate", "Thread title"]
+    "anchors": [
+      "textgen —",
+      "generate",
+      "Thread title"
+    ]
   }
 }

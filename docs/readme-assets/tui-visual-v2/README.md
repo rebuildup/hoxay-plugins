@@ -4,7 +4,8 @@ Visual acceptance index for the `herdr-plugins.tui-visual/v2`
 migration **as amended by the #549 independent-review corrective
 requirements** (contract
 [`docs/contracts/tui-visual-v2.md`](../../contracts/tui-visual-v2.md);
-amendment merged via #584, implementations via #585–#591). Every
+amendment merged via #584, round-1 implementations via #585–#591,
+round-2 corrective fixes via #603–#608). Every
 interactive plugin console follows the per-screen §3 wireframes:
 content-first rows, domain grouping, master/detail at ≥92 cols,
 documented narrow degradation, and the §2.7 theme contrast floors —
@@ -76,12 +77,15 @@ cols) — as `.txt` screen dumps plus raw `.typescript` ANSI captures.
 
 ## Provenance
 
-- **After (final candidate):** PTY captures regenerated on branch
-  `592` against the plugin payload binaries committed at `8eb067e`,
-  built from source `35ab9dd` — the `530` integration head `3fc2a34`
-  plus the #592 changes (`crates/tui` `wrap_text` line-start
-  hard-split fix). `plugins/*/bin/*` freshness metadata records the
-  build SHA per payload.
+- **After (final candidate):** PTY captures regenerated on `530`
+  against the plugin payload binaries committed at `46ef81e`
+  (`build.git_sha` `2d82922`, source tree identical for
+  `plugins/` + `crates/`; `scripts/check-binary-freshness.sh`
+  green for all 15 plugins). `46ef81e` is the `530` integration
+  head after the #549 round-2 corrective merges #603–#608
+  (evidence harness #596, per-surface fixes #597–#601).
+  `plugins/*/bin/*` freshness metadata records the build SHA per
+  payload.
 - **Before (same input):** captures committed at `3fc2a34`, i.e.
   pre-#578–#583 source, rendered from the same fixture snapshots,
   stub sockets, `gh` stub, and drive scenarios.
@@ -144,13 +148,15 @@ cols) — as `.txt` screen dumps plus raw `.typescript` ANSI captures.
   exported `COLORFGBG` unquoted, so every window showed a shell
   error. The files are retained under
   [`real-pixels/superseded/`](../../research/tui-visual-v2-549/real-pixels/superseded/)
-  for audit only. A validated toolkit
-  ([`capture/`](../../research/tui-visual-v2-549/capture/)) now
-  gates every capture on window ownership, child liveness, alt-screen
-  state, ready anchors, error absence, and timeouts; a fresh corpus
-  lands with the final candidate. The git/inbox README pixel
-  captures under `docs/readme-assets/{git,inbox}/` still depict the
-  pre-v2 UI.
+  for audit only. The validated replacement corpus — 32 PNGs, all
+  surfaces × dark/light, every capture gated on window ownership,
+  child liveness, alt-screen state, ready anchors, error absence,
+  and timeouts — lives in
+  [`real-pixels/`](../../research/tui-visual-v2-549/real-pixels/)
+  with per-capture provenance sidecars, produced by the committed
+  [`capture/`](../../research/tui-visual-v2-549/capture/) toolkit.
+  The git/inbox README pixel captures under
+  `docs/readme-assets/{git,inbox}/` still depict the pre-v2 UI.
 - **Host-specific flake:** `tests/mcp-native.test.ts` reconnect test
   fails under load on the verification host (pre-existing, unrelated
   to v2 — see the convergence record's Gates section).

@@ -1,0 +1,18 @@
+{
+ "name": "mcp-dark",
+ "theme": "dark",
+ "surface": "mcp",
+ "cols": 211,
+ "rows": 60,
+ "anchors": [
+  "mcp \u2014",
+  "overview",
+  "reference"
+ ],
+ "window_id": 18853,
+ "ghostty_pid": 69815,
+ "child_pid": 69917,
+ "typescript": "/tmp/tui-capture/work/mcp-dark-1796716321.typescript",
+ "runner": "/tmp/tui-capture/runners/mcp-dark-1796716321.sh",
+ "captured_at": "2026-12-08T16:52:04+0900"
+}

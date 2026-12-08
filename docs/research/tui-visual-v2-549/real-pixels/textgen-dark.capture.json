@@ -1,0 +1,18 @@
+{
+ "name": "textgen-dark",
+ "theme": "dark",
+ "surface": "textgen",
+ "cols": 211,
+ "rows": 60,
+ "anchors": [
+  "textgen \u2014",
+  "generate",
+  "Thread title"
+ ],
+ "window_id": 18913,
+ "ghostty_pid": 71806,
+ "child_pid": 71837,
+ "typescript": "/tmp/tui-capture/work/textgen-dark-1796716355.typescript",
+ "runner": "/tmp/tui-capture/runners/textgen-dark-1796716355.sh",
+ "captured_at": "2026-12-08T16:52:38+0900"
+}

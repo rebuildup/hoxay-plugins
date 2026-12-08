@@ -1,5 +1,5 @@
 # scenario=main step=07-verify-overlay size=100x30 bg_rows=[21]
- artifacts — session iso549 · 1/5                         register   gc   verify   search   refresh
+ artifacts — no pinned target · 1/5                       register   gc   verify   search   refresh
  verify — integrity check
 
 verify summary — total 5 · ok 0 · corrupt 4 · missing 1

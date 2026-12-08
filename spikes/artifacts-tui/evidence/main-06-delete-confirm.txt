@@ -1,5 +1,5 @@
 # scenario=main step=06-delete-confirm size=100x30 bg_rows=[6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
- artifacts — session iso549 · 1/5                         register   gc   verify   search   refresh
+ artifacts — no pinned target · 1/5                       register   gc   verify   search   refresh
  artifact art-cccc3333 — API spec
  other  2.0 KiB application/yaml ! stale refs:1
 

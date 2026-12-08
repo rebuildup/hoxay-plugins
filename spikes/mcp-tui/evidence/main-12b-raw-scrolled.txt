@@ -2,7 +2,7 @@
  raw capability document (JSON)
 {   "contract": "herdr-plugins.mcp/v1",   "contract_status": "stable",   "surfaces": {     "read": "stable",
 "mutation": "stable",     "events": "stable"   },   "plugin": "rebuildup.mcp",   "version": "0.7.0",
-"build": {     "git_sha": "35ab9dd49df287d50883bb49ae1c3847cd304cf2",     "rustc": "rustc 1.100.1 (20ddd0171
+"build": {     "git_sha": "2d8292237c2295304f7fbf89a0f9dc6897be6fb5",     "rustc": "rustc 1.100.1 (20ddd0171
 2026-11-25)"   },   "commands": [     "capability",     "serve",     "help"   ],   "actions": [],   "events":
 [],   "startup": [],   "state_file": null,   "config_dir": "/Use…
 
@@ -16,8 +16,8 @@
 
 
 
-                                                                    ��
-                                                                          …
+
+
 
 
 
