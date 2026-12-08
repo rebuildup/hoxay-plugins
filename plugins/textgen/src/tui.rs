@@ -58,8 +58,8 @@ use unicode_width::UnicodeWidthStr;
 use hoxay_herdr_client::socket;
 use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions};
 use hoxay_tui::console::{
-    console_bands, context_strip, fit_hint_text as fit_console_hint_text, render_list_row,
-    resize_hint, Badge, ListRow, RowAction,
+    console_bands, context_strip, fit_hint_text as fit_console_hint_text, master_detail,
+    render_list_row, resize_hint, Badge, ListRow, RowAction, WidthMode,
 };
 use hoxay_tui::elements::{button, dialog_header, pad_row, ButtonKind, HitId, HitMap};
 use hoxay_tui::safety::sanitize_display;
@@ -535,6 +535,45 @@ fn task_select_item(task: &TextgenTaskInfo) -> SelectItem<TextgenTaskInfo> {
         disabled: false,
         disabled_reason: String::new(),
     }
+}
+
+/// §3.11.1 wide detail pane: the selected task's full explanation
+/// (kind, description, paths, output, fields) plus the opt-in warning —
+/// the row itself keeps only the short purpose. Free function so it
+/// can borrow the list item while the screen is mutably borrowed.
+fn task_detail_pane(
+    theme: &Theme,
+    frame: &mut ratatui::Frame,
+    area: Rect,
+    item: Option<&SelectItem<TextgenTaskInfo>>,
+) {
+    let Some(item) = item else { return };
+    let w = area.width as usize;
+    let mut lines: Vec<Line<'static>> = vec![Line::from(vec![
+        Span::styled(" task ".to_string(), theme.primary),
+        Span::styled(
+            ellipsize(
+                &sanitize_display(&task_display_label(&item.value.kind)),
+                w.saturating_sub(7),
+            ),
+            theme.foreground.add_modifier(Modifier::BOLD),
+        ),
+    ])];
+    if item.value.requires_opt_in {
+        lines.push(Line::from(Span::styled(
+            "  OPT-IN: expensive — confirm before generate".to_string(),
+            theme.warning,
+        )));
+    }
+    for raw in item.detail.lines() {
+        for wrapped in wrap_text(&sanitize_display(raw), w.saturating_sub(2).max(8)) {
+            lines.push(Line::from(Span::styled(
+                format!("  {}", clip(&wrapped, w.saturating_sub(2))),
+                theme.muted,
+            )));
+        }
+    }
+    frame.render_widget(Paragraph::new(lines), area);
 }
 
 // --- generate argv + input -----------------------------------------------------
@@ -2446,13 +2485,13 @@ impl App {
     /// v2 console (tui-visual-v2 §2.1/§3.11.1): four bands — context
     /// strip with task count + capability state and the surface
     /// actions (generate — capability- and selection-gated — /
-    /// refresh), scope strip with the `/` filter field or the
-    /// selected task's summary line, body rows via `render_list_row`
-    /// (task kind primary, description muted, OPT-IN/disabled badges),
-    /// status strip with boundary-safe hints, transient notice, and
-    /// scroll position. Capability-missing renders the honest warning
-    /// banner above the list; the Result screen stays a chromeless
-    /// canvas (§3.11.2).
+    /// refresh), scope strip with the `/` filter field or transient
+    /// status, body rows via `render_list_row` (task kind primary,
+    /// description muted, OPT-IN/disabled badges) plus the wide
+    /// detail pane, status strip with boundary-safe hints, transient
+    /// notice, and scroll position. Capability-missing renders the
+    /// honest warning banner above the list; the Result screen stays
+    /// a chromeless canvas (§3.11.2).
     fn render_console(&mut self, frame: &mut ratatui::Frame, area: Rect) {
         let theme = self.theme.clone();
         let Some(bands) = console_bands(area) else {
@@ -2570,6 +2609,17 @@ impl App {
         }
         let inner_h = body_h.saturating_sub(lines.len()).max(1);
         let inner = Rect::new(body.x, y, body.width, inner_h as u16);
+        // §3.11.1: at wide width the selected task gets an adjacent
+        // detail pane — the row keeps a short purpose, the pane shows
+        // the full explanation plus the opt-in warning.
+        let (list_rect, detail_rect) = if WidthMode::for_width(inner.width).master_detail() {
+            match master_detail(inner, (inner.width as f64 * 0.45) as u16) {
+                Some((l, d)) => (l, Some(d)),
+                None => (inner, None),
+            }
+        } else {
+            (inner, None)
+        };
 
         let f = s.list.filtered_indices();
         let n = f.len();
@@ -2623,16 +2673,19 @@ impl App {
                 }
             }
             row.selected = is_sel;
-            let composed = render_list_row(&row, inner.width, &theme);
-            let ry = inner.y + i as u16;
+            let composed = render_list_row(&row, list_rect.width, &theme);
+            let ry = list_rect.y + i as u16;
             self.hits.push(
                 HIT_ITEM_BASE + (s.list.scroll_top + i) as HitId,
-                Rect::new(inner.x, ry, inner.width, 1),
+                Rect::new(list_rect.x, ry, list_rect.width, 1),
             );
             frame.render_widget(
                 Paragraph::new(composed.line),
-                Rect::new(inner.x, ry, inner.width, 1),
+                Rect::new(list_rect.x, ry, list_rect.width, 1),
             );
+        }
+        if let Some(pane) = detail_rect {
+            task_detail_pane(&theme, frame, pane, s.list.selected());
         }
         if !lines.is_empty() {
             // Capability banner occupies body rows above the list.

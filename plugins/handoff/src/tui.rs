@@ -470,13 +470,21 @@ fn record_list_row(
     }
     row.metadata = meta;
 
-    let status_style = match status.as_str() {
-        "done" | "delivered" => theme.success,
-        "failed" => theme.error,
-        "superseded" => theme.disabled,
-        _ => theme.info,
-    };
-    row.badges.push(Badge::plain(&status, status_style, 1));
+    // §3.10.1: the group header already names pending/ready/
+    // superseded/failed — repeating the identical status on every row
+    // is group-common noise. `delivered` vs `done` are distinct
+    // substates inside the completed group, so they keep the badge.
+    let group_common = matches!(
+        status.as_str(),
+        "pending" | "ready" | "superseded" | "failed"
+    );
+    if !group_common {
+        let status_style = match status.as_str() {
+            "done" | "delivered" => theme.success,
+            _ => theme.info,
+        };
+        row.badges.push(Badge::plain(&status, status_style, 1));
+    }
     if let Some(rel) = raw.get("relationship").and_then(Value::as_object) {
         let kind = jstr(rel.get("kind")).unwrap_or_else(|| "link".into());
         // Linked record ids stay in detail (§3.10.1); the row keeps

@@ -329,9 +329,10 @@ fn age_label(created_at: &str) -> String {
     }
 }
 
-/// §3.5.1 console row: human label primary (unnamed checkpoints fall
-/// back to `repo · age`, never a bare id), `repo · branch · age`
-/// muted metadata — id/SHA/group id live in detail only.
+/// §3.5.1 console row: human label primary; unnamed checkpoints fall
+/// back to the age alone (the repo group header already names the
+/// repo and the metadata carries `branch · age` — the timestamp must
+/// appear only once per row). id/SHA/group id live in detail only.
 fn checkpoint_list_row(
     item: &SelectItem<CheckpointEntry>,
     is_sel: bool,
@@ -339,23 +340,25 @@ fn checkpoint_list_row(
 ) -> ListRow {
     let e = &item.value;
     let kind = checkpoint_kind(e);
-    let repo = repo_basename(&e.repo_root);
     let age = age_label(&e.created_at);
+    let branch = e.branch.as_deref().unwrap_or("detached");
+    let unnamed = e.label.as_deref().filter(|l| !l.is_empty()).is_none();
     let primary = match e.label.as_deref().filter(|l| !l.is_empty()) {
         Some(label) => label.to_string(),
-        None => format!("{repo} · {age}"),
+        None => age.clone(),
     };
     let mut row = ListRow::new(&primary);
     row.marker = Some((
         if is_sel { "▌ " } else { "  " }.to_string(),
         if is_sel { theme.primary } else { theme.muted },
     ));
-    row.metadata = format!(
-        "{} · {} · {}",
-        repo,
-        e.branch.as_deref().unwrap_or("detached"),
-        age,
-    );
+    // Repo is group-common (header); age already sits in the primary
+    // fallback for unnamed rows — never repeat either.
+    row.metadata = if unnamed {
+        branch.to_string()
+    } else {
+        format!("{} · {}", branch, age)
+    };
     if kind != "manual" {
         row.badges.push(Badge::plain(kind, theme.muted, 8));
     }
@@ -4957,14 +4960,16 @@ mod tests {
             .unwrap();
         let text = row_text(terminal.backend().buffer(), 0, 0, 92);
         assert!(text.contains("nightly pair"), "label primary: {text}");
-        assert!(text.contains("hoxay-plugins"), "repo metadata: {text}");
+        // §3.5.1: repo is group-common (header) — never repeated on
+        // the row; branch + age stay as muted metadata.
+        assert!(!text.contains("hoxay-plugins"), "repo stays in group header: {text}");
         assert!(text.contains("main"), "branch metadata: {text}");
         assert!(!text.contains("abcdef12"), "no short id: {text}");
         assert!(!text.contains("group:"), "no group badge: {text}");
     }
 
     #[test]
-    fn unnamed_falls_back_to_repo_and_age() {
+    fn unnamed_falls_back_to_age_once_and_branch() {
         let theme = Theme::for_terminal();
         let item = checkpoint_select_item(&entry(
             "ck-999988887777",
@@ -4980,7 +4985,10 @@ mod tests {
             .draw(|f| f.render_widget(Paragraph::new(vec![line]), f.area()))
             .unwrap();
         let text = row_text(terminal.backend().buffer(), 0, 0, 92);
-        assert!(text.contains("api-server"), "repo fallback: {text}");
+        // §3.5.1: unnamed primary is the age alone; the repo stays in
+        // the group header and the timestamp appears only once.
+        assert!(text.contains("feat/x"), "branch metadata: {text}");
+        assert!(!text.contains("api-server"), "repo stays in group header: {text}");
         assert!(!text.contains("99998888"), "never a bare id: {text}");
     }
 
