@@ -1,11 +1,11 @@
 # scenario=main step=07-search-dialog size=100x30 bg_rows=[2, 11, 12, 13, 14, 15, 16, 17, 18]
  conversations — 5 sessions                                                search   index   refresh
   all · 5
-▌ api-svc · claude  claude · ok · 2d · api-svc
-  hoxay-plugins · devin  devin · ok · 2d · hoxay-plugins
-  hoxay-plugins · codex  codex · ok · 5d · hoxay-plugins
-  tmp · opencode  opencode · ok · 9d · tmp
-  legacy · pi  pi · missing · ---- · legacy                                          ⚠ no transcript
+▌ api-svc · claude  ok · 3d
+  hoxay-plugins · devin  ok · 3d
+  hoxay-plugins · codex  ok · 6d
+  tmp · opencode  ok · 10d
+  legacy · pi  missing · ----                                               ✗ error  ⚠ no transcript
 
 
 
@@ -17,7 +17,7 @@
                     │substring over text/tool/model fields                     │
                     │                                                          │
                     │esc cancel                                   enter submit │
-                    └─────��────────────────────────────────────────────────────┘
+                    └──────────────────────────────────────────────────────────┘
 
 
 

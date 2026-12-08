@@ -11,7 +11,7 @@ links     none
 attention none
 inbox     visible
 
-generated 2026-12-08T07:56:37.827Z
+generated 2026-12-08T16:40:37.088Z
 
 Mutations go through the inbox domain — the TUI never
 writes organize state directly. `?` shows the keymap.
@@ -28,4 +28,4 @@ writes organize state directly. `?` shows the keymap.
 
 
 
-  j/k scroll · esc/q close
+  j/k scroll · esc/q close                                                                  …

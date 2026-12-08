@@ -27,5 +27,5 @@ last probe (2026-12-06T09:12:00.000Z):
 
 
 
- j/k/pgup/pgdn scroll · p probe this machine · esc back                                         1/9
-4 machine(s) — p probe selected · a probe all · i capability
+
+ 4 machine(s) — p probe selected · a probe all · i capability · j/k/pgup/pgdn scroll · p probe  1/9

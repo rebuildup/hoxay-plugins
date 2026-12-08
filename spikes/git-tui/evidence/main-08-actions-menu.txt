@@ -10,7 +10,7 @@ git-tui-repo  ⎇ main · 3 changes                                             
 
 
 
-           ┌────────────────────────────────────────────��─────────────────────────────────────────┐
+           ┌──────────────────────────────────────────────────────────────────────────────────────┐
            │actions — changes                                                                  esc│
            │                                                                                      │
            │▌ diff selected file  src/lib.rs                                                      │
@@ -20,7 +20,7 @@ git-tui-repo  ⎇ main · 3 changes                                             
            │  unstage all  unstage every staged change (1)                                        │
            │  diff whole tree  all changes in one pager                                           │
            │  go to commit  write the commit message                                              │
-           └──────────────────────────────────────────────────────────────────────────────────────┘
+           └───────────���──────────────────────────────────────────────────────────────────────────┘
 
 
 

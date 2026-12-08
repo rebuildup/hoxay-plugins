@@ -3,7 +3,7 @@
  inbox  all  hidden  attention  log                                                         filter:
 head_seq=1 oldest=1 dropped=0
 
-#1 settled w1:p3 @ 2026-12-08T07:56:43.747Z ws=w1
+#1 settled w1:p3 @ 2026-12-08T16:40:42.261Z ws=w1
 
 
 
@@ -28,4 +28,4 @@ head_seq=1 oldest=1 dropped=0
 
 
 
-  j/k scroll · 1-4 sections · esc quit
+  j/k scroll · 1-4 sections · esc quit                                                      …

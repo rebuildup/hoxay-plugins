@@ -2,13 +2,18 @@
   "name": "usage-dark",
   "theme": "dark",
   "surface": "usage",
-  "cols": 211,
-  "rows": 60,
-  "anchors": ["usage \u2014", "all time \u00b7 2 providers reporting", "divergence"],
-  "window_id": 19055,
-  "ghostty_pid": 79436,
-  "child_pid": 79508,
-  "typescript": "/tmp/tui-capture/work/usage-dark-1796716501.typescript",
-  "runner": "/tmp/tui-capture/runners/usage-dark-1796716501.sh",
-  "captured_at": "2026-12-08T16:55:05+0900"
+  "cols": 120,
+  "rows": 36,
+  "anchors": [
+    "all time \u00b7 2 providers reporting",
+    "providers 3/5 supported",
+    "claude",
+    "codex"
+  ],
+  "window_id": 24422,
+  "ghostty_pid": 63008,
+  "child_pid": 63016,
+  "typescript": "/tmp/tui-capture/work/usage-dark-1796748622.typescript",
+  "runner": "/tmp/tui-capture/runners/usage-dark-1796748622.sh",
+  "captured_at": "2026-12-09T01:50:26+0900"
 }

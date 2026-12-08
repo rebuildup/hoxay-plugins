@@ -1,12 +1,12 @@
 {
-  "01-target-console": 1762,
-  "02-selection-moved": 2276,
-  "03-repo-pick-overlay": 5192,
-  "04-script-list-console": 7917,
-  "05-script-selection": 8397,
-  "06-script-detail-expanded": 9804,
-  "07-run-confirm-overlay": 13438,
-  "08-runs-console": 16314,
-  "09-run-detail-expanded": 17717,
-  "10-run-logs-expanded": 19474
+  "01-target-console": 1721,
+  "02-selection-moved": 2195,
+  "03-repo-pick-overlay": 5071,
+  "04-script-list-console": 7735,
+  "05-script-selection": 8175,
+  "06-script-detail-expanded": 9562,
+  "07-run-confirm-overlay": 13176,
+  "08-runs-console": 16011,
+  "09-run-detail-expanded": 17393,
+  "10-run-logs-expanded": 19150
 }

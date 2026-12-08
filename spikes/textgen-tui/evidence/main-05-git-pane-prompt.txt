@@ -10,7 +10,7 @@
                                                  fields: diff, conventions, instruction, candidates
 
 
-                    ┌──────────────��───────────────────────────────────────────┐
+                    ┌──────────────────────────────────────────────────────────┐
                     │Pane id for repo context via rebuildup.git (blank…     esc│
                     │                                                          │
                     │▏                                                         │

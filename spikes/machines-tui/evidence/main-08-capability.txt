@@ -27,5 +27,5 @@ target flags, so they are forwarded to spawned children as HERDR_SOCKET_PATH / H
 
 
 
- j/k/pgup/pgdn scroll · esc back                                                               1/23
-4 machine(s) — p probe selected · a probe all · i capability
+
+ 4 machine(s) — p probe selected · a probe all · i capability · j/k/pgup/pgdn scroll · esc bac 1/23

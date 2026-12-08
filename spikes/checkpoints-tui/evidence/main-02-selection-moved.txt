@@ -6,7 +6,7 @@
 ▌ repo2 checkpoint  main · 2d
  repo1 (4)
   nightly pair  main · 2d
-  2d  main
+  unnamed checkpoint · 2d  main
   second checkpoint  main · 2d
   first checkpoint  main · 2d
 

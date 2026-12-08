@@ -1,9 +1,9 @@
 {
-  "01-console": 1485,
-  "02-selection-moved": 2002,
-  "03-detail-overlay": 4037,
-  "04-back-to-console": 5876,
-  "05-actions-menu": 8621,
-  "06-runs-overlay": 15288,
-  "07-drivers-overlay": 20646
+  "01-console": 1508,
+  "02-selection-moved": 1985,
+  "03-detail-overlay": 3987,
+  "04-back-to-console": 5811,
+  "05-actions-menu": 8556,
+  "06-runs-overlay": 15190,
+  "07-drivers-overlay": 20516
 }

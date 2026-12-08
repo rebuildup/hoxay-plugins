@@ -1,4 +1,4 @@
-# scenario=main step=07-result-canvas size=100x30 bg_rows=[11, 17]
+# scenario=main step=07-result-canvas size=100x30 bg_rows=[17]
  git context preview
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 git-context — task commit_message · pane w1:p2
@@ -10,7 +10,7 @@ diff: 126 chars
 sources:
 [object Object]
 [object Object]
-                                                                                ┐
+
 
 
 

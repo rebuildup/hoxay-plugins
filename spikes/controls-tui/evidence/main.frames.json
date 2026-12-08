@@ -1,14 +1,14 @@
 {
-  "01-console": 1097,
-  "02-selection-moved": 1616,
-  "03-detail-expanded": 2991,
-  "04-detail-scrolled": 3066,
-  "05-prompt-overlay": 4277,
-  "06-after-prompt-cancel": 5820,
-  "07-confirm-overlay": 9180,
-  "08-back-to-agents": 11142,
-  "09-filter-draft": 12229,
-  "10-filtered": 12482,
-  "11-select-overlay": 15836,
-  "12-help-overlay": 20540
+  "01-console": 1009,
+  "02-selection-moved": 1485,
+  "03-detail-expanded": 2832,
+  "04-detail-scrolled": 2907,
+  "05-prompt-overlay": 4118,
+  "06-after-prompt-cancel": 5618,
+  "07-confirm-overlay": 8950,
+  "08-back-to-agents": 10891,
+  "09-filter-draft": 11955,
+  "10-filtered": 12208,
+  "11-select-overlay": 15539,
+  "12-help-overlay": 20268
 }

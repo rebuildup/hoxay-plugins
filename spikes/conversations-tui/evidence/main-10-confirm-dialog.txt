@@ -1,11 +1,11 @@
 # scenario=main step=10-confirm-dialog size=100x30 bg_rows=[2, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
  conversations — 5 sessions                                                search   index   refresh
   all · 5
-▌ api-svc · claude  claude · ok · 2d · api-svc
-  hoxay-plugins · devin  devin · ok · 2d · hoxay-plugins
-  hoxay-plugins · codex  codex · ok · 5d · hoxay-plugins
-  tmp · opencode  opencode · ok · 9d · tmp
-  legacy · pi  pi · ┌──────────────────────────────────────────────────────────┐     ⚠ no transcript
+▌ api-svc · claude  ok · 3d
+  hoxay-plugins · devin  ok · 3d
+  hoxay-plugins · codex  ok · 6d
+  tmp · opencode  ok · 10d
+  legacy · pi  missi┌──────────────────────────────────────────────────────────┐ror  ⚠ no transcript
                     │confirm — reindex                                      esc│
                     │                                                          │
                     │Reindex conversations                                     │
@@ -17,7 +17,7 @@
                     │                                                          │
                     │Re-scans provider transcripts and rewrites normalized     │
                     │event logs.                                               │
-                    │This is the plugin's only mutation; it never touches      │┘
+                    │This is the plugin's only mutation; it never touches      │
                     │PTY or agent state.                                       │
                     │                                                          │
                     │ cancel  n esc                                  y  reindex│

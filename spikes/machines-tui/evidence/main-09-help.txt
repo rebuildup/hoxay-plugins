@@ -27,5 +27,5 @@ Read-only: machine lifecycle stays with `herdr machine …`; probes go through t
 
 
 
- j/k/pgup/pgdn scroll · esc back                                                               1/16
-4 machine(s) — p probe selected · a probe all · i capability
+
+ 4 machine(s) — p probe selected · a probe all · i capability · j/k/pgup/pgdn scroll · esc bac 1/16

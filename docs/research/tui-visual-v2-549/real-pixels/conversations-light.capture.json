@@ -2,13 +2,18 @@
   "name": "conversations-light",
   "theme": "light",
   "surface": "conversations",
-  "cols": 211,
-  "rows": 60,
-  "anchors": ["conversations \u2014", "search", "index"],
-  "window_id": 18961,
-  "ghostty_pid": 73684,
-  "child_pid": 73695,
-  "typescript": "/tmp/tui-capture/work/conversations-light-1796716406.typescript",
-  "runner": "/tmp/tui-capture/runners/conversations-light-1796716406.sh",
-  "captured_at": "2026-12-08T16:53:30+0900"
+  "cols": 120,
+  "rows": 36,
+  "anchors": [
+    "5 sessions",
+    "api-svc \u00b7 claude",
+    "hoxay-plugins \u00b7 devin",
+    "legacy \u00b7 pi"
+  ],
+  "window_id": 24269,
+  "ghostty_pid": 43222,
+  "child_pid": 43227,
+  "typescript": "/tmp/tui-capture/work/conversations-light-1796748393.typescript",
+  "runner": "/tmp/tui-capture/runners/conversations-light-1796748393.sh",
+  "captured_at": "2026-12-09T01:46:37+0900"
 }

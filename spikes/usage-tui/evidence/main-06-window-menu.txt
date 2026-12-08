@@ -4,10 +4,10 @@
  all time · 2 providers reporting usage
  total tokens   69.5k    cost reported $0.0258 · not a bill
  coverage  sessions 2/5 ok · providers 3/5 supported
- providers
- claude ██████████ 59.6k  in 7.3k  out 1.9k  cache 50.4k  cost $0.0234
- codex  ██░░░░░░░░  9.9k  in 1.2k  out  304  cache  8.4k  cost $0.002400
-
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ providers · bar = share of max 59.6k
+ claude ████████████████ 59.6k  in 7.3k  out 1.9k  cache 50.4k  cost $0.0234
+ codex  ███░░░░░░░░░░░░░  9.9k  in 1.2k  out  304  cache  8.4k  cost $0.002400
 
 
 
@@ -21,7 +21,7 @@
                 │                                                                                      │
                 │                                                                                      │
                 │                                                                                      │
-                └─────────────────────────────────────────────────────────────────────────────────���────┘
+                └──────────────────────────────────────────────────────────────────────────────────────┘
 
 
 

@@ -10,7 +10,7 @@
                                                  fields: diff, conventions, instruction, candidates
 
 
-                    ┌──────────────��───────────────────────────────────────────┐
+                    ┌──────────────────────────────────────────────────────────┐
                     │Model override (optional — Enter for provider/con…     esc│
                     │                                                          │
                     │▏                                                         │

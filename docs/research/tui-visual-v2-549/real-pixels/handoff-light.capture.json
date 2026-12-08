@@ -2,13 +2,13 @@
   "name": "handoff-light",
   "theme": "light",
   "surface": "handoff",
-  "cols": 211,
-  "rows": 60,
-  "anchors": ["handoffs \u2014", "pending (1)"],
-  "window_id": 19037,
-  "ghostty_pid": 75754,
-  "child_pid": 75768,
-  "typescript": "/tmp/tui-capture/work/handoff-light-1796716454.typescript",
-  "runner": "/tmp/tui-capture/runners/handoff-light-1796716454.sh",
-  "captured_at": "2026-12-08T16:54:17+0900"
+  "cols": 120,
+  "rows": 36,
+  "anchors": ["6 records", "native resume", "portable context", "delivered"],
+  "window_id": 24355,
+  "ghostty_pid": 46916,
+  "child_pid": 46922,
+  "typescript": "/tmp/tui-capture/work/handoff-light-1796748468.typescript",
+  "runner": "/tmp/tui-capture/runners/handoff-light-1796748468.sh",
+  "captured_at": "2026-12-09T01:47:51+0900"
 }

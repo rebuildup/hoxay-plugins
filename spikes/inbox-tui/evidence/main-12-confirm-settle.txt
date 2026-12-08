@@ -28,4 +28,4 @@
 
 
 
-  y/enter apply · n/esc cancel
+  y/enter apply · n/esc cancel                                                              …

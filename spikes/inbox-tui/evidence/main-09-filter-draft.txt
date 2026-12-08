@@ -28,4 +28,4 @@
 
 
 
-  enter done · esc unfocus · / filter · 1-5 sections · m actions · n snooze · ? help
+  enter done · esc unfocus · / filter · 1-5 sections · m actions · n snooze · ? help        …

@@ -89,6 +89,41 @@ Round-2 evidence notes:
 - Real-pixel corpus regenerated under `real-pixels/` (round-1 set
   retained in `real-pixels/superseded/` for audit only).
 
+## Round-3 corrective phase (#549 third review → #610–#612, #616)
+
+The third independent visual review
+([#549 comment](https://github.com/rebuildup/hoxay-plugins/issues/549#issuecomment-7517892935))
+confirmed residual evidence-integrity defects (ambient `HERDR_*`
+leakage into captures, unasserted grids, control-fragment echo,
+chrome-only captures passing, no fixture/SHA binding) plus bounded
+UI residuals (selected-row status contrast, unbounded wide list
+regions, muted diff fills, duplicated footers, raw labels, unnamed
+fallbacks). Tickets on `530`:
+
+| PR | Ticket | Scope |
+| --- | --- | --- |
+| #613 | #610 | contract §2.7/§4 amendment + evidence hardening: data-bearing anchors, env isolation, asserted grids, echo-leak fix, `anchors_split` per-grid anchors, `manifest.py` binding scenario+frame+grid+fixture digest+SHA+image sha256 |
+| #614 | #611 | shared roles/layout: `selected_*` status roles + `selected_row` promotion, muted tinted diff fills with colored +/- gutter, ≤100-cell list bound at ≥120 cols, usage summary band + fixed ≥16-cell provider bars + explicit scale |
+| #615 | #612 | residuals: machines/secrets pushed-view footer merge (one footer at all widths), controls agent-echo removal, conversations untitled fallback dedup, handoff human relationship labels, automations missed→warning badge, checkpoints `unnamed checkpoint · <age>`, render-ansi default-fg fix, stacked-bar geometry assertion |
+| pending | #616 | final RC recapture bound to `20cbc39`: 38 validated real-pixel PNGs (16 surfaces × dark/light + git/inbox/usage split grids) + sidecars + `manifest.json`, PTY evidence regenerated for all 16 surfaces, index renders (`png/`/`ansi/`) re-rendered, README/convergence provenance updated |
+
+Round-3 evidence notes:
+
+- Ambient-identity leaks the round-2 corpus silently depended on are
+  now explicit fixture pins: `git tui --cwd /tmp/git-tui-repo`,
+  `automations` via `HERDR_SOCKET_PATH=/tmp/auto-tui549/herdr.sock`
+  (state fixture carries both the pinned and the default session
+  keys so the socket-less PTY drive and the pinned real-pixel
+  capture see identical data).
+- `cap.py` rejects captures whose replayed grid differs from the
+  asserted `--cols`/`--rows`; `ptylog.py` disables echo on both the
+  window-side and child-side PTYs so pre-raw-mode input can never
+  paint control fragments.
+- Final payloads: all 15 plugins rebuilt at the merged `530` tree
+  (611 payloads `build.git_sha` `0ad552b`, 612 payloads `683dc7e`);
+  `scripts/check-binary-freshness.sh` OK for all plugins at
+  `20cbc39`.
+
 ## Commit map (oldest → newest)
 
 | Commit | Surface |
@@ -248,15 +283,16 @@ boundary per program scope.
 ## Release boundary
 
 - All work lands on `530` (the release integration branch); ticket PRs
-  #584–#593 and the round-2 corrective PRs #603–#608 merged in
-  dependency order. `530` → `main` still requires explicit maintainer
-  authorization.
+  #584–#593, the round-2 corrective PRs #603–#608, and the round-3
+  corrective PRs #613–#615 merged in dependency order. `530` → `main`
+  still requires explicit maintainer authorization.
 - #549 stays open pending **external independent visual acceptance** —
   the agent-side evidence package (contract, merged PRs, styled-cell
-  assertions, PTY before/after, ANSI style renders, validated
-  real-terminal light/dark pixels bound to `46ef81e`) is complete and
-  indexed for the reviewer.
+  assertions incl. composed-cell contrast, PTY before/after, ANSI
+  style renders, validated real-terminal light/dark pixels bound to
+  `20cbc39` with `manifest.json`) is complete and indexed for the
+  reviewer.
 - Binary payloads are committed per ADR-0037 (self-referential sha is
-  impossible by construction); the final set records build sha
-  `2d82922` (source tree identical to `46ef81e` for `plugins/` +
-  `crates/`).
+  impossible by construction); the final set records build shas
+  `0ad552b`/`683dc7e` (source tree identical to `20cbc39` for
+  `plugins/` + `crates/`).

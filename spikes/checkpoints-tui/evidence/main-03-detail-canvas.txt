@@ -1,31 +1,31 @@
 # scenario=main step=03-detail-canvas size=120x30 bg_rows=[]
- checkpoint repo2 checkpoint — mxb96bk2
+loading checkpoint…
 
-id: mxb96bk2-926e310e
-kind: manual
-repo: /private/tmp/ckpt-seed/repo2
-ref: refs/herdr-plugins/checkpoints/a38db2e5e24081f8/mxb96bk2-926e310e
-commit: 1292ed0ed6591b4e3547934b4646254612e7ac75
-head: 7b0e56630d20a5de2e5fcad9c74862b7c7bac8a5 · branch: main
-created: 2026-12-06T02:59:26.594Z
-label: repo2 checkpoint
-files: AP2.txt
-Ab.txt
 
-ref refs/herdr-plugins/checkpoints/a38db2e5e24081f8/mxb96bk2-926e310e: exists
-(1292ed0ed6591b4e3547934b4646254612e7ac75)
---- git show ---
-commit 1292ed0ed6591b4e3547934b4646254612e7ac75
-Author: herdr checkpoints <checkpoints@hoxay-plugins.invalid>
-Date:   Sun Dec 6 11:59:27 2026 +0900
 
-herdr checkpoint mxb96bk2-926e310e
 
-ref=refs/herdr-plugins/checkpoints/a38db2e5e24081f8/mxb96bk2-926e310e
-head=7b0e56630d20a5de2e5fcad9c74862b7c7bac8a5
-label=repo2 checkpoint
 
-P2
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 running…

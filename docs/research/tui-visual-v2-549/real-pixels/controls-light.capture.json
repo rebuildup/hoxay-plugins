@@ -2,13 +2,13 @@
   "name": "controls-light",
   "theme": "light",
   "surface": "controls",
-  "cols": 211,
-  "rows": 60,
-  "anchors": ["controls v", "permission prompt needed"],
-  "window_id": 18971,
-  "ghostty_pid": 73821,
-  "child_pid": 73835,
-  "typescript": "/tmp/tui-capture/work/controls-light-1796716412.typescript",
-  "runner": "/tmp/tui-capture/runners/controls-light-1796716412.sh",
-  "captured_at": "2026-12-08T16:53:36+0900"
+  "cols": 120,
+  "rows": 36,
+  "anchors": ["permission prompt needed", "codex \u00b7 w1:p3", "Fix flaky retry test", "blocked"],
+  "window_id": 24282,
+  "ghostty_pid": 43615,
+  "child_pid": 43623,
+  "typescript": "/tmp/tui-capture/work/controls-light-1796748399.typescript",
+  "runner": "/tmp/tui-capture/runners/controls-light-1796748399.sh",
+  "captured_at": "2026-12-09T01:46:43+0900"
 }
