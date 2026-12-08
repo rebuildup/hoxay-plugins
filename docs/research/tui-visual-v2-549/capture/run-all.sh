@@ -74,15 +74,15 @@ cap_surface() { # surface theme suffix settle cwd env... -- argv...
   "$PY" "$CAP" "$name" "$theme" "$OUT/$out" --meta "$OUT" \
     --surface "$s" --settle "$settle" \
     ${cwd:+--cwd "$cwd"} --cols "$cols" --rows "$rows" \
-    "${envargs[@]}" "$@" || echo "FAIL $name"
+    ${envargs[@]+"${envargs[@]}"} "$@" || echo "FAIL $name"
 }
 
 for theme in dark light; do
 
 want git && cap_surface git $theme wide 20 /tmp/git-tui-repo -- \
-  $REPO/plugins/git/bin/git tui
+  $REPO/plugins/git/bin/git tui --cwd /tmp/git-tui-repo
 want git && cap_surface git $theme split 20 /tmp/git-tui-repo -- \
-  $REPO/plugins/git/bin/git tui
+  $REPO/plugins/git/bin/git tui --cwd /tmp/git-tui-repo
 
 want git-forge && cap_surface git-forge $theme wide 20 $REPO \
   PATH=$GHSTUB:\$PATH \
@@ -164,6 +164,7 @@ want projects-scripts && cap_surface projects-scripts $theme wide 20 ""\
   -- $REPO/plugins/projects/bin/projects tui-scripts main
 
 want automations && cap_surface automations $theme wide 20 ""\
+  HERDR_SOCKET_PATH=/tmp/auto-tui549/herdr.sock \
   HERDR_PLUGIN_STATE_DIR=/tmp/auto-tui-state \
   HERDR_PLUGIN_CONFIG_DIR=/tmp/auto-tui-config \
   -- $REPO/plugins/automations/bin/automations tui main

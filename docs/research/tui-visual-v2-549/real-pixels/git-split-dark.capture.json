@@ -1,0 +1,19 @@
+{
+ "name": "git-split-dark",
+ "theme": "dark",
+ "surface": "git",
+ "cols": 48,
+ "rows": 30,
+ "anchors": [
+  "git-tui-repo",
+  "src/lib.rs",
+  "src/scratch.txt",
+  "staged (1)"
+ ],
+ "window_id": 24412,
+ "ghostty_pid": 62910,
+ "child_pid": 62916,
+ "typescript": "/tmp/tui-capture/work/git-split-dark-1796748617.typescript",
+ "runner": "/tmp/tui-capture/runners/git-split-dark-1796748617.sh",
+ "captured_at": "2026-12-09T01:50:20+0900"
+}

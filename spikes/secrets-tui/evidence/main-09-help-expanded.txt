@@ -27,5 +27,5 @@ Secret values are never rendered — binding names only (ADR-0027).
 
 
 
-esc — back                                                                                      1/16
-no bindings selected — cancelled
+
+no bindings selected — cancelled · esc — back                                                   1/16

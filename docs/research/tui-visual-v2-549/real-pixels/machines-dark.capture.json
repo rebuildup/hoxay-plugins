@@ -1,14 +1,19 @@
 {
-  "name": "machines-dark",
-  "theme": "dark",
-  "surface": "machines",
-  "cols": 211,
-  "rows": 60,
-  "anchors": ["machines \u2014", "Alpha", "healthy"],
-  "window_id": 18843,
-  "ghostty_pid": 69623,
-  "child_pid": 69628,
-  "typescript": "/tmp/tui-capture/work/machines-dark-1796716316.typescript",
-  "runner": "/tmp/tui-capture/runners/machines-dark-1796716316.sh",
-  "captured_at": "2026-12-08T16:51:59+0900"
+ "name": "machines-dark",
+ "theme": "dark",
+ "surface": "machines",
+ "cols": 120,
+ "rows": 36,
+ "anchors": [
+  "4 machines",
+  "Alpha",
+  "alpha.example.test",
+  "Delta Lab"
+ ],
+ "window_id": 24094,
+ "ghostty_pid": 29555,
+ "child_pid": 29560,
+ "typescript": "/tmp/tui-capture/work/machines-dark-1796748196.typescript",
+ "runner": "/tmp/tui-capture/runners/machines-dark-1796748196.sh",
+ "captured_at": "2026-12-09T01:43:19+0900"
 }

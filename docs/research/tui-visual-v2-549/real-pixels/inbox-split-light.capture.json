@@ -1,0 +1,19 @@
+{
+ "name": "inbox-split-light",
+ "theme": "light",
+ "surface": "inbox",
+ "cols": 48,
+ "rows": 30,
+ "anchors": [
+  "inbox-tui549",
+  "attention (1)",
+  "Fix flaky retry test",
+  "Implement TUI theme"
+ ],
+ "window_id": 24218,
+ "ghostty_pid": 40520,
+ "child_pid": 40525,
+ "typescript": "/tmp/tui-capture/work/inbox-split-light-1796748365.typescript",
+ "runner": "/tmp/tui-capture/runners/inbox-split-light-1796748365.sh",
+ "captured_at": "2026-12-09T01:46:07+0900"
+}

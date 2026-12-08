@@ -2,7 +2,7 @@
  handoffs — 6 records · all statuses · no pinned target                   create   status   refresh
 
  pending (1)
-  native resume  created 2d · src w1:p3                                             ⇄ subagent_spawn
+  native resume  created 2d · src w1:p3                                                   ⇄ delegate
  ready (1)
   portable context  created 2d · src w1:p2                                                        +1
  completed (2)

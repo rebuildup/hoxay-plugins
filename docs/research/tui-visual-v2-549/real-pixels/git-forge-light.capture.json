@@ -1,14 +1,18 @@
 {
-  "name": "git-forge-light",
-  "theme": "light",
-  "surface": "git-forge",
-  "cols": 211,
-  "rows": 60,
-  "anchors": ["forge \u2014 pane", "Pull requests"],
-  "window_id": 18921,
-  "ghostty_pid": 72173,
-  "child_pid": 72205,
-  "typescript": "/tmp/tui-capture/work/git-forge-light-1796716360.typescript",
-  "runner": "/tmp/tui-capture/runners/git-forge-light-1796716360.sh",
-  "captured_at": "2026-12-08T16:52:44+0900"
+ "name": "git-forge-light",
+ "theme": "light",
+ "surface": "git-forge",
+ "cols": 120,
+ "rows": 36,
+ "anchors": [
+  "forge \u2014 pane",
+  "Pull requests",
+  "PR for current branch"
+ ],
+ "window_id": 24196,
+ "ghostty_pid": 39377,
+ "child_pid": 39384,
+ "typescript": "/tmp/tui-capture/work/git-forge-light-1796748347.typescript",
+ "runner": "/tmp/tui-capture/runners/git-forge-light-1796748347.sh",
+ "captured_at": "2026-12-09T01:45:51+0900"
 }

@@ -1,99 +1,283 @@
 {
   "_comment": "Ready-state anchors for validated real-pixel captures (#596, hardened #549 R3-01). Each surface lists substrings that MUST all appear in the replayed screen text — data-bearing fixture content (item names, group labels, counts), never chrome-only (titles, action hints). An error screen that shows the header/actions but none of these MUST be rejected. 'forbid' adds surface-specific forbidden patterns on top of cap.py FORBIDDEN_DEFAULT (session_unreachable / list failed / failed to load / shell errors). 'fixture' lists the synthetic inputs the capture depends on; manifest.py hashes them into the evidence manifest. 'realpixels' pins the asserted PTY cell grid; 'split' optionally requests a second narrow-geometry capture.",
   "git": {
-    "anchors": ["git-tui-repo", "src/lib.rs", "src/scratch.txt", "staged (1)"],
-    "fixture": ["/tmp/git-tui-repo"],
-    "realpixels": { "cols": 120, "rows": 36 },
-    "split": { "cols": 48, "rows": 30 }
+    "anchors": [
+      "git-tui-repo",
+      "src/lib.rs",
+      "src/scratch.txt",
+      "staged (1)"
+    ],
+    "fixture": [
+      "/tmp/git-tui-repo"
+    ],
+    "realpixels": {
+      "cols": 120,
+      "rows": 36
+    },
+    "split": {
+      "cols": 48,
+      "rows": 30
+    }
   },
   "git-forge": {
-    "anchors": ["forge — pane", "Pull requests", "PR for current branch"],
-    "fixture": ["/tmp/git-forge-tui549/snapshot.json", "/tmp/git-forge-tui549/gh-stub"],
-    "realpixels": { "cols": 120, "rows": 36 }
+    "anchors": [
+      "forge — pane",
+      "Pull requests",
+      "PR for current branch"
+    ],
+    "fixture": [
+      "/tmp/git-forge-tui549/snapshot.json",
+      "/tmp/git-forge-tui549/gh-stub"
+    ],
+    "realpixels": {
+      "cols": 120,
+      "rows": 36
+    }
   },
   "inbox": {
-    "anchors": ["inbox-tui549", "attention (1)", "Fix flaky retry test", "Implement TUI theme"],
-    "fixture": ["/tmp/inbox-tui549/snapshot.json", "/tmp/inbox-tui549/xdg-state"],
-    "realpixels": { "cols": 120, "rows": 36 },
-    "split": { "cols": 48, "rows": 30 }
+    "anchors": [
+      "inbox-tui549",
+      "attention (1)",
+      "Fix flaky retry test",
+      "Implement TUI theme"
+    ],
+    "fixture": [
+      "/tmp/inbox-tui549/snapshot.json",
+      "/tmp/inbox-tui549/xdg-state"
+    ],
+    "realpixels": {
+      "cols": 120,
+      "rows": 36
+    },
+    "split": {
+      "cols": 48,
+      "rows": 30
+    }
   },
   "usage": {
-    "anchors": ["all time · 2 providers reporting", "providers 3/5 supported", "claude", "codex"],
-    "fixture": ["/tmp/usage-tui549/snapshot.json", "/tmp/conv-tui-state", "/tmp/conv-tui-xdg"],
-    "realpixels": { "cols": 120, "rows": 36 },
-    "split": { "cols": 48, "rows": 30 }
+    "anchors": [
+      "all time · 2 providers reporting",
+      "providers 3/5 supported",
+      "claude",
+      "codex"
+    ],
+    "fixture": [
+      "/tmp/usage-tui549/snapshot.json",
+      "/tmp/conv-tui-state",
+      "/tmp/conv-tui-xdg"
+    ],
+    "realpixels": {
+      "cols": 120,
+      "rows": 36
+    },
+    "split": {
+      "cols": 48,
+      "rows": 30
+    },
+    "anchors_split": [
+      "all time · 2 providers reporting",
+      "claude",
+      "codex"
+    ]
   },
   "secrets": {
-    "anchors": ["6 bindings", "herdr-env", "api-token", "reserved"],
-    "fixture": ["/tmp/conv-tui-snapshot.json", "/tmp/secrets-tui-state", "/tmp/secrets-tui-config"],
-    "realpixels": { "cols": 120, "rows": 36 },
+    "anchors": [
+      "6 bindings",
+      "herdr-env",
+      "api-token",
+      "reserved"
+    ],
+    "fixture": [
+      "/tmp/conv-tui-snapshot.json",
+      "/tmp/secrets-tui-state",
+      "/tmp/secrets-tui-config"
+    ],
+    "realpixels": {
+      "cols": 120,
+      "rows": 36
+    },
     "xdg_config_home": "/tmp/secrets-tui-xdg"
   },
   "artifacts": {
-    "anchors": ["5/5", "Gone file", "art-bbbb2222", "Report page", "healthy (3)"],
-    "fixture": ["/tmp/artifacts-tui-snapshot.json", "/tmp/artifacts-tui-state"],
-    "realpixels": { "cols": 120, "rows": 36 },
+    "anchors": [
+      "5/5",
+      "Gone file",
+      "art-bbbb2222",
+      "Report page",
+      "healthy (3)"
+    ],
+    "fixture": [
+      "/tmp/artifacts-tui-snapshot.json",
+      "/tmp/artifacts-tui-state"
+    ],
+    "realpixels": {
+      "cols": 120,
+      "rows": 36
+    },
     "xdg_config_home": "/tmp/artifacts-tui-xdg"
   },
   "conversations": {
-    "anchors": ["5 sessions", "api-svc · claude", "hoxay-plugins · devin", "legacy · pi"],
-    "fixture": ["/tmp/conv-tui-snapshot.json", "/tmp/conv-tui-state"],
-    "realpixels": { "cols": 120, "rows": 36 },
+    "anchors": [
+      "5 sessions",
+      "api-svc · claude",
+      "hoxay-plugins · devin",
+      "legacy · pi"
+    ],
+    "fixture": [
+      "/tmp/conv-tui-snapshot.json",
+      "/tmp/conv-tui-state"
+    ],
+    "realpixels": {
+      "cols": 120,
+      "rows": 36
+    },
     "xdg_config_home": "/tmp/conv-tui-xdg"
   },
   "controls": {
-    "anchors": ["permission prompt needed", "codex · w1:p3", "Fix flaky retry test", "blocked"],
-    "fixture": ["/tmp/herdr-iso-tui549/controls/snapshot.json"],
-    "realpixels": { "cols": 120, "rows": 36 }
+    "anchors": [
+      "permission prompt needed",
+      "codex · w1:p3",
+      "Fix flaky retry test",
+      "blocked"
+    ],
+    "fixture": [
+      "/tmp/herdr-iso-tui549/controls/snapshot.json"
+    ],
+    "realpixels": {
+      "cols": 120,
+      "rows": 36
+    }
   },
   "machines": {
-    "anchors": ["4 machines", "Alpha", "alpha.example.test", "Delta Lab"],
-    "fixture": ["/tmp/herdr-iso-tui549/controls/snapshot.json", "/tmp/machines-tui-state"],
-    "realpixels": { "cols": 120, "rows": 36 }
+    "anchors": [
+      "4 machines",
+      "Alpha",
+      "alpha.example.test",
+      "Delta Lab"
+    ],
+    "fixture": [
+      "/tmp/herdr-iso-tui549/controls/snapshot.json",
+      "/tmp/machines-tui-state"
+    ],
+    "realpixels": {
+      "cols": 120,
+      "rows": 36
+    }
   },
   "mcp": {
-    "anchors": ["30/30", "herdr_capability", "session_snapshot", "tools · read-only"],
+    "anchors": [
+      "30/30",
+      "herdr_capability",
+      "session_snapshot",
+      "tools · read-only"
+    ],
     "fixture": [],
-    "realpixels": { "cols": 120, "rows": 36 }
+    "realpixels": {
+      "cols": 120,
+      "rows": 36
+    }
   },
   "projects": {
-    "anchors": ["hoxay-plugins", "Marketing site refresh", "pinned (1)", "2 repos"],
+    "anchors": [
+      "hoxay-plugins",
+      "Marketing site refresh",
+      "pinned (1)",
+      "2 repos"
+    ],
     "fixture": [
       "/tmp/herdr-iso-tui549/projects/snapshot.json",
       "/tmp/projects-tui-state",
       "/tmp/projects-tui-config",
       "/tmp/projects-tui-repos"
     ],
-    "realpixels": { "cols": 120, "rows": 36 }
+    "realpixels": {
+      "cols": 120,
+      "rows": 36
+    }
   },
   "projects-scripts": {
-    "anchors": ["choose target — 5", "hoxay-plugins", "Marketing site refresh", "all runs"],
+    "anchors": [
+      "choose target — 5",
+      "hoxay-plugins",
+      "Marketing site refresh",
+      "all runs"
+    ],
     "fixture": [
       "/tmp/herdr-iso-tui549/projects/snapshot.json",
       "/tmp/projects-tui-state",
       "/tmp/projects-tui-config",
       "/tmp/projects-tui-repos"
     ],
-    "realpixels": { "cols": 120, "rows": 36 }
+    "realpixels": {
+      "cols": 120,
+      "rows": 36
+    }
   },
   "automations": {
-    "anchors": ["4 tasks", "nightly review", "standup digest", "pr watcher", "one-shot report"],
-    "fixture": ["/tmp/auto-tui-state", "/tmp/auto-tui-config"],
-    "realpixels": { "cols": 120, "rows": 36 }
+    "anchors": [
+      "4 tasks",
+      "nightly review",
+      "standup digest",
+      "pr watcher",
+      "one-shot report"
+    ],
+    "fixture": [
+      "/tmp/auto-tui-state/state.json",
+      "/tmp/auto-tui549/herdr.sock",
+      "/tmp/auto-tui549/snapshot.json"
+    ],
+    "realpixels": {
+      "cols": 120,
+      "rows": 36
+    }
   },
   "checkpoints": {
-    "anchors": ["all repos", "repo1 (4)", "repo2 (2)", "nightly pair"],
-    "fixture": ["/tmp/ckpt-tui-state", "/tmp/ckpt-tui-config"],
-    "realpixels": { "cols": 120, "rows": 36 }
+    "anchors": [
+      "all repos",
+      "repo1 (4)",
+      "repo2 (2)",
+      "nightly pair"
+    ],
+    "fixture": [
+      "/tmp/ckpt-tui-state",
+      "/tmp/ckpt-tui-config"
+    ],
+    "realpixels": {
+      "cols": 120,
+      "rows": 36
+    }
   },
   "handoff": {
-    "anchors": ["6 records", "native resume", "portable context", "delivered"],
-    "fixture": ["/tmp/handoff-tui549/snapshot.json", "/tmp/handoff-tui-state"],
-    "realpixels": { "cols": 120, "rows": 36 }
+    "anchors": [
+      "6 records",
+      "native resume",
+      "portable context",
+      "delivered"
+    ],
+    "fixture": [
+      "/tmp/handoff-tui549/snapshot.json",
+      "/tmp/handoff-tui-state"
+    ],
+    "realpixels": {
+      "cols": 120,
+      "rows": 36
+    }
   },
   "textgen": {
-    "anchors": ["6 tasks", "Thread title", "Branch name", "Commit message", "Review guide"],
-    "fixture": ["/tmp/textgen-tui-xdg/snapshot.json", "/tmp/textgen-tui-xdg/state"],
-    "realpixels": { "cols": 120, "rows": 36 }
+    "anchors": [
+      "6 tasks",
+      "Thread title",
+      "Branch name",
+      "Commit message",
+      "Review guide"
+    ],
+    "fixture": [
+      "/tmp/textgen-tui-xdg/snapshot.json",
+      "/tmp/textgen-tui-xdg/state"
+    ],
+    "realpixels": {
+      "cols": 120,
+      "rows": 36
+    }
   }
 }

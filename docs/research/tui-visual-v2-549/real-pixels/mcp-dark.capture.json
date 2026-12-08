@@ -1,14 +1,19 @@
 {
-  "name": "mcp-dark",
-  "theme": "dark",
-  "surface": "mcp",
-  "cols": 211,
-  "rows": 60,
-  "anchors": ["mcp \u2014", "overview", "reference"],
-  "window_id": 18853,
-  "ghostty_pid": 69815,
-  "child_pid": 69917,
-  "typescript": "/tmp/tui-capture/work/mcp-dark-1796716321.typescript",
-  "runner": "/tmp/tui-capture/runners/mcp-dark-1796716321.sh",
-  "captured_at": "2026-12-08T16:52:04+0900"
+ "name": "mcp-dark",
+ "theme": "dark",
+ "surface": "mcp",
+ "cols": 120,
+ "rows": 36,
+ "anchors": [
+  "30/30",
+  "herdr_capability",
+  "session_snapshot",
+  "tools \u00b7 read-only"
+ ],
+ "window_id": 24103,
+ "ghostty_pid": 30329,
+ "child_pid": 30337,
+ "typescript": "/tmp/tui-capture/work/mcp-dark-1796748202.typescript",
+ "runner": "/tmp/tui-capture/runners/mcp-dark-1796748202.sh",
+ "captured_at": "2026-12-09T01:43:26+0900"
 }

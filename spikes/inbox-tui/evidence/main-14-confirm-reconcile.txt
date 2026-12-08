@@ -28,4 +28,4 @@
 
 
 
- settle w1:p3 (1 warning) y/enter apply · n/esc cancel
+ settle w1:p3 (1 warning) y/enter apply · n/esc cancel                                      …

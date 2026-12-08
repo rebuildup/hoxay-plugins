@@ -1,0 +1,18 @@
+{
+ "name": "usage-split-light",
+ "theme": "light",
+ "surface": "usage",
+ "cols": 48,
+ "rows": 30,
+ "anchors": [
+  "all time \u00b7 2 providers reporting",
+  "claude",
+  "codex"
+ ],
+ "window_id": 24490,
+ "ghostty_pid": 64026,
+ "child_pid": 64036,
+ "typescript": "/tmp/tui-capture/work/usage-split-light-1796748657.typescript",
+ "runner": "/tmp/tui-capture/runners/usage-split-light-1796748657.sh",
+ "captured_at": "2026-12-09T01:51:01+0900"
+}

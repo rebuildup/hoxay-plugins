@@ -2,12 +2,12 @@
  automations — no pinned target · 4 tasks                                 actions   drivers   new   reconcile   refresh
 
  scheduled (2)
-  nightly review  every 1h · in 12m · last 2d                                                                  52 missed
-▌ standup digest  weekdays 09:30 · in 16h · last 2d                                                             2 missed
+  nightly review  every 1h · in 11m · last 2d                                              61 missed
+▌ standup digest  weekdays 09:30 · in 7h · last 2d                                          2 missed
  event (1)
-  pr watcher  on pane agent_status_changed · no next · last never run
+  pr watcher  on pane agent_status_changed · no next · last ne…
  disabled (1)
-  one-shot report  once 2027-01-01 09:00 +09:00 · no next · last never run
+  one-shot report  once 2027-01-01 09:00 +09:00 · no next · last ne…
 
 
 

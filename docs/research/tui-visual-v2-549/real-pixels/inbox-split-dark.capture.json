@@ -1,0 +1,19 @@
+{
+ "name": "inbox-split-dark",
+ "theme": "dark",
+ "surface": "inbox",
+ "cols": 48,
+ "rows": 30,
+ "anchors": [
+  "inbox-tui549",
+  "attention (1)",
+  "Fix flaky retry test",
+  "Implement TUI theme"
+ ],
+ "window_id": 24033,
+ "ghostty_pid": 27175,
+ "child_pid": 27184,
+ "typescript": "/tmp/tui-capture/work/inbox-split-dark-1796748127.typescript",
+ "runner": "/tmp/tui-capture/runners/inbox-split-dark-1796748127.sh",
+ "captured_at": "2026-12-09T01:42:09+0900"
+}

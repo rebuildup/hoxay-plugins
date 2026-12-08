@@ -27,5 +27,5 @@ r resolve preview · n run w/ env · i inject into surface
 
 
 
-? — help · r resolve · n run · i inject · esc — back                                             1/8
-6 binding(s) — enter detail · r resolve · n run · i inject · c capability · w init config
+
+6 binding(s) — enter detail · r resolve · n run · i inject · c capability · w init config · ? —  1/8

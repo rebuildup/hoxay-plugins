@@ -1,11 +1,11 @@
 {
-  "01-console": 2049,
-  "02-selected": 2598,
-  "03-filter-draft": 3772,
-  "04-filtered": 4049,
-  "05-filter-cleared": 5635,
-  "06-detail": 7160,
-  "07-detail-tail": 7285,
-  "08-capability": 11276,
-  "09-help": 15625
+ "01-console": 1950,
+ "02-selected": 2499,
+ "03-filter-draft": 3673,
+ "04-filtered": 3950,
+ "05-filter-cleared": 5537,
+ "06-detail": 6932,
+ "07-detail-tail": 7057,
+ "08-capability": 10781,
+ "09-help": 14935
 }

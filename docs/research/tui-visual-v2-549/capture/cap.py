@@ -186,11 +186,23 @@ def alt_screen_active(data: bytes) -> bool:
     return last is not None and last.group(2) == b"h"
 
 
-def load_anchors(surface):
+def load_anchors(surface, cols=None, rows=None):
     anchors, forbids = [], list(FORBIDDEN_DEFAULT)
     if ANCHORS_JSON.exists():
         entry = json.loads(ANCHORS_JSON.read_text()).get(surface, {})
-        anchors = list(entry.get("anchors", []))
+        # Per-grid anchors: `anchors_split` applies when the requested
+        # grid equals the entry's `split` grid (narrow layouts drop
+        # wide-only bands, e.g. usage coverage text needs >=72 cols).
+        split = entry.get("split") or {}
+        if (
+            cols is not None
+            and entry.get("anchors_split")
+            and split.get("cols") == cols
+            and split.get("rows") == rows
+        ):
+            anchors = list(entry["anchors_split"])
+        else:
+            anchors = list(entry.get("anchors", []))
         forbids += list(entry.get("forbid", []))
     return anchors, forbids
 
@@ -245,7 +257,7 @@ def main():
     binary = argv[0]
 
     key = surface or re.sub(r"-(dark|light)$", "", name)
-    a2, f2 = load_anchors(key)
+    a2, f2 = load_anchors(key, want_cols, want_rows)
     anchors += a2
     forbids += f2
     if not anchors:

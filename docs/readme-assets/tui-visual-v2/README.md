@@ -78,14 +78,17 @@ cols) — as `.txt` screen dumps plus raw `.typescript` ANSI captures.
 ## Provenance
 
 - **After (final candidate):** PTY captures regenerated on `530`
-  against the plugin payload binaries committed at `46ef81e`
-  (`build.git_sha` `2d82922`, source tree identical for
-  `plugins/` + `crates/`; `scripts/check-binary-freshness.sh`
-  green for all 15 plugins). `46ef81e` is the `530` integration
-  head after the #549 round-2 corrective merges #603–#608
-  (evidence harness #596, per-surface fixes #597–#601).
+  against the plugin payload binaries committed at `20cbc39`
+  (`build.git_sha` `0ad552b`/`683dc7e` per payload, source tree
+  identical for `plugins/` + `crates/`;
+  `scripts/check-binary-freshness.sh` green for all 15 plugins).
+  `20cbc39` is the `530` integration head after the #549
+  round-3 corrective merges #613–#615 (evidence harness #610,
+  shared roles/layout #611, residuals #612) on top of the
+  round-2 head `7cfd6e2`.
   `plugins/*/bin/*` freshness metadata records the build SHA per
-  payload.
+  payload; `manifest.json` binds every render to its evidence
+  frame, fixture digest, and image sha256.
 - **Before (same input):** captures committed at `3fc2a34`, i.e.
   pre-#578–#583 source, rendered from the same fixture snapshots,
   stub sockets, `gh` stub, and drive scenarios.

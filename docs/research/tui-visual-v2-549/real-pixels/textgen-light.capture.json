@@ -1,14 +1,20 @@
 {
-  "name": "textgen-light",
-  "theme": "light",
-  "surface": "textgen",
-  "cols": 211,
-  "rows": 60,
-  "anchors": ["textgen \u2014", "generate", "Thread title"],
-  "window_id": 19047,
-  "ghostty_pid": 76106,
-  "child_pid": 76137,
-  "typescript": "/tmp/tui-capture/work/textgen-light-1796716459.typescript",
-  "runner": "/tmp/tui-capture/runners/textgen-light-1796716459.sh",
-  "captured_at": "2026-12-08T16:54:22+0900"
+ "name": "textgen-light",
+ "theme": "light",
+ "surface": "textgen",
+ "cols": 120,
+ "rows": 36,
+ "anchors": [
+  "6 tasks",
+  "Thread title",
+  "Branch name",
+  "Commit message",
+  "Review guide"
+ ],
+ "window_id": 24364,
+ "ghostty_pid": 47264,
+ "child_pid": 47290,
+ "typescript": "/tmp/tui-capture/work/textgen-light-1796748474.typescript",
+ "runner": "/tmp/tui-capture/runners/textgen-light-1796748474.sh",
+ "captured_at": "2026-12-09T01:47:57+0900"
 }

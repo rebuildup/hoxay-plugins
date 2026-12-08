@@ -1,4 +1,4 @@
-# scenario=main step=08-console-again size=100x30 bg_rows=[4, 11, 17]
+# scenario=main step=08-console-again size=100x30 bg_rows=[4, 17]
  textgen — 6 tasks  capability ✓                                                 generate   refresh
 
   Thread title  Short title summarizing a co…   task Commit message
@@ -10,7 +10,7 @@
                                                  fields: diff, conventions, instruction, candidates
 
 
-                                                                                ┐
+
 
 
 

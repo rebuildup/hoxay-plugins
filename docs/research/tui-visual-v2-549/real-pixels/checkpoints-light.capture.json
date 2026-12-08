@@ -1,14 +1,19 @@
 {
-  "name": "checkpoints-light",
-  "theme": "light",
-  "surface": "checkpoints",
-  "cols": 211,
-  "rows": 60,
-  "anchors": ["checkpoints \u2014", "capture", "groups"],
-  "window_id": 19027,
-  "ghostty_pid": 75184,
-  "child_pid": 75360,
-  "typescript": "/tmp/tui-capture/work/checkpoints-light-1796716448.typescript",
-  "runner": "/tmp/tui-capture/runners/checkpoints-light-1796716448.sh",
-  "captured_at": "2026-12-08T16:54:12+0900"
+ "name": "checkpoints-light",
+ "theme": "light",
+ "surface": "checkpoints",
+ "cols": 120,
+ "rows": 36,
+ "anchors": [
+  "all repos",
+  "repo1 (4)",
+  "repo2 (2)",
+  "nightly pair"
+ ],
+ "window_id": 24344,
+ "ghostty_pid": 46695,
+ "child_pid": 46855,
+ "typescript": "/tmp/tui-capture/work/checkpoints-light-1796748462.typescript",
+ "runner": "/tmp/tui-capture/runners/checkpoints-light-1796748462.sh",
+ "captured_at": "2026-12-09T01:47:45+0900"
 }

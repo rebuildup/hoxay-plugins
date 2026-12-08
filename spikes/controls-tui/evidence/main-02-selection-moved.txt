@@ -1,6 +1,6 @@
 # scenario=main step=02-selection-moved size=100x30 bg_rows=[0, 3]
  controls v0.6.0 — no pinned target 3/3                                             start   refresh
- agent: claude · status: working
+
   permission prompt needed  codex · w1:p3 · hoxay                                            blocked
 ▌ Fix flaky retry test  claude · w1:p2 · api-svc                                             working
   scratch notes  pi · w1:p4 · scratch                                                           idle

@@ -1,14 +1,19 @@
 {
-  "name": "conversations-dark",
-  "theme": "dark",
-  "surface": "conversations",
-  "cols": 211,
-  "rows": 60,
-  "anchors": ["conversations \u2014", "search", "index"],
-  "window_id": 18823,
-  "ghostty_pid": 69035,
-  "child_pid": 69065,
-  "typescript": "/tmp/tui-capture/work/conversations-dark-1796716304.typescript",
-  "runner": "/tmp/tui-capture/runners/conversations-dark-1796716304.sh",
-  "captured_at": "2026-12-08T16:51:47+0900"
+ "name": "conversations-dark",
+ "theme": "dark",
+ "surface": "conversations",
+ "cols": 120,
+ "rows": 36,
+ "anchors": [
+  "5 sessions",
+  "api-svc \u00b7 claude",
+  "hoxay-plugins \u00b7 devin",
+  "legacy \u00b7 pi"
+ ],
+ "window_id": 24076,
+ "ghostty_pid": 28815,
+ "child_pid": 28821,
+ "typescript": "/tmp/tui-capture/work/conversations-dark-1796748181.typescript",
+ "runner": "/tmp/tui-capture/runners/conversations-dark-1796748181.sh",
+ "captured_at": "2026-12-09T01:43:05+0900"
 }

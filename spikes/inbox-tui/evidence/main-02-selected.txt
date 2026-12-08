@@ -2,7 +2,7 @@
  inbox — inbox-tui549  5/5                                                                  refresh
  inbox  all  hidden  attention  log                                                         filter:
  attention (1)
-  Fix flaky retry test
+  Fix flaky retry test                                                                       settled
   codex · blocked  inbox
  working (1)
 ▌ Implement TUI theme   settle
@@ -28,4 +28,4 @@
 
 
 
-  j/k move · enter detail · s settle · n snooze · r restore · p pin · a archive · m actions…
+  j/k move · enter detail · s settle �� n snooze · r restore · p pin · a archive · m actions…
