@@ -1161,16 +1161,41 @@ fn provider_rows(stats: &[ProvStat], width: u16, theme: &Theme) -> Vec<BodyRow> 
     }
     // Stacked: name + bar + total on one row, in/out/cache wrapped on
     // the next — wrap_text hard-splits only over-wide words, so a
-    // number is never cut mid-value.
+    // number is never cut mid-value. Column widths are shared across
+    // providers so bars, totals, and the stat numbers align vertically
+    // (#599 review: tracks must not shift per row).
+    let tw = stats
+        .iter()
+        .map(|s| display_width(&fmt_compact(s.total)))
+        .max()
+        .unwrap_or(1);
+    let iw = stats
+        .iter()
+        .map(|s| display_width(&fmt_compact(s.input)))
+        .max()
+        .unwrap_or(1);
+    let ow = stats
+        .iter()
+        .map(|s| display_width(&fmt_compact(s.output)))
+        .max()
+        .unwrap_or(1);
+    let cw = stats
+        .iter()
+        .map(|s| display_width(&fmt_compact(s.cache)))
+        .max()
+        .unwrap_or(1);
+    const STACK_BAR: usize = 8;
+    let cluster_w = STACK_BAR + 1 + tw;
     for s in stats {
-        let total_text = fmt_compact(s.total);
+        let total_text = pad_start(&fmt_compact(s.total), tw);
         let name = ellipsize(
             &sanitize_display(&s.name),
-            (width as usize).saturating_sub(16).max(4),
+            (width as usize)
+                .saturating_sub(cluster_w + 2)
+                .max(4),
         );
-        // Right cluster: 8-cell bar + space + total, padded left so
-        // the total column ends at the row edge.
-        let cluster_w = 8 + 1 + display_width(&total_text);
+        // Right cluster: fixed-width bar + space + right-aligned
+        // total — identical geometry on every provider row.
         let used = 1 + display_width(&name);
         let mut spans = vec![Span::styled(format!(" {}", name), theme.foreground)];
         spans.push(Span::raw(" ".repeat(
@@ -1178,14 +1203,18 @@ fn provider_rows(stats: &[ProvStat], width: u16, theme: &Theme) -> Vec<BodyRow> 
         )));
         match s.total {
             Some(t) if max_total > 0.0 => {
-                let filled = ((t / max_total).clamp(0.0, 1.0) * 8.0).round() as usize;
-                spans.push(Span::styled("█".repeat(filled), theme.primary));
+                let filled =
+                    ((t / max_total).clamp(0.0, 1.0) * STACK_BAR as f64).round() as usize;
                 spans.push(Span::styled(
-                    "░".repeat(8usize.saturating_sub(filled)),
+                    "█".repeat(filled.min(STACK_BAR)),
+                    theme.primary,
+                ));
+                spans.push(Span::styled(
+                    "░".repeat(STACK_BAR.saturating_sub(filled)),
                     theme.muted,
                 ));
             }
-            _ => spans.push(Span::styled("░".repeat(8), theme.muted)),
+            _ => spans.push(Span::styled("░".repeat(STACK_BAR), theme.muted)),
         }
         spans.push(Span::styled(
             format!(" {}", total_text),
@@ -1195,9 +1224,9 @@ fn provider_rows(stats: &[ProvStat], width: u16, theme: &Theme) -> Vec<BodyRow> 
 
         let stats_text = format!(
             "in {} · out {} · cache {}",
-            fmt_compact(s.input),
-            fmt_compact(s.output),
-            fmt_compact(s.cache)
+            pad_start(&fmt_compact(s.input), iw),
+            pad_start(&fmt_compact(s.output), ow),
+            pad_start(&fmt_compact(s.cache), cw)
         );
         for (i, l) in wrap_text(&stats_text, (width as usize).saturating_sub(3))
             .into_iter()
@@ -1237,7 +1266,7 @@ fn usage_overview_rows(
 
     rows.push(BodyRow::plain(dim_line(
         &format!(
-            " {} · {} providers reporting",
+            " {} · {} providers reporting usage",
             window_label,
             stats.len()
         ),
@@ -1249,20 +1278,24 @@ fn usage_overview_rows(
         let reported = num_or_null(t.get("provider_reported_cost_usd"));
         let coverage = payload.get("coverage").and_then(|v| v.as_object());
         let cov_providers = arr(coverage.and_then(|c| c.get("providers")));
-        let providers_ok = cov_providers
+        // `provider_status` is the adapter capability
+        // (supported/unsupported), NOT a health "ok" — counting "ok"
+        // here pinned the metric at 0/5 forever (#599 review). Missing
+        // or unrecognized statuses simply don't count as supported.
+        let providers_supported = cov_providers
             .iter()
             .filter(|p| {
                 jstr(p.get("provider_status"))
-                    .map(|s| s.eq_ignore_ascii_case("ok"))
+                    .map(|s| s.eq_ignore_ascii_case("supported"))
                     .unwrap_or(false)
             })
             .count();
         let coverage_text = match coverage {
             Some(c) => format!(
-                "sessions {}/{} · providers {}/{}",
+                "sessions {}/{} ok · providers {}/{} supported",
                 fmt_int(num(c.get("sessions_ok"))),
                 fmt_int(num(c.get("sessions_total"))),
-                providers_ok,
+                providers_supported,
                 cov_providers.len(),
             ),
             None => "coverage —".to_string(),
@@ -2646,8 +2679,8 @@ mod tests {
                 "sessions_with_issues": 1, "sessions_stale": 0,
                 "sessions_events_missing": 0,
                 "providers": [
-                    {"provider": "claude", "provider_status": "ok"},
-                    {"provider": "codex", "provider_status": "ok"},
+                    {"provider": "claude", "provider_status": "supported"},
+                    {"provider": "codex", "provider_status": "supported"},
                     {"provider": "opencode", "provider_status": "unsupported"}
                 ]
             },
@@ -2712,8 +2745,9 @@ mod tests {
         assert!(joined.contains("100.4M"), "compact total: {joined}");
         assert!(joined.contains("cost reported"), "{joined}");
         assert!(joined.contains("not a bill"), "{joined}");
-        assert!(joined.contains("sessions 4/5"), "{joined}");
-        assert!(joined.contains("providers 2/3"), "{joined}");
+        assert!(joined.contains("sessions 4/5 ok"), "{joined}");
+        assert!(joined.contains("providers 2/3 supported"), "{joined}");
+        assert!(joined.contains("providers reporting usage"), "{joined}");
         // Provider rows: names, aligned columns, proportional bars.
         let (_, cy) = find_text(&buf, "claude").unwrap();
         let crow = row_text(&buf, cy, 0, 120);
@@ -2740,11 +2774,38 @@ mod tests {
         let joined = area_text(&buf, buf.area).join("\n");
         assert!(joined.contains("100.4M"), "total cropped: {joined}");
         assert!(joined.contains("cost reported"), "{joined}");
-        // Stacked provider rows keep full values with units.
-        assert!(joined.contains("in 9M"), "{joined}");
+        // Stacked provider rows keep full values with units; the
+        // shared column widths right-align the numbers.
+        assert!(joined.contains("in   9M"), "{joined}");
         assert!(joined.contains("out 300k"), "{joined}");
         assert!(joined.contains("cache 88M"), "{joined}");
         assert!(joined.contains("10.4M"), "{joined}");
+    }
+
+    #[test]
+    fn overview_stacked_bars_and_columns_align_across_providers() {
+        // #599 review: tracks must share one width/scale and numeric
+        // columns must not shift per provider row.
+        let mut app = app_with_payload(usage_payload());
+        let buf = render_app(&mut app, 60, 30);
+        let bar_x = |name: &str| -> (usize, usize) {
+            let (_bx, by) = find_text(&buf, name).unwrap();
+            let row = row_text(&buf, by, 0, 60);
+            let bar = row.find('█').or_else(|| row.find('░')).expect("bar");
+            // total is the last token on the row
+            let total = row.split_whitespace().last().unwrap().to_string();
+            let tx = row.rfind(&total).unwrap();
+            (bar, tx + total.len())
+        };
+        let (cb, ce) = bar_x("claude");
+        let (db, de) = bar_x("codex");
+        assert_eq!(cb, db, "bar start x differs: claude={cb} codex={db}");
+        assert_eq!(ce, de, "total end x differs: claude={ce} codex={de}");
+        // Stat numbers share column widths: claude's 2-cell "9M" is
+        // padded to codex's 4-cell "3.4M" column.
+        let joined = area_text(&buf, buf.area).join("\n");
+        assert!(joined.contains("in   9M"), "{joined}");
+        assert!(joined.contains("in 3.4M"), "{joined}");
     }
 
     #[test]

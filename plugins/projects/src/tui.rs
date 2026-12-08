@@ -50,8 +50,8 @@ use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use ratatui::Terminal;
 use serde_json::{json, Value};
 use hoxay_tui::console::{
-    console_bands, context_strip, fit_hint_text as fit_console_hint_text, resize_hint, Badge,
-    ListRow, RowAction,
+    console_bands, context_strip, fit_hint_text as fit_console_hint_text, master_detail,
+    resize_hint, Badge, ListRow, RowAction, WidthMode,
 };
 use hoxay_tui::elements::{dialog_header, HitId, HitMap};
 use hoxay_tui::safety::sanitize_display;
@@ -2077,6 +2077,66 @@ impl App {
         }
     }
 
+    /// §3.4.1 wide detail pane: the selected project's repositories —
+    /// basename primary, root path muted. The list payload carries no
+    /// per-repo script state, so the pane shows names + paths only
+    /// (script state lives in the project detail canvas).
+    fn render_project_repo_pane(&self, frame: &mut ratatui::Frame, area: Rect) {
+        let theme = self.theme.clone();
+        let Screen::ProjectList(s) = self.top() else {
+            return;
+        };
+        let Some(sel) = s.list.selected() else {
+            return;
+        };
+        let p = &sel.value;
+        let title = if p.title.is_empty() {
+            p.id.clone()
+        } else {
+            p.title.clone()
+        };
+        let w = area.width as usize;
+        let mut lines: Vec<Line<'static>> = vec![Line::from(vec![
+            Span::styled(" repos ".to_string(), theme.primary),
+            Span::styled(
+                ellipsize(&sanitize_display(&title), w.saturating_sub(8)),
+                theme.foreground.add_modifier(Modifier::BOLD),
+            ),
+        ])];
+        if p.repos.is_empty() {
+            lines.push(Line::from(Span::styled(
+                "  no repositories".to_string(),
+                theme.muted,
+            )));
+        }
+        for repo in &p.repos {
+            let name = repo
+                .root
+                .trim_end_matches(['/', '\\'])
+                .rsplit(['/', '\\'])
+                .next()
+                .unwrap_or(repo.root.as_str());
+            let name = if name.is_empty() {
+                repo.root.as_str()
+            } else {
+                name
+            };
+            let path_budget = w.saturating_sub(4 + name.len() + 2).max(8);
+            lines.push(Line::from(vec![
+                Span::styled("  ".to_string(), theme.muted),
+                Span::styled(sanitize_display(name), theme.foreground),
+                Span::styled(
+                    format!("  {}", ellipsize(&sanitize_display(&repo.root), path_budget)),
+                    theme.muted,
+                ),
+            ]));
+        }
+        frame.render_widget(
+            Paragraph::new(lines).scroll((0, 0)),
+            area,
+        );
+    }
+
     /// The v2 console for the three list surfaces (tui-visual-v2
     /// §2.1/§3.4): four bands — context strip with surface identity,
     /// counts, and right-aligned surface actions shedding
@@ -2206,10 +2266,23 @@ impl App {
         if body_h == 0 {
             return;
         }
+        // §3.4.1: at wide width the registry console shows the selected
+        // project's repositories in an adjacent detail pane; narrower
+        // widths keep the single stacked list (`enter` drills in).
+        let panes = match self.top() {
+            Screen::ProjectList(_) if WidthMode::for_width(body.width).master_detail() => {
+                master_detail(body, (body.width as f64 * 0.45) as u16)
+            }
+            _ => None,
+        };
+        let (list_body, detail_pane) = match panes {
+            Some((l, d)) => (l, Some(d)),
+            None => (body, None),
+        };
         let (lines, item_hits, scroll_pos) = match self.top_mut() {
             Screen::ProjectList(s) => {
                 let (ls, hits, _top) = s.list.render_rows(
-                    body.width,
+                    list_body.width,
                     body_h,
                     &theme,
                     |p: &Project| {
@@ -2261,12 +2334,15 @@ impl App {
             }
             _ => unreachable!(),
         };
-        frame.render_widget(Paragraph::new(lines), body);
+        frame.render_widget(Paragraph::new(lines), list_body);
         for (pos, ly) in item_hits {
             self.hits.push(
                 HIT_ITEM_BASE + pos as HitId,
-                Rect::new(body.x, body.y + ly as u16, body.width, 1),
+                Rect::new(list_body.x, list_body.y + ly as u16, list_body.width, 1),
             );
+        }
+        if let Some(pane) = detail_pane {
+            self.render_project_repo_pane(frame, pane);
         }
 
         // --- status strip: notice + hints + scroll position ------------
@@ -2985,17 +3061,11 @@ fn project_list_row(
         if is_sel { theme.primary } else { theme.muted },
     ));
     // §3.4.1: pinned/active/archived state lives in the group header —
-    // rows do not repeat it. Title stays visible as muted metadata
-    // when the primary fell back to the id.
-    let title_meta = if p.title.is_empty() || p.title == p.id {
-        String::new()
-    } else {
-        format!(" · {}", p.title)
-    };
+    // rows do not repeat it, and the title never repeats when it is
+    // already the primary. Id + repo count stay as muted metadata.
     row.metadata = format!(
-        "{}{} · {} repo{}",
+        "{} · {} repo{}",
         p.id,
-        title_meta,
         p.repos.len(),
         if p.repos.len() == 1 { "" } else { "s" }
     );

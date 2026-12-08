@@ -56,10 +56,10 @@ use serde_json::Value;
 use hoxay_tui::console::{
     console_bands, context_strip, fit_hint_text as fit_console_hint_text,
     group_header as console_group_header, render_list_row, resize_hint, Badge, ListRow,
-    RowAction,
+    RowAction, WidthMode,
 };
 use hoxay_tui::elements::{
-    button, dialog_footer, dialog_header, pad_row, ButtonKind, FieldState, HitMap,
+    button, dialog_footer, dialog_header, pad_row, selected_row, ButtonKind, FieldState, HitMap,
 };
 use hoxay_tui::safety::sanitize_display;
 use hoxay_tui::shell;
@@ -503,16 +503,11 @@ impl App {
                 self.generated_at = payload.generated_at;
                 self.state = ViewState::Ready;
                 self.clamp_cursor();
-                let mut bits: Vec<String> = Vec::new();
-                if let Some(c) = payload.counts {
-                    bits.push(format!("{} inbox", c.inbox));
-                    bits.push(format!("{} attention", c.attention));
-                }
-                self.status = if bits.is_empty() {
-                    String::new()
-                } else {
-                    bits.join(" · ")
-                };
+                // No persistent count summary: group headers already
+                // carry per-group totals, so a footer `N inbox · N
+                // attention` echo is a duplicate (#598 review). The
+                // status band stays reserved for transient messages.
+                self.status = String::new();
             }
         }
     }
@@ -1878,10 +1873,13 @@ fn render_surface_body(app: &mut App, frame: &mut ratatui::Frame, body: Rect) {
 
     // Row plan (tui-visual-v1 §5.7): `group (n)` headers interleaved
     // with item rows; `scroll_top` indexes plan rows, `cursor` indexes
-    // the filtered items.
+    // the filtered items. At wide width an item with metadata occupies
+    // a second muted line (`ItemMeta`) — title stays primary (#598).
+    let wide_rows = WidthMode::for_width(body.width) == WidthMode::Wide;
     enum PlanRow {
         Group { label: &'static str, count: usize },
-        Item(usize),
+        /// `meta` marks the item's muted second line (wide width only).
+        Item { idx: usize, meta: bool },
     }
     let mut counts: [usize; 4] = [0; 4];
     for item in &items {
@@ -1898,13 +1896,16 @@ fn render_surface_body(app: &mut App, frame: &mut ratatui::Frame, body: Rect) {
             });
             last_group = Some(g);
         }
-        plan.push(PlanRow::Item(pos));
+        plan.push(PlanRow::Item { idx: pos, meta: false });
+        if wide_rows && !item_metadata(item).is_empty() {
+            plan.push(PlanRow::Item { idx: pos, meta: true });
+        }
     }
 
     let visible = body.height as usize;
     let cursor_plan = plan
         .iter()
-        .position(|r| matches!(r, PlanRow::Item(p) if *p == app.cursor))
+        .position(|r| matches!(r, PlanRow::Item { idx, meta: false } if *idx == app.cursor))
         .unwrap_or(0);
     if cursor_plan < app.scroll_top {
         app.scroll_top = cursor_plan;
@@ -1945,8 +1946,36 @@ fn render_surface_body(app: &mut App, frame: &mut ratatui::Frame, body: Rect) {
                     Rect::new(body.x, row_y, body.width, 1),
                 );
             }
-            PlanRow::Item(idx) => {
+            PlanRow::Item { idx, meta } => {
                 let item = &items[*idx];
+                if wide_rows {
+                    let (lines, hits) =
+                        item_row_wide(app, item, *idx, *idx == app.cursor, body.width);
+                    // `meta` plan rows render the item's second line;
+                    // the title line also carries the chip hit region.
+                    let line = if *meta {
+                        lines.get(1).cloned().unwrap_or_else(|| lines[0].clone())
+                    } else {
+                        lines[0].clone()
+                    };
+                    app.hits.push(
+                        InboxHit::ItemRow(*idx).id(),
+                        Rect::new(body.x, row_y, body.width, 1),
+                    );
+                    if !*meta {
+                        for (hit, hx, hw) in &hits {
+                            app.hits.push(
+                                hit.id(),
+                                Rect::new(body.x + hx, row_y, *hw, 1),
+                            );
+                        }
+                    }
+                    frame.render_widget(
+                        Paragraph::new(line),
+                        Rect::new(body.x, row_y, body.width, 1),
+                    );
+                    continue;
+                }
                 let (line, hits) = item_row(app, item, *idx, *idx == app.cursor, body.width);
                 // Full-row click target first — chips are pushed after
                 // and win via topmost-hit resolution.
@@ -2122,6 +2151,20 @@ fn item_project_label(item: &TuiItem) -> Option<String> {
     }
 }
 
+/// Muted secondary metadata for one item: `agent · status` plus the
+/// project label (cwd's final component — the full path stays in
+/// detail). Empty when the pane carries neither.
+fn item_metadata(item: &TuiItem) -> String {
+    let mut secondary = item_agent_status(item);
+    if let Some(project) = item_project_label(item) {
+        if !secondary.is_empty() {
+            secondary.push_str("  ");
+        }
+        secondary.push_str(&project);
+    }
+    secondary
+}
+
 /// `agent · status` secondary text (tui-visual-v1 §5.7) — honest
 /// fallback to nothing when the pane has no agent info.
 fn item_agent_status(item: &TuiItem) -> String {
@@ -2169,13 +2212,7 @@ fn item_row(
         theme.foreground
     };
 
-    let mut secondary = item_agent_status(item);
-    if let Some(project) = item_project_label(item) {
-        if !secondary.is_empty() {
-            secondary.push_str("  ");
-        }
-        secondary.push_str(&project);
-    }
+    let secondary = item_metadata(item);
 
     let mut row = ListRow::new(&title);
     row.marker = Some((
@@ -2203,6 +2240,113 @@ fn item_row(
         .map(|(x, w)| vec![(InboxHit::ItemChip(idx, 0), x, w)])
         .unwrap_or_default();
     (composed.line, hits)
+}
+
+/// Wide (`>=92`) item anatomy (tui-visual-v2 §3.3.1, #598 review): the
+/// title stays primary on line 1 with badges right-aligned and the
+/// selected row's `settle` action *adjacent to the title* — not a
+/// far-edge action wall. `agent · status · project` metadata moves to
+/// a muted second line indented under the title, only when present.
+/// Returns the rendered lines (title first, metadata second when
+/// non-empty) plus `(hit, x, width)` regions relative to the row's
+/// left edge on the title line.
+fn item_row_wide(
+    app: &App,
+    item: &TuiItem,
+    idx: usize,
+    is_sel: bool,
+    width: u16,
+) -> (Vec<Line<'static>>, Vec<(InboxHit, u16, u16)>) {
+    let theme = &app.theme;
+    let has_title = item.title.is_some();
+    let title = item_title(item);
+    let title_style = if !has_title {
+        theme.muted
+    } else if item.attention {
+        theme.foreground.add_modifier(Modifier::BOLD)
+    } else {
+        theme.foreground
+    };
+    let marker = if is_sel { "▌ " } else { "  " };
+    let marker_style = if is_sel { theme.primary } else { theme.muted };
+    let marker_w = 2usize;
+
+    let mut badges = inbox_item_badges(item, theme, false);
+    badges.sort_by_key(|b| b.priority);
+
+    // settle stays the single reference action, painted only on the
+    // selected unorganized row — adjacent to the title, not at the
+    // far edge (tui-visual-v2 §2.3/§2.8).
+    let show_action = is_sel && item.in_inbox && item.organize.is_none();
+    let (action_spans, action_w) = if show_action {
+        button("settle", ButtonKind::Secondary, true, false, theme)
+    } else {
+        (Vec::new(), 0)
+    };
+
+    let title_w = unicode_width::UnicodeWidthStr::width(title.as_str());
+    let action_block = if show_action { action_w as usize + 2 } else { 0 };
+    let left_w = marker_w + title_w + action_block;
+
+    // Right cluster: badges only, joined by two cells, shed from the
+    // lowest priority until the row fits.
+    let badge_w = |bs: &[Badge]| -> usize {
+        bs.iter()
+            .map(|b| unicode_width::UnicodeWidthStr::width(b.text.as_str()))
+            .sum::<usize>()
+            + bs.len().saturating_sub(1) * 2
+    };
+    while badge_w(&badges) > 0 && left_w + 1 + badge_w(&badges) > width as usize {
+        badges.pop();
+    }
+    let right_w = badge_w(&badges);
+    let gap = (width as usize)
+        .saturating_sub(right_w)
+        .saturating_sub(left_w)
+        .max(usize::from(right_w > 0));
+
+    let mut spans: Vec<Span<'static>> = vec![
+        Span::styled(marker.to_string(), marker_style),
+        Span::styled(sanitize_display(&title), title_style),
+    ];
+    let mut action_rect = None;
+    if show_action {
+        spans.push(Span::raw("  "));
+        let ax = (marker_w + title_w + 2) as u16;
+        action_rect = Some((ax, action_w));
+        spans.extend(action_spans);
+    }
+    spans.push(Span::raw(" ".repeat(gap)));
+    for (i, badge) in badges.iter().enumerate() {
+        if i > 0 {
+            spans.push(Span::raw("  "));
+        }
+        spans.push(Span::styled(badge.text.clone(), badge.style));
+    }
+    let mut title_line = Line::from(spans);
+
+    let metadata = item_metadata(item);
+    let mut lines = Vec::with_capacity(2);
+    if is_sel {
+        title_line = selected_row(title_line, width, theme);
+    }
+    lines.push(title_line);
+
+    if !metadata.is_empty() {
+        let mut meta_line = Line::from(vec![
+            Span::raw(" ".repeat(marker_w)),
+            Span::styled(sanitize_display(&metadata), theme.muted),
+        ]);
+        if is_sel {
+            meta_line = selected_row(meta_line, width, theme);
+        }
+        lines.push(meta_line);
+    }
+
+    let hits = action_rect
+        .map(|(x, w)| vec![(InboxHit::ItemChip(idx, 0), x, w)])
+        .unwrap_or_default();
+    (lines, hits)
 }
 
 /// `expanded` detail (tui-visual-v1 §5.7): `#pane title` header +
@@ -2977,7 +3121,13 @@ mod tests {
         // badge — the header + `blocked` secondary carry the fact.
         assert!(!joined.contains("! attention"));
         let (_, ay) = find_text(&buf, "Blocked task").unwrap();
-        let row = row_text(&buf, ay, 0, 120);
+        // Wide rows are two lines: title + adjacent settle chip on the
+        // first, agent·status metadata indented on the second.
+        let row = format!(
+            "{}\n{}",
+            row_text(&buf, ay, 0, 120),
+            row_text(&buf, ay + 1, 0, 120)
+        );
         assert!(!row.contains('!'), "attention row keeps a redundant !: {row}");
         assert!(row.contains("blocked"), "blocked status missing: {row}");
     }

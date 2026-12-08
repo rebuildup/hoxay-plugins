@@ -157,7 +157,10 @@ impl ForgeTui {
             target_label: target_label.clone(),
             capability: None,
             forge,
-            status_left: "Git Forge".to_string(),
+            // No product-name status: the context strip already carries
+            // the surface identity — the status slot is for transient
+            // op results only (r2 review: stray "Git Forge" footer label).
+            status_left: String::new(),
             stack: vec![FScreen::Home { cursor: 0 }],
             tasks: Vec::new(),
             next_screen_id: 1,

@@ -998,9 +998,11 @@ impl App {
                     let a = &item.artifact;
                     // §3.12.1 row anatomy: title primary, filename
                     // fallback before the artifact id; `kind · size`
-                    // muted with the id as muted suffix; health state
-                    // lives on the group header, rows keep only
-                    // exceptional per-row badges.
+                    // muted. The artifact id itself stays in the
+                    // detail pane — list rows never repeat it when a
+                    // human label exists. Health state lives on the
+                    // group header, rows keep only exceptional
+                    // per-row badges.
                     let (primary, primary_style) = match &a.title {
                         Some(t) => (sanitize_display(t), None),
                         None => match artifact_filename(&a.resolved_path) {
@@ -1008,19 +1010,13 @@ impl App {
                             None => (sanitize_display(&a.artifact_id), Some(theme.muted)),
                         },
                     };
-                    let id_suffix =
-                        if a.title.is_some() || artifact_filename(&a.resolved_path).is_some() {
-                            format!(" · {}", short_artifact_id(&a.artifact_id))
-                        } else {
-                            String::new()
-                        };
                     let mut row = ListRow::new(&primary);
                     row.primary_style = primary_style;
                     row.marker = Some((
                         if is_sel { "▌ " } else { "  " }.to_string(),
                         if is_sel { theme.primary } else { theme.muted },
                     ));
-                    row.metadata = format!("{} · {}{}", a.kind, human_bytes(a.size), id_suffix);
+                    row.metadata = format!("{} · {}", a.kind, human_bytes(a.size));
                     if !a.refs.is_empty() {
                         row.badges.push(Badge::plain(
                             &format!("refs:{}", a.refs.len()),
@@ -1029,8 +1025,12 @@ impl App {
                         ));
                     }
                     if !a.warnings.is_empty() {
-                        row.badges.push(Badge::plain(
-                            &format!("warn:{}", a.warnings.len()),
+                        // Human label on the row; the raw warning codes
+                        // render in the detail pane.
+                        let n = a.warnings.len();
+                        row.badges.push(Badge::new(
+                            "⚠",
+                            &format!("{} warning{}", n, if n == 1 { "" } else { "s" }),
                             theme.warning,
                             30,
                         ));
@@ -2734,18 +2734,6 @@ fn text_w(s: &str) -> usize {
     UnicodeWidthStr::width(s)
 }
 
-/// Short artifact handle for row/context suffixes: `art-7e0a976b…` —
-/// enough to disambiguate without spending 28 columns on the full id
-/// (the detail view carries the complete id).
-fn short_artifact_id(id: &str) -> String {
-    if id.chars().count() > 12 {
-        let head: String = id.chars().take(12).collect();
-        format!("{}…", head)
-    } else {
-        id.to_string()
-    }
-}
-
 /// `label: value` detail field — muted label column, foreground
 /// value clipped to the row width.
 fn detail_field(theme: &Theme, label: &str, value: &str, width: usize) -> Line<'static> {
@@ -3616,6 +3604,35 @@ mod tests {
         // the ~45% list pane and shows the full resolved path.
         let (px, _) = find_text(&buf, "/r/report-page.html").expect("detail pane path");
         assert!(px > 50, "path should render in the detail pane, got x={px}");
+    }
+
+    #[test]
+    fn list_omits_artifact_id_and_raw_warning_codes() {
+        let mut warned = artifact(
+            "art-warn-1234567890abcdef",
+            Some("Quarterly summary"),
+            "/r/q3.html",
+            false,
+            false,
+        );
+        warned.warnings = vec!["checksum-mismatch".to_string()];
+        let mut app = app_with(vec![warned]);
+        let buf = render_app(&mut app, 120, 30);
+        let text = area_text(&buf, buf.area).join("\n");
+        // The list row carries the human warning label; the raw code
+        // and the artifact id live in the detail pane only.
+        let warn_line = text
+            .lines()
+            .find(|l| l.contains("warning"))
+            .expect("human warning badge row");
+        assert!(
+            warn_line.contains("Quarterly summary"),
+            "warning badge not on the item row: {warn_line}"
+        );
+        assert!(
+            !warn_line.contains("art-warn") && !warn_line.contains("checksum-mismatch"),
+            "id/raw code leaked into list row: {warn_line}"
+        );
     }
 
     #[test]
