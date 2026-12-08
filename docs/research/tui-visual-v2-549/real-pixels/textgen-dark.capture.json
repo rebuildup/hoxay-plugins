@@ -1,20 +1,14 @@
 {
- "name": "textgen-dark",
- "theme": "dark",
- "surface": "textgen",
- "cols": 120,
- "rows": 36,
- "anchors": [
-  "6 tasks",
-  "Thread title",
-  "Branch name",
-  "Commit message",
-  "Review guide"
- ],
- "window_id": 24159,
- "ghostty_pid": 33409,
- "child_pid": 33416,
- "typescript": "/tmp/tui-capture/work/textgen-dark-1796748279.typescript",
- "runner": "/tmp/tui-capture/runners/textgen-dark-1796748279.sh",
- "captured_at": "2026-12-09T01:44:43+0900"
+  "name": "textgen-dark",
+  "theme": "dark",
+  "surface": "textgen",
+  "cols": 120,
+  "rows": 36,
+  "anchors": ["6 tasks", "Thread title", "Branch name", "Commit message", "Review guide"],
+  "window_id": 24159,
+  "ghostty_pid": 33409,
+  "child_pid": 33416,
+  "typescript": "/tmp/tui-capture/work/textgen-dark-1796748279.typescript",
+  "runner": "/tmp/tui-capture/runners/textgen-dark-1796748279.sh",
+  "captured_at": "2026-12-09T01:44:43+0900"
 }

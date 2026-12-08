@@ -1,19 +1,14 @@
 {
- "name": "mcp-light",
- "theme": "light",
- "surface": "mcp",
- "cols": 120,
- "rows": 36,
- "anchors": [
-  "30/30",
-  "herdr_capability",
-  "session_snapshot",
-  "tools \u00b7 read-only"
- ],
- "window_id": 24302,
- "ghostty_pid": 44240,
- "child_pid": 44245,
- "typescript": "/tmp/tui-capture/work/mcp-light-1796748411.typescript",
- "runner": "/tmp/tui-capture/runners/mcp-light-1796748411.sh",
- "captured_at": "2026-12-09T01:46:54+0900"
+  "name": "mcp-light",
+  "theme": "light",
+  "surface": "mcp",
+  "cols": 120,
+  "rows": 36,
+  "anchors": ["30/30", "herdr_capability", "session_snapshot", "tools \u00b7 read-only"],
+  "window_id": 24302,
+  "ghostty_pid": 44240,
+  "child_pid": 44245,
+  "typescript": "/tmp/tui-capture/work/mcp-light-1796748411.typescript",
+  "runner": "/tmp/tui-capture/runners/mcp-light-1796748411.sh",
+  "captured_at": "2026-12-09T01:46:54+0900"
 }

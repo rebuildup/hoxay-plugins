@@ -1,745 +1,745 @@
 {
- "generated_from": "capture/manifest.py",
- "assets": [
-  {
-   "surface": "git",
-   "fixture": {
-    "/tmp/git-tui-repo": "c7b9c52fc4835b85d2230aea39d6092f4ad6468210a50e69b29cf6abc4928f16"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
-   "asset": "tui-visual-v2/png/git/console.png",
-   "kind": "console",
-   "scenario": "main",
-   "frame": "01-changes",
-   "image_sha256": "6444df79b116c08bfe5134784fa3a1fa31b1e1d497f66657edde11c36c015ff2",
-   "evidence_sha256": "3dea270f54ffcdf5702e492b716bca2687e3f01ba863deb7bb80005f06cef083"
-  },
-  {
-   "surface": "git",
-   "fixture": {
-    "/tmp/git-tui-repo": "c7b9c52fc4835b85d2230aea39d6092f4ad6468210a50e69b29cf6abc4928f16"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
-   "asset": "tui-visual-v2/png/git/narrow.png",
-   "kind": "narrow",
-   "scenario": "narrow",
-   "frame": "narrow-01-w40.txt",
-   "image_sha256": "2e8526e44d1913a98f0c8890eef7896a5360fcc51cf283748528f61645b2a041",
-   "evidence_sha256": "ef19cdb441b910484e14eaf59ccf2e91862ab9dea9718df8a0416fc6523cac33"
-  },
-  {
-   "surface": "git",
-   "fixture": {
-    "/tmp/git-tui-repo": "c7b9c52fc4835b85d2230aea39d6092f4ad6468210a50e69b29cf6abc4928f16"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
-   "asset": "tui-visual-v2/ansi/git.png",
-   "kind": "ansi",
-   "scenario": "main",
-   "frame": "01-changes",
-   "image_sha256": "1218f769273a19337b7eaf4df5105e1b3c2f1a8e3ee4d73e893b0959fd83ed21",
-   "typescript_sha256": "f3d61d504d8fcaed611b6d1fc833df59f786f14e43b6ca4be1be586154e60b30"
-  },
-  {
-   "surface": "git-forge",
-   "fixture": {
-    "/tmp/git-forge-tui549/snapshot.json": "ecd8e47d31465210015d118dd42f27a24b9afb7478de1edc001d7aedbc803071",
-    "/tmp/git-forge-tui549/gh-stub": "missing"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
-   "asset": "tui-visual-v2/png/git-forge/console.png",
-   "kind": "console",
-   "scenario": "main",
-   "frame": "01-home-console",
-   "image_sha256": "8f092f97aeb47f8a3bc528d33de46c16d6a3930140bbb54a7c064d45cea3a944",
-   "evidence_sha256": "8f5f1811db708ac4219cc323aacd43cb03997cda2a339af3a38a0c54534e35e9"
-  },
-  {
-   "surface": "git-forge",
-   "fixture": {
-    "/tmp/git-forge-tui549/snapshot.json": "ecd8e47d31465210015d118dd42f27a24b9afb7478de1edc001d7aedbc803071",
-    "/tmp/git-forge-tui549/gh-stub": "missing"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
-   "asset": "tui-visual-v2/png/git-forge/narrow.png",
-   "kind": "narrow",
-   "scenario": "narrow",
-   "frame": "w40-01-home.txt",
-   "image_sha256": "168cce50fec5a7c046b2c9816871416a916d8ec6eca09fd65e6b72575cd1465d",
-   "evidence_sha256": "49810674f3929785f8d5a6834755b1a07662372d8fa2ed10a4d3f79a183fa87f"
-  },
-  {
-   "surface": "git-forge",
-   "fixture": {
-    "/tmp/git-forge-tui549/snapshot.json": "ecd8e47d31465210015d118dd42f27a24b9afb7478de1edc001d7aedbc803071",
-    "/tmp/git-forge-tui549/gh-stub": "missing"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
-   "asset": "tui-visual-v2/ansi/git-forge.png",
-   "kind": "ansi",
-   "scenario": "main",
-   "frame": "01-home-console",
-   "image_sha256": "c457629908d8aa5fd1a822ab4e6f155a58f4078918e3736c453f070eea10c08f",
-   "typescript_sha256": "02104c02e61d1ec4d8f7de998751c7db070daff99874b4929120f59fc706304d"
-  },
-  {
-   "surface": "inbox",
-   "fixture": {
-    "/tmp/inbox-tui549/snapshot.json": "872de79b5195b40edb5c0c98830fef3305373a48d63d8a1fbf807de9d507804b",
-    "/tmp/inbox-tui549/xdg-state": "ff8ab2b9332b15c3cbeec2434059343e620afc1b8faf91a5126330c322700bfd"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
-   "asset": "tui-visual-v2/png/inbox/console.png",
-   "kind": "console",
-   "scenario": "main",
-   "frame": "01-console",
-   "image_sha256": "c1286149ab065abcb058b92c58eb1ae1447628a921717c976a97364fd313a1f3",
-   "evidence_sha256": "80a15034ffb556566ebf93a8c5969c2a653979a2b2dddd4428adec45d07bd810"
-  },
-  {
-   "surface": "inbox",
-   "fixture": {
-    "/tmp/inbox-tui549/snapshot.json": "872de79b5195b40edb5c0c98830fef3305373a48d63d8a1fbf807de9d507804b",
-    "/tmp/inbox-tui549/xdg-state": "ff8ab2b9332b15c3cbeec2434059343e620afc1b8faf91a5126330c322700bfd"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
-   "asset": "tui-visual-v2/png/inbox/narrow.png",
-   "kind": "narrow",
-   "scenario": "narrow",
-   "frame": "narrow-04-narrow-48.txt",
-   "image_sha256": "fb252315d4283ac9c6f86b11753ba25b2b37a14933a9c78386f5f050e99fce17",
-   "evidence_sha256": "71496984e4b86b7136767b6a8dcec13ae6b5f9fe329d18d0687ec68cf5fdb34a"
-  },
-  {
-   "surface": "inbox",
-   "fixture": {
-    "/tmp/inbox-tui549/snapshot.json": "872de79b5195b40edb5c0c98830fef3305373a48d63d8a1fbf807de9d507804b",
-    "/tmp/inbox-tui549/xdg-state": "ff8ab2b9332b15c3cbeec2434059343e620afc1b8faf91a5126330c322700bfd"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
-   "asset": "tui-visual-v2/ansi/inbox.png",
-   "kind": "ansi",
-   "scenario": "main",
-   "frame": "01-console",
-   "image_sha256": "6a4d87d98c5ca0df451d37a10e1b68f21722ba752e355b4a9be6780e898cdab3",
-   "typescript_sha256": "929f69a939593d0bbe89cc9453cd46bea877d0580afb42f2a7e65bd9703973aa"
-  },
-  {
-   "surface": "usage",
-   "fixture": {
-    "/tmp/usage-tui549/snapshot.json": "872de79b5195b40edb5c0c98830fef3305373a48d63d8a1fbf807de9d507804b",
-    "/tmp/conv-tui-state": "6662c3d33095ee605789033d93043c5a6cbbdbbd3c9f573983abf8e97f85d97e",
-    "/tmp/conv-tui-xdg": "c20923659724c4394afa6bb4df9be0b664fe2ceb44e7c5117aedec2ff88226a5"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
-   "asset": "tui-visual-v2/png/usage/console.png",
-   "kind": "console",
-   "scenario": "main",
-   "frame": "01-usage-console",
-   "image_sha256": "19dfff50b3bd679b295293d7de8ace08de3cb7b809f861a295966ba8ae9eb667",
-   "evidence_sha256": "32595e22058fa9d0b019728c01afcf9b4d2589aacb6b26e8940436859ae3945c"
-  },
-  {
-   "surface": "usage",
-   "fixture": {
-    "/tmp/usage-tui549/snapshot.json": "872de79b5195b40edb5c0c98830fef3305373a48d63d8a1fbf807de9d507804b",
-    "/tmp/conv-tui-state": "6662c3d33095ee605789033d93043c5a6cbbdbbd3c9f573983abf8e97f85d97e",
-    "/tmp/conv-tui-xdg": "c20923659724c4394afa6bb4df9be0b664fe2ceb44e7c5117aedec2ff88226a5"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
-   "asset": "tui-visual-v2/png/usage/narrow.png",
-   "kind": "narrow",
-   "scenario": "narrow",
-   "frame": "narrow-04-w40.txt",
-   "image_sha256": "3cbd40c34b156f4515c8bc4e7c2c3a2f26cd988c9298e584059344e8fde19fff",
-   "evidence_sha256": "5c01b6b2b4824a2b7875aefabf4b269a179a9dddf9603058c7dfafca03578b6c"
-  },
-  {
-   "surface": "usage",
-   "fixture": {
-    "/tmp/usage-tui549/snapshot.json": "872de79b5195b40edb5c0c98830fef3305373a48d63d8a1fbf807de9d507804b",
-    "/tmp/conv-tui-state": "6662c3d33095ee605789033d93043c5a6cbbdbbd3c9f573983abf8e97f85d97e",
-    "/tmp/conv-tui-xdg": "c20923659724c4394afa6bb4df9be0b664fe2ceb44e7c5117aedec2ff88226a5"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
-   "asset": "tui-visual-v2/ansi/usage.png",
-   "kind": "ansi",
-   "scenario": "main",
-   "frame": "01-usage-console",
-   "image_sha256": "79dbe95d1b1b88d470f91ea22f46aab6b82275478850cc3f2d1c20b3615520df",
-   "typescript_sha256": "93c6d168fc5500eaec96a5e4b224be78d49641570365afd361a62f88f34ca46f"
-  },
-  {
-   "surface": "secrets",
-   "fixture": {
-    "/tmp/conv-tui-snapshot.json": "ba28f09f52525cd456c15aeb666f08513d88ef75b6ba48c7dffebb71948f80c9",
-    "/tmp/secrets-tui-state": "a56ce9f1fe05e28761362fc843eee4fdc0d8e3eefe64d4fa0faa32699196037e",
-    "/tmp/secrets-tui-config": "041fb23e31fa0f0765cdf065476373a5b7af9749f6d7b057b807e509248f3406"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
-   "asset": "tui-visual-v2/png/secrets/console.png",
-   "kind": "console",
-   "scenario": "main",
-   "frame": "01-console",
-   "image_sha256": "f030362881ac3a269d3b2cebc95e623100ac0abfba46661ec1e8034af5d9cb56",
-   "evidence_sha256": "b79a3dd1ee4660a4bd8d465594f37ed528def4e6d16756ed53de96ba9db456ab"
-  },
-  {
-   "surface": "secrets",
-   "fixture": {
-    "/tmp/conv-tui-snapshot.json": "ba28f09f52525cd456c15aeb666f08513d88ef75b6ba48c7dffebb71948f80c9",
-    "/tmp/secrets-tui-state": "a56ce9f1fe05e28761362fc843eee4fdc0d8e3eefe64d4fa0faa32699196037e",
-    "/tmp/secrets-tui-config": "041fb23e31fa0f0765cdf065476373a5b7af9749f6d7b057b807e509248f3406"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
-   "asset": "tui-visual-v2/png/secrets/narrow.png",
-   "kind": "narrow",
-   "scenario": "narrow",
-   "frame": "narrow-04-narrow-40.txt",
-   "image_sha256": "9e630bdab7edcd4cfa0fa32a80310fe1d5228bf5e3d34b58fbf2175a818c43f6",
-   "evidence_sha256": "ee63f1f4fbf9d6e71662e9244ba56ab22c336343b6dbad8d4562881b95a6eb1c"
-  },
-  {
-   "surface": "secrets",
-   "fixture": {
-    "/tmp/conv-tui-snapshot.json": "ba28f09f52525cd456c15aeb666f08513d88ef75b6ba48c7dffebb71948f80c9",
-    "/tmp/secrets-tui-state": "a56ce9f1fe05e28761362fc843eee4fdc0d8e3eefe64d4fa0faa32699196037e",
-    "/tmp/secrets-tui-config": "041fb23e31fa0f0765cdf065476373a5b7af9749f6d7b057b807e509248f3406"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
-   "asset": "tui-visual-v2/ansi/secrets.png",
-   "kind": "ansi",
-   "scenario": "main",
-   "frame": "01-console",
-   "image_sha256": "f1878b478c23fa682674d2f0a453a42024d1697a6790fad8e0ea59394344cdc2",
-   "typescript_sha256": "ca33d17f9f9344495ee9e3a2268df72b7af1a9f7f327963769ca91e4aa70b364"
-  },
-  {
-   "surface": "artifacts",
-   "fixture": {
-    "/tmp/artifacts-tui-snapshot.json": "5ee03007fe6b825f64087e15e9b115c2c1ee4da4d89c539bee47c47c09a8f3aa",
-    "/tmp/artifacts-tui-state": "f079e0a81e3004fe0a6882fbb9d4e1db4ba248766a761e07fe9de1ef26250a8a"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
-   "asset": "tui-visual-v2/png/artifacts/console.png",
-   "kind": "console",
-   "scenario": "main",
-   "frame": "01-console",
-   "image_sha256": "afb4ab96c369b6642038b5b50a6d5fd8134b14bf616f8e7baefc84079a1cd2dc",
-   "evidence_sha256": "ac107831511d3fd894bf37585a867840c490e7f04d6e023c8655424c51e55927"
-  },
-  {
-   "surface": "artifacts",
-   "fixture": {
-    "/tmp/artifacts-tui-snapshot.json": "5ee03007fe6b825f64087e15e9b115c2c1ee4da4d89c539bee47c47c09a8f3aa",
-    "/tmp/artifacts-tui-state": "f079e0a81e3004fe0a6882fbb9d4e1db4ba248766a761e07fe9de1ef26250a8a"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
-   "asset": "tui-visual-v2/png/artifacts/narrow.png",
-   "kind": "narrow",
-   "scenario": "narrow",
-   "frame": "narrow-05-w40.txt",
-   "image_sha256": "c0c9687c716030741b92d5e244c4416c29e223211769d325a9945874afe9082d",
-   "evidence_sha256": "74bad7169c08e8378437732064bcaa64d9734333fc950c829e36545d74dee6e2"
-  },
-  {
-   "surface": "artifacts",
-   "fixture": {
-    "/tmp/artifacts-tui-snapshot.json": "5ee03007fe6b825f64087e15e9b115c2c1ee4da4d89c539bee47c47c09a8f3aa",
-    "/tmp/artifacts-tui-state": "f079e0a81e3004fe0a6882fbb9d4e1db4ba248766a761e07fe9de1ef26250a8a"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
-   "asset": "tui-visual-v2/ansi/artifacts.png",
-   "kind": "ansi",
-   "scenario": "main",
-   "frame": "01-console",
-   "image_sha256": "b8710368ddb698bf7ca048643f303986908251d957b4e90468d0321b1db71176",
-   "typescript_sha256": "7fe64d5575ed662f8911add6aebcb4cb9d01761b81722a555e1fe9956612c7d2"
-  },
-  {
-   "surface": "conversations",
-   "fixture": {
-    "/tmp/conv-tui-snapshot.json": "ba28f09f52525cd456c15aeb666f08513d88ef75b6ba48c7dffebb71948f80c9",
-    "/tmp/conv-tui-state": "6662c3d33095ee605789033d93043c5a6cbbdbbd3c9f573983abf8e97f85d97e"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
-   "asset": "tui-visual-v2/png/conversations/console.png",
-   "kind": "console",
-   "scenario": "main",
-   "frame": "01-console",
-   "image_sha256": "5cd3c1c60e0d97affe2210eff0f8db1feb300bd53969ce37b39781c77995003b",
-   "evidence_sha256": "0b40ccec47d6ddc4397c98b6960b1265fa8d942edff8540630407e079cfc286c"
-  },
-  {
-   "surface": "conversations",
-   "fixture": {
-    "/tmp/conv-tui-snapshot.json": "ba28f09f52525cd456c15aeb666f08513d88ef75b6ba48c7dffebb71948f80c9",
-    "/tmp/conv-tui-state": "6662c3d33095ee605789033d93043c5a6cbbdbbd3c9f573983abf8e97f85d97e"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
-   "asset": "tui-visual-v2/png/conversations/narrow.png",
-   "kind": "narrow",
-   "scenario": "narrow",
-   "frame": "narrow-05-w40.txt",
-   "image_sha256": "480b1c235aee1f642cf7d2393c10e4557a37303b5c9cddf5c1e24cf5057da028",
-   "evidence_sha256": "598a499152475cebbcdd2cbd13e177fc00ff89c638aafc0273ea348f3dd6cc79"
-  },
-  {
-   "surface": "conversations",
-   "fixture": {
-    "/tmp/conv-tui-snapshot.json": "ba28f09f52525cd456c15aeb666f08513d88ef75b6ba48c7dffebb71948f80c9",
-    "/tmp/conv-tui-state": "6662c3d33095ee605789033d93043c5a6cbbdbbd3c9f573983abf8e97f85d97e"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
-   "asset": "tui-visual-v2/ansi/conversations.png",
-   "kind": "ansi",
-   "scenario": "main",
-   "frame": "01-console",
-   "image_sha256": "1cf792dda8b2225bf2c6aba323370fb766f230b7db4201b94ab352a7de3a610e",
-   "typescript_sha256": "6f14c24e536cd8be3ae16fb3e0558b1bccb18c1e3e5856ef9168abedfb2cf092"
-  },
-  {
-   "surface": "controls",
-   "fixture": {
-    "/tmp/herdr-iso-tui549/controls/snapshot.json": "e1cba2b8fdffaf064ff615061e2a5a2a39ee9888bd4e045dc02b2f4faa30256d"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
-   "asset": "tui-visual-v2/png/controls/console.png",
-   "kind": "console",
-   "scenario": "main",
-   "frame": "01-console",
-   "image_sha256": "50877cda2a8d322413f223a7e6c8f94054efc6d0b2262aa07a1ebfa90fda7ab8",
-   "evidence_sha256": "81178934d26da0ebd64f78b3c5ef392f4a8e5bed38f27ea073d159b0a66e8425"
-  },
-  {
-   "surface": "controls",
-   "fixture": {
-    "/tmp/herdr-iso-tui549/controls/snapshot.json": "e1cba2b8fdffaf064ff615061e2a5a2a39ee9888bd4e045dc02b2f4faa30256d"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
-   "asset": "tui-visual-v2/png/controls/narrow.png",
-   "kind": "narrow",
-   "scenario": "narrow",
-   "frame": "narrow-06-w40.txt",
-   "image_sha256": "a6d9f7e9134584c830ddd51cb20dd9f1f5949bfdf729c7a83bd2f655c504081b",
-   "evidence_sha256": "d36b3c728d6dc515eaf294204c576c3788730775d4de0af5f440d05f3ecf137b"
-  },
-  {
-   "surface": "controls",
-   "fixture": {
-    "/tmp/herdr-iso-tui549/controls/snapshot.json": "e1cba2b8fdffaf064ff615061e2a5a2a39ee9888bd4e045dc02b2f4faa30256d"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
-   "asset": "tui-visual-v2/ansi/controls.png",
-   "kind": "ansi",
-   "scenario": "main",
-   "frame": "01-console",
-   "image_sha256": "d7554a1a85911face74b38420a369f424acd05bbf4a4ce1e9e3f0f50dcff6dac",
-   "typescript_sha256": "fbf891bec7affabe8c6d100a9ca6aa079189d7e80ab2619ed8ff30ad17f8dec4"
-  },
-  {
-   "surface": "machines",
-   "fixture": {
-    "/tmp/herdr-iso-tui549/controls/snapshot.json": "e1cba2b8fdffaf064ff615061e2a5a2a39ee9888bd4e045dc02b2f4faa30256d",
-    "/tmp/machines-tui-state": "3c9fc2c15b5d5ce0e88916f301dc19532b687f46fe746ac7903cab54146fcbdb"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
-   "asset": "tui-visual-v2/png/machines/console.png",
-   "kind": "console",
-   "scenario": "main",
-   "frame": "01-console",
-   "image_sha256": "9ec7b2c15945677c633381fbcc32f195fa51346720ab1b6b929d6e8e975443ac",
-   "evidence_sha256": "068af40d4d2337cc3bde9561ecca2e28af21014dbcf2f94ec3c959e4dcf03b5d"
-  },
-  {
-   "surface": "machines",
-   "fixture": {
-    "/tmp/herdr-iso-tui549/controls/snapshot.json": "e1cba2b8fdffaf064ff615061e2a5a2a39ee9888bd4e045dc02b2f4faa30256d",
-    "/tmp/machines-tui-state": "3c9fc2c15b5d5ce0e88916f301dc19532b687f46fe746ac7903cab54146fcbdb"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
-   "asset": "tui-visual-v2/png/machines/narrow.png",
-   "kind": "narrow",
-   "scenario": "narrow",
-   "frame": "narrow-02-w40.txt",
-   "image_sha256": "3bf6a70e2f6e327f9b9c7018ae9a88d16b02a4c5cde877595e8491da23607472",
-   "evidence_sha256": "e8ef22759723dfa2325842ee89f93ae4c3d1347b8809bff2aeeb743aa97ee9c0"
-  },
-  {
-   "surface": "machines",
-   "fixture": {
-    "/tmp/herdr-iso-tui549/controls/snapshot.json": "e1cba2b8fdffaf064ff615061e2a5a2a39ee9888bd4e045dc02b2f4faa30256d",
-    "/tmp/machines-tui-state": "3c9fc2c15b5d5ce0e88916f301dc19532b687f46fe746ac7903cab54146fcbdb"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
-   "asset": "tui-visual-v2/ansi/machines.png",
-   "kind": "ansi",
-   "scenario": "main",
-   "frame": "01-console",
-   "image_sha256": "df6878fd6cb91b0ce489f77912a5a5ecaa570420ef55f6624c78da5e97b6b203",
-   "typescript_sha256": "93d83ce897c5ba609152a583440103bce1225891a0ef870017fd3caae3c40756"
-  },
-  {
-   "surface": "mcp",
-   "fixture": {},
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
-   "asset": "tui-visual-v2/png/mcp/console.png",
-   "kind": "console",
-   "scenario": "main",
-   "frame": "01-console",
-   "image_sha256": "6a78d47ed7e055a77e72ec079097fe7b325d3b0ccb080afce4de057c39c31362",
-   "evidence_sha256": "30f4abebe3535dcbacc9a7ee08c6ff0deb3326ad182e483d9b1e102f3ad480e4"
-  },
-  {
-   "surface": "mcp",
-   "fixture": {},
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
-   "asset": "tui-visual-v2/png/mcp/narrow.png",
-   "kind": "narrow",
-   "scenario": "narrow",
-   "frame": "narrow-02-w40.txt",
-   "image_sha256": "b6787106517ab543e566a11528361d68b465e48d9daadbe429c51526673e53ea",
-   "evidence_sha256": "58c4d56792833988dab2ea8f7a2dce76e0cfbdbbadd15bec4b30ede427d98b05"
-  },
-  {
-   "surface": "mcp",
-   "fixture": {},
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
-   "asset": "tui-visual-v2/ansi/mcp.png",
-   "kind": "ansi",
-   "scenario": "main",
-   "frame": "01-console",
-   "image_sha256": "61f18b01faab6294871b1fedb46126080f8a880be525e87f51d7320b3d58a52a",
-   "typescript_sha256": "abf7512c0d082dc6c671d737276986be68444615ec11c9c91c9b276b8d961637"
-  },
-  {
-   "surface": "projects",
-   "fixture": {
-    "/tmp/herdr-iso-tui549/projects/snapshot.json": "90f86cbb3e9f4e99dcb6e5ac6fb1e226d28988ac0a06e8b3cb1763de9f536c5c",
-    "/tmp/projects-tui-state": "60b6574cbc2095240e5953de7134204f4f93f9aff9d002c0a52b731dbbf5ff27",
-    "/tmp/projects-tui-config": "f6825754bdf9e14c25c2e3015c8865fb82d78d20729c7fd8f745357ecb0e2c3a",
-    "/tmp/projects-tui-repos": "a8809321b8a198eaf6dbc94ef73545a8e7db6c7207eddcc84182513f084e1436"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
-   "asset": "tui-visual-v2/png/projects/console.png",
-   "kind": "console",
-   "scenario": "main",
-   "frame": "01-console",
-   "image_sha256": "3b2082921167bfb47014d86de652f21069d40065f8437d0f162bdbd71035cee4",
-   "evidence_sha256": "8b58f929620baf7a2b53568ce9abad90688484bb9349b33ec6dd9c0110e9d380"
-  },
-  {
-   "surface": "projects",
-   "fixture": {
-    "/tmp/herdr-iso-tui549/projects/snapshot.json": "90f86cbb3e9f4e99dcb6e5ac6fb1e226d28988ac0a06e8b3cb1763de9f536c5c",
-    "/tmp/projects-tui-state": "60b6574cbc2095240e5953de7134204f4f93f9aff9d002c0a52b731dbbf5ff27",
-    "/tmp/projects-tui-config": "f6825754bdf9e14c25c2e3015c8865fb82d78d20729c7fd8f745357ecb0e2c3a",
-    "/tmp/projects-tui-repos": "a8809321b8a198eaf6dbc94ef73545a8e7db6c7207eddcc84182513f084e1436"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
-   "asset": "tui-visual-v2/png/projects/narrow.png",
-   "kind": "narrow",
-   "scenario": "narrow",
-   "frame": "narrow-04-w40-console.txt",
-   "image_sha256": "a309bbdea14b37aeb75b954b35d04ddff80fbeaf78f7d901ecbcb04bf328b519",
-   "evidence_sha256": "db077fcc973008b8b460f555b67b13d8fdef7406211a08e788e7e1d0cb88c0fe"
-  },
-  {
-   "surface": "projects",
-   "fixture": {
-    "/tmp/herdr-iso-tui549/projects/snapshot.json": "90f86cbb3e9f4e99dcb6e5ac6fb1e226d28988ac0a06e8b3cb1763de9f536c5c",
-    "/tmp/projects-tui-state": "60b6574cbc2095240e5953de7134204f4f93f9aff9d002c0a52b731dbbf5ff27",
-    "/tmp/projects-tui-config": "f6825754bdf9e14c25c2e3015c8865fb82d78d20729c7fd8f745357ecb0e2c3a",
-    "/tmp/projects-tui-repos": "a8809321b8a198eaf6dbc94ef73545a8e7db6c7207eddcc84182513f084e1436"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
-   "asset": "tui-visual-v2/ansi/projects.png",
-   "kind": "ansi",
-   "scenario": "main",
-   "frame": "01-console",
-   "image_sha256": "e480a03c7e18b8d3ca66a1f8e0922c9f8bdecb6ee223c6a0dfa4dc419065cf59",
-   "typescript_sha256": "35f0e1b107b9bb9327ebee2096745eb08d5ef4ee08dcf3ba4855a53cb541fe60"
-  },
-  {
-   "surface": "projects-scripts",
-   "fixture": {
-    "/tmp/herdr-iso-tui549/projects/snapshot.json": "90f86cbb3e9f4e99dcb6e5ac6fb1e226d28988ac0a06e8b3cb1763de9f536c5c",
-    "/tmp/projects-tui-state": "60b6574cbc2095240e5953de7134204f4f93f9aff9d002c0a52b731dbbf5ff27",
-    "/tmp/projects-tui-config": "f6825754bdf9e14c25c2e3015c8865fb82d78d20729c7fd8f745357ecb0e2c3a",
-    "/tmp/projects-tui-repos": "a8809321b8a198eaf6dbc94ef73545a8e7db6c7207eddcc84182513f084e1436"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
-   "asset": "tui-visual-v2/png/projects-scripts/console.png",
-   "kind": "console",
-   "scenario": "main",
-   "frame": "01-target-console",
-   "image_sha256": "569961191922e91bb2afe6d979a7d2736de3af39d21c66077416aaeac285e03d",
-   "evidence_sha256": "bbf27bdff95e2ccb92f791a0465ea7f74501b8e96019c820aad48ab7af3bf628"
-  },
-  {
-   "surface": "projects-scripts",
-   "fixture": {
-    "/tmp/herdr-iso-tui549/projects/snapshot.json": "90f86cbb3e9f4e99dcb6e5ac6fb1e226d28988ac0a06e8b3cb1763de9f536c5c",
-    "/tmp/projects-tui-state": "60b6574cbc2095240e5953de7134204f4f93f9aff9d002c0a52b731dbbf5ff27",
-    "/tmp/projects-tui-config": "f6825754bdf9e14c25c2e3015c8865fb82d78d20729c7fd8f745357ecb0e2c3a",
-    "/tmp/projects-tui-repos": "a8809321b8a198eaf6dbc94ef73545a8e7db6c7207eddcc84182513f084e1436"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
-   "asset": "tui-visual-v2/png/projects-scripts/narrow.png",
-   "kind": "narrow",
-   "scenario": "narrow",
-   "frame": "narrow-04-w40-console.txt",
-   "image_sha256": "c039804354124a71f9915df95735d76378930e96c7418b6e91aaae6821fde655",
-   "evidence_sha256": "dbc42e28aac9db4be2c3db542f5b8a5322c2a83e4a973349c44db36988aa450d"
-  },
-  {
-   "surface": "projects-scripts",
-   "fixture": {
-    "/tmp/herdr-iso-tui549/projects/snapshot.json": "90f86cbb3e9f4e99dcb6e5ac6fb1e226d28988ac0a06e8b3cb1763de9f536c5c",
-    "/tmp/projects-tui-state": "60b6574cbc2095240e5953de7134204f4f93f9aff9d002c0a52b731dbbf5ff27",
-    "/tmp/projects-tui-config": "f6825754bdf9e14c25c2e3015c8865fb82d78d20729c7fd8f745357ecb0e2c3a",
-    "/tmp/projects-tui-repos": "a8809321b8a198eaf6dbc94ef73545a8e7db6c7207eddcc84182513f084e1436"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
-   "asset": "tui-visual-v2/ansi/projects-scripts.png",
-   "kind": "ansi",
-   "scenario": "main",
-   "frame": "01-target-console",
-   "image_sha256": "948ea1155a4dae3c1085d593ac5a35653a445a38bf7721ae9fc6cb6172a90540",
-   "typescript_sha256": "a8971717487603b9c8beee2cde26530cff304f1e2d9655f9024414ee7863a924"
-  },
-  {
-   "surface": "automations",
-   "fixture": {
-    "/tmp/auto-tui-state/state.json": "939416c6c7188ebc562d6530c80e8ce50bafb3315845cc1eb6b9dc9a3155cdae",
-    "/tmp/auto-tui549/herdr.sock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "/tmp/auto-tui549/snapshot.json": "872de79b5195b40edb5c0c98830fef3305373a48d63d8a1fbf807de9d507804b"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
-   "asset": "tui-visual-v2/png/automations/console.png",
-   "kind": "console",
-   "scenario": "main",
-   "frame": "01-console",
-   "image_sha256": "81e370b1e3bc18602117792b118fb5300d4faad4c4f43c9eddb60a54c01fd5e5",
-   "evidence_sha256": "cff3f20b7ad14f12caf2692389bcb7796bee31d2b85a6d90f19e303ecb3aba0f"
-  },
-  {
-   "surface": "automations",
-   "fixture": {
-    "/tmp/auto-tui-state/state.json": "939416c6c7188ebc562d6530c80e8ce50bafb3315845cc1eb6b9dc9a3155cdae",
-    "/tmp/auto-tui549/herdr.sock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "/tmp/auto-tui549/snapshot.json": "872de79b5195b40edb5c0c98830fef3305373a48d63d8a1fbf807de9d507804b"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
-   "asset": "tui-visual-v2/png/automations/narrow.png",
-   "kind": "narrow",
-   "scenario": "narrow",
-   "frame": "narrow-05-w40.txt",
-   "image_sha256": "82c8baa8133ca9768f76eb96e87b8ef32728ed064f360010f8773bb3809d359a",
-   "evidence_sha256": "89410d023527521b4f29f968521690bc620f7a1e38a29af11c6a6f87bd469cea"
-  },
-  {
-   "surface": "automations",
-   "fixture": {
-    "/tmp/auto-tui-state/state.json": "939416c6c7188ebc562d6530c80e8ce50bafb3315845cc1eb6b9dc9a3155cdae",
-    "/tmp/auto-tui549/herdr.sock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "/tmp/auto-tui549/snapshot.json": "872de79b5195b40edb5c0c98830fef3305373a48d63d8a1fbf807de9d507804b"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
-   "asset": "tui-visual-v2/ansi/automations.png",
-   "kind": "ansi",
-   "scenario": "main",
-   "frame": "01-console",
-   "image_sha256": "ba1f4acd7c4bf1d827bd28474e22a774a3999cbb5369b8f2ff78a470a3e37813",
-   "typescript_sha256": "0238c426687b73779e2980ccb6126752ce4142633d319162e165688128f61cdc"
-  },
-  {
-   "surface": "checkpoints",
-   "fixture": {
-    "/tmp/ckpt-tui-state": "dd27a98f7e7e44bdc9686ef29b59fb3177243a964c575ed4a8cf76a2e7b36082",
-    "/tmp/ckpt-tui-config": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
-   "asset": "tui-visual-v2/png/checkpoints/console.png",
-   "kind": "console",
-   "scenario": "main",
-   "frame": "01-console",
-   "image_sha256": "0f8bdf6a6ee4336a919f91be61acac21a1eac00f852a1dc9676dbb7466b9e93a",
-   "evidence_sha256": "07cebaa2a86d0eed1b2d13e6cf03d4a8f97fdb2a7f78910051123d82957f458e"
-  },
-  {
-   "surface": "checkpoints",
-   "fixture": {
-    "/tmp/ckpt-tui-state": "dd27a98f7e7e44bdc9686ef29b59fb3177243a964c575ed4a8cf76a2e7b36082",
-    "/tmp/ckpt-tui-config": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
-   "asset": "tui-visual-v2/png/checkpoints/narrow.png",
-   "kind": "narrow",
-   "scenario": "narrow",
-   "frame": "narrow-05-w40.txt",
-   "image_sha256": "9811af3971a7c91e92de7e3f9aef9ef069137c4d061830301a0d4c6baa50a6e9",
-   "evidence_sha256": "1a7b2ae17f1781ec7b6a964ad35f3f44c5e0e2f68193b456e0159da748e66971"
-  },
-  {
-   "surface": "checkpoints",
-   "fixture": {
-    "/tmp/ckpt-tui-state": "dd27a98f7e7e44bdc9686ef29b59fb3177243a964c575ed4a8cf76a2e7b36082",
-    "/tmp/ckpt-tui-config": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
-   "asset": "tui-visual-v2/ansi/checkpoints.png",
-   "kind": "ansi",
-   "scenario": "main",
-   "frame": "01-console",
-   "image_sha256": "0428b084276b3d09f80c7e505929488b1e0bfad6c8d54a00adaab58f38f3ece0",
-   "typescript_sha256": "9d5c81daf2fbbdfd3c7b5173e7d0935b97a101022274ca05eafd615c302655dd"
-  },
-  {
-   "surface": "handoff",
-   "fixture": {
-    "/tmp/handoff-tui549/snapshot.json": "2ff83110e693e2aceaa255ae6bdd71f37ef41ecc07b2b48730c3c0e6958ca627",
-    "/tmp/handoff-tui-state": "845aa19464d7b53e8d383d2fff322ecdf1cfc73707a81ccbcf56431e500f8cb8"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
-   "asset": "tui-visual-v2/png/handoff/console.png",
-   "kind": "console",
-   "scenario": "main",
-   "frame": "01-console",
-   "image_sha256": "8d4b8258a79343df6910f228a514d3e060911186dc688836b6715d69b023b3db",
-   "evidence_sha256": "8ba1d60eb5873c6834d49ab8a1d1d1b8239e2edd09f24120688906621fed7da7"
-  },
-  {
-   "surface": "handoff",
-   "fixture": {
-    "/tmp/handoff-tui549/snapshot.json": "2ff83110e693e2aceaa255ae6bdd71f37ef41ecc07b2b48730c3c0e6958ca627",
-    "/tmp/handoff-tui-state": "845aa19464d7b53e8d383d2fff322ecdf1cfc73707a81ccbcf56431e500f8cb8"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
-   "asset": "tui-visual-v2/png/handoff/narrow.png",
-   "kind": "narrow",
-   "scenario": "narrow",
-   "frame": "narrow-05-w40.txt",
-   "image_sha256": "f456dd2aec28ca6b8182ed93735367d1c49e2253e6eda8bb8de96d04b5af5f8b",
-   "evidence_sha256": "d83bd6dac0850355398dad5d3dc118a6d0aebf599cc59d2d0536d941c2fb7936"
-  },
-  {
-   "surface": "handoff",
-   "fixture": {
-    "/tmp/handoff-tui549/snapshot.json": "2ff83110e693e2aceaa255ae6bdd71f37ef41ecc07b2b48730c3c0e6958ca627",
-    "/tmp/handoff-tui-state": "845aa19464d7b53e8d383d2fff322ecdf1cfc73707a81ccbcf56431e500f8cb8"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
-   "asset": "tui-visual-v2/ansi/handoff.png",
-   "kind": "ansi",
-   "scenario": "main",
-   "frame": "01-console",
-   "image_sha256": "772f8f0f31326ce228dbca4676252936879758fb057c6ad706e3ab175688bada",
-   "typescript_sha256": "281c18472e02a5db0340a6384a75cf7988d0f72eb4ca71e38a335f8b9e7f00bf"
-  },
-  {
-   "surface": "textgen",
-   "fixture": {
-    "/tmp/textgen-tui-xdg/snapshot.json": "5c48c44896d65de4cff88c0c448b243edbe59ef57017b02ecb2836a14039b11e",
-    "/tmp/textgen-tui-xdg/state": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
-   "asset": "tui-visual-v2/png/textgen/console.png",
-   "kind": "console",
-   "scenario": "main",
-   "frame": "01-console",
-   "image_sha256": "3557af7a0f80aff62766c921192cf1163bafe76fa4039b12be4d9156fd501861",
-   "evidence_sha256": "4c1c809ac18521652fcb558c0383c7ee17fccdfaaabbb4befb84759b20fa8ba8"
-  },
-  {
-   "surface": "textgen",
-   "fixture": {
-    "/tmp/textgen-tui-xdg/snapshot.json": "5c48c44896d65de4cff88c0c448b243edbe59ef57017b02ecb2836a14039b11e",
-    "/tmp/textgen-tui-xdg/state": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
-   "asset": "tui-visual-v2/png/textgen/narrow.png",
-   "kind": "narrow",
-   "scenario": "narrow",
-   "frame": "narrow-04-w40.txt",
-   "image_sha256": "0e78c1b4c2b0f2b9ed4c7b1af62905af6fed508d72768780c49be332ee49ba3a",
-   "evidence_sha256": "acd752ca59f7cbb1a74f9edf05725eec214492795ebb46db2ab3a939fd0e1f40"
-  },
-  {
-   "surface": "textgen",
-   "fixture": {
-    "/tmp/textgen-tui-xdg/snapshot.json": "5c48c44896d65de4cff88c0c448b243edbe59ef57017b02ecb2836a14039b11e",
-    "/tmp/textgen-tui-xdg/state": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
-   "asset": "tui-visual-v2/ansi/textgen.png",
-   "kind": "ansi",
-   "scenario": "main",
-   "frame": "01-console",
-   "image_sha256": "764f7c040d5af84cd91e5c7501c25f23ac88646517cbd4df8f3cc5b8cf756b3b",
-   "typescript_sha256": "ecad121687bec18f5e7d5f11f684a54c9709a8cb4994c3db2dca37ff332df880"
-  },
-  {
-   "asset": "tui-visual-v2/png/git/compare.png",
-   "kind": "compare",
-   "surface": "git",
-   "scenario": "main",
-   "frame": "05-compare",
-   "image_sha256": "1e725f33acfd44916c4979ef8b9b691b9d78d81d31d7cb5cc45c3d8ad6cb623a",
-   "evidence_sha256": "e14d193c068c03547df525f9fd35c0a6bc5fc5e1680c1910339c35eed29fc4b4",
-   "fixture": {
-    "/tmp/git-tui-repo": "c7b9c52fc4835b85d2230aea39d6092f4ad6468210a50e69b29cf6abc4928f16"
-   },
-   "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-   "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4"
-  }
- ]
+  "generated_from": "capture/manifest.py",
+  "assets": [
+    {
+      "surface": "git",
+      "fixture": {
+        "/tmp/git-tui-repo": "c7b9c52fc4835b85d2230aea39d6092f4ad6468210a50e69b29cf6abc4928f16"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
+      "asset": "tui-visual-v2/png/git/console.png",
+      "kind": "console",
+      "scenario": "main",
+      "frame": "01-changes",
+      "image_sha256": "6444df79b116c08bfe5134784fa3a1fa31b1e1d497f66657edde11c36c015ff2",
+      "evidence_sha256": "3dea270f54ffcdf5702e492b716bca2687e3f01ba863deb7bb80005f06cef083"
+    },
+    {
+      "surface": "git",
+      "fixture": {
+        "/tmp/git-tui-repo": "c7b9c52fc4835b85d2230aea39d6092f4ad6468210a50e69b29cf6abc4928f16"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
+      "asset": "tui-visual-v2/png/git/narrow.png",
+      "kind": "narrow",
+      "scenario": "narrow",
+      "frame": "narrow-01-w40.txt",
+      "image_sha256": "2e8526e44d1913a98f0c8890eef7896a5360fcc51cf283748528f61645b2a041",
+      "evidence_sha256": "ef19cdb441b910484e14eaf59ccf2e91862ab9dea9718df8a0416fc6523cac33"
+    },
+    {
+      "surface": "git",
+      "fixture": {
+        "/tmp/git-tui-repo": "c7b9c52fc4835b85d2230aea39d6092f4ad6468210a50e69b29cf6abc4928f16"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
+      "asset": "tui-visual-v2/ansi/git.png",
+      "kind": "ansi",
+      "scenario": "main",
+      "frame": "01-changes",
+      "image_sha256": "1218f769273a19337b7eaf4df5105e1b3c2f1a8e3ee4d73e893b0959fd83ed21",
+      "typescript_sha256": "f3d61d504d8fcaed611b6d1fc833df59f786f14e43b6ca4be1be586154e60b30"
+    },
+    {
+      "surface": "git-forge",
+      "fixture": {
+        "/tmp/git-forge-tui549/snapshot.json": "ecd8e47d31465210015d118dd42f27a24b9afb7478de1edc001d7aedbc803071",
+        "/tmp/git-forge-tui549/gh-stub": "missing"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
+      "asset": "tui-visual-v2/png/git-forge/console.png",
+      "kind": "console",
+      "scenario": "main",
+      "frame": "01-home-console",
+      "image_sha256": "8f092f97aeb47f8a3bc528d33de46c16d6a3930140bbb54a7c064d45cea3a944",
+      "evidence_sha256": "8f5f1811db708ac4219cc323aacd43cb03997cda2a339af3a38a0c54534e35e9"
+    },
+    {
+      "surface": "git-forge",
+      "fixture": {
+        "/tmp/git-forge-tui549/snapshot.json": "ecd8e47d31465210015d118dd42f27a24b9afb7478de1edc001d7aedbc803071",
+        "/tmp/git-forge-tui549/gh-stub": "missing"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
+      "asset": "tui-visual-v2/png/git-forge/narrow.png",
+      "kind": "narrow",
+      "scenario": "narrow",
+      "frame": "w40-01-home.txt",
+      "image_sha256": "168cce50fec5a7c046b2c9816871416a916d8ec6eca09fd65e6b72575cd1465d",
+      "evidence_sha256": "49810674f3929785f8d5a6834755b1a07662372d8fa2ed10a4d3f79a183fa87f"
+    },
+    {
+      "surface": "git-forge",
+      "fixture": {
+        "/tmp/git-forge-tui549/snapshot.json": "ecd8e47d31465210015d118dd42f27a24b9afb7478de1edc001d7aedbc803071",
+        "/tmp/git-forge-tui549/gh-stub": "missing"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
+      "asset": "tui-visual-v2/ansi/git-forge.png",
+      "kind": "ansi",
+      "scenario": "main",
+      "frame": "01-home-console",
+      "image_sha256": "c457629908d8aa5fd1a822ab4e6f155a58f4078918e3736c453f070eea10c08f",
+      "typescript_sha256": "02104c02e61d1ec4d8f7de998751c7db070daff99874b4929120f59fc706304d"
+    },
+    {
+      "surface": "inbox",
+      "fixture": {
+        "/tmp/inbox-tui549/snapshot.json": "872de79b5195b40edb5c0c98830fef3305373a48d63d8a1fbf807de9d507804b",
+        "/tmp/inbox-tui549/xdg-state": "ff8ab2b9332b15c3cbeec2434059343e620afc1b8faf91a5126330c322700bfd"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
+      "asset": "tui-visual-v2/png/inbox/console.png",
+      "kind": "console",
+      "scenario": "main",
+      "frame": "01-console",
+      "image_sha256": "c1286149ab065abcb058b92c58eb1ae1447628a921717c976a97364fd313a1f3",
+      "evidence_sha256": "80a15034ffb556566ebf93a8c5969c2a653979a2b2dddd4428adec45d07bd810"
+    },
+    {
+      "surface": "inbox",
+      "fixture": {
+        "/tmp/inbox-tui549/snapshot.json": "872de79b5195b40edb5c0c98830fef3305373a48d63d8a1fbf807de9d507804b",
+        "/tmp/inbox-tui549/xdg-state": "ff8ab2b9332b15c3cbeec2434059343e620afc1b8faf91a5126330c322700bfd"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
+      "asset": "tui-visual-v2/png/inbox/narrow.png",
+      "kind": "narrow",
+      "scenario": "narrow",
+      "frame": "narrow-04-narrow-48.txt",
+      "image_sha256": "fb252315d4283ac9c6f86b11753ba25b2b37a14933a9c78386f5f050e99fce17",
+      "evidence_sha256": "71496984e4b86b7136767b6a8dcec13ae6b5f9fe329d18d0687ec68cf5fdb34a"
+    },
+    {
+      "surface": "inbox",
+      "fixture": {
+        "/tmp/inbox-tui549/snapshot.json": "872de79b5195b40edb5c0c98830fef3305373a48d63d8a1fbf807de9d507804b",
+        "/tmp/inbox-tui549/xdg-state": "ff8ab2b9332b15c3cbeec2434059343e620afc1b8faf91a5126330c322700bfd"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
+      "asset": "tui-visual-v2/ansi/inbox.png",
+      "kind": "ansi",
+      "scenario": "main",
+      "frame": "01-console",
+      "image_sha256": "6a4d87d98c5ca0df451d37a10e1b68f21722ba752e355b4a9be6780e898cdab3",
+      "typescript_sha256": "929f69a939593d0bbe89cc9453cd46bea877d0580afb42f2a7e65bd9703973aa"
+    },
+    {
+      "surface": "usage",
+      "fixture": {
+        "/tmp/usage-tui549/snapshot.json": "872de79b5195b40edb5c0c98830fef3305373a48d63d8a1fbf807de9d507804b",
+        "/tmp/conv-tui-state": "6662c3d33095ee605789033d93043c5a6cbbdbbd3c9f573983abf8e97f85d97e",
+        "/tmp/conv-tui-xdg": "c20923659724c4394afa6bb4df9be0b664fe2ceb44e7c5117aedec2ff88226a5"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
+      "asset": "tui-visual-v2/png/usage/console.png",
+      "kind": "console",
+      "scenario": "main",
+      "frame": "01-usage-console",
+      "image_sha256": "19dfff50b3bd679b295293d7de8ace08de3cb7b809f861a295966ba8ae9eb667",
+      "evidence_sha256": "32595e22058fa9d0b019728c01afcf9b4d2589aacb6b26e8940436859ae3945c"
+    },
+    {
+      "surface": "usage",
+      "fixture": {
+        "/tmp/usage-tui549/snapshot.json": "872de79b5195b40edb5c0c98830fef3305373a48d63d8a1fbf807de9d507804b",
+        "/tmp/conv-tui-state": "6662c3d33095ee605789033d93043c5a6cbbdbbd3c9f573983abf8e97f85d97e",
+        "/tmp/conv-tui-xdg": "c20923659724c4394afa6bb4df9be0b664fe2ceb44e7c5117aedec2ff88226a5"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
+      "asset": "tui-visual-v2/png/usage/narrow.png",
+      "kind": "narrow",
+      "scenario": "narrow",
+      "frame": "narrow-04-w40.txt",
+      "image_sha256": "3cbd40c34b156f4515c8bc4e7c2c3a2f26cd988c9298e584059344e8fde19fff",
+      "evidence_sha256": "5c01b6b2b4824a2b7875aefabf4b269a179a9dddf9603058c7dfafca03578b6c"
+    },
+    {
+      "surface": "usage",
+      "fixture": {
+        "/tmp/usage-tui549/snapshot.json": "872de79b5195b40edb5c0c98830fef3305373a48d63d8a1fbf807de9d507804b",
+        "/tmp/conv-tui-state": "6662c3d33095ee605789033d93043c5a6cbbdbbd3c9f573983abf8e97f85d97e",
+        "/tmp/conv-tui-xdg": "c20923659724c4394afa6bb4df9be0b664fe2ceb44e7c5117aedec2ff88226a5"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
+      "asset": "tui-visual-v2/ansi/usage.png",
+      "kind": "ansi",
+      "scenario": "main",
+      "frame": "01-usage-console",
+      "image_sha256": "79dbe95d1b1b88d470f91ea22f46aab6b82275478850cc3f2d1c20b3615520df",
+      "typescript_sha256": "93c6d168fc5500eaec96a5e4b224be78d49641570365afd361a62f88f34ca46f"
+    },
+    {
+      "surface": "secrets",
+      "fixture": {
+        "/tmp/conv-tui-snapshot.json": "ba28f09f52525cd456c15aeb666f08513d88ef75b6ba48c7dffebb71948f80c9",
+        "/tmp/secrets-tui-state": "a56ce9f1fe05e28761362fc843eee4fdc0d8e3eefe64d4fa0faa32699196037e",
+        "/tmp/secrets-tui-config": "041fb23e31fa0f0765cdf065476373a5b7af9749f6d7b057b807e509248f3406"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
+      "asset": "tui-visual-v2/png/secrets/console.png",
+      "kind": "console",
+      "scenario": "main",
+      "frame": "01-console",
+      "image_sha256": "f030362881ac3a269d3b2cebc95e623100ac0abfba46661ec1e8034af5d9cb56",
+      "evidence_sha256": "b79a3dd1ee4660a4bd8d465594f37ed528def4e6d16756ed53de96ba9db456ab"
+    },
+    {
+      "surface": "secrets",
+      "fixture": {
+        "/tmp/conv-tui-snapshot.json": "ba28f09f52525cd456c15aeb666f08513d88ef75b6ba48c7dffebb71948f80c9",
+        "/tmp/secrets-tui-state": "a56ce9f1fe05e28761362fc843eee4fdc0d8e3eefe64d4fa0faa32699196037e",
+        "/tmp/secrets-tui-config": "041fb23e31fa0f0765cdf065476373a5b7af9749f6d7b057b807e509248f3406"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
+      "asset": "tui-visual-v2/png/secrets/narrow.png",
+      "kind": "narrow",
+      "scenario": "narrow",
+      "frame": "narrow-04-narrow-40.txt",
+      "image_sha256": "9e630bdab7edcd4cfa0fa32a80310fe1d5228bf5e3d34b58fbf2175a818c43f6",
+      "evidence_sha256": "ee63f1f4fbf9d6e71662e9244ba56ab22c336343b6dbad8d4562881b95a6eb1c"
+    },
+    {
+      "surface": "secrets",
+      "fixture": {
+        "/tmp/conv-tui-snapshot.json": "ba28f09f52525cd456c15aeb666f08513d88ef75b6ba48c7dffebb71948f80c9",
+        "/tmp/secrets-tui-state": "a56ce9f1fe05e28761362fc843eee4fdc0d8e3eefe64d4fa0faa32699196037e",
+        "/tmp/secrets-tui-config": "041fb23e31fa0f0765cdf065476373a5b7af9749f6d7b057b807e509248f3406"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
+      "asset": "tui-visual-v2/ansi/secrets.png",
+      "kind": "ansi",
+      "scenario": "main",
+      "frame": "01-console",
+      "image_sha256": "f1878b478c23fa682674d2f0a453a42024d1697a6790fad8e0ea59394344cdc2",
+      "typescript_sha256": "ca33d17f9f9344495ee9e3a2268df72b7af1a9f7f327963769ca91e4aa70b364"
+    },
+    {
+      "surface": "artifacts",
+      "fixture": {
+        "/tmp/artifacts-tui-snapshot.json": "5ee03007fe6b825f64087e15e9b115c2c1ee4da4d89c539bee47c47c09a8f3aa",
+        "/tmp/artifacts-tui-state": "f079e0a81e3004fe0a6882fbb9d4e1db4ba248766a761e07fe9de1ef26250a8a"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
+      "asset": "tui-visual-v2/png/artifacts/console.png",
+      "kind": "console",
+      "scenario": "main",
+      "frame": "01-console",
+      "image_sha256": "afb4ab96c369b6642038b5b50a6d5fd8134b14bf616f8e7baefc84079a1cd2dc",
+      "evidence_sha256": "ac107831511d3fd894bf37585a867840c490e7f04d6e023c8655424c51e55927"
+    },
+    {
+      "surface": "artifacts",
+      "fixture": {
+        "/tmp/artifacts-tui-snapshot.json": "5ee03007fe6b825f64087e15e9b115c2c1ee4da4d89c539bee47c47c09a8f3aa",
+        "/tmp/artifacts-tui-state": "f079e0a81e3004fe0a6882fbb9d4e1db4ba248766a761e07fe9de1ef26250a8a"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
+      "asset": "tui-visual-v2/png/artifacts/narrow.png",
+      "kind": "narrow",
+      "scenario": "narrow",
+      "frame": "narrow-05-w40.txt",
+      "image_sha256": "c0c9687c716030741b92d5e244c4416c29e223211769d325a9945874afe9082d",
+      "evidence_sha256": "74bad7169c08e8378437732064bcaa64d9734333fc950c829e36545d74dee6e2"
+    },
+    {
+      "surface": "artifacts",
+      "fixture": {
+        "/tmp/artifacts-tui-snapshot.json": "5ee03007fe6b825f64087e15e9b115c2c1ee4da4d89c539bee47c47c09a8f3aa",
+        "/tmp/artifacts-tui-state": "f079e0a81e3004fe0a6882fbb9d4e1db4ba248766a761e07fe9de1ef26250a8a"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
+      "asset": "tui-visual-v2/ansi/artifacts.png",
+      "kind": "ansi",
+      "scenario": "main",
+      "frame": "01-console",
+      "image_sha256": "b8710368ddb698bf7ca048643f303986908251d957b4e90468d0321b1db71176",
+      "typescript_sha256": "7fe64d5575ed662f8911add6aebcb4cb9d01761b81722a555e1fe9956612c7d2"
+    },
+    {
+      "surface": "conversations",
+      "fixture": {
+        "/tmp/conv-tui-snapshot.json": "ba28f09f52525cd456c15aeb666f08513d88ef75b6ba48c7dffebb71948f80c9",
+        "/tmp/conv-tui-state": "6662c3d33095ee605789033d93043c5a6cbbdbbd3c9f573983abf8e97f85d97e"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
+      "asset": "tui-visual-v2/png/conversations/console.png",
+      "kind": "console",
+      "scenario": "main",
+      "frame": "01-console",
+      "image_sha256": "5cd3c1c60e0d97affe2210eff0f8db1feb300bd53969ce37b39781c77995003b",
+      "evidence_sha256": "0b40ccec47d6ddc4397c98b6960b1265fa8d942edff8540630407e079cfc286c"
+    },
+    {
+      "surface": "conversations",
+      "fixture": {
+        "/tmp/conv-tui-snapshot.json": "ba28f09f52525cd456c15aeb666f08513d88ef75b6ba48c7dffebb71948f80c9",
+        "/tmp/conv-tui-state": "6662c3d33095ee605789033d93043c5a6cbbdbbd3c9f573983abf8e97f85d97e"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
+      "asset": "tui-visual-v2/png/conversations/narrow.png",
+      "kind": "narrow",
+      "scenario": "narrow",
+      "frame": "narrow-05-w40.txt",
+      "image_sha256": "480b1c235aee1f642cf7d2393c10e4557a37303b5c9cddf5c1e24cf5057da028",
+      "evidence_sha256": "598a499152475cebbcdd2cbd13e177fc00ff89c638aafc0273ea348f3dd6cc79"
+    },
+    {
+      "surface": "conversations",
+      "fixture": {
+        "/tmp/conv-tui-snapshot.json": "ba28f09f52525cd456c15aeb666f08513d88ef75b6ba48c7dffebb71948f80c9",
+        "/tmp/conv-tui-state": "6662c3d33095ee605789033d93043c5a6cbbdbbd3c9f573983abf8e97f85d97e"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
+      "asset": "tui-visual-v2/ansi/conversations.png",
+      "kind": "ansi",
+      "scenario": "main",
+      "frame": "01-console",
+      "image_sha256": "1cf792dda8b2225bf2c6aba323370fb766f230b7db4201b94ab352a7de3a610e",
+      "typescript_sha256": "6f14c24e536cd8be3ae16fb3e0558b1bccb18c1e3e5856ef9168abedfb2cf092"
+    },
+    {
+      "surface": "controls",
+      "fixture": {
+        "/tmp/herdr-iso-tui549/controls/snapshot.json": "e1cba2b8fdffaf064ff615061e2a5a2a39ee9888bd4e045dc02b2f4faa30256d"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
+      "asset": "tui-visual-v2/png/controls/console.png",
+      "kind": "console",
+      "scenario": "main",
+      "frame": "01-console",
+      "image_sha256": "50877cda2a8d322413f223a7e6c8f94054efc6d0b2262aa07a1ebfa90fda7ab8",
+      "evidence_sha256": "81178934d26da0ebd64f78b3c5ef392f4a8e5bed38f27ea073d159b0a66e8425"
+    },
+    {
+      "surface": "controls",
+      "fixture": {
+        "/tmp/herdr-iso-tui549/controls/snapshot.json": "e1cba2b8fdffaf064ff615061e2a5a2a39ee9888bd4e045dc02b2f4faa30256d"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
+      "asset": "tui-visual-v2/png/controls/narrow.png",
+      "kind": "narrow",
+      "scenario": "narrow",
+      "frame": "narrow-06-w40.txt",
+      "image_sha256": "a6d9f7e9134584c830ddd51cb20dd9f1f5949bfdf729c7a83bd2f655c504081b",
+      "evidence_sha256": "d36b3c728d6dc515eaf294204c576c3788730775d4de0af5f440d05f3ecf137b"
+    },
+    {
+      "surface": "controls",
+      "fixture": {
+        "/tmp/herdr-iso-tui549/controls/snapshot.json": "e1cba2b8fdffaf064ff615061e2a5a2a39ee9888bd4e045dc02b2f4faa30256d"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
+      "asset": "tui-visual-v2/ansi/controls.png",
+      "kind": "ansi",
+      "scenario": "main",
+      "frame": "01-console",
+      "image_sha256": "d7554a1a85911face74b38420a369f424acd05bbf4a4ce1e9e3f0f50dcff6dac",
+      "typescript_sha256": "fbf891bec7affabe8c6d100a9ca6aa079189d7e80ab2619ed8ff30ad17f8dec4"
+    },
+    {
+      "surface": "machines",
+      "fixture": {
+        "/tmp/herdr-iso-tui549/controls/snapshot.json": "e1cba2b8fdffaf064ff615061e2a5a2a39ee9888bd4e045dc02b2f4faa30256d",
+        "/tmp/machines-tui-state": "3c9fc2c15b5d5ce0e88916f301dc19532b687f46fe746ac7903cab54146fcbdb"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
+      "asset": "tui-visual-v2/png/machines/console.png",
+      "kind": "console",
+      "scenario": "main",
+      "frame": "01-console",
+      "image_sha256": "9ec7b2c15945677c633381fbcc32f195fa51346720ab1b6b929d6e8e975443ac",
+      "evidence_sha256": "068af40d4d2337cc3bde9561ecca2e28af21014dbcf2f94ec3c959e4dcf03b5d"
+    },
+    {
+      "surface": "machines",
+      "fixture": {
+        "/tmp/herdr-iso-tui549/controls/snapshot.json": "e1cba2b8fdffaf064ff615061e2a5a2a39ee9888bd4e045dc02b2f4faa30256d",
+        "/tmp/machines-tui-state": "3c9fc2c15b5d5ce0e88916f301dc19532b687f46fe746ac7903cab54146fcbdb"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
+      "asset": "tui-visual-v2/png/machines/narrow.png",
+      "kind": "narrow",
+      "scenario": "narrow",
+      "frame": "narrow-02-w40.txt",
+      "image_sha256": "3bf6a70e2f6e327f9b9c7018ae9a88d16b02a4c5cde877595e8491da23607472",
+      "evidence_sha256": "e8ef22759723dfa2325842ee89f93ae4c3d1347b8809bff2aeeb743aa97ee9c0"
+    },
+    {
+      "surface": "machines",
+      "fixture": {
+        "/tmp/herdr-iso-tui549/controls/snapshot.json": "e1cba2b8fdffaf064ff615061e2a5a2a39ee9888bd4e045dc02b2f4faa30256d",
+        "/tmp/machines-tui-state": "3c9fc2c15b5d5ce0e88916f301dc19532b687f46fe746ac7903cab54146fcbdb"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
+      "asset": "tui-visual-v2/ansi/machines.png",
+      "kind": "ansi",
+      "scenario": "main",
+      "frame": "01-console",
+      "image_sha256": "df6878fd6cb91b0ce489f77912a5a5ecaa570420ef55f6624c78da5e97b6b203",
+      "typescript_sha256": "93d83ce897c5ba609152a583440103bce1225891a0ef870017fd3caae3c40756"
+    },
+    {
+      "surface": "mcp",
+      "fixture": {},
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
+      "asset": "tui-visual-v2/png/mcp/console.png",
+      "kind": "console",
+      "scenario": "main",
+      "frame": "01-console",
+      "image_sha256": "6a78d47ed7e055a77e72ec079097fe7b325d3b0ccb080afce4de057c39c31362",
+      "evidence_sha256": "30f4abebe3535dcbacc9a7ee08c6ff0deb3326ad182e483d9b1e102f3ad480e4"
+    },
+    {
+      "surface": "mcp",
+      "fixture": {},
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
+      "asset": "tui-visual-v2/png/mcp/narrow.png",
+      "kind": "narrow",
+      "scenario": "narrow",
+      "frame": "narrow-02-w40.txt",
+      "image_sha256": "b6787106517ab543e566a11528361d68b465e48d9daadbe429c51526673e53ea",
+      "evidence_sha256": "58c4d56792833988dab2ea8f7a2dce76e0cfbdbbadd15bec4b30ede427d98b05"
+    },
+    {
+      "surface": "mcp",
+      "fixture": {},
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
+      "asset": "tui-visual-v2/ansi/mcp.png",
+      "kind": "ansi",
+      "scenario": "main",
+      "frame": "01-console",
+      "image_sha256": "61f18b01faab6294871b1fedb46126080f8a880be525e87f51d7320b3d58a52a",
+      "typescript_sha256": "abf7512c0d082dc6c671d737276986be68444615ec11c9c91c9b276b8d961637"
+    },
+    {
+      "surface": "projects",
+      "fixture": {
+        "/tmp/herdr-iso-tui549/projects/snapshot.json": "90f86cbb3e9f4e99dcb6e5ac6fb1e226d28988ac0a06e8b3cb1763de9f536c5c",
+        "/tmp/projects-tui-state": "60b6574cbc2095240e5953de7134204f4f93f9aff9d002c0a52b731dbbf5ff27",
+        "/tmp/projects-tui-config": "f6825754bdf9e14c25c2e3015c8865fb82d78d20729c7fd8f745357ecb0e2c3a",
+        "/tmp/projects-tui-repos": "a8809321b8a198eaf6dbc94ef73545a8e7db6c7207eddcc84182513f084e1436"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
+      "asset": "tui-visual-v2/png/projects/console.png",
+      "kind": "console",
+      "scenario": "main",
+      "frame": "01-console",
+      "image_sha256": "3b2082921167bfb47014d86de652f21069d40065f8437d0f162bdbd71035cee4",
+      "evidence_sha256": "8b58f929620baf7a2b53568ce9abad90688484bb9349b33ec6dd9c0110e9d380"
+    },
+    {
+      "surface": "projects",
+      "fixture": {
+        "/tmp/herdr-iso-tui549/projects/snapshot.json": "90f86cbb3e9f4e99dcb6e5ac6fb1e226d28988ac0a06e8b3cb1763de9f536c5c",
+        "/tmp/projects-tui-state": "60b6574cbc2095240e5953de7134204f4f93f9aff9d002c0a52b731dbbf5ff27",
+        "/tmp/projects-tui-config": "f6825754bdf9e14c25c2e3015c8865fb82d78d20729c7fd8f745357ecb0e2c3a",
+        "/tmp/projects-tui-repos": "a8809321b8a198eaf6dbc94ef73545a8e7db6c7207eddcc84182513f084e1436"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
+      "asset": "tui-visual-v2/png/projects/narrow.png",
+      "kind": "narrow",
+      "scenario": "narrow",
+      "frame": "narrow-04-w40-console.txt",
+      "image_sha256": "a309bbdea14b37aeb75b954b35d04ddff80fbeaf78f7d901ecbcb04bf328b519",
+      "evidence_sha256": "db077fcc973008b8b460f555b67b13d8fdef7406211a08e788e7e1d0cb88c0fe"
+    },
+    {
+      "surface": "projects",
+      "fixture": {
+        "/tmp/herdr-iso-tui549/projects/snapshot.json": "90f86cbb3e9f4e99dcb6e5ac6fb1e226d28988ac0a06e8b3cb1763de9f536c5c",
+        "/tmp/projects-tui-state": "60b6574cbc2095240e5953de7134204f4f93f9aff9d002c0a52b731dbbf5ff27",
+        "/tmp/projects-tui-config": "f6825754bdf9e14c25c2e3015c8865fb82d78d20729c7fd8f745357ecb0e2c3a",
+        "/tmp/projects-tui-repos": "a8809321b8a198eaf6dbc94ef73545a8e7db6c7207eddcc84182513f084e1436"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
+      "asset": "tui-visual-v2/ansi/projects.png",
+      "kind": "ansi",
+      "scenario": "main",
+      "frame": "01-console",
+      "image_sha256": "e480a03c7e18b8d3ca66a1f8e0922c9f8bdecb6ee223c6a0dfa4dc419065cf59",
+      "typescript_sha256": "35f0e1b107b9bb9327ebee2096745eb08d5ef4ee08dcf3ba4855a53cb541fe60"
+    },
+    {
+      "surface": "projects-scripts",
+      "fixture": {
+        "/tmp/herdr-iso-tui549/projects/snapshot.json": "90f86cbb3e9f4e99dcb6e5ac6fb1e226d28988ac0a06e8b3cb1763de9f536c5c",
+        "/tmp/projects-tui-state": "60b6574cbc2095240e5953de7134204f4f93f9aff9d002c0a52b731dbbf5ff27",
+        "/tmp/projects-tui-config": "f6825754bdf9e14c25c2e3015c8865fb82d78d20729c7fd8f745357ecb0e2c3a",
+        "/tmp/projects-tui-repos": "a8809321b8a198eaf6dbc94ef73545a8e7db6c7207eddcc84182513f084e1436"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
+      "asset": "tui-visual-v2/png/projects-scripts/console.png",
+      "kind": "console",
+      "scenario": "main",
+      "frame": "01-target-console",
+      "image_sha256": "569961191922e91bb2afe6d979a7d2736de3af39d21c66077416aaeac285e03d",
+      "evidence_sha256": "bbf27bdff95e2ccb92f791a0465ea7f74501b8e96019c820aad48ab7af3bf628"
+    },
+    {
+      "surface": "projects-scripts",
+      "fixture": {
+        "/tmp/herdr-iso-tui549/projects/snapshot.json": "90f86cbb3e9f4e99dcb6e5ac6fb1e226d28988ac0a06e8b3cb1763de9f536c5c",
+        "/tmp/projects-tui-state": "60b6574cbc2095240e5953de7134204f4f93f9aff9d002c0a52b731dbbf5ff27",
+        "/tmp/projects-tui-config": "f6825754bdf9e14c25c2e3015c8865fb82d78d20729c7fd8f745357ecb0e2c3a",
+        "/tmp/projects-tui-repos": "a8809321b8a198eaf6dbc94ef73545a8e7db6c7207eddcc84182513f084e1436"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
+      "asset": "tui-visual-v2/png/projects-scripts/narrow.png",
+      "kind": "narrow",
+      "scenario": "narrow",
+      "frame": "narrow-04-w40-console.txt",
+      "image_sha256": "c039804354124a71f9915df95735d76378930e96c7418b6e91aaae6821fde655",
+      "evidence_sha256": "dbc42e28aac9db4be2c3db542f5b8a5322c2a83e4a973349c44db36988aa450d"
+    },
+    {
+      "surface": "projects-scripts",
+      "fixture": {
+        "/tmp/herdr-iso-tui549/projects/snapshot.json": "90f86cbb3e9f4e99dcb6e5ac6fb1e226d28988ac0a06e8b3cb1763de9f536c5c",
+        "/tmp/projects-tui-state": "60b6574cbc2095240e5953de7134204f4f93f9aff9d002c0a52b731dbbf5ff27",
+        "/tmp/projects-tui-config": "f6825754bdf9e14c25c2e3015c8865fb82d78d20729c7fd8f745357ecb0e2c3a",
+        "/tmp/projects-tui-repos": "a8809321b8a198eaf6dbc94ef73545a8e7db6c7207eddcc84182513f084e1436"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4",
+      "asset": "tui-visual-v2/ansi/projects-scripts.png",
+      "kind": "ansi",
+      "scenario": "main",
+      "frame": "01-target-console",
+      "image_sha256": "948ea1155a4dae3c1085d593ac5a35653a445a38bf7721ae9fc6cb6172a90540",
+      "typescript_sha256": "a8971717487603b9c8beee2cde26530cff304f1e2d9655f9024414ee7863a924"
+    },
+    {
+      "surface": "automations",
+      "fixture": {
+        "/tmp/auto-tui-state/state.json": "939416c6c7188ebc562d6530c80e8ce50bafb3315845cc1eb6b9dc9a3155cdae",
+        "/tmp/auto-tui549/herdr.sock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "/tmp/auto-tui549/snapshot.json": "872de79b5195b40edb5c0c98830fef3305373a48d63d8a1fbf807de9d507804b"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
+      "asset": "tui-visual-v2/png/automations/console.png",
+      "kind": "console",
+      "scenario": "main",
+      "frame": "01-console",
+      "image_sha256": "81e370b1e3bc18602117792b118fb5300d4faad4c4f43c9eddb60a54c01fd5e5",
+      "evidence_sha256": "cff3f20b7ad14f12caf2692389bcb7796bee31d2b85a6d90f19e303ecb3aba0f"
+    },
+    {
+      "surface": "automations",
+      "fixture": {
+        "/tmp/auto-tui-state/state.json": "939416c6c7188ebc562d6530c80e8ce50bafb3315845cc1eb6b9dc9a3155cdae",
+        "/tmp/auto-tui549/herdr.sock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "/tmp/auto-tui549/snapshot.json": "872de79b5195b40edb5c0c98830fef3305373a48d63d8a1fbf807de9d507804b"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
+      "asset": "tui-visual-v2/png/automations/narrow.png",
+      "kind": "narrow",
+      "scenario": "narrow",
+      "frame": "narrow-05-w40.txt",
+      "image_sha256": "82c8baa8133ca9768f76eb96e87b8ef32728ed064f360010f8773bb3809d359a",
+      "evidence_sha256": "89410d023527521b4f29f968521690bc620f7a1e38a29af11c6a6f87bd469cea"
+    },
+    {
+      "surface": "automations",
+      "fixture": {
+        "/tmp/auto-tui-state/state.json": "939416c6c7188ebc562d6530c80e8ce50bafb3315845cc1eb6b9dc9a3155cdae",
+        "/tmp/auto-tui549/herdr.sock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "/tmp/auto-tui549/snapshot.json": "872de79b5195b40edb5c0c98830fef3305373a48d63d8a1fbf807de9d507804b"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
+      "asset": "tui-visual-v2/ansi/automations.png",
+      "kind": "ansi",
+      "scenario": "main",
+      "frame": "01-console",
+      "image_sha256": "ba1f4acd7c4bf1d827bd28474e22a774a3999cbb5369b8f2ff78a470a3e37813",
+      "typescript_sha256": "0238c426687b73779e2980ccb6126752ce4142633d319162e165688128f61cdc"
+    },
+    {
+      "surface": "checkpoints",
+      "fixture": {
+        "/tmp/ckpt-tui-state": "dd27a98f7e7e44bdc9686ef29b59fb3177243a964c575ed4a8cf76a2e7b36082",
+        "/tmp/ckpt-tui-config": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
+      "asset": "tui-visual-v2/png/checkpoints/console.png",
+      "kind": "console",
+      "scenario": "main",
+      "frame": "01-console",
+      "image_sha256": "0f8bdf6a6ee4336a919f91be61acac21a1eac00f852a1dc9676dbb7466b9e93a",
+      "evidence_sha256": "07cebaa2a86d0eed1b2d13e6cf03d4a8f97fdb2a7f78910051123d82957f458e"
+    },
+    {
+      "surface": "checkpoints",
+      "fixture": {
+        "/tmp/ckpt-tui-state": "dd27a98f7e7e44bdc9686ef29b59fb3177243a964c575ed4a8cf76a2e7b36082",
+        "/tmp/ckpt-tui-config": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
+      "asset": "tui-visual-v2/png/checkpoints/narrow.png",
+      "kind": "narrow",
+      "scenario": "narrow",
+      "frame": "narrow-05-w40.txt",
+      "image_sha256": "9811af3971a7c91e92de7e3f9aef9ef069137c4d061830301a0d4c6baa50a6e9",
+      "evidence_sha256": "1a7b2ae17f1781ec7b6a964ad35f3f44c5e0e2f68193b456e0159da748e66971"
+    },
+    {
+      "surface": "checkpoints",
+      "fixture": {
+        "/tmp/ckpt-tui-state": "dd27a98f7e7e44bdc9686ef29b59fb3177243a964c575ed4a8cf76a2e7b36082",
+        "/tmp/ckpt-tui-config": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
+      "asset": "tui-visual-v2/ansi/checkpoints.png",
+      "kind": "ansi",
+      "scenario": "main",
+      "frame": "01-console",
+      "image_sha256": "0428b084276b3d09f80c7e505929488b1e0bfad6c8d54a00adaab58f38f3ece0",
+      "typescript_sha256": "9d5c81daf2fbbdfd3c7b5173e7d0935b97a101022274ca05eafd615c302655dd"
+    },
+    {
+      "surface": "handoff",
+      "fixture": {
+        "/tmp/handoff-tui549/snapshot.json": "2ff83110e693e2aceaa255ae6bdd71f37ef41ecc07b2b48730c3c0e6958ca627",
+        "/tmp/handoff-tui-state": "845aa19464d7b53e8d383d2fff322ecdf1cfc73707a81ccbcf56431e500f8cb8"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
+      "asset": "tui-visual-v2/png/handoff/console.png",
+      "kind": "console",
+      "scenario": "main",
+      "frame": "01-console",
+      "image_sha256": "8d4b8258a79343df6910f228a514d3e060911186dc688836b6715d69b023b3db",
+      "evidence_sha256": "8ba1d60eb5873c6834d49ab8a1d1d1b8239e2edd09f24120688906621fed7da7"
+    },
+    {
+      "surface": "handoff",
+      "fixture": {
+        "/tmp/handoff-tui549/snapshot.json": "2ff83110e693e2aceaa255ae6bdd71f37ef41ecc07b2b48730c3c0e6958ca627",
+        "/tmp/handoff-tui-state": "845aa19464d7b53e8d383d2fff322ecdf1cfc73707a81ccbcf56431e500f8cb8"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
+      "asset": "tui-visual-v2/png/handoff/narrow.png",
+      "kind": "narrow",
+      "scenario": "narrow",
+      "frame": "narrow-05-w40.txt",
+      "image_sha256": "f456dd2aec28ca6b8182ed93735367d1c49e2253e6eda8bb8de96d04b5af5f8b",
+      "evidence_sha256": "d83bd6dac0850355398dad5d3dc118a6d0aebf599cc59d2d0536d941c2fb7936"
+    },
+    {
+      "surface": "handoff",
+      "fixture": {
+        "/tmp/handoff-tui549/snapshot.json": "2ff83110e693e2aceaa255ae6bdd71f37ef41ecc07b2b48730c3c0e6958ca627",
+        "/tmp/handoff-tui-state": "845aa19464d7b53e8d383d2fff322ecdf1cfc73707a81ccbcf56431e500f8cb8"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
+      "asset": "tui-visual-v2/ansi/handoff.png",
+      "kind": "ansi",
+      "scenario": "main",
+      "frame": "01-console",
+      "image_sha256": "772f8f0f31326ce228dbca4676252936879758fb057c6ad706e3ab175688bada",
+      "typescript_sha256": "281c18472e02a5db0340a6384a75cf7988d0f72eb4ca71e38a335f8b9e7f00bf"
+    },
+    {
+      "surface": "textgen",
+      "fixture": {
+        "/tmp/textgen-tui-xdg/snapshot.json": "5c48c44896d65de4cff88c0c448b243edbe59ef57017b02ecb2836a14039b11e",
+        "/tmp/textgen-tui-xdg/state": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
+      "asset": "tui-visual-v2/png/textgen/console.png",
+      "kind": "console",
+      "scenario": "main",
+      "frame": "01-console",
+      "image_sha256": "3557af7a0f80aff62766c921192cf1163bafe76fa4039b12be4d9156fd501861",
+      "evidence_sha256": "4c1c809ac18521652fcb558c0383c7ee17fccdfaaabbb4befb84759b20fa8ba8"
+    },
+    {
+      "surface": "textgen",
+      "fixture": {
+        "/tmp/textgen-tui-xdg/snapshot.json": "5c48c44896d65de4cff88c0c448b243edbe59ef57017b02ecb2836a14039b11e",
+        "/tmp/textgen-tui-xdg/state": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
+      "asset": "tui-visual-v2/png/textgen/narrow.png",
+      "kind": "narrow",
+      "scenario": "narrow",
+      "frame": "narrow-04-w40.txt",
+      "image_sha256": "0e78c1b4c2b0f2b9ed4c7b1af62905af6fed508d72768780c49be332ee49ba3a",
+      "evidence_sha256": "acd752ca59f7cbb1a74f9edf05725eec214492795ebb46db2ab3a939fd0e1f40"
+    },
+    {
+      "surface": "textgen",
+      "fixture": {
+        "/tmp/textgen-tui-xdg/snapshot.json": "5c48c44896d65de4cff88c0c448b243edbe59ef57017b02ecb2836a14039b11e",
+        "/tmp/textgen-tui-xdg/state": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "dbd6c2279ac2b09b42ae25c08283f90132ff6080",
+      "asset": "tui-visual-v2/ansi/textgen.png",
+      "kind": "ansi",
+      "scenario": "main",
+      "frame": "01-console",
+      "image_sha256": "764f7c040d5af84cd91e5c7501c25f23ac88646517cbd4df8f3cc5b8cf756b3b",
+      "typescript_sha256": "ecad121687bec18f5e7d5f11f684a54c9709a8cb4994c3db2dca37ff332df880"
+    },
+    {
+      "asset": "tui-visual-v2/png/git/compare.png",
+      "kind": "compare",
+      "surface": "git",
+      "scenario": "main",
+      "frame": "05-compare",
+      "image_sha256": "1e725f33acfd44916c4979ef8b9b691b9d78d81d31d7cb5cc45c3d8ad6cb623a",
+      "evidence_sha256": "e14d193c068c03547df525f9fd35c0a6bc5fc5e1680c1910339c35eed29fc4b4",
+      "fixture": {
+        "/tmp/git-tui-repo": "c7b9c52fc4835b85d2230aea39d6092f4ad6468210a50e69b29cf6abc4928f16"
+      },
+      "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
+      "payload_sha": "f1f8eee641d9e1e577fc7a760bbb7c14c9ac8bd4"
+    }
+  ]
 }

@@ -1,19 +1,14 @@
 {
- "name": "controls-dark",
- "theme": "dark",
- "surface": "controls",
- "cols": 120,
- "rows": 36,
- "anchors": [
-  "permission prompt needed",
-  "codex \u00b7 w1:p3",
-  "Fix flaky retry test",
-  "blocked"
- ],
- "window_id": 24085,
- "ghostty_pid": 29298,
- "child_pid": 29314,
- "typescript": "/tmp/tui-capture/work/controls-dark-1796748189.typescript",
- "runner": "/tmp/tui-capture/runners/controls-dark-1796748189.sh",
- "captured_at": "2026-12-09T01:43:13+0900"
+  "name": "controls-dark",
+  "theme": "dark",
+  "surface": "controls",
+  "cols": 120,
+  "rows": 36,
+  "anchors": ["permission prompt needed", "codex \u00b7 w1:p3", "Fix flaky retry test", "blocked"],
+  "window_id": 24085,
+  "ghostty_pid": 29298,
+  "child_pid": 29314,
+  "typescript": "/tmp/tui-capture/work/controls-dark-1796748189.typescript",
+  "runner": "/tmp/tui-capture/runners/controls-dark-1796748189.sh",
+  "captured_at": "2026-12-09T01:43:13+0900"
 }

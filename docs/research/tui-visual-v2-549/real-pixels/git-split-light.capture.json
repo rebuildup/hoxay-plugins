@@ -1,19 +1,14 @@
 {
- "name": "git-split-light",
- "theme": "light",
- "surface": "git",
- "cols": 48,
- "rows": 30,
- "anchors": [
-  "git-tui-repo",
-  "src/lib.rs",
-  "src/scratch.txt",
-  "staged (1)"
- ],
- "window_id": 24468,
- "ghostty_pid": 63526,
- "child_pid": 63542,
- "typescript": "/tmp/tui-capture/work/git-split-light-1796748646.typescript",
- "runner": "/tmp/tui-capture/runners/git-split-light-1796748646.sh",
- "captured_at": "2026-12-09T01:50:49+0900"
+  "name": "git-split-light",
+  "theme": "light",
+  "surface": "git",
+  "cols": 48,
+  "rows": 30,
+  "anchors": ["git-tui-repo", "src/lib.rs", "src/scratch.txt", "staged (1)"],
+  "window_id": 24468,
+  "ghostty_pid": 63526,
+  "child_pid": 63542,
+  "typescript": "/tmp/tui-capture/work/git-split-light-1796748646.typescript",
+  "runner": "/tmp/tui-capture/runners/git-split-light-1796748646.sh",
+  "captured_at": "2026-12-09T01:50:49+0900"
 }

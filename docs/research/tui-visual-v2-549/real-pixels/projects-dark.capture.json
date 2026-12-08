@@ -1,19 +1,14 @@
 {
- "name": "projects-dark",
- "theme": "dark",
- "surface": "projects",
- "cols": 120,
- "rows": 36,
- "anchors": [
-  "hoxay-plugins",
-  "Marketing site refresh",
-  "pinned (1)",
-  "2 repos"
- ],
- "window_id": 24112,
- "ghostty_pid": 30551,
- "child_pid": 30557,
- "typescript": "/tmp/tui-capture/work/projects-dark-1796748209.typescript",
- "runner": "/tmp/tui-capture/runners/projects-dark-1796748209.sh",
- "captured_at": "2026-12-09T01:43:33+0900"
+  "name": "projects-dark",
+  "theme": "dark",
+  "surface": "projects",
+  "cols": 120,
+  "rows": 36,
+  "anchors": ["hoxay-plugins", "Marketing site refresh", "pinned (1)", "2 repos"],
+  "window_id": 24112,
+  "ghostty_pid": 30551,
+  "child_pid": 30557,
+  "typescript": "/tmp/tui-capture/work/projects-dark-1796748209.typescript",
+  "runner": "/tmp/tui-capture/runners/projects-dark-1796748209.sh",
+  "captured_at": "2026-12-09T01:43:33+0900"
 }

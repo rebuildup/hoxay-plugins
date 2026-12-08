@@ -1,19 +1,14 @@
 {
- "name": "controls-light",
- "theme": "light",
- "surface": "controls",
- "cols": 120,
- "rows": 36,
- "anchors": [
-  "permission prompt needed",
-  "codex \u00b7 w1:p3",
-  "Fix flaky retry test",
-  "blocked"
- ],
- "window_id": 24282,
- "ghostty_pid": 43615,
- "child_pid": 43623,
- "typescript": "/tmp/tui-capture/work/controls-light-1796748399.typescript",
- "runner": "/tmp/tui-capture/runners/controls-light-1796748399.sh",
- "captured_at": "2026-12-09T01:46:43+0900"
+  "name": "controls-light",
+  "theme": "light",
+  "surface": "controls",
+  "cols": 120,
+  "rows": 36,
+  "anchors": ["permission prompt needed", "codex \u00b7 w1:p3", "Fix flaky retry test", "blocked"],
+  "window_id": 24282,
+  "ghostty_pid": 43615,
+  "child_pid": 43623,
+  "typescript": "/tmp/tui-capture/work/controls-light-1796748399.typescript",
+  "runner": "/tmp/tui-capture/runners/controls-light-1796748399.sh",
+  "captured_at": "2026-12-09T01:46:43+0900"
 }

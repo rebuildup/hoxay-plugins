@@ -1,19 +1,19 @@
 {
- "name": "usage-light",
- "theme": "light",
- "surface": "usage",
- "cols": 120,
- "rows": 36,
- "anchors": [
-  "all time \u00b7 2 providers reporting",
-  "providers 3/5 supported",
-  "claude",
-  "codex"
- ],
- "window_id": 24477,
- "ghostty_pid": 63906,
- "child_pid": 63920,
- "typescript": "/tmp/tui-capture/work/usage-light-1796748652.typescript",
- "runner": "/tmp/tui-capture/runners/usage-light-1796748652.sh",
- "captured_at": "2026-12-09T01:50:54+0900"
+  "name": "usage-light",
+  "theme": "light",
+  "surface": "usage",
+  "cols": 120,
+  "rows": 36,
+  "anchors": [
+    "all time \u00b7 2 providers reporting",
+    "providers 3/5 supported",
+    "claude",
+    "codex"
+  ],
+  "window_id": 24477,
+  "ghostty_pid": 63906,
+  "child_pid": 63920,
+  "typescript": "/tmp/tui-capture/work/usage-light-1796748652.typescript",
+  "runner": "/tmp/tui-capture/runners/usage-light-1796748652.sh",
+  "captured_at": "2026-12-09T01:50:54+0900"
 }

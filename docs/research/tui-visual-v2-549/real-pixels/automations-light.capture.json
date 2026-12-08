@@ -1,20 +1,14 @@
 {
- "name": "automations-light",
- "theme": "light",
- "surface": "automations",
- "cols": 120,
- "rows": 36,
- "anchors": [
-  "4 tasks",
-  "nightly review",
-  "standup digest",
-  "pr watcher",
-  "one-shot report"
- ],
- "window_id": 24504,
- "ghostty_pid": 64235,
- "child_pid": 64246,
- "typescript": "/tmp/tui-capture/work/automations-light-1796748664.typescript",
- "runner": "/tmp/tui-capture/runners/automations-light-1796748664.sh",
- "captured_at": "2026-12-09T01:51:07+0900"
+  "name": "automations-light",
+  "theme": "light",
+  "surface": "automations",
+  "cols": 120,
+  "rows": 36,
+  "anchors": ["4 tasks", "nightly review", "standup digest", "pr watcher", "one-shot report"],
+  "window_id": 24504,
+  "ghostty_pid": 64235,
+  "child_pid": 64246,
+  "typescript": "/tmp/tui-capture/work/automations-light-1796748664.typescript",
+  "runner": "/tmp/tui-capture/runners/automations-light-1796748664.sh",
+  "captured_at": "2026-12-09T01:51:07+0900"
 }
