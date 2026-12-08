@@ -1,11 +1,11 @@
 {
- "01-console": 1450,
- "02-selection-moved": 2007,
- "03-detail-canvas": 4010,
- "04-back-to-console": 6243,
- "05-repo-field-focus": 6459,
- "06-repo-filter-applied": 9251,
- "07-limit-menu": 11564,
- "08-groups-canvas": 13606,
- "09-group-detail": 14678
+  "01-console": 1450,
+  "02-selection-moved": 2007,
+  "03-detail-canvas": 4010,
+  "04-back-to-console": 6243,
+  "05-repo-field-focus": 6459,
+  "06-repo-filter-applied": 9251,
+  "07-limit-menu": 11564,
+  "08-groups-canvas": 13606,
+  "09-group-detail": 14678
 }

@@ -1,18 +1,14 @@
 {
- "name": "machines-light",
- "theme": "light",
- "surface": "machines",
- "cols": 211,
- "rows": 60,
- "anchors": [
-  "machines \u2014",
-  "Alpha",
-  "healthy"
- ],
- "window_id": 18981,
- "ghostty_pid": 73959,
- "child_pid": 73979,
- "typescript": "/tmp/tui-capture/work/machines-light-1796716418.typescript",
- "runner": "/tmp/tui-capture/runners/machines-light-1796716418.sh",
- "captured_at": "2026-12-08T16:53:42+0900"
+  "name": "machines-light",
+  "theme": "light",
+  "surface": "machines",
+  "cols": 211,
+  "rows": 60,
+  "anchors": ["machines \u2014", "Alpha", "healthy"],
+  "window_id": 18981,
+  "ghostty_pid": 73959,
+  "child_pid": 73979,
+  "typescript": "/tmp/tui-capture/work/machines-light-1796716418.typescript",
+  "runner": "/tmp/tui-capture/runners/machines-light-1796716418.sh",
+  "captured_at": "2026-12-08T16:53:42+0900"
 }

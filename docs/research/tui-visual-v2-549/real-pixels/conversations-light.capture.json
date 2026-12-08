@@ -1,18 +1,14 @@
 {
- "name": "conversations-light",
- "theme": "light",
- "surface": "conversations",
- "cols": 211,
- "rows": 60,
- "anchors": [
-  "conversations \u2014",
-  "search",
-  "index"
- ],
- "window_id": 18961,
- "ghostty_pid": 73684,
- "child_pid": 73695,
- "typescript": "/tmp/tui-capture/work/conversations-light-1796716406.typescript",
- "runner": "/tmp/tui-capture/runners/conversations-light-1796716406.sh",
- "captured_at": "2026-12-08T16:53:30+0900"
+  "name": "conversations-light",
+  "theme": "light",
+  "surface": "conversations",
+  "cols": 211,
+  "rows": 60,
+  "anchors": ["conversations \u2014", "search", "index"],
+  "window_id": 18961,
+  "ghostty_pid": 73684,
+  "child_pid": 73695,
+  "typescript": "/tmp/tui-capture/work/conversations-light-1796716406.typescript",
+  "runner": "/tmp/tui-capture/runners/conversations-light-1796716406.sh",
+  "captured_at": "2026-12-08T16:53:30+0900"
 }

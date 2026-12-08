@@ -1,18 +1,14 @@
 {
- "name": "artifacts-dark",
- "theme": "dark",
- "surface": "artifacts",
- "cols": 211,
- "rows": 60,
- "anchors": [
-  "artifacts \u2014",
-  "register",
-  "verify"
- ],
- "window_id": 18813,
- "ghostty_pid": 68626,
- "child_pid": 68631,
- "typescript": "/tmp/tui-capture/work/artifacts-dark-1796716297.typescript",
- "runner": "/tmp/tui-capture/runners/artifacts-dark-1796716297.sh",
- "captured_at": "2026-12-08T16:51:40+0900"
+  "name": "artifacts-dark",
+  "theme": "dark",
+  "surface": "artifacts",
+  "cols": 211,
+  "rows": 60,
+  "anchors": ["artifacts \u2014", "register", "verify"],
+  "window_id": 18813,
+  "ghostty_pid": 68626,
+  "child_pid": 68631,
+  "typescript": "/tmp/tui-capture/work/artifacts-dark-1796716297.typescript",
+  "runner": "/tmp/tui-capture/runners/artifacts-dark-1796716297.sh",
+  "captured_at": "2026-12-08T16:51:40+0900"
 }

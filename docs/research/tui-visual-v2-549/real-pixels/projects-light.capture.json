@@ -1,17 +1,14 @@
 {
- "name": "projects-light",
- "theme": "light",
- "surface": "projects",
- "cols": 211,
- "rows": 60,
- "anchors": [
-  "projects \u2014",
-  "pinned (1)"
- ],
- "window_id": 18999,
- "ghostty_pid": 74493,
- "child_pid": 74511,
- "typescript": "/tmp/tui-capture/work/projects-light-1796716431.typescript",
- "runner": "/tmp/tui-capture/runners/projects-light-1796716431.sh",
- "captured_at": "2026-12-08T16:53:54+0900"
+  "name": "projects-light",
+  "theme": "light",
+  "surface": "projects",
+  "cols": 211,
+  "rows": 60,
+  "anchors": ["projects \u2014", "pinned (1)"],
+  "window_id": 18999,
+  "ghostty_pid": 74493,
+  "child_pid": 74511,
+  "typescript": "/tmp/tui-capture/work/projects-light-1796716431.typescript",
+  "runner": "/tmp/tui-capture/runners/projects-light-1796716431.sh",
+  "captured_at": "2026-12-08T16:53:54+0900"
 }

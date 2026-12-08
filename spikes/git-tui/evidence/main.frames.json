@@ -1,10 +1,10 @@
 {
- "01-changes": 5270,
- "02-commit-section": 6833,
- "03-history": 8625,
- "04-commit-pager": 17611,
- "05-compare": 22123,
- "06-sync": 23343,
- "07-help": 28214,
- "08-actions-menu": 34025
+  "01-changes": 5270,
+  "02-commit-section": 6833,
+  "03-history": 8625,
+  "04-commit-pager": 17611,
+  "05-compare": 22123,
+  "06-sync": 23343,
+  "07-help": 28214,
+  "08-actions-menu": 34025
 }

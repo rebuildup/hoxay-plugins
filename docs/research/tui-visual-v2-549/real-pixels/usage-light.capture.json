@@ -1,18 +1,14 @@
 {
- "name": "usage-light",
- "theme": "light",
- "surface": "usage",
- "cols": 211,
- "rows": 60,
- "anchors": [
-  "usage \u2014",
-  "all time \u00b7 2 providers reporting",
-  "divergence"
- ],
- "window_id": 19065,
- "ghostty_pid": 79830,
- "child_pid": 79837,
- "typescript": "/tmp/tui-capture/work/usage-light-1796716507.typescript",
- "runner": "/tmp/tui-capture/runners/usage-light-1796716507.sh",
- "captured_at": "2026-12-08T16:55:10+0900"
+  "name": "usage-light",
+  "theme": "light",
+  "surface": "usage",
+  "cols": 211,
+  "rows": 60,
+  "anchors": ["usage \u2014", "all time \u00b7 2 providers reporting", "divergence"],
+  "window_id": 19065,
+  "ghostty_pid": 79830,
+  "child_pid": 79837,
+  "typescript": "/tmp/tui-capture/work/usage-light-1796716507.typescript",
+  "runner": "/tmp/tui-capture/runners/usage-light-1796716507.sh",
+  "captured_at": "2026-12-08T16:55:10+0900"
 }

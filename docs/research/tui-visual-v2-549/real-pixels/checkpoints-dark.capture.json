@@ -1,18 +1,14 @@
 {
- "name": "checkpoints-dark",
- "theme": "dark",
- "surface": "checkpoints",
- "cols": 211,
- "rows": 60,
- "anchors": [
-  "checkpoints \u2014",
-  "capture",
-  "groups"
- ],
- "window_id": 18893,
- "ghostty_pid": 71132,
- "child_pid": 71137,
- "typescript": "/tmp/tui-capture/work/checkpoints-dark-1796716343.typescript",
- "runner": "/tmp/tui-capture/runners/checkpoints-dark-1796716343.sh",
- "captured_at": "2026-12-08T16:52:27+0900"
+  "name": "checkpoints-dark",
+  "theme": "dark",
+  "surface": "checkpoints",
+  "cols": 211,
+  "rows": 60,
+  "anchors": ["checkpoints \u2014", "capture", "groups"],
+  "window_id": 18893,
+  "ghostty_pid": 71132,
+  "child_pid": 71137,
+  "typescript": "/tmp/tui-capture/work/checkpoints-dark-1796716343.typescript",
+  "runner": "/tmp/tui-capture/runners/checkpoints-dark-1796716343.sh",
+  "captured_at": "2026-12-08T16:52:27+0900"
 }

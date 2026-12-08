@@ -1,13 +1,13 @@
 {
- "01-console": 1255,
- "02-selection-moved": 1778,
- "03-events-canvas": 4532,
- "04-history-scrolled": 4707,
- "05-detail-canvas": 6164,
- "06-back-to-console": 7241,
- "07-search-dialog": 8990,
- "08-search-canvas": 10898,
- "09-help-dialog": 14990,
- "10-confirm-dialog": 18885,
- "11-after-cancel": 20347
+  "01-console": 1255,
+  "02-selection-moved": 1778,
+  "03-events-canvas": 4532,
+  "04-history-scrolled": 4707,
+  "05-detail-canvas": 6164,
+  "06-back-to-console": 7241,
+  "07-search-dialog": 8990,
+  "08-search-canvas": 10898,
+  "09-help-dialog": 14990,
+  "10-confirm-dialog": 18885,
+  "11-after-cancel": 20347
 }

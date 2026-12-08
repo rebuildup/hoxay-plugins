@@ -1,18 +1,14 @@
 {
- "name": "git-light",
- "theme": "light",
- "surface": "git",
- "cols": 211,
- "rows": 60,
- "anchors": [
-  "git-tui-repo",
-  "staged (1)",
-  "src/main.rs"
- ],
- "window_id": 18545,
- "ghostty_pid": 14055,
- "child_pid": 14064,
- "typescript": "/tmp/tui-capture/work/git-light-1796715525.typescript",
- "runner": "/tmp/tui-capture/runners/git-light-1796715525.sh",
- "captured_at": "2026-12-08T16:38:48+0900"
+  "name": "git-light",
+  "theme": "light",
+  "surface": "git",
+  "cols": 211,
+  "rows": 60,
+  "anchors": ["git-tui-repo", "staged (1)", "src/main.rs"],
+  "window_id": 18545,
+  "ghostty_pid": 14055,
+  "child_pid": 14064,
+  "typescript": "/tmp/tui-capture/work/git-light-1796715525.typescript",
+  "runner": "/tmp/tui-capture/runners/git-light-1796715525.sh",
+  "captured_at": "2026-12-08T16:38:48+0900"
 }
