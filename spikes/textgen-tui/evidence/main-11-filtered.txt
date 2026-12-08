@@ -1,4 +1,4 @@
-# scenario=main step=11-filtered size=100x30 bg_rows=[2, 17]
+# scenario=main step=11-filtered size=100x30 bg_rows=[2, 11, 17]
  textgen — 1 tasks  capability ✓                                                 generate   refresh
  filter: guide
 ▌ Review guide  Read-only multi-step review guide for …                           OPT-IN (expensive)
@@ -10,7 +10,7 @@
 
 
 
-
+                                                                                ─┐
 
 
 

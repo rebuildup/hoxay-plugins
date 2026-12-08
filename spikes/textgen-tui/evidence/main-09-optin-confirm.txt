@@ -10,7 +10,7 @@
                     ┌──────────────────────────────────────────────────────────┐
                     │confirm                                                esc│
                     │                                                          │
-                    │review_guide requires opt-in                              │
+                    │review_guide requires opt-in                              │─┐
                     │task: review_guide                                        │
                     │runs a multi-step read-only agent investigation           │
                     │largest subscription cost of any textgen task             │

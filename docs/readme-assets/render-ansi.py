@@ -7,10 +7,20 @@ foreground/background colors, so theme palette and selection surfaces
 are visible — the "actual ANSI style preserving render" required by
 the tui-visual-v2 evidence index.
 
-Usage: python3 docs/readme-assets/render-ansi.py <in.typescript> <out.png> <cols>x<rows> [title]
+The render is bound to a NAMED STABLE FRAME: drive.py records the
+byte offset of every snap() into <scenario>.frames.json, and --frame
+selects one. Only the stream up to that offset is replayed, so output
+after the alternate-screen exit (shell prompt, teardown noise) can
+never leak into the TUI render. The frame is rejected when the
+frames index is missing, the label is unknown, or the stream was not
+inside the alternate screen at that offset.
+
+Usage: python3 docs/readme-assets/render-ansi.py <in.typescript> <out.png> <cols>x<rows> --frame <label> [title]
 """
 import html
+import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -41,10 +51,40 @@ h1 {{ font:{int(FONT * 0.72)}px/1.4 "SF Mono", Menlo, monospace;
 """
 
 
-def load_typescript(path, cols, rows):
+# Alternate-screen enter/exit sequences we treat as lifecycle markers.
+# Covers the modes TUIs actually use: 1049 (cursor+alt buffer), 1047/1048
+# (alt buffer / save cursor), and the legacy 47.
+_ALT_RE = re.compile(rb"\x1b\[\?(4[78]|104[789])(h|l)")
+
+
+def alt_screen_active(data: bytes) -> bool:
+    """True when the stream's LAST alt-screen mode change is an enter."""
+    last = None
+    for m in _ALT_RE.finditer(data):
+        last = m
+    if last is None:
+        return False
+    return last.group(2) == b"h"
+
+
+def load_typescript(path, cols, rows, frame):
+    src = Path(path)
+    data = src.read_bytes()
+    if frame is not None:
+        meta_path = src.with_suffix(".frames.json")
+        if not meta_path.exists():
+            sys.exit(f"missing frame index: {meta_path}")
+        meta = json.loads(meta_path.read_text())
+        if frame not in meta:
+            sys.exit(f"frame {frame!r} not in {meta_path} (have: {sorted(meta)})")
+        data = data[: meta[frame]]
+        if not alt_screen_active(data):
+            sys.exit(
+                f"frame {frame!r} is not inside the alternate screen "
+                f"(alt-screen exit precedes the frame offset)"
+            )
     screen = pyte.Screen(cols, rows)
     stream = pyte.Stream(screen)
-    data = Path(path).read_bytes()
     stream.feed(data.decode("utf-8", errors="replace"))
     return screen
 
@@ -116,10 +156,18 @@ def render_html(screen, title):
 
 
 def main():
-    src, out = sys.argv[1], Path(sys.argv[2])
-    cols, rows = (int(v) for v in sys.argv[3].split("x"))
-    title = sys.argv[4] if len(sys.argv) > 4 else None
-    screen = load_typescript(src, cols, rows)
+    args = sys.argv[1:]
+    frame = None
+    if "--frame" in args:
+        i = args.index("--frame")
+        frame = args[i + 1]
+        del args[i:i + 2]
+    src, out = args[0], Path(args[1])
+    cols, rows = (int(v) for v in args[2].split("x"))
+    title = args[3] if len(args) > 3 else None
+    if frame is None:
+        sys.exit("--frame <label> is required (named stable frame)")
+    screen = load_typescript(src, cols, rows, frame)
     doc, width, height = render_html(screen, title)
     h = TMP / (out.stem + "-ansi.html")
     h.write_text(doc)

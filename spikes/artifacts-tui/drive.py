@@ -22,6 +22,7 @@ Requires pyte (`python3 -m venv /tmp/pyte-venv && /tmp/pyte-venv/bin/pip
 install pyte`).
 """
 import fcntl
+import json
 import os
 import pty
 import select
@@ -75,6 +76,7 @@ class Session:
         self.screen = pyte.Screen(cols, rows)
         self.stream = pyte.Stream(self.screen)
         self.raw = bytearray()
+        self.frames = {}
         self.typefile = open(os.path.join(EV, f"{name}.typescript"), "wb")
 
     def set_size(self, cols, rows):
@@ -170,6 +172,9 @@ class Session:
             )
             for line in lines:
                 f.write(line + "\n")
+        self.frames[label] = len(self.raw)
+        with open(os.path.join(EV, f"{self.name}.frames.json"), "w") as f:
+            json.dump(self.frames, f, indent=1)
         print(f"--- {self.name}/{label} (bg_rows={marked}) ---")
         for line in lines:
             print(line)
@@ -184,8 +189,12 @@ class Session:
             self.proc.wait(timeout=3)
         except subprocess.TimeoutExpired:
             self.proc.kill()
+            self.proc.wait()
         self.typefile.close()
-        print(f"exit status: {self.proc.poll()}")
+        rc = self.proc.returncode
+        print(f"exit status: {rc}")
+        if rc != 0:
+            raise RuntimeError(f"{self.name}: unexpected exit status {rc}")
 
 
 def main():

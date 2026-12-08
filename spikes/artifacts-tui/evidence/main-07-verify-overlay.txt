@@ -20,7 +20,7 @@ art-cccc3333 — corrupt (sha256_mismatch, size_mismatch, mime_drift)
   mime_match: unknown
 art-dddd4444 — corrupt (sha256_mismatch, size_mismatch, mime_drift)
   payload_exists: unknown
-  sha256_match: unknown                                                         ┘
+  sha256_match: unknown                                                         ─┘
   size_match: unknown
   mime_match: unknown
 art-eeeee555 — corrupt (sha256_mismatch, size_mismatch, mime_drift)

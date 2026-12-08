@@ -2,7 +2,7 @@
  inbox — inbox-tui549  1/5                                                                  refresh
  inbox  all  hidden  attention  log                                                         filter:
  attention (1)
-▌ Fix flaky retry test  codex · blocked  inbox                                               settle
+▌ Fix flaky retry test  codex · blocked  inbox                                               settled
 
 
 
@@ -28,4 +28,4 @@
 
 
 
- 5 inbox · 1 attention j/k move · enter detail · s settle · n snooze · r restore · p pin…
+ 2 inbox · 1 attention j/k move · enter detail · s settle · n snooze · r restore · p pin…

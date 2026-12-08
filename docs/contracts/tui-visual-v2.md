@@ -1284,6 +1284,20 @@ decision recorded in `tui-coverage.json` at that time.
   preserving), plus real terminal light/dark captures at the
   integration candidate; provenance records final source SHA,
   fixture, dimensions, and renderer.
+- Evidence integrity (added after the #549 round-2 review):
+  - capture tooling is committed with the corpus and must validate
+    each capture before writing pixels — window ownership, child
+    liveness/exit status, ready-state anchors, startup-error
+    absence, and timeout; abnormal captures (broken runner, early
+    exit, wrong state, missing fixture) are rejected by committed
+    negative tests
+  - style-preserving ANSI renders are bound to a named stable frame
+    recorded at capture time; output after the alternate-screen
+    exit must never leak into a TUI render
+  - every evidence image carries provenance binding it to scenario,
+    frame, dimensions, fixture, and source SHA
+  - invalidated artifacts are marked superseded, not silently
+    replaced or left citeable
 - `docs/program/tui-coverage.json` continues to track per-surface
   contract/evidence; this spec does not change placement or safety
   contracts.

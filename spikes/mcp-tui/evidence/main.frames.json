@@ -1,0 +1,17 @@
+{
+  "01-console": 3897,
+  "02-selected": 4390,
+  "03-detail-canvas": 7250,
+  "04-detail-scroll": 7400,
+  "05-filter-draft": 11377,
+  "06-filtered": 13914,
+  "07-filter-cleared": 17644,
+  "08-kind-tools": 18007,
+  "09-kind-plugins": 20439,
+  "10-overview-canvas": 26607,
+  "11-reference-canvas": 33386,
+  "12-raw-canvas": 39973,
+  "12b-raw-scrolled": 40223,
+  "13-help-dialog": 47745,
+  "14-reloaded": 56808
+}

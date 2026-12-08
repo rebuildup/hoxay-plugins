@@ -1,14 +1,10 @@
-# scenario=main step=15-after-reconcile size=100x30 bg_rows=[3, 20]
- inbox — inbox-tui549  5/5                                                                  refresh
+# scenario=main step=15-after-reconcile size=100x30 bg_rows=[3]
+ inbox — inbox-tui549  2/5                                                                  refresh
  inbox  all  hidden  attention  log                                                         filter:
  attention (1)
 ▌ Fix flaky retry test  codex · blocked  inbox                                               settled
  working (1)
-  Implement TUI theme  claude · working  hoxay
- inbox (3)
-  Migrate git surface  devin · idle  git
-  Polish docs page  pi · idle  docs
-  Review PR #531  devin · idle  crates
+  Implement TUI theme  claude · working  hoxay                                          pin  links:1
 
 
 
@@ -19,7 +15,6 @@
 
 
 
-                                                                                ��
 
 
 
@@ -28,4 +23,9 @@
 
 
 
- reconcile: cleared=0 pruned=0 projected=1 (1 warning) j/k move · enter detail · s settle…
+
+
+
+
+
+ reconcile: cleared=0 pruned=0 projected=5 (5 warnings) j/k move · enter detail · s settle…

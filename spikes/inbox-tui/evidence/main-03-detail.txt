@@ -1,17 +1,18 @@
 # scenario=main step=03-detail size=100x30 bg_rows=[]
- inbox — inbox-tui549  5/5                                                                  refresh
+ inbox — inbox-tui549  2/5                                                                  refresh
  inbox  all  hidden  attention  log                                                         filter:
- pane w1:p2 — Implement TUI theme
+ pane w1:p2 — Implement TUI theme                                                       pin  links:1
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 agent     claude · working
 project   hoxay · /Users/rebui/work/hoxay
 cwd       /Users/rebui/work/hoxay
-organize  none — visible in inbox
-links     none
+organize  pinned
+links     1
+pr  rebuildup/hoxay-plugins#531  (declared 2026-12-06T04:05:53.932Z)
 attention none
 inbox     visible
 
-generated 2026-12-07T22:17:02.498Z
+generated 2026-12-08T02:15:58.565Z
 
 Mutations go through the inbox domain — the TUI never
 writes organize state directly. `?` shows the keymap.
@@ -27,5 +28,4 @@ writes organize state directly. `?` shows the keymap.
 
 
 
-
- 5 inbox · 1 attention j/k scroll · esc/q close
+ 2 inbox · 1 attention j/k scroll · esc/q close
