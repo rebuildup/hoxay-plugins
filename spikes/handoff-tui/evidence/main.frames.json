@@ -1,12 +1,12 @@
 {
- "01-console": 1804,
- "02-selection-moved": 2356,
- "03-detail-canvas": 6409,
- "04-after-scroll-key": 6484,
- "05-scroll-canvas": 8936,
- "06-back-to-console": 12411,
- "07-filter-dialog": 14791,
- "08-create-dialog": 18502,
- "09-filter-draft": 21327,
- "10-filtered": 21466
+  "01-console": 1804,
+  "02-selection-moved": 2356,
+  "03-detail-canvas": 6409,
+  "04-after-scroll-key": 6484,
+  "05-scroll-canvas": 8936,
+  "06-back-to-console": 12411,
+  "07-filter-dialog": 14791,
+  "08-create-dialog": 18502,
+  "09-filter-draft": 21327,
+  "10-filtered": 21466
 }

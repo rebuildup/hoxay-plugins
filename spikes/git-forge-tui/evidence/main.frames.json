@@ -1,12 +1,12 @@
 {
- "01-home-console": 1632,
- "02-pr-list-console": 4546,
- "03-selection-moved": 5221,
- "04-filter-draft": 6478,
- "05-filtered": 6760,
- "06-filter-cleared": 8181,
- "07-pr-detail-chips": 10965,
- "08-comments-console": 13685,
- "09-comment-prompt-overlay": 22477,
- "10-comment-confirm-overlay": 25652
+  "01-home-console": 1632,
+  "02-pr-list-console": 4546,
+  "03-selection-moved": 5221,
+  "04-filter-draft": 6478,
+  "05-filtered": 6760,
+  "06-filter-cleared": 8181,
+  "07-pr-detail-chips": 10965,
+  "08-comments-console": 13685,
+  "09-comment-prompt-overlay": 22477,
+  "10-comment-confirm-overlay": 25652
 }

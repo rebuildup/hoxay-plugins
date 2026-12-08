@@ -1,13 +1,13 @@
 {
- "01-console": 1498,
- "02-selection-moved": 2159,
- "03-provider-select": 6775,
- "04-model-prompt": 9886,
- "05-git-pane-prompt": 10133,
- "06-result-under-prompt": 14192,
- "07-result-canvas": 14793,
- "08-console-again": 16448,
- "09-optin-confirm": 19939,
- "10-filter-draft": 22988,
- "11-filtered": 23124
+  "01-console": 1498,
+  "02-selection-moved": 2159,
+  "03-provider-select": 6775,
+  "04-model-prompt": 9886,
+  "05-git-pane-prompt": 10133,
+  "06-result-under-prompt": 14192,
+  "07-result-canvas": 14793,
+  "08-console-again": 16448,
+  "09-optin-confirm": 19939,
+  "10-filter-draft": 22988,
+  "11-filtered": 23124
 }
