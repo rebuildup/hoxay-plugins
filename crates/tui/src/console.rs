@@ -258,6 +258,21 @@ pub struct MeterSpec {
     pub empty: Style,
 }
 
+/// Bound for sparse list regions on very wide terminals (#549 R3-02):
+/// at >=120 cells a standalone list's content region (rows, trailing
+/// badges/actions, selection fill) is capped at 100 cells so the
+/// right-edge cluster stays near the title. Surfaces whose primary
+/// content is a real table/reading layout opt out via
+/// [`ListRow::unbounded`]; master/detail panes are already narrower
+/// than the cap and unaffected.
+pub fn list_region_width(width: u16) -> u16 {
+    if width >= 120 {
+        width.min(100)
+    } else {
+        width
+    }
+}
+
 /// Input for the canonical list-row anatomy. `prefix` is for fixed
 /// leading semantics such as git's two-cell state tag; `primary` is the
 /// human label; `metadata` is one muted trailing span. Badges are
@@ -273,6 +288,9 @@ pub struct ListRow {
     pub badges: Vec<Badge>,
     pub action: Option<RowAction>,
     pub selected: bool,
+    /// Opt out of [`list_region_width`] bounding for rows that are
+    /// themselves tabular/reading content needing the full width.
+    pub unbounded: bool,
 }
 
 impl ListRow {
@@ -287,6 +305,7 @@ impl ListRow {
             badges: Vec::new(),
             action: None,
             selected: false,
+            unbounded: false,
         }
     }
 }
@@ -343,6 +362,11 @@ pub fn render_list_row_with_mode(
     theme: &Theme,
     mode: WidthMode,
 ) -> ComposedRow {
+    let width = if row.unbounded {
+        width
+    } else {
+        list_region_width(width)
+    };
     if width == 0 {
         return ComposedRow {
             line: Line::from(""),
@@ -776,5 +800,48 @@ mod tests {
         let action = RowAction::primary("commit", true);
         let (spans, _) = action.render(&theme);
         assert!(spans[0].style.add_modifier.contains(Modifier::REVERSED));
+    }
+
+    /// #549 R3-02: sparse lists bound their content region to 100
+    /// cells at >=120 cols — including the selection fill — while
+    /// narrower widths and unbounded rows keep full width.
+    #[test]
+    fn list_rows_bound_region_at_wide_widths() {
+        let theme = theme();
+        // A right-side cluster is what makes the region width visible;
+        // without badges/action the row is only as wide as its text.
+        let mut row = ListRow::new("a sparse item");
+        row.badges.push(Badge::plain("3", theme.muted, 20));
+        row.action = Some(RowAction::secondary("open", true));
+        for w in [40u16, 91, 119] {
+            let composed = render_list_row(&row, w, &theme);
+            let width = UnicodeWidthStr::width(line_text(&composed.line).as_str());
+            assert!(width <= w as usize, "width {w}: {width}");
+        }
+        let wide = render_list_row(&row, 160, &theme);
+        let wide_w = UnicodeWidthStr::width(line_text(&wide.line).as_str());
+        assert!(wide_w <= 100, "160-col row must bound to 100, got {wide_w}");
+        let mut selected = ListRow {
+            selected: true,
+            ..ListRow::new("selected sparse item")
+        };
+        selected.badges.push(Badge::plain("3", theme.muted, 20));
+        selected.action = Some(RowAction::secondary("open", true));
+        let sel = render_list_row(&selected, 160, &theme);
+        let sel_w = UnicodeWidthStr::width(line_text(&sel.line).as_str());
+        assert!(sel_w <= 100, "selection fill must bound too, got {sel_w}");
+        // Opt-out for genuine table/reading content.
+        let mut table = ListRow {
+            unbounded: true,
+            ..ListRow::new("a wide table row")
+        };
+        table.badges.push(Badge::plain("3", theme.muted, 20));
+        table.action = Some(RowAction::secondary("open", true));
+        let tbl = render_list_row(&table, 160, &theme);
+        let tbl_w = UnicodeWidthStr::width(line_text(&tbl.line).as_str());
+        assert!(
+            tbl_w > 100,
+            "unbounded row should use full width, got {tbl_w}"
+        );
     }
 }

@@ -1085,6 +1085,10 @@ fn provider_rows(stats: &[ProvStat], width: u16, theme: &Theme) -> Vec<BodyRow> 
             .max()
             .unwrap_or(0)
             .max(4);
+        // Shared fixed bar width per geometry (#549 R3-02): >=16 cells
+        // at >=92 cols so provider bars are directly comparable.
+        let bar_w = if width >= 92 { 16 } else { 10 };
+
         let iw = stats
             .iter()
             .map(|s| display_width(&fmt_compact(s.input)))
@@ -1111,21 +1115,23 @@ fn provider_rows(stats: &[ProvStat], width: u16, theme: &Theme) -> Vec<BodyRow> 
             let pad = name_w.saturating_sub(display_width(&name));
             spans.push(Span::raw(" ".repeat(pad + 1)));
             // Bar proportional to the largest known total; the numeric
-            // total always accompanies it.
+            // total always accompanies it. Unknown stays distinct from
+            // zero — an em-dash, never an empty bar that reads as 0%.
             match s.total {
                 Some(t) if max_total > 0.0 => {
-                    let filled = ((t / max_total).clamp(0.0, 1.0) * 10.0).round() as usize;
+                    let filled =
+                        ((t / max_total).clamp(0.0, 1.0) * bar_w as f64).round() as usize;
+                    spans.push(Span::styled("█".repeat(filled.min(bar_w)), theme.primary));
                     spans.push(Span::styled(
-                        "█".repeat(filled),
-                        theme.primary,
-                    ));
-                    spans.push(Span::styled(
-                        "░".repeat(10usize.saturating_sub(filled)),
+                        "░".repeat(bar_w.saturating_sub(filled)),
                         theme.muted,
                     ));
                 }
-                _ => {
-                    spans.push(Span::styled("░".repeat(10), theme.muted));
+                Some(_) => {
+                    spans.push(Span::styled("░".repeat(bar_w), theme.muted));
+                }
+                None => {
+                    spans.push(Span::styled("—", theme.muted));
                 }
             }
             spans.push(Span::raw(" "));
@@ -1214,7 +1220,8 @@ fn provider_rows(stats: &[ProvStat], width: u16, theme: &Theme) -> Vec<BodyRow> 
                     theme.muted,
                 ));
             }
-            _ => spans.push(Span::styled("░".repeat(STACK_BAR), theme.muted)),
+            Some(_) => spans.push(Span::styled("░".repeat(STACK_BAR), theme.muted)),
+            None => spans.push(Span::styled("—", theme.muted)),
         }
         spans.push(Span::styled(
             format!(" {}", total_text),
@@ -1326,10 +1333,25 @@ fn usage_overview_rows(
     }
 
     if !stats.is_empty() {
+        // Totals/coverage above form the summary band; a rule line
+        // separates it from the per-provider rows (#549 R3-02).
         rows.push(BodyRow::plain(Line::from(Span::styled(
-            " providers".to_string(),
-            theme.muted.add_modifier(Modifier::BOLD),
+            "─".repeat(width as usize),
+            theme.border,
         ))));
+        let max_total = stats.iter().filter_map(|s| s.total).fold(0.0f64, f64::max);
+        let scale = if max_total > 0.0 {
+            format!(" · bar = share of max {}", fmt_compact(Some(max_total)))
+        } else {
+            String::new()
+        };
+        rows.push(BodyRow::plain(Line::from(vec![
+            Span::styled(
+                " providers".to_string(),
+                theme.muted.add_modifier(Modifier::BOLD),
+            ),
+            Span::styled(scale, theme.muted),
+        ])));
         rows.extend(provider_rows(&stats, width, theme));
     }
 
@@ -2765,6 +2787,61 @@ mod tests {
         assert!(!joined.contains("source:"), "{joined}");
         assert!(!joined.contains("excluded"), "{joined}");
         assert!(!joined.contains("estimate_complete"), "{joined}");
+    }
+
+    /// #549 R3-02: provider bars share one fixed geometry per width —
+    /// same start column and same cell count on every row — and the
+    /// scale is stated explicitly. Asserted on rendered cells, not
+    /// glyph counts in source.
+    #[test]
+    fn provider_bars_share_fixed_geometry_and_explicit_scale() {
+        let mut app = app_with_payload(usage_payload());
+        let buf = render_app(&mut app, 120, 30);
+        let joined = area_text(&buf, buf.area).join("\n");
+        assert!(joined.contains("bar = share of max"), "{joined}");
+
+        // (row y, expected filled cells) for the two known providers.
+        let mut geometries = Vec::new();
+        for name in ["claude", "codex"] {
+            let (_, y) = find_text(&buf, name).unwrap();
+            let mut start = None;
+            let mut filled = 0usize;
+            let mut total = 0usize;
+            for x in 0..120u16 {
+                let sym = buf[(x, y)].symbol();
+                if sym == "█" || sym == "░" {
+                    if start.is_none() {
+                        start = Some(x);
+                    }
+                    total += 1;
+                    if sym == "█" {
+                        filled += 1;
+                    }
+                } else if start.is_some() && total > 0 {
+                    break;
+                }
+            }
+            geometries.push((name, start.unwrap(), total, filled, y));
+        }
+        let (n0, s0, t0, f0, _) = geometries[0];
+        let (n1, s1, t1, f1, _) = geometries[1];
+        assert_eq!(s0, s1, "{n0}/{n1} bar start columns differ");
+        assert_eq!(t0, t1, "{n0}/{n1} bar widths differ");
+        assert_eq!(t0, 16, "{n0} bar must be 16 cells at 120 cols");
+        // claude 90M vs codex 10.4M of max 90M -> ~16 vs ~2 filled.
+        assert!(f0 > f1, "{n0} should fill more than {n1}: {f0} vs {f1}");
+        assert!(f1 >= 1, "{n1} proportional fill missing");
+
+        // Unknown provider renders an em-dash, not a bar.
+        let (_, my) = find_text(&buf, "mystery").unwrap();
+        let mut has_bar = false;
+        for x in 0..120u16 {
+            let sym = buf[(x, my)].symbol();
+            if sym == "█" || sym == "░" {
+                has_bar = true;
+            }
+        }
+        assert!(!has_bar, "unknown provider must not render a bar");
     }
 
     #[test]
