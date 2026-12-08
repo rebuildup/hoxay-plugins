@@ -1,10 +1,19 @@
-# scenario=main step=01-console size=100x30 bg_rows=[3]
- inbox — inbox-tui549  2/5                                                                  refresh
+# scenario=main step=01-console size=100x30 bg_rows=[3, 4]
+ inbox — inbox-tui549  5/5                                                                  refresh
  inbox  all  hidden  attention  log                                                         filter:
  attention (1)
-▌ Fix flaky retry test  codex · blocked  inbox                                               settled
+▌ Fix flaky retry test   settle
+  codex · blocked  inbox
  working (1)
-  Implement TUI theme  claude · working  hoxay                                          pin  links:1
+  Implement TUI theme
+  claude · working  hoxay
+ inbox (3)
+  Migrate git surface
+  devin · idle  git
+  Polish docs page
+  pi · idle  docs
+  Review PR #531
+  devin · idle  crates
 
 
 
@@ -19,13 +28,4 @@
 
 
 
-
-
-
-
-
-
-
-
-
- 2 inbox · 1 attention j/k move · enter detail · s settle · n snooze · r restore · p pin…
+  j/k move · enter detail · s settle · n snooze · r restore · p pin · a archive · m actions…

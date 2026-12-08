@@ -1,0 +1,14 @@
+{
+  "name": "artifacts-light",
+  "theme": "light",
+  "surface": "artifacts",
+  "cols": 211,
+  "rows": 60,
+  "anchors": ["artifacts \u2014", "register", "verify"],
+  "window_id": 18953,
+  "ghostty_pid": 73516,
+  "child_pid": 73543,
+  "typescript": "/tmp/tui-capture/work/artifacts-light-1796716401.typescript",
+  "runner": "/tmp/tui-capture/runners/artifacts-light-1796716401.sh",
+  "captured_at": "2026-12-08T16:53:24+0900"
+}

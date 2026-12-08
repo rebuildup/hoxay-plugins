@@ -1,33 +1,33 @@
 # scenario=main step=04-commit-pager size=110x32 bg_rows=[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
-gitv2-fixture  ⎇ main · 2 changes                                                                     refresh
+git-tui-repo  ⎇ main · 3 changes                                                                      refresh
  changes  commit  history  compare  sync
 ┌────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-│commit 47b6a42 — init                                                                                    esc│
+│commit 46be987 — expand fixture files                                                                    esc│
 │                                                                                                            │
-│commit 47b6a42e9907820ec87d9a8c723574b7ffc2a436                                                             │
+│commit 46be9871941ef112f8f87101adf87431b5bd29d7                                                             │
 │Author:     t <t@example.com>                                                                               │
-│AuthorDate: Tue Dec 8 06:30:34 2026 +0900                                                                   │
+│AuthorDate: Tue Dec 8 16:38:03 2026 +0900                                                                   │
 │Commit:     t <t@example.com>                                                                               │
-│CommitDate: Tue Dec 8 06:30:34 2026 +0900                                                                   │
+│CommitDate: Tue Dec 8 16:38:03 2026 +0900                                                                   │
 │                                                                                                            │
-│    init                                                                                                    │
+│    expand fixture files                                                                                    │
 │                                                                                                            │
 │@@ -0,0 +1 @@                                                                                               │
-│   1 +fn a() {}                                                                                             │
-│                                                                                                            │
-│j/k scroll · PgUp/PgDn · r reload · b back                                                                  │
-│                                                                                                  esc close │
-│                                                                                                            │
-│                                                                                                            │
-│                                                                                                            │
-│                                                                                                            │
-│                                                                                                            │
-│                                                                                                            │
-│                                                                                                            │
-│                                                                                                            │
-│                                                                                                            │
-│                                                                                                            │
-│                                                                                                            │
-│                                                                                                            │
+│   1 +fn b() {}                                                                                             │
+│@@ -0,0 +1,7 @@                                                                                             │
+│   1 +pub fn util_add(a: i32, b: i32) -> i32 {                                                              │
+│   2 +    a + b                                                                                             │
+│   3 +}                                                                                                     │
+│   4 +                                                                                                      │
+│   5 +pub fn util_mul(a: i32, b: i32) -> i32 {                                                              │
+│   6 +    a * b                                                                                             │
+│   7 +}                                                                                                     │
+│@@ -1 +1,32 @@                                                                                              │
+│   1 -fn a() {}                                                                                             │
+│   1 +fn alpha() -> i32 {                                                                                   │
+│   2 +    let base = 10;                                                                                    │
+│   3 +    base * 2                                                                                          │
+│   4 +}                                                                                                     │
+│   5 +                                                                                                      │
 └────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
  Git j/k select · enter show · d diff vs parent · b branches · / filter · ? help

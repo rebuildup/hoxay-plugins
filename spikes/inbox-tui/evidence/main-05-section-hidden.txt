@@ -1,10 +1,7 @@
-# scenario=main step=05-section-hidden size=100x30 bg_rows=[3]
- inbox — inbox-tui549  3/5                                                                  refresh
+# scenario=main step=05-section-hidden size=100x30 bg_rows=[]
+ inbox — inbox-tui549  0/5                                                                  refresh
  inbox  all  hidden  attention  log                                                         filter:
- organized (3)
-▌ Migrate git surface  devin · idle  git                                                     settled
-  Polish docs page  pi · idle  docs                                                          settled
-  Review PR #531  devin · idle  crates                                                       settled
+ no organized/hidden panes
 
 
 
@@ -28,4 +25,7 @@
 
 
 
- 2 inbox · 1 attention j/k move · enter detail · s settle · n snooze · r restore · p pin…
+
+
+
+  j/k move · enter detail · s settle · n snooze · r restore · p pin · a archive · m actions…

@@ -1,7 +1,7 @@
 {
   "_comment": "Ready-state anchors for validated real-pixel captures (#596). Each surface lists substrings that MUST all appear in the replayed screen text, plus optional extra forbidden patterns. Anchors are taken from the fixture-driven first console frame (spikes/*-tui/evidence/main-01-*.txt); keep them stable across cosmetic changes — prefer titles, action labels, and fixture names over counts or timestamps.",
   "git": {
-    "anchors": ["gitv2-fixture", "staged (1)", "src/extra.rs"]
+    "anchors": ["git-tui-repo", "staged (1)", "src/main.rs"]
   },
   "git-forge": {
     "anchors": ["forge — pane", "Pull requests"]
@@ -25,7 +25,7 @@
     "anchors": ["controls v", "permission prompt needed"]
   },
   "machines": {
-    "anchors": ["machines —", "Alpha", "probe ok"]
+    "anchors": ["machines —", "Alpha", "healthy"]
   },
   "mcp": {
     "anchors": ["mcp —", "overview", "reference"]

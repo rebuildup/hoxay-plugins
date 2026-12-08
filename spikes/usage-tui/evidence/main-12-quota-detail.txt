@@ -1,4 +1,4 @@
-# scenario=main step=12-quota-detail size=120x36 bg_rows=[]
+# scenario=main step=12-quota-detail size=120x36 bg_rows=[22]
  codex                                                                                                         esc close
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 {
@@ -11,27 +11,27 @@
       "id": "primary",
       "label": "Session",
       "kind": "session",
-      "used_percent": 11.0,
-      "resets_at": "2026-12-08T05:08:33.000Z",
+      "used_percent": 100.0,
+      "resets_at": "2026-12-08T10:20:00.000Z",
       "window_duration_mins": 300.0
     },
     {
       "id": "secondary",
       "label": "Weekly",
       "kind": "weekly",
-      "used_percent": 55.0,
+      "used_percent": 84.0,
       "resets_at": "2026-12-12T04:41:14.000Z",
-      "window_duration_mins": 10080.0
+      "window_duration_mins": 10080.0                                                                   ─┘
     }
   ],
-  "checked_at": "2026-12-08T02:17:47.164Z",
-  "fetched_at": "2026-12-08T02:19:23.214Z",
+  "checked_at": "2026-12-08T07:57:45.217Z",
+  "fetched_at": "2026-12-08T07:57:43.440Z",
   "stale": false,
   "stale_reason": null,
   "reset_credits_available": 0.0,
   "cache": {
-    "hit": true,
-    "age_seconds": 96,
+    "hit": false,
+    "age_seconds": null,
     "ttl_seconds": 300
  j/k scroll · esc close                                                                                             1/34
 

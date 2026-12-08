@@ -1,4 +1,4 @@
-# scenario=main step=05-script-selection size=120x32 bg_rows=[3]
+# scenario=main step=05-script-selection size=120x32 bg_rows=[3, 20]
  scripts — hoxay-plugins (hoxay)  src t3.json                                                      run   runs   refresh
 
   check  cargo check --workspace
@@ -19,7 +19,7 @@
 
 
 
-
+                                                                                                        ─┘
 
 
 

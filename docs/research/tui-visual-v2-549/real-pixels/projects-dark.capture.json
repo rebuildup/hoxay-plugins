@@ -1,0 +1,14 @@
+{
+  "name": "projects-dark",
+  "theme": "dark",
+  "surface": "projects",
+  "cols": 211,
+  "rows": 60,
+  "anchors": ["projects \u2014", "pinned (1)"],
+  "window_id": 18863,
+  "ghostty_pid": 70176,
+  "child_pid": 70204,
+  "typescript": "/tmp/tui-capture/work/projects-dark-1796716327.typescript",
+  "runner": "/tmp/tui-capture/runners/projects-dark-1796716327.sh",
+  "captured_at": "2026-12-08T16:52:10+0900"
+}

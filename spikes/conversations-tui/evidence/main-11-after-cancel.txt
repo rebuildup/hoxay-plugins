@@ -1,11 +1,11 @@
 # scenario=main step=11-after-cancel size=100x30 bg_rows=[2, 18]
  conversations — 5 sessions                                                search   index   refresh
  cancelled
-▌ claude:retry-test  claude · ok · 2d · api-svc
-  devin:impl-tui  devin · ok · 2d · hoxay-plugins
-  codex:pr531  codex · ok · 5d · hoxay-plugins                                               ! stale
-  opencode:scratch  opencode · ok · 9d · tmp
-  pi:old-migr…  pi · missing · ---- · legacy                                         ⚠ no transcript
+▌ api-svc · claude  claude · ok · 2d · api-svc
+  hoxay-plugins · devin  devin · ok · 2d · hoxay-plugins
+  hoxay-plugins · codex  codex · ok · 5d · hoxay-plugins
+  tmp · opencode  opencode · ok · 9d · tmp
+  legacy · pi  pi · missing · ---- · legacy                                          ⚠ no transcript
 
 
 

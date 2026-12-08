@@ -1,4 +1,4 @@
-# scenario=main step=10-run-logs-expanded size=120x32 bg_rows=[]
+# scenario=main step=10-run-logs-expanded size=120x32 bg_rows=[20]
 logs — run-20250310-002
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 run: run-20250310-002
@@ -19,7 +19,7 @@ test result: FAILED. 41 passed; 2 failed
 
 
 
-
+                                                                                                        ─┘
 
 
 

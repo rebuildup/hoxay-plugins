@@ -1,16 +1,9 @@
-# scenario=main step=17-log-scrolled size=100x30 bg_rows=[]
+# scenario=main step=17-log-scrolled size=100x30 bg_rows=[21]
  inbox — inbox-tui549  0/5                                                                  refresh
  inbox  all  hidden  attention  log                                                         filter:
-head_seq=8 oldest=1 dropped=0
+head_seq=1 oldest=1 dropped=0
 
-#1 snoozed w1:p4 @ 2026-12-06T04:05:53.861Z ws=w1
-#2 settled w1:p5 @ 2026-12-06T04:05:53.913Z ws=w1
-#3 settled w1:p3 @ 2026-12-06T04:06:03.565Z ws=w1
-#4 settled w1:p1 @ 2026-12-06T04:06:15.942Z ws=w1
-#5 cleared w1:p4 @ 2026-12-07T04:05:53.914Z (expired) ws=w1
-#6 settled w1:p3 @ 2026-12-07T20:42:13.727Z ws=w1
-#7 settled w1:p4 @ 2026-12-07T20:42:23.255Z ws=w1
-#8 settled w1:p3 @ 2026-12-08T02:16:04.026Z ws=w1
+#1 settled w1:p3 @ 2026-12-08T07:56:43.747Z ws=w1
 
 
 
@@ -21,6 +14,13 @@ head_seq=8 oldest=1 dropped=0
 
 
 
+
+
+
+
+
+
+                                                                                              ┘
 
 
 

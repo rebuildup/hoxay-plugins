@@ -1,18 +1,18 @@
 # scenario=main step=02-selected size=100x30 bg_rows=[5]
- artifacts — session iso549 · 5/5                         register   gc   verify   search   refresh
+ artifacts — no pinned target · 5/5                       register   gc   verify   search   refresh
 
- missing (1)                                   API spec
-  Gone file  file · 4.0 KiB · art-bbb… warn:1   other · 2.0 KiB
- stale (1)                                      art-cccc3333
-▌ API spec  other · 2.0 KiB ·… warn:2  refs:1   mime application/yaml
- healthy (3)                                   path
-  Report page  html · 10.0 KiB · art-… refs:2   /tmp/artifacts-tui-state/artifacts/art-cccc3333/api-
-  Logo  image · 1.0 KiB · art-dddd4444         stale
-  bundle.pdf  pdf · 512.0 KiB · art-eeeee555   refs (1)
-                                                issue:#530
-                                               warnings
-                                                mime_mismatch
-                                                owner_stale
+ missing (1)                                    API spec
+  Gone file  file · 4.0 KiB       ⚠ 1 warning    other · 2.0 KiB
+ stale (1)                                       art-cccc3333
+▌ API spec  other · 2.0… ⚠ 2 warnings  refs:1    mime application/yaml
+ healthy (3)                                    path
+  Report page  html · 10.0 KiB         refs:2    /tmp/artifacts-tui-state/artifacts/art-cccc3333/api
+  Logo  image · 1.0 KiB                         stale
+  bundle.pdf  pdf · 512.0 KiB                   refs (1)
+                                                 issue:#530
+                                                warnings
+                                                 mime_mismatch
+                                                 owner_stale
 
 
 

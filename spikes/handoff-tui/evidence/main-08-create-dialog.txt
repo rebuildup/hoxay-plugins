@@ -2,16 +2,16 @@
  handoffs — 6 records · all statuses · no pinned target                   create   status   refresh
 
  pending (1)
-  native resume  created 1d · src w1:p3                                    pending  ⇄ subagent_spawn
+  native resume  created 2d · src w1:p3                                             ⇄ subagent_spawn
  ready (1)
-  portable context  created 2d · src w1:p2                                                 ready  +1
+  portable context  created 2d · src w1:p2                                                        +1
  completed (2)
-  manual  created 2d┌──────────────────────────────────────────────────────────┐                done
+  manual  created 3d┌──────────────────────────────────────────────────────────┐                done
   portable context  │create handoff — pick source pane                      esc│           delivered
  superseded (1)     │                                                          │
-  checkpoint ref  cr│▌ w1:p1  api service  /tmp/handoff-seed/api-svc           │          superseded
+  checkpoint ref  cr│▌ w1:p1  api service  /tmp/handoff-seed/api-svc           │
  failed (1)         │  w1:p2  Fix flaky retry test  /tmp/handoff-seed/api-svc  │
-▌ native resume  cre│  w1:p3  permission prompt needed  /tmp/handoff-seed/ho…  │              failed
+▌ native resume  cre│  w1:p3  permission prompt needed  /tmp/handoff-seed/ho…  │
                     │  w1:p4  docs sweep  /tmp/handoff-seed/docs               │
                     │  w1:p5  review queue  /tmp/handoff-seed/review           │
                     │  w1:p6  release notes  /tmp/handoff-seed/relnotes        │

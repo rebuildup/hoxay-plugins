@@ -1,13 +1,13 @@
 {
-  "01-console": 1280,
-  "02-selection-moved": 1801,
-  "03-events-canvas": 4568,
-  "04-history-scrolled": 4743,
-  "05-detail-canvas": 6171,
-  "06-back-to-console": 7277,
-  "07-search-dialog": 9026,
-  "08-search-canvas": 10934,
-  "09-help-dialog": 15051,
-  "10-confirm-dialog": 18946,
-  "11-after-cancel": 20408
+  "01-console": 1255,
+  "02-selection-moved": 1778,
+  "03-events-canvas": 4532,
+  "04-history-scrolled": 4707,
+  "05-detail-canvas": 6164,
+  "06-back-to-console": 7241,
+  "07-search-dialog": 8990,
+  "08-search-canvas": 10898,
+  "09-help-dialog": 14990,
+  "10-confirm-dialog": 18885,
+  "11-after-cancel": 20347
 }

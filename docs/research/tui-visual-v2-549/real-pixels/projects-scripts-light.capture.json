@@ -1,0 +1,14 @@
+{
+  "name": "projects-scripts-light",
+  "theme": "light",
+  "surface": "projects-scripts",
+  "cols": 211,
+  "rows": 60,
+  "anchors": ["choose target", "hoxay-plugins"],
+  "window_id": 19007,
+  "ghostty_pid": 74712,
+  "child_pid": 74733,
+  "typescript": "/tmp/tui-capture/work/projects-scripts-light-1796716437.typescript",
+  "runner": "/tmp/tui-capture/runners/projects-scripts-light-1796716437.sh",
+  "captured_at": "2026-12-08T16:54:00+0900"
+}

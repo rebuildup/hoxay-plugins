@@ -1,10 +1,10 @@
 # scenario=main step=02-selected size=100x30 bg_rows=[3]
  machines — no pinned target · 4 machines                        info   probe   probe all   refresh
  all · 4
-  Alpha  alpha.example.test                                         ✓ healthy  ● current  ✓ probe ok
-▌ Bravo  bravo.example.test                                          ▲ degraded  ✗ probe unreachable
+  Alpha  alpha.example.test                                                     ✓ healthy  ● current
+▌ Bravo  bravo.example.test                                                            ▲ unreachable
   Charlie  charlie.example.test                                                           ○ disabled
-  Delta Lab  delta-lab.example.test                                          ? unknown  never probed
+  Delta Lab  delta-lab.example.test                                                     never probed
 
 
 
@@ -27,5 +27,5 @@
 
 
 
- j/k move · enter detail · p probe · a probe all · i info · / filter · r refresh · ? help
-4 machine(s) — p probe selected · a probe all · i capability
+
+ 4 machine(s) — p probe selected · a probe all · i capability · j/k move · enter detail · p probe…

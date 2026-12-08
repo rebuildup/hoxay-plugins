@@ -2,7 +2,7 @@
  ✓ mcp — no pinned target 30/30                                          overview   reference   raw   refresh
  kind:all
  tools · read-only (19)
-▌ herdr_capability  read · implemented · access read-only · backs onto co…
+▌ herdr_capability  backs onto contract + session.snapshot liveness
   session_s┌──────────────────────────────────────────────────────────────────────────────────────┐
   agent_lis│mcp — help                                                                         esc│
   agent_get│                                                                                      │
@@ -26,7 +26,7 @@
   agent_int│                                                                                      │
   agent_sta│esc close                                                                             │
   workspace└──────────────────────────────────────────────────────────────────────────────────────┘
-  handoff_invoke  mutation · implemented · access supervised · backs on…
+  handoff_invoke  backs onto rebuildup.handoff execute/delegate/merge-b…
  plugins (6)
   rebuildup.conversations  contract herdr-plugins.conversations/v1 · resolved vi…
   rebuildup.git  contract herdr-plugins.git/v1 · resolved via sibling

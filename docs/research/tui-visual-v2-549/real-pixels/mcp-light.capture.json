@@ -1,0 +1,14 @@
+{
+  "name": "mcp-light",
+  "theme": "light",
+  "surface": "mcp",
+  "cols": 211,
+  "rows": 60,
+  "anchors": ["mcp \u2014", "overview", "reference"],
+  "window_id": 18991,
+  "ghostty_pid": 74101,
+  "child_pid": 74129,
+  "typescript": "/tmp/tui-capture/work/mcp-light-1796716424.typescript",
+  "runner": "/tmp/tui-capture/runners/mcp-light-1796716424.sh",
+  "captured_at": "2026-12-08T16:53:48+0900"
+}

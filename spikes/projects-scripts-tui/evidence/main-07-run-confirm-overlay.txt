@@ -19,7 +19,7 @@
                               │                                                          │
                               │executes the repo-defined command in a dedicated herdr    │
                               │pane (trusted repo content); result stays 'running' until │
-                              │the completion marker is observed                         │
+                              │the completion marker is observed                         │              ─┘
                               │                                                          │
                               │ Cancel  n esc                                      y  Run│
                               └──────────────────────────────────────────────────────────┘

@@ -1,8 +1,8 @@
 # scenario=main step=06-sync size=110x32 bg_rows=[3]
-gitv2-fixture  ⎇ main · 2 changes                                                                     refresh
+git-tui-repo  ⎇ main · 3 changes                                                                      refresh
  changes  commit  history  compare  sync
  fetch   push
-● main  47b6a42
+● main  46be987
  set upstream
 
 

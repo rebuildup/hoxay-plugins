@@ -2,7 +2,7 @@
  handoffs — 1 record · all statuses · no pinned target                    create   status   refresh
  filter: pending
  pending (1)
-▌ native resume  created 1d · src w1:p3                                    pending  ⇄ subagent_spawn
+▌ native resume  created 2d · src w1:p3                                             ⇄ subagent_spawn
 
 
 

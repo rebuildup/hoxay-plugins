@@ -1,0 +1,14 @@
+{
+  "name": "inbox-dark",
+  "theme": "dark",
+  "surface": "inbox",
+  "cols": 211,
+  "rows": 60,
+  "anchors": ["inbox \u2014", "attention (1)"],
+  "window_id": 18747,
+  "ghostty_pid": 64439,
+  "child_pid": 64444,
+  "typescript": "/tmp/tui-capture/work/inbox-dark-1796716237.typescript",
+  "runner": "/tmp/tui-capture/runners/inbox-dark-1796716237.sh",
+  "captured_at": "2026-12-08T16:50:40+0900"
+}

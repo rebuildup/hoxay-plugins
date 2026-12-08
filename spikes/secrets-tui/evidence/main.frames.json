@@ -1,11 +1,11 @@
 {
-  "01-console": 2624,
-  "02-selection-moved": 3158,
-  "03-filter-draft": 4744,
-  "04-filtered": 5086,
-  "05-detail-expanded": 6822,
-  "06-select-modal": 10793,
-  "07-config-pick": 15173,
-  "08-confirm-or-next": 18799,
-  "09-help-expanded": 21451
+  "01-console": 2241,
+  "02-selection-moved": 2769,
+  "03-filter-draft": 4029,
+  "04-filtered": 4238,
+  "05-detail-expanded": 5989,
+  "06-select-modal": 10013,
+  "07-config-pick": 14343,
+  "08-confirm-or-next": 17994,
+  "09-help-expanded": 20765
 }

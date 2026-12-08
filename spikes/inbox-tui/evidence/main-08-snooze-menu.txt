@@ -1,5 +1,5 @@
 # scenario=main step=08-snooze-menu size=100x30 bg_rows=[9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
- inbox — inbox-tui549  2/5                                                                  refresh
+ inbox — inbox-tui549  5/5                                                                  refresh
  inbox  all  hidden  attention  log                                                         filter:
 
 
@@ -20,7 +20,7 @@
       │  custom…  +30m / +2h / +1d or ISO-8601                                               │
       │                                                                                      │
       │j/k move  enter select  esc cancel                                                    │
-      └──────────────────────────────────────────────────────────────────────────────────────┘
+      └──────────────────────────────────────────────────────────────��───────────────────────┘
 
 
 
@@ -28,4 +28,4 @@
 
 
 
- 2 inbox · 1 attention j/k move · enter select · esc cancel
+  j/k move · enter select · esc cancel

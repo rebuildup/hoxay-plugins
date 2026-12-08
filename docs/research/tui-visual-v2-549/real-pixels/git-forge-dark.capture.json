@@ -1,0 +1,14 @@
+{
+  "name": "git-forge-dark",
+  "theme": "dark",
+  "surface": "git-forge",
+  "cols": 211,
+  "rows": 60,
+  "anchors": ["forge \u2014 pane", "Pull requests"],
+  "window_id": 18767,
+  "ghostty_pid": 65800,
+  "child_pid": 65831,
+  "typescript": "/tmp/tui-capture/work/git-forge-dark-1796716252.typescript",
+  "runner": "/tmp/tui-capture/runners/git-forge-dark-1796716252.sh",
+  "captured_at": "2026-12-08T16:50:56+0900"
+}

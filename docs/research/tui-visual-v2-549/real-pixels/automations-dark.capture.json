@@ -1,0 +1,14 @@
+{
+  "name": "automations-dark",
+  "theme": "dark",
+  "surface": "automations",
+  "cols": 211,
+  "rows": 60,
+  "anchors": ["automations \u2014", "actions", "drivers"],
+  "window_id": 18883,
+  "ghostty_pid": 70843,
+  "child_pid": 70848,
+  "typescript": "/tmp/tui-capture/work/automations-dark-1796716338.typescript",
+  "runner": "/tmp/tui-capture/runners/automations-dark-1796716338.sh",
+  "captured_at": "2026-12-08T16:52:21+0900"
+}

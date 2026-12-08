@@ -1,50 +1,72 @@
-# Real-pixel capture corpus — tui-visual-v2 corrective candidate (#549)
+# Real-pixel capture corpus — tui-visual-v2 round-2 corrective candidate (#549)
 
-> **STATUS: SUPERSEDED — corpus invalidated by the #549 round-2
-> independent review** ([comment](https://github.com/rebuildup/hoxay-plugins/issues/549#issuecomment-7502426709)).
->
-> All 32 PNGs previously in this directory were captured by a runner
-> script containing `export COLORFGBG=0;0` **unquoted**: the shell
-> split it into `export COLORFGBG=0` plus a bogus `0` command, so
-> every window showed a shell error instead of the TUI. The images
-> under [`superseded/`](superseded/) are retained for audit only and
-> MUST NOT be cited as visual evidence.
->
-> A validated replacement toolkit now lives in
-> [`../capture/`](../capture/) (`cap.py` + `ptylog.py` + `anchors.json`
-> + `run-all.sh` + `selftest.sh`). It records the child PTY stream
-> unbuffered, replays it through pyte, and refuses to write pixels
-> unless window ownership, child liveness, alt-screen state,
-> per-surface ready anchors, startup-error absence, and timeouts all
-> pass. A fresh corpus will be generated from the final candidate SHA
-> once the round-2 residual tickets land.
+Validated real-terminal captures of all 16 interactive TUI surfaces,
+produced by the committed toolkit in [`../capture/`](../capture/)
+(`cap.py` + `ptylog.py` + `anchors.json` + `run-all.sh` +
+`selftest.sh`, ticket #596 / PR #603) against the round-2 corrective
+binaries on `530`.
 
-## What was wrong (round-1 method, for the record)
+## Corpus
 
-- Runner scripts exported `COLORFGBG=0;0` / `0;15` unquoted →
-  `0: command not found` on every capture.
-- No validation: captures were written after a fixed sleep regardless
-  of what the window actually showed.
-- The toolkit lived only in `/tmp` and was never committed.
+- **32 PNGs** — every surface × Ghostty dark (`#1e1e2e`) and light
+  (`#fdfdfc`), window 960×650 pt, one dedicated Ghostty OS process
+  per capture.
+- Each `<name>-<theme>.png` has a `<name>-<theme>.capture.json`
+  provenance sidecar recording the PTY grid size, the ready-state
+  anchors that were verified, window/ghostty/child pids, and the
+  typescript path.
+- The TUI child runs under `ptylog.py` (PTY passthrough + unbuffered
+  typescript), not BSD `script`; the replayed screen is validated
+  through pyte before any pixel is written.
 
-## Replacement method (summary — see `../capture/README.md`)
+## Validation gates (enforced by `cap.py`, rejection-tested by `selftest.sh`)
 
-- One dedicated Ghostty OS process per capture; window resolved by
-  `kCGWindowOwnerPID`; geometry read back from the child PTY.
-- TUI runs under `ptylog.py` (PTY passthrough + unbuffered
-  typescript), not BSD `script` (whose log is block-buffered).
-- Capture is rejected — non-zero exit, no PNG — on: missing
-  process/window, dead or exited child, no alt-screen, missing
-  ready-state anchors, startup-error text, or timeout.
-- `selftest.sh` proves rejection of: early exit, startup-error text,
-  wrong-state anchors, and missing fixture; plus a positive git
-  fixture control.
+A capture is refused — non-zero exit, no PNG — unless all of the
+following hold:
 
-## Provenance of the superseded set (historical)
+- the Ghostty process and its window exist and are owned by this
+  capture's pid (`kCGWindowOwnerPID` — the user's own Ghostty
+  windows are never touched),
+- the TUI child process is alive under that Ghostty pid,
+- the replayed screen is in the alternate screen,
+- every per-surface ready-state anchor in `anchors.json` appears,
+  and no startup-error pattern appears,
+- capture completes within the timeout.
 
-- Captured 2026-12-08 on branch `592`, binaries `8eb067e` built from
-  `35ab9dd`; Ghostty dark `#1e1e2e` / light `#fdfdfc`, 960×650 pt.
-- The earlier corpus at
-  [`../../tui-visual-v1-549/real-pixels/`](../../tui-visual-v1-549/real-pixels/)
-  was produced by the pre-#592 method and is outside the scope of
-  this invalidation; its validity is the reviewer's call, not ours.
+`selftest.sh` proves rejection of: early child exit, startup-error
+text, wrong-state anchors, and a missing fixture — plus a positive
+control on the git fixture.
+
+## Provenance
+
+- Captured 2026-12-08 on the `530` integration head `46ef81e`
+  (round-2 corrective merges #604–#608 on top of #603). Plugin
+  payload binaries are the committed `plugins/*/bin/*` set; their
+  `build.git_sha` records `2d82922`, whose source tree is identical
+  to `46ef81e` for `plugins/` + `crates/` (`scripts/check-binary-
+  freshness.sh` green for all 15 plugins).
+- Fixtures: synthetic — `spikes/socket-stub.py` herdr session
+  snapshots (`/tmp/*-tui*-tui549`, `/tmp/herdr-iso-tui549`,
+  `/tmp/*-tui-xdg`), seeded plugin state dirs (`/tmp/*-tui-state`),
+  `spikes/git-tui/gh-stub` canned `gh` JSON, `/tmp/git-tui-repo`
+  git fixture, `/tmp/conv-tui-state` conversations fixture.
+- Runner scripts and per-capture typescripts live under
+  `/tmp/tui-capture/` (ephemeral by design); the committed
+  `run-all.sh` + `anchors.json` reproduce the corpus.
+
+## Round-1 invalidation (for the record)
+
+The previous corpus in this directory was captured by a runner
+containing `export COLORFGBG=0;0` **unquoted**: the shell split it
+into `export COLORFGBG=0` plus a bogus `0` command, so every window
+showed a shell error instead of the TUI. Those PNGs are retained
+under [`superseded/`](superseded/) for audit only and MUST NOT be
+cited as visual evidence. The round-1 runner also lived only in
+`/tmp`, was never committed, and performed no validation.
+
+## Historical note
+
+The earlier corpus at
+[`../../tui-visual-v1-549/real-pixels/`](../../tui-visual-v1-549/real-pixels/)
+was produced by the pre-#592 method and is outside the scope of the
+round-2 invalidation; its validity is the reviewer's call, not ours.

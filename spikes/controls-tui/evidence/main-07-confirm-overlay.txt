@@ -16,7 +16,7 @@ ops: s send · c comm│Focus this agent's pane?                                
                     │session: no pinned target                                 │
                     │                                                          │
                     │moves herdr UI focus to the pane (pane.focus); reversible,│
-                    │state change                                              │
+                    │state change                                              │─┘
                     │                                                          │
                     │                                                          │
                     │ cancel  n esc                                    y  Focus│
