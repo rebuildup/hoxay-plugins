@@ -88,13 +88,14 @@ pub fn console_bands(area: Rect) -> Option<ConsoleBands> {
 }
 
 /// Split `area` into a master list pane and a detail pane with a
-/// 1-cell gap (`tui-visual-v2` §2.1/§2.3). `list_width` is the master
-/// pane's cell width; the detail pane takes the remainder. Returns
-/// `None` when either pane would be unusable — callers fall back to
-/// the stacked composition below `WidthMode::Wide`.
+/// 2-cell gap (`tui-visual-v2` §2.1/§2.3 — the list/detail gutter must
+/// stay >= 2 cells so pane content never touches). `list_width` is the
+/// master pane's cell width; the detail pane takes the remainder.
+/// Returns `None` when either pane would be unusable — callers fall
+/// back to the stacked composition below `WidthMode::Wide`.
 pub fn master_detail(area: Rect, list_width: u16) -> Option<(Rect, Rect)> {
     const MIN_PANE: u16 = 20;
-    const GAP: u16 = 1;
+    const GAP: u16 = 2;
     if area.width < MIN_PANE + GAP + MIN_PANE || list_width < MIN_PANE {
         return None;
     }
@@ -618,12 +619,14 @@ mod tests {
     }
 
     #[test]
-    fn master_detail_splits_with_one_cell_gap() {
+    fn master_detail_splits_with_two_cell_gap() {
         let area = Rect::new(0, 0, 100, 20);
         let (list, detail) = master_detail(area, 40).unwrap();
         assert_eq!(list, Rect::new(0, 0, 40, 20));
-        assert_eq!(detail, Rect::new(41, 0, 59, 20));
-        assert!(master_detail(Rect::new(0, 0, 60, 20), 40).is_none());
+        assert_eq!(detail, Rect::new(42, 0, 58, 20));
+        // 20 + 2 + 20 = 42 is the narrowest honest split.
+        assert!(master_detail(Rect::new(0, 0, 41, 20), 20).is_none());
+        assert!(master_detail(Rect::new(0, 0, 42, 20), 20).is_some());
         assert!(master_detail(area, 10).is_none());
         assert!(WidthMode::Wide.master_detail());
         assert!(!WidthMode::Standard.master_detail());

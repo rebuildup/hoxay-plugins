@@ -3707,7 +3707,12 @@ fn render(app: &mut GitTui, frame: &mut ratatui::Frame) {
         Some((list, detail)) => (list, Some(detail)),
         None => (body, None),
     };
-    let rows = section_rows(app, row_area.width, WidthMode::for_width(body.width));
+    let rows = section_rows(
+        app,
+        row_area.width,
+        WidthMode::for_width(body.width),
+        detail_area.is_some(),
+    );
     let scroll = current_scroll(app);
     let visible = row_area.height as usize;
     let scroll = scroll.min(rows.len().saturating_sub(visible));
@@ -4040,10 +4045,15 @@ fn chips_row(app: &GitTui, chips: &[(GitHit, &str, bool)], width: u16) -> BodyRo
 /// `width` is the pane the rows render into; `mode` is the terminal
 /// width mode that governs shedding (master/detail panes are narrower
 /// than the terminal — tui-visual-v2 §2.8).
-fn section_rows(app: &GitTui, width: u16, mode: WidthMode) -> Vec<BodyRow> {
+fn section_rows(
+    app: &GitTui,
+    width: u16,
+    mode: WidthMode,
+    detail_pane: bool,
+) -> Vec<BodyRow> {
     let mut rows = Vec::new();
     match app.surface().section {
-        Section::Changes => changes_rows(app, width, mode, &mut rows),
+        Section::Changes => changes_rows(app, width, mode, detail_pane, &mut rows),
         Section::Commit => commit_rows(app, width, &mut rows),
         Section::History => history_rows(app, width, &mut rows),
         Section::Compare => compare_rows(app, width, mode, &mut rows),
@@ -4146,7 +4156,13 @@ fn group_header_row(
     BodyRow::with_hits(line, hits)
 }
 
-fn changes_rows(app: &GitTui, width: u16, mode: WidthMode, rows: &mut Vec<BodyRow>) {
+fn changes_rows(
+    app: &GitTui,
+    width: u16,
+    mode: WidthMode,
+    detail_pane: bool,
+    rows: &mut Vec<BodyRow>,
+) {
     let s = app.surface();
     if s.files_loading && s.files.is_empty() {
         rows.push(dim_row(app, "loading changed files…"));
@@ -4184,12 +4200,12 @@ fn changes_rows(app: &GitTui, width: u16, mode: WidthMode, rows: &mut Vec<BodyRo
         };
         rows.push(group_header_row(app, g, label, members.len(), bulk, width));
         for i in members {
-            rows.push(file_row(app, i, width, mode));
+            rows.push(file_row(app, i, width, mode, detail_pane));
         }
     }
 }
 
-fn file_row(app: &GitTui, idx: usize, width: u16, mode: WidthMode) -> BodyRow {
+fn file_row(app: &GitTui, idx: usize, width: u16, mode: WidthMode, detail_pane: bool) -> BodyRow {
     let f = &app.surface().files[idx];
     let g = file_group(f);
     let tag = tui_model::file_status_tag(f);
@@ -4212,7 +4228,12 @@ fn file_row(app: &GitTui, idx: usize, width: u16, mode: WidthMode) -> BodyRow {
             ));
         }
     }
-    row.action = Some(RowAction::secondary("diff", true));
+    // In master/detail the right pane already shows this file's diff —
+    // a per-row `diff` button on every row is a redundant action wall
+    // (#597). Enter still opens the full pager.
+    if !detail_pane {
+        row.action = Some(RowAction::secondary("diff", true));
+    }
     let composed = render_list_row_with_mode(&row, width, theme, mode);
     let mut hits = vec![(GitHit::FileRow(idx), 0, width)];
     if let Some((x, w)) = composed.action_rect {
@@ -5192,7 +5213,7 @@ mod tests {
             s.files_loaded = true;
         }
         let mut rows = Vec::new();
-        changes_rows(&app, 92, WidthMode::Wide, &mut rows);
+        changes_rows(&app, 92, WidthMode::Wide, false, &mut rows);
         let file_rows = rows.iter().filter(|r| r.file_idx.is_some()).count();
         assert_eq!(file_rows, 1);
         for r in &rows {
@@ -5270,16 +5291,20 @@ mod tests {
         // Aligned +/- counts ride the right cluster of the list pane
         // (list pane is ~45% of 120 cols, so x must sit well right of
         // the path text but left of the detail pane).
-        let (bx, _) = find_text(&buf, "+12 −3").expect("diffstat badge");
+        let (bx, by) = find_text(&buf, "+12 −3").expect("diffstat badge");
         assert!(bx > 30 && bx < 60, "diffstat x={bx} not in list pane");
-        // ` diff ` (padded button text) is the row affordance — the
-        // bare word also appears in the detail pane title.
-        let (dx, _) = find_text(&buf, " diff ").expect("trailing diff action");
-        assert!(dx > bx && dx < 55, "diff action x={dx} should follow counts in list pane");
+        // Master/detail suppresses the per-row `diff` button — the
+        // detail pane already shows the diff (#597 action-wall fix).
+        // The bare word still appears in the detail pane title.
+        let list_row = row_text(&buf, by, 0, 55);
+        assert!(!list_row.contains("diff"), "{list_row}");
 
-        // Detail pane: selected file's diff preview on the right.
-        let (px, _py) = find_text(&buf, "diff — src/auth/session.ts").expect("preview title");
-        assert!(px >= 55, "preview title x={px} should be in detail pane");
+        // Detail pane: selected file's diff preview on the right,
+        // behind a >=2-cell gutter (#597).
+        let (px, py) = find_text(&buf, "diff — src/auth/session.ts").expect("preview title");
+        assert!(px >= 56, "preview title x={px} should be in detail pane");
+        let gutter = row_text(&buf, py, 54, 2);
+        assert!(gutter.trim().is_empty(), "list/detail gutter not blank: {gutter:?}");
         let (ax, _ay) = find_text(&buf, "+new").expect("added diff line");
         assert!(ax >= 55, "added line x={ax} should be in detail pane");
     }
