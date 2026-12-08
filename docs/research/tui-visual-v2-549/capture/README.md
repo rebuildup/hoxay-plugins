@@ -1,31 +1,46 @@
-# Validated real-pixel capture toolkit (#596)
+# Validated real-pixel capture toolkit (#596, hardened #549 R3-01)
 
 Tooling that produced the `../real-pixels/` corpus for the #549
-round-2 corrective requirements. Unlike the round-1 toolkit (which
+corrective requirements. Unlike the round-1 toolkit (which
 lived only in `/tmp` and shipped runner scripts with an unquoted
 `COLORFGBG=0;0` that killed every capture at a shell error), this
 toolkit is committed, validates every capture before writing pixels,
-and ships rejection tests for the failure modes the reviewer found.
+and ships rejection tests for the failure modes the reviewers found.
 
 ## Files
 
 - `cap.py` — single-capture tool. Launches one dedicated Ghostty
   process per capture, `exec`s `ptylog.py` so the TUI runs under a
   PTY whose output is teed unbuffered to a typescript, replays it
-  through pyte, and only then writes the PNG.
+  through pyte, and only then writes the PNG. `--cols`/`--rows`
+  assert the actual replayed grid against the requested geometry;
+  ambient `HERDR_*` variables are unset before the TUI runs.
 - `ptylog.py` — stdlib-only PTY passthrough/logger: forwards stdio,
   tees output bytes to the typescript immediately, propagates
-  winsize (incl. SIGWINCH), and records the child exit status.
-  Replaces BSD `script`, whose typescript is block-buffered and
-  unusable for live validation.
-- `run-all.sh` — batch driver for all 16 surfaces × dark/light.
-  Writes `<name>-<theme>.png` plus a `<name>-<theme>.capture.json`
-  provenance sidecar (grid size, anchors, pids, typescript path).
-- `anchors.json` — per-surface ready-state anchors (substrings that
-  must appear in the replayed screen) and extra forbidden patterns.
+  winsize (incl. SIGWINCH) or pins `PTYLOG_ROWS`/`PTYLOG_COLS`,
+  records the child exit status, and starts both PTYs with
+  ECHO|ICANON cleared so SGR mouse reports can never echo back as
+  painted control fragments.
+- `run-all.sh` — batch driver for all 16 surfaces × dark/light ×
+  wide grid (+ a constrained split-width capture for the
+  master/detail surfaces). Writes `<name>-<theme>[-split].png` plus
+  a `<name>-<theme>[-split].capture.json` provenance sidecar (grid
+  size, anchors, pids, typescript path). Session-pinned surfaces get
+  an isolated `XDG_CONFIG_HOME`.
+- `anchors.json` — per-surface ready-state anchors. Anchors are
+  **data-bearing** (fixture item names, counts, provider rows) and
+  must never be chrome-only strings; `fixture` lists the paths whose
+  contents the anchors depend on, `realpixels`/`split` pin the grids,
+  `xdg_config_home` marks surfaces that need config isolation.
+- `manifest.py` — writes `manifest.json` next to the real-pixels
+  corpus and the `docs/readme-assets/tui-visual-v2/` index, binding
+  every asset to scenario + frame + grid + fixture digest + source
+  SHA + payload SHA + image sha256.
 - `selftest.sh` — rejection tests: early exit, startup-error text,
-  wrong-state anchors, and missing fixture must all be refused, and
-  a real git fixture capture must pass.
+  wrong-state anchors, missing fixture, populated-scenario error
+  screens (`session_unreachable`, `list failed`), chrome-only
+  screens missing data anchors, and a ptylog echo-leak regression
+  must all be refused; a real git fixture capture must pass.
 
 ## Validation gates (all must pass or no PNG is written)
 
@@ -38,13 +53,19 @@ and ships rejection tests for the failure modes the reviewer found.
 3. **Alternate screen** — the recorded stream must be inside the
    alt-screen buffer at capture time (no post-exit shell pollution).
 4. **Ready-state anchors** — every `anchors.json` substring for the
-   surface must appear in the replayed screen text (this is also the
-   fixture-specific state proof, e.g. `gitv2-fixture`,
-   `all time · 2 providers reporting`).
-5. **Startup-error absence** — no `command not found`, shell
+   surface must appear in the replayed screen text. Anchors are
+   data-bearing fixture strings, so an error screen that renders
+   only chrome (header/actions/hints) cannot pass.
+5. **Populated-scenario errors** — `session_unreachable`,
+   `list failed`, and `failed to load` on screen fail the capture
+   even when anchors would otherwise match.
+6. **Startup-error absence** — no `command not found`, shell
    diagnostics, missing-interpreter, or `No such file or directory`
    text may appear.
-6. **Timeout** — `--settle` bounds the ready wait, `--timeout` the
+7. **Geometry** — `--cols`/`--rows` are asserted against the
+   replayed grid; a mismatch fails the capture (the reviewer found
+   unconstrained PTY geometry producing non-representative frames).
+8. **Timeout** — `--settle` bounds the ready wait, `--timeout` the
    whole capture; expiry is a non-zero exit.
 
 ## Requirements

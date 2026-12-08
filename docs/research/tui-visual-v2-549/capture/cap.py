@@ -24,6 +24,7 @@ and the PNG is only written after every check passes:
 Usage:
   cap.py <name> <theme:dark|light> <out.png>
          [--settle SEC] [--timeout SEC] [--cwd DIR]
+         [--cols N] [--rows N]
          [--surface KEY] [--anchor STR ...] [--forbid STR ...]
          [--meta DIR] -- env KEY=VAL ... -- argv...
 
@@ -72,6 +73,11 @@ FORBIDDEN_DEFAULT = [
     "zsh: ",
     "bash: line",
     "dquote>",
+    # Populated-scenario failure surfaces (#549 R3-01): a capture that
+    # shows any of these is an error screen, not the fixture state.
+    "session_unreachable",
+    "list failed",
+    "failed to load",
 ]
 
 _ALT_MODE_RE = re.compile(rb"\x1b\[\?(4[78]|104[789])([hl])")
@@ -192,6 +198,7 @@ def load_anchors(surface):
 def parse_args(argv):
     settle, timeout, cwd = 8.0, 90.0, None
     anchors, forbids, surface, meta_dir = [], [], None, None
+    want_cols = want_rows = None
     rest = list(argv)
     while rest:
         a = rest[0]
@@ -204,6 +211,10 @@ def parse_args(argv):
             timeout = float(rest[1]); rest = rest[2:]
         elif a == "--cwd":
             cwd = rest[1]; rest = rest[2:]
+        elif a == "--cols":
+            want_cols = int(rest[1]); rest = rest[2:]
+        elif a == "--rows":
+            want_rows = int(rest[1]); rest = rest[2:]
         elif a == "--anchor":
             anchors.append(rest[1]); rest = rest[2:]
         elif a == "--forbid":
@@ -214,14 +225,14 @@ def parse_args(argv):
             meta_dir = Path(rest[1]); rest = rest[2:]
         else:
             break
-    return settle, timeout, cwd, anchors, forbids, surface, meta_dir, rest
+    return settle, timeout, cwd, anchors, forbids, surface, meta_dir, rest, want_cols, want_rows
 
 
 def main():
     if len(sys.argv) < 4:
         sys.exit(__doc__)
     name, theme, out = sys.argv[1], sys.argv[2], sys.argv[3]
-    settle, timeout, cwd, anchors, forbids, surface, meta_dir, rest = parse_args(
+    settle, timeout, cwd, anchors, forbids, surface, meta_dir, rest, want_cols, want_rows = parse_args(
         sys.argv[4:]
     )
     if "--" in rest:
@@ -252,6 +263,12 @@ def main():
         env[k] = v
 
     lines = ["#!/bin/bash", "set -u"]
+    # Scrub ambient HERDR_* so the capture child's target resolution
+    # depends only on the explicit env tokens below — never on the
+    # operator's live herdr session or the emulator profile (#549 R3).
+    herdr_vars = sorted(k for k in os.environ if k.startswith("HERDR_"))
+    if herdr_vars:
+        lines.append("unset " + " ".join(shlex.quote(k) for k in herdr_vars))
     if cwd:
         lines.append(f"cd {shlex.quote(cwd)}")
     lines += [
@@ -267,6 +284,11 @@ def main():
             lines.append(f"export {k}={v}")
         else:
             lines.append(f"export {k}={shlex.quote(v)}")
+    if want_cols and want_rows:
+        # Pin the child PTY grid so the TUI lays out at the asserted
+        # geometry regardless of the emulator window's pixel size.
+        lines.append(f"export PTYLOG_COLS={want_cols}")
+        lines.append(f"export PTYLOG_ROWS={want_rows}")
     cmd = " ".join(shlex.quote(a) for a in argv)
     # ptylog.py tees the child's PTY output to our stdout AND to the
     # typescript unbuffered, propagates winsize, and writes the exit
@@ -345,6 +367,10 @@ def main():
             raise CaptureError(
                 f"ready timeout: missing={missing} forbidden={bad} "
                 f"child={child} grid={cols}x{rows}"
+            )
+        if want_cols and want_rows and (cols != want_cols or rows != want_rows):
+            raise CaptureError(
+                f"grid mismatch: want {want_cols}x{want_rows}, got {cols}x{rows}"
             )
 
         # Brief settle so the frame is stable, then capture OUR window.
