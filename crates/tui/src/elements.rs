@@ -26,7 +26,7 @@ use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use unicode_width::UnicodeWidthStr;
 
-use crate::theme::Theme;
+use crate::theme::{color_rgb, contrast_ratio, Theme};
 
 /// Stable identifier for a clickable region. Plugins define their own
 /// `enum`/`u32` namespace; the map only stores the opaque id.
@@ -183,6 +183,15 @@ pub fn pad_row(line: Line<'static>, width: u16, bg: Style) -> Line<'static> {
 /// `theme.selected_muted` so it stays legible on the selection fill
 /// (`tui-visual-v2` §2.7 floors apply on `selected` too); modifiers
 /// such as DIM are preserved.
+///
+/// Status roles get their selected-context variants
+/// (`selected_success`/`selected_warning`/`selected_error`/
+/// `selected_info`; `current` shares `info`'s hue): the base status
+/// colors fall below the 3:1 floor on the selection fill (#549
+/// R3-02). Any remaining foreground that still fails 3:1 against the
+/// selection background is demoted to `selected_muted` — status
+/// meaning survives through the glyph/label companion the contract
+/// requires, never through unreadable color.
 pub fn selected_row(line: Line<'static>, width: u16, theme: &Theme) -> Line<'static> {
     let promote = theme.muted.fg.is_some()
         && theme
@@ -194,8 +203,7 @@ pub fn selected_row(line: Line<'static>, width: u16, theme: &Theme) -> Line<'sta
             line.spans
                 .into_iter()
                 .map(|s| {
-                    let demoted = s.style.fg == theme.muted.fg
-                        || s.style.fg == theme.disabled.fg;
+                    let demoted = s.style.fg == theme.muted.fg || s.style.fg == theme.disabled.fg;
                     if demoted {
                         Span::styled(s.content, s.style.fg(theme.selected_muted.fg.unwrap()))
                     } else {
@@ -207,7 +215,63 @@ pub fn selected_row(line: Line<'static>, width: u16, theme: &Theme) -> Line<'sta
     } else {
         line
     };
+    let line = resolve_selected_status(line, theme);
     pad_row(line, width, theme.selected)
+}
+
+/// Remap foregrounds on the `selected` surface so every painted cell
+/// meets the status floor (>=3:1). Spans carrying their own
+/// background keep their pairing untouched; spans without a
+/// determinate fg/bg (Reset, terminal default) are left alone.
+fn resolve_selected_status(line: Line<'static>, theme: &Theme) -> Line<'static> {
+    let (Some(sel_bg), false) = (theme.selected.bg, theme.monochrome) else {
+        return line;
+    };
+    let Some(sel_bg_rgb) = color_rgb(sel_bg) else {
+        return line;
+    };
+    let status_map: [(Option<ratatui::style::Color>, Option<ratatui::style::Color>); 5] = [
+        (theme.success.fg, theme.selected_success.fg),
+        (theme.warning.fg, theme.selected_warning.fg),
+        (theme.error.fg, theme.selected_error.fg),
+        (theme.info.fg, theme.selected_info.fg),
+        (theme.current.fg, theme.selected_info.fg),
+    ];
+    Line::from(
+        line.spans
+            .into_iter()
+            .map(|s| {
+                if s.style.bg.is_some() {
+                    return s;
+                }
+                let Some(fg) = s.style.fg else {
+                    return s;
+                };
+                let mut resolved = fg;
+                for (base, selected) in status_map {
+                    if base == Some(fg) {
+                        if let Some(c) = selected {
+                            resolved = c;
+                        }
+                        break;
+                    }
+                }
+                let compliant = color_rgb(resolved)
+                    .map(|rgb| contrast_ratio(rgb, sel_bg_rgb) >= 3.0)
+                    .unwrap_or(true);
+                if !compliant {
+                    if let Some(muted) = theme.selected_muted.fg {
+                        resolved = muted;
+                    }
+                }
+                if resolved == fg {
+                    s
+                } else {
+                    Span::styled(s.content, s.style.fg(resolved))
+                }
+            })
+            .collect::<Vec<_>>(),
+    )
 }
 
 /// Button variant — the contract's primary/secondary distinction.
@@ -472,5 +536,64 @@ mod tests {
         let spans = &line.spans;
         assert_eq!(spans[0].content.as_ref(), "? help");
         assert_eq!(spans.last().unwrap().content.as_ref(), "enter confirm");
+    }
+
+    /// #549 R3-02: status roles on a selected row resolve to their
+    /// selected-context variants (>=3:1 on the selection fill), and
+    /// any still-noncompliant foreground demotes to selected_muted.
+    #[test]
+    fn selected_row_resolves_status_roles_on_selection_fill() {
+        for t in [Theme::dark(), Theme::light()] {
+            let line = Line::from(vec![
+                Span::styled("ok ", t.success),
+                Span::styled("warn ", t.warning),
+                Span::styled("err ", t.error),
+                Span::styled("info ", t.info),
+                Span::styled("cur ", t.current),
+                Span::styled("muted-note", t.muted),
+            ]);
+            let out = selected_row(line, 40, &t);
+            let sel_bg = crate::theme::color_rgb(t.selected.bg.unwrap()).unwrap();
+            for s in &out.spans {
+                // pad_row gives every content span the selection bg;
+                // what matters is that each painted fg holds >=3:1.
+                let Some(fg) = s.style.fg else { continue };
+                let rgb = crate::theme::color_rgb(fg).unwrap();
+                assert!(
+                    crate::theme::contrast_ratio(rgb, sel_bg) >= 3.0,
+                    "span {:?} fg {fg:?} fails 3:1 on selected",
+                    s.content
+                );
+            }
+            // Status hues are preserved via the selected variants,
+            // not flattened to muted.
+            let success_fg = out
+                .spans
+                .iter()
+                .find(|s| s.content.contains("ok"))
+                .and_then(|s| s.style.fg)
+                .unwrap();
+            assert_eq!(success_fg, t.selected_success.fg.unwrap());
+        }
+    }
+
+    /// A status span carrying its own background keeps its pairing —
+    /// the selection fill must not repaint badge surfaces.
+    #[test]
+    fn selected_row_preserves_spans_with_own_background() {
+        let t = theme();
+        let badge_bg = t.raised_high.bg;
+        let line = Line::from(vec![Span::styled(
+            "badge".to_string(),
+            t.error.patch(Style::default().bg(badge_bg.unwrap())),
+        )]);
+        let out = selected_row(line, 20, &t);
+        let badge = out
+            .spans
+            .iter()
+            .find(|s| s.content.contains("badge"))
+            .unwrap();
+        assert_eq!(badge.style.bg, badge_bg);
+        assert_eq!(badge.style.fg, t.error.fg);
     }
 }
