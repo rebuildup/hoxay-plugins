@@ -20,7 +20,7 @@
                     │  o             open externally (detail)                  │
                     │  esc/q         back / close                              │
                     │  ctrl-c x2     exit                                      │
-                    │                                                          │┘
+                    │                                                          │─┘
                     │                                                esc close │
                     └──────────────────────────────────────────────────────────┘
 

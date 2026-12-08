@@ -4,7 +4,7 @@
  pending (1)
   native resume  created 1d · src w1:p3                                    pending  ⇄ subagent_spawn
  ready (1)
-  portable context  created 1d · src w1:p2                                                 ready  +1
+  portable context  created 2d · src w1:p2                                                 ready  +1
  completed (2)
   manual  created 2d┌──────────────────────────────────────────────────────────┐                done
   portable context  │create handoff — pick source pane                      esc│           delivered

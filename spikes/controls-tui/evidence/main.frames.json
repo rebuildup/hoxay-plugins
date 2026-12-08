@@ -1,0 +1,14 @@
+{
+  "01-console": 1015,
+  "02-selection-moved": 1505,
+  "03-detail-expanded": 2875,
+  "04-detail-scrolled": 2950,
+  "05-prompt-overlay": 4161,
+  "06-after-prompt-cancel": 5698,
+  "07-confirm-overlay": 9053,
+  "08-back-to-agents": 11009,
+  "09-filter-draft": 12091,
+  "10-filtered": 12344,
+  "11-select-overlay": 15691,
+  "12-help-overlay": 20395
+}

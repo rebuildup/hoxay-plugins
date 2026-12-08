@@ -1,0 +1,21 @@
+{
+  "01-console": 852,
+  "02-selected": 1399,
+  "03-detail": 2662,
+  "04-section-all": 4766,
+  "05-section-hidden": 5542,
+  "06-section-attention": 5974,
+  "07-actions-menu": 9926,
+  "08-snooze-menu": 15100,
+  "09-filter-draft": 17595,
+  "10-filtered": 17846,
+  "11-filter-cleared": 18830,
+  "12-confirm-settle": 21387,
+  "13-after-settle": 23193,
+  "14-confirm-reconcile": 25603,
+  "15-after-reconcile": 27343,
+  "16-log": 28384,
+  "17-log-scrolled": 28534,
+  "18-help": 35092,
+  "18b-help-scrolled": 44278
+}

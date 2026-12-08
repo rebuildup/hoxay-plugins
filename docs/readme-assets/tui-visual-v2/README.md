@@ -29,13 +29,18 @@ the `spikes/socket-stub.py` herdr socket stub / `gh` stub):
   renders of the **pre-correction** captures committed at `3fc2a34`
   (the `530` integration base before #585–#591), for before/after
   comparison under identical fixtures and scenarios.
-- **`ansi/<surface>.png`** — style-preserving renders of the final
-  `main` scenario frame via [`render-ansi.py`](../render-ansi.py),
-  which replays the raw ANSI typescript through pyte and emits
-  per-cell foreground/background/attributes. These show the actual
-  dark-theme palette, selection surfaces, and badges — but only the
-  theme the capture terminal negotiated (dark); light-theme and
-  real-terminal proof remain under [Known gaps](#known-gaps).
+- **`ansi/<surface>.png`** — style-preserving renders of a **named
+  stable frame** of the `main` scenario via
+  [`render-ansi.py`](../render-ansi.py) (`--frame <label>`,
+  regenerated in bulk by [`render-ansi-index.sh`](../render-ansi-index.sh)).
+  `drive.py` records every `snap()` byte offset into
+  `evidence/<scenario>.frames.json`; the renderer replays only the
+  stream up to that offset and rejects frames outside the
+  alternate screen, so post-exit shell output can never leak into a
+  TUI render. These show the actual dark-theme palette, selection
+  surfaces, and badges — but only the theme the capture terminal
+  negotiated (dark); light-theme and real-terminal proof are tracked
+  under [Known gaps](#known-gaps).
 
 `bg_rows` in each capture's metadata marks the row that carried the
 terminal selection background at capture time.
@@ -88,7 +93,8 @@ cols) — as `.txt` screen dumps plus raw `.typescript` ANSI captures.
 - **Dimensions:** console captures at each surface's native wide
   size (100–120 cols × 30–36 rows per the drive defaults); narrow
   captures at ~40–48 cols; ANSI renders replay the `main.typescript`
-  final frame at the same geometry.
+  up to the named stable frame recorded in `main.frames.json` at the
+  same geometry.
 - **Renderers:** `render-tui.py` (text grid → PNG via headless
   Chrome), `render-ansi.py` (ANSI typescript → pyte styled cells →
   PNG via headless Chrome).
@@ -133,13 +139,18 @@ cols) — as `.txt` screen dumps plus raw `.typescript` ANSI captures.
 
 ## Known gaps
 
-- **Real-terminal light/dark pixels:** captured for all 16 surfaces in
-  both themes against the final payloads — see
-  [`docs/research/tui-visual-v2-549/real-pixels/`](../../research/tui-visual-v2-549/real-pixels/)
-  (Ghostty, `screencapture -l<windowid>`). Initial console states only;
-  interactive states remain PTY-evidence-only. The git/inbox README
-  pixel captures under `docs/readme-assets/{git,inbox}/` still depict
-  the pre-v2 UI.
+- **Real-terminal light/dark pixels:** the round-1 corpus (32 PNGs)
+  was **invalidated** by the #549 round-2 review — its runner
+  exported `COLORFGBG` unquoted, so every window showed a shell
+  error. The files are retained under
+  [`real-pixels/superseded/`](../../research/tui-visual-v2-549/real-pixels/superseded/)
+  for audit only. A validated toolkit
+  ([`capture/`](../../research/tui-visual-v2-549/capture/)) now
+  gates every capture on window ownership, child liveness, alt-screen
+  state, ready anchors, error absence, and timeouts; a fresh corpus
+  lands with the final candidate. The git/inbox README pixel
+  captures under `docs/readme-assets/{git,inbox}/` still depict the
+  pre-v2 UI.
 - **Host-specific flake:** `tests/mcp-native.test.ts` reconnect test
   fails under load on the verification host (pre-existing, unrelated
   to v2 — see the convergence record's Gates section).

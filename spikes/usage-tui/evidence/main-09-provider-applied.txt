@@ -1,4 +1,4 @@
-# scenario=main step=09-provider-applied size=120x36 bg_rows=[22]
+# scenario=main step=09-provider-applied size=120x36 bg_rows=[]
  usage — usage                                                                                           reload   force
  usage  quota  cost  divergence                                                             provider: codex   last 24h
  last 24h · 0 providers reporting
@@ -21,7 +21,7 @@
 
 
 
-                                                                                                        ─┘
+
 
 
 
