@@ -1101,9 +1101,12 @@ Tasks: which agent needs me → act on it → watch output.
 
 - **Health groups ordered missing/stale before healthy** — problems
   surface first. Row: name (primary; filename fallback before the
-  artifact id when available, full id only as muted suffix) +
-  `kind · size` muted + refs badge. Health state is carried by the
-  group header; rows keep only exceptional per-row badges.
+  artifact id when available) + `kind · size` muted + refs badge.
+  The artifact id never repeats in the list when a human label
+  exists — it lives in the detail pane. Health state is carried by
+  the group header; rows keep only exceptional per-row badges, and
+  warnings render as a human label (`N warnings`) with the raw
+  codes in detail.
 - At ≥92 cols the selected artifact shows a detail pane (full path,
   refs, warnings); below that `enter` opens the detail canvas.
   No selected-row echo strip.
@@ -1135,12 +1138,12 @@ Tasks: which agent needs me → act on it → watch output.
  secrets — session tui549 · 8 bindings         ⟳
 ──────────────────────────────────────────────────────────────────────────
  invalid / reserved (3)
-  bad-ref         LEGACY     → op://…              ✗ invalid ref
-  herdr-env       HERDR_X    → env:HERDR_X         ✗ reserved
-  legacy-token    OLD_KEY    → file:…              ? unresolved
+  bad-ref         LEGACY     ✗ invalid ref
+  herdr-env       HERDR_X    ✗ reserved
+  legacy-token    OLD_KEY    ? unresolved
  valid (5)
-  stripe-key      STRIPE_KEY → op://prod/stripe    ✓
-  db-pass         DB_PASS    → op://prod/db        ✓
+  stripe-key      STRIPE_KEY ✓
+  db-pass         DB_PASS    ✓
   … 3 more
 ──────────────────────────────────────────────────────────────────────────
  ‹ resolve ›  ‹ run ›  ‹ inject ›  ‹ capability ›  ‹ init ›  ‹ refresh ›
@@ -1148,8 +1151,9 @@ Tasks: which agent needs me → act on it → watch output.
 ```
 
 - **Invalid and reserved bindings group before valid** — problems
-  are never buried. Row: binding/env name (primary) +
-  `ENV → ref` muted + validity badge with reason. Config source
+  are never buried. Row: binding name (primary) + `ENV` muted +
+  validity badge with reason. The raw secret `ref` never appears in
+  the list — it lives in the binding detail view. Config source
   stated once in the header when shared.
 - Exactly one footer/hint line; capability-gated actions render
   disabled with reasons.
@@ -1171,18 +1175,21 @@ boundary unchanged — no secret value ever renders.
 ```
  machines — session tui549 · 4                     ⟳
 ──────────────────────────────────────────────────────────────────────────
-  Alpha        local-mac   ✓ healthy   probe ok 2h
-  Bravo        build-box   ▲ degraded  probe unreachable
-  Charlie      old-vps     ○ disabled  probe skipped
-  Delta Lab    gpu-node    ? unknown   never probed
+  Alpha        local-mac   ✓ healthy
+  Bravo        build-box   ▲ unreachable
+  Charlie      old-vps     ○ disabled  — skipped
+  Delta Lab    gpu-node    never probed
 ──────────────────────────────────────────────────────────────────────────
  ‹ info ›  ‹ probe ›  ‹ probe all ›  ‹ refresh ›
  ↑↓ select · enter detail · p probe · i info · ? help
 ```
 
-- Row: name (primary) + health badge + endpoint/target as muted
-  secondary (shown when space permits; full target in detail) +
-  probe state. Machine IDs appear in detail only.
+- Row: name (primary) + health/probe state as ONE badge — `probe
+  ok` collapses into `healthy`, a failed probe shows its raw state
+  (`unreachable`, …) since degraded health is derived from it, and
+  `never probed` stands alone — plus endpoint/target as muted
+  secondary (shown when space permits; full target in detail).
+  Machine IDs appear in detail only.
 - One footer line — no duplicate hint/legend rows. Narrow widths
   keep name+health before any ID.
 - `probe`/`probe all` keep cooperative cancel; read-only otherwise.
@@ -1228,8 +1235,11 @@ boundary unchanged — no secret value ever renders.
   availability, never repeating the group's state.
 - Row: tool/plugin name (primary, full name whenever it fits — at
   40 cols a lone full name beats truncated repeated columns) +
-  short summary muted. Full reference/schema lives in detail.
-  Kind chip cycles the filter. One footer line.
+  short summary muted carrying only per-item distinguishing facts
+  (`backs onto …`) — group-common metadata (kind, common status,
+  access floor, negotiated level) never repeats down the list.
+  Full reference/schema lives in detail. Kind chip cycles the
+  filter. One footer line.
 
 #### 3.15.2 Expanded views (canvases)
 

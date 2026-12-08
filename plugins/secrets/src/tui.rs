@@ -2240,11 +2240,12 @@ impl App {
     /// mutations rendered disabled with reasons via `gate`), scope
     /// strip with the `/` filter field or the honest config scope
     /// (`config <file> · ⚠ n warnings`), body rows via `render_list_row`
-    /// (binding name primary, `ENV → ref` muted, validity badge),
+    /// (binding name primary, `ENV` muted, validity badge — the raw
+    /// `ref` lives in the detail view only),
     /// status strip with boundary-safe hints + scroll position.
     /// Mutations keep their v1 flows (prompt/select/confirm overlays);
     /// this surface only projects them.
-    fn render_console(&mut self, frame: &mut ratatui::Frame, area: Rect) {
+    fn render_console(&mut self, frame: &mut ratatui::Frame, area: Rect, transient: &str) {
         let theme = self.theme.clone();
         let Some(bands) = console_bands(area) else {
             frame.render_widget(Paragraph::new(resize_hint(area, &theme)), area);
@@ -2401,16 +2402,18 @@ impl App {
                 let Some(b) = bindings.get(item.value) else {
                     return ListRow::new(&item.label);
                 };
-                // §3.13.1 row anatomy: name primary + `ENV → ref`
-                // muted + validity badge. Invalid bindings stay visible
-                // (never hidden) with the classified reason; the full
-                // reason lives in warnings/capability (§2.5.3 detail).
+                // §3.13.1 row anatomy: name primary + `ENV` muted +
+                // validity badge. The raw `ref` stays in the detail
+                // view — group-common-ish identifiers do not repeat
+                // down the list. Invalid bindings stay visible (never
+                // hidden) with the classified reason; the full reason
+                // lives in warnings/capability (§2.5.3 detail).
                 let mut row = ListRow::new(&b.name);
                 row.marker = Some((
                     if is_sel { "▌ " } else { "  " }.to_string(),
                     if is_sel { theme.primary } else { theme.muted },
                 ));
-                row.metadata = format!("{} → {}", b.env, b.ref_);
+                row.metadata = b.env.clone();
                 if let Some(reason) = &b.invalid_reason {
                     row.primary_style = Some(theme.disabled);
                     row.badges
@@ -2437,7 +2440,7 @@ impl App {
             "enter detail · / filter · r resolve · n run · i inject · c capability · w init · R refresh · ? help".to_string()
         };
         let shown = self.list.filtered_len();
-        let hint_src = if shown > body_h {
+        let mut hint_src = if shown > body_h {
             format!(
                 "{} · {}/{}",
                 base_hint,
@@ -2447,6 +2450,11 @@ impl App {
         } else {
             base_hint
         };
+        // One footer: transient op status leads, hints + scroll
+        // position follow; hints alone when idle.
+        if !transient.is_empty() {
+            hint_src = format!("{} · {}", transient, hint_src);
+        }
         frame.render_widget(
             Paragraph::new(Line::from(Span::styled(
                 format!(
@@ -2904,10 +2912,11 @@ impl App {
 
     fn render(&mut self, frame: &mut ratatui::Frame, area: Rect) {
         self.hits.clear();
-        // Body + status line split: the last row carries transient op
-        // status only — when empty the console keeps the row so there
-        // is exactly one persistent footer (tui-visual-v2 shared
-        // acceptance: no duplicate footers).
+        // Transient op status merges into the console's single status
+        // band; pushed view canvases keep their own footer, so the
+        // outer row exists only while a view is up AND status is
+        // non-empty — exactly one footer at all times (tui-visual-v2
+        // shared acceptance: no duplicate footers).
         let mut status = if self.task_rx.is_some() {
             format!(
                 "{}… (esc notes; CLI timeout bounds)",
@@ -2920,35 +2929,34 @@ impl App {
             status.push_str("  ");
             status.push_str(&sanitize_display(&self.status_right));
         }
-        let has_status = !status.is_empty();
-        let chunks = ratatui::layout::Layout::vertical([
-            ratatui::layout::Constraint::Min(0),
-            ratatui::layout::Constraint::Length(if has_status { 1 } else { 0 }),
-        ])
-        .split(area);
-        let body = chunks[0];
         // Paragraph writes only its text cells — clear first so borders
         // from a previous overlay frame cannot leave stale glyphs.
-        frame.render_widget(Clear, body);
+        frame.render_widget(Clear, area);
         // A pushed ScrollView replaces the console with a chromeless
         // canvas (tui-visual-v1 §4.5); the active modal renders as a
         // centered `raised` dialog over the body.
         if self.modal.is_none() && !self.views.is_empty() {
-            self.render_view(frame, body);
+            let has_status = !status.is_empty();
+            let chunks = ratatui::layout::Layout::vertical([
+                ratatui::layout::Constraint::Min(0),
+                ratatui::layout::Constraint::Length(if has_status { 1 } else { 0 }),
+            ])
+            .split(area);
+            self.render_view(frame, chunks[0]);
+            if has_status {
+                frame.render_widget(
+                    Paragraph::new(Line::from(Span::styled(
+                        pad_end(
+                            &clip(&status, chunks[1].width as usize),
+                            chunks[1].width as usize,
+                        ),
+                        self.theme.muted,
+                    ))),
+                    chunks[1],
+                );
+            }
         } else {
-            self.render_console(frame, body);
-        }
-        if has_status {
-            frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(
-                    pad_end(
-                        &clip(&status, chunks[1].width as usize),
-                        chunks[1].width as usize,
-                    ),
-                    self.theme.muted,
-                ))),
-                chunks[1],
-            );
+            self.render_console(frame, area, &status);
         }
         if self.modal.is_some() {
             self.render_modal(frame, area);
@@ -3511,7 +3519,7 @@ pub fn run(args: &[String]) -> i32 {
 
 #[cfg(test)]
 mod tests {
-    use hoxay_tui::testkit::{find_text, row_text};
+    use hoxay_tui::testkit::{area_text, find_text, row_text};
     use ratatui::backend::TestBackend;
     use ratatui::Terminal;
 
@@ -3591,6 +3599,33 @@ mod tests {
         let srow = row_text(&buf, sy, 0, 100);
         assert!(srow.contains('✓'), "valid badge missing: {srow}");
         let _ = hx;
+    }
+
+    #[test]
+    fn list_omits_raw_ref_and_keeps_single_footer() {
+        let mut app = app_with(vec![
+            binding("stripe-key", "STRIPE_KEY", false),
+            binding("herdr-env", "HERDR_X", true),
+        ]);
+        app.status_left = "resolve finished".to_string();
+        let buf = render_app(&mut app, 100, 30);
+        let text = area_text(&buf, buf.area).join("\n");
+        assert!(
+            !text.contains("op://"),
+            "raw secret ref leaked into console:\n{text}"
+        );
+        // Transient status merges into the one status band — the hint
+        // text must appear exactly once, on the same row as status.
+        let hint_rows: Vec<&str> = text
+            .lines()
+            .filter(|l| l.contains("enter detail"))
+            .collect();
+        assert_eq!(hint_rows.len(), 1, "duplicate footer rows:\n{text}");
+        assert!(
+            hint_rows[0].contains("resolve finished"),
+            "transient status missing from footer: {}",
+            hint_rows[0]
+        );
     }
 
     #[test]
