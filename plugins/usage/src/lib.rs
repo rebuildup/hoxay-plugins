@@ -16,10 +16,13 @@ pub mod aggregate;
 pub mod cli;
 pub mod cost;
 pub mod divergence;
+#[path = "sources/hub.rs"]
 pub mod hub;
 pub mod model;
 pub mod pricing;
+#[path = "sources/quota.rs"]
 pub mod quota;
+#[path = "sources/source.rs"]
 pub mod source;
 pub mod state;
 pub mod tui;

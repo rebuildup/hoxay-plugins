@@ -50,8 +50,8 @@ API and reports done/failed honestly.*
 ./bin/handoff status ho-… --remote
 ```
 
-Full contract: `docs/contracts/handoff-v1.md` · spec
-`docs/specs/handoff.md` · ADR-0017/0018/0020/0021.
+Full contract: `docs/contracts/continuation/handoff-v1.md` · spec
+`docs/specs/continuation/handoff.md` · ADR-0017/0018/0020/0021.
 
 ## Boundaries
 

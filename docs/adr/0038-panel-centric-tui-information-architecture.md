@@ -49,7 +49,7 @@ Facts established during #393 design:
 ## Decision
 
 1. **New contract `herdr-plugins.tui-surfaces/v1`**
-   (`docs/contracts/tui-surfaces-v1.md`) rather than amending
+   (`docs/contracts/tui/surfaces-v1.md`) rather than amending
    `tui-v1`. The two contracts version on different axes: `tui-v1`
    pins the external interface (manifest, identity, safety, reserved
    keys); `tui-surfaces/v1` pins in-screen IA that will iterate as

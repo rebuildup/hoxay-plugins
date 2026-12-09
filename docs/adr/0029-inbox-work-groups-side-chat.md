@@ -60,7 +60,7 @@ the parent agent can read. Deleting/archiving the parent cascades.
   T3's project folders for organizing *running work*.
 - Inbox organize state is per-pane user-side state
   (`settled`/`snoozed` marks keyed by pane identity + generation
-  signals; `docs/specs/inbox.md`, `docs/contracts/inbox-v1.md`). It
+  signals; `docs/specs/continuation/inbox.md`, `docs/contracts/continuation/inbox-v1.md`). It
   deliberately mirrors only T3's *durable* organize semantics, not its
   presentation projections.
 - `herdr-plugins.handoff/v1` already implements the upstream lineage
@@ -69,7 +69,7 @@ the parent agent can read. Deleting/archiving the parent cascades.
   `list` lineage views, and `execute` target selection
   (`--target-pane`, `--target-workspace`, `--new-workspace`,
   `--worktree`, `--remote`) that can place the child in the same
-  workspace/tab or a worktree (`docs/contracts/handoff-v1.md`,
+  workspace/tab or a worktree (`docs/contracts/continuation/handoff-v1.md`,
   ADR-0021).
 - Sidebar-style presentation (hidden side-chat tabs inside a parent
   view, project folders, drag-to-settle) is **herdr-t3 UI scope**
@@ -133,7 +133,7 @@ Rationale for rejecting the alternatives:
   identified at the pinned revision, mapped onto herdr primitives, and
   the residual work is explicitly assigned (herdr-t3 UI under #7;
   contingent contract additions only on demonstrated need).
-- `docs/contracts/inbox-v1.md` and `docs/specs/inbox.md` are unchanged;
+- `docs/contracts/continuation/inbox-v1.md` and `docs/specs/continuation/inbox.md` are unchanged;
   inbox v1 contract remains sufficient.
 - A follow-up tracking issue records the contingent side-chat path
   (handoff `fork` lineage + same-workspace execute + herdr-t3 hidden

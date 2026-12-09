@@ -11,7 +11,7 @@ platforms = ["linux", "macos", "windows"]
 # payloads committed and install-path verified on real hardware (#315,
 # #366). Other platforms are declared honestly once their binaries exist.
 #
-# Interactive TUI surface (#245, contract docs/contracts/tui-v1.md,
+# Interactive TUI surface (#245, contract docs/contracts/tui/v1.md,
 # ADR-0031/0032/0033): one tab-placed pane entrypoint plus an `open`
 # action that pins the origin context and calls `plugin.pane.open`.
 # The UI consumes this plugin's own CLI for every contract operation

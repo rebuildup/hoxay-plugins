@@ -896,7 +896,7 @@ fn cmd_config(options: &CliOptions) -> Result<Value, CliFailure> {
             "ok": true,
             "action": "init",
             "file": file,
-            "note": "edit bindings under the 'bindings' array; see docs/specs/secrets.md",
+            "note": "edit bindings under the 'bindings' array; see docs/specs/access/secrets.md",
         }));
     }
     let loaded = load_config(options.config_dir.as_deref()).map_err(secrets_failure)?;

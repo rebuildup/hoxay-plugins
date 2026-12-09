@@ -11,7 +11,7 @@ platforms = ["linux", "macos", "windows"]
 # payloads committed and install-path verified on real hardware (#315,
 # #366). Other platforms are declared honestly once their binaries exist.
 
-# Interactive TUI surfaces (contract docs/contracts/tui-v1.md, issues
+# Interactive TUI surfaces (contract docs/contracts/tui/v1.md, issues
 # #238/#239, ADR-0031/0032/0033). `main` is the repository-status pane
 # entrypoint and `forge` the GitHub PR/issue browser; `open`/`open-forge`
 # actions pin the origin context and call `plugin.pane.open`. The UIs

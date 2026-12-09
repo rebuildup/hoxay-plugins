@@ -45,8 +45,8 @@ has a contract-defined wake condition.*
 ./bin/inbox restore <pane_id>
 ```
 
-Full command reference: `docs/contracts/inbox-v1.md`,
-`docs/specs/inbox.md`.
+Full command reference: `docs/contracts/continuation/inbox-v1.md`,
+`docs/specs/continuation/inbox.md`.
 
 ## See it running
 
@@ -54,17 +54,17 @@ Real terminal captures of the inbox TUI against an isolated herdr
 session — panes and organize state seeded through the plugin's own
 CLI, no re-rendering.
 
-![inbox TUI — console](../../docs/readme-assets/inbox/inbox-main.png)
+![inbox TUI — console](../../docs/readme-assets/inbox/main.png)
 
 *Actual — sectioned console with organize-state badges, per-row
 action chips, and the organize filters.*
 
-![inbox TUI — actions menu](../../docs/readme-assets/inbox/inbox-actions.png)
+![inbox TUI — actions menu](../../docs/readme-assets/inbox/actions.png)
 
 *Actual — the actions menu (settle, snooze, restore, archive,
 pin/order, link). Every menu action is confirm-gated in the TUI and
 revalidates agent generation before writing organize state. A pane
-detail view is also captured (`inbox-detail.png`).*
+detail view is also captured (`detail.png`).*
 
 An earlier terminal transcript illustration of the actions menu
 (re-rendered PTY recording, not a pixel screenshot) remains as

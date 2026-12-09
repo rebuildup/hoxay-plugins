@@ -17,7 +17,7 @@
 //! contract reference and the raw capability JSON are bordered
 //! `expanded` overlays over the console; help is an `overlay` modal.
 //! Pointer support is click+wheel; every pointer op has a keyboard
-//! equivalent. See docs/research/mcp-tui-v2-446.md for the IA mapping.
+//! equivalent. See docs/research/mcp/tui-v2-446.md for the IA mapping.
 //!
 //! Scope (issue #248): DIAGNOSTICS ONLY. The stdio MCP server is never
 //! screen-ified (ADR-0025/0033) — no `serve`, no tool invocation, no

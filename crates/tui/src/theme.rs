@@ -1,5 +1,5 @@
 //! Semantic color theme for `tui-visual-v2` surfaces (#533/#549/#578,
-//! contract `docs/contracts/tui-visual-v2.md` §2.7).
+//! contract `docs/contracts/tui/visual-v2.md` §2.7).
 //!
 //! One [`Theme`] value carries every role a surface needs; plugins never
 //! hardcode `Color::` for visual meaning. Roles, not palette entries:

@@ -6,7 +6,7 @@ remote-machines residual of `secrets-remote-devices`)
 ## Context
 
 #34's inventory
-(`docs/research/secrets-remote-devices-inventory.md`) classifies T3Code
+(`docs/research/secrets/remote-devices-inventory.md`) classifies T3Code
 remote access/devices as **existing + partial**: herdr saved machines
 + `herdr --machine <id> <cmd>` (`SavedSshApiBridge`, ADR-0020) already
 provide programmatic remote control, and `herdr machine
@@ -102,11 +102,11 @@ remote operations without each re-implementing probe logic.
 ## Consequences
 
 - #161 implements `rebuildup.machines` (contract
-  `herdr-plugins.machines/v1`, spec `docs/specs/machines.md`,
-  contract `docs/contracts/machines-v1.md`) with fake-herdr contract
+  `herdr-plugins.machines/v1`, spec `docs/specs/access/machines.md`,
+  contract `docs/contracts/access/machines-v1.md`) with fake-herdr contract
   tests plus live probe verification on an isolated saved machine
   where available (handoff's `remote-probe` live evidence at
-  `docs/research/handoff-remote-api-verification.md` is the fallback
+  `docs/research/handoff/remote-api-verification.md` is the fallback
   citation).
 - Upstream candidates recorded: remote plugin enumeration API;
   persistent remote channel (already noted in ADR-0020).

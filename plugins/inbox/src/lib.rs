@@ -11,7 +11,9 @@
 
 pub mod model;
 pub mod pluginroot;
+#[path = "state/mod.rs"]
 pub mod state;
+#[path = "state/transitions.rs"]
 pub mod transitions;
 pub mod tui_model;
 pub mod watchpr;

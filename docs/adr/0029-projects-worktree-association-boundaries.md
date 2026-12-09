@@ -47,7 +47,7 @@ Measured facts (this host, herdr protocol 22, Worktrunk 0.83.0):
   (#180) already implements the worktree→repo resolution chain:
   `worktree.created` event `worktree.path` → `resolveRepo` →
   `git rev-parse --git-common-dir` → registry `repos[]` membership.
-- The git plugin contract (`docs/contracts/git-v1.md`) is
+- The git plugin contract (`docs/contracts/integrity/git-v1.md`) is
   **pane-addressed**: every command takes `<pane_id>`; there is no
   path-addressed read surface.
 
@@ -118,7 +118,7 @@ Data flow (contract-level):
 5. Output: additive `worktrees[]` array on each `repos list` entry
    (preferred over a separate command — the association is meaningless
    without the member context), shape finalized in #184 against
-   `docs/contracts/projects-v1.md`. All fields nullable/`skipped`-
+   `docs/contracts/integrity/projects-v1.md`. All fields nullable/`skipped`-
    reported; stale `open_workspace_id` and unreachable sockets degrade
    to honest empty/error entries.
 
@@ -137,7 +137,7 @@ gap and keep the plugin surface advisory.
   it cannot create worktrees, and silently advising a value nothing
   consumes would be fabricated behavior. The honest surface is: keep
   both values readable (`repos list` fields + t3.json passthrough),
-  document in `docs/specs/projects.md` that submodule initialization on
+  document in `docs/specs/integrity/projects.md` that submodule initialization on
   worktree creation is a **herdr/Worktrunk-side gap** (upstream Issue
   candidates: herdr worktree submodule init option; Worktrunk
   submodule-aware `wt switch`), and note the manual path users can

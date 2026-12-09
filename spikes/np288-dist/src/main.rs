@@ -3,7 +3,7 @@
 //! Minimal dependency-free Rust binary packaged as a herdr plugin via the
 //! official `herdr-plugin.toml` manifest. It exists only to produce real
 //! install / start / exit evidence for the native-distribution decision
-//! recorded in `docs/research/np288-native-distribution-spike.md` and
+//! recorded in `docs/research/native/np288-distribution-spike.md` and
 //! `docs/adr/0035-*.md`. It is NOT a product plugin.
 
 use std::env;

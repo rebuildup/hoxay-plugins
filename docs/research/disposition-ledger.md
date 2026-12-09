@@ -50,7 +50,7 @@ All contracts live in `docs/contracts/`; versioning policy is in
 | `herdr-plugins.secrets/v1` | secrets-v1.md | stable | run/inject callers, TUI | keep; Infisical-only v1 unchanged |
 | `herdr-plugins.machines/v1` | machines-v1.md | draft→stable surface, read-only | TUI, diagnostics | keep; thin inventory, low rewrite priority |
 | `herdr-plugins.mcp/v1` | mcp-v1.md | stable | outside MCP clients | keep; Wave 3 owns optimization/conformance (see acp-mcp-interop-evaluation.md §4) |
-| `herdr-plugins.tui/v1` | tui-v1.md | stable (ADRs 0031–0033) | all 14 plugin TUIs | keep; contract survives the Rust rewrite — presentation adapter only |
+| `herdr-plugins.tui/v1` | tui/v1.md | stable (ADRs 0031–0033) | all 14 plugin TUIs | keep; contract survives the Rust rewrite — presentation adapter only |
 
 ## 2. Per-plugin manifest / capability dispositions
 

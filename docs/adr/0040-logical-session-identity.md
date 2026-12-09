@@ -45,7 +45,7 @@ be recorded, audited, or guarded against wrong-session operations.
 ## Decision
 
 Introduce a **logical session layer** as a new shared contract,
-`herdr-plugins.session/v1` (document: `docs/contracts/session-v1.md`,
+`herdr-plugins.session/v1` (document: `docs/contracts/continuation/session-v1.md`,
 published by the implementation ticket #474), implemented first as a
 CLI + file-state surface — no daemon, no router, no orchestrator.
 
@@ -132,7 +132,7 @@ CLI + file-state surface — no daemon, no router, no orchestrator.
 
 ## Consequences
 
-- `docs/contracts/session-v1.md` becomes a new public contract;
+- `docs/contracts/continuation/session-v1.md` becomes a new public contract;
   breaking changes require `/v2` (contracts README policy).
 - `rebuildup.sessions` (working name) becomes a new installable
   plugin; each plugin still installs/updates/disables independently.

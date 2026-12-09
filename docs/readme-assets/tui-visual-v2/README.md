@@ -3,7 +3,7 @@
 Visual acceptance index for the `herdr-plugins.tui-visual/v2`
 migration **as amended by the #549 independent-review corrective
 requirements** (contract
-[`docs/contracts/tui-visual-v2.md`](../../contracts/tui-visual-v2.md);
+[`docs/contracts/tui/visual-v2.md`](../../contracts/tui/visual-v2.md);
 amendment merged via #584, round-1 implementations via #585–#591,
 round-2 corrective fixes via #603–#608). Every
 interactive plugin console follows the per-screen §3 wireframes:
@@ -14,13 +14,14 @@ per-surface).
 
 The convergence record — commit map, recorded deviations, gate and
 performance status — is
-[`docs/research/tui-visual-v2-convergence-549.md`](../../research/tui-visual-v2-convergence-549.md).
+[`docs/verification/tui-visual-v2/convergence-549.md`](../../verification/tui-visual-v2/convergence-549.md).
 
 ## What these images are
 
 All renders derive from recorded PTY captures
-(`spikes/<name>-tui/evidence/*.typescript` + `.txt` screen dumps,
-produced by `spikes/<name>-tui/drive.py` against fixture state and
+(`docs/verification/<name>-tui/*.typescript` + `.txt` screen dumps,
+produced by `docs/verification/<name>-tui/drive.py` — or the retained
+`spikes/<name>-tui/drive.py` drivers — against fixture state and
 the `spikes/socket-stub.py` herdr socket stub / `gh` stub):
 
 - **`png/<surface>/console.png`, `narrow.png`** — text-grid renders
@@ -30,10 +31,10 @@ the `spikes/socket-stub.py` herdr socket stub / `gh` stub):
   renders of the **pre-correction** captures committed at `3fc2a34`
   (the `530` integration base before #585–#591), for before/after
   comparison under identical fixtures and scenarios.
-- **`ansi/<surface>.png`** — style-preserving renders of a **named
+- **`png/<surface>/ansi.png`** — style-preserving renders of a **named
   stable frame** of the `main` scenario via
   [`render-ansi.py`](../render-ansi.py) (`--frame <label>`,
-  regenerated in bulk by [`render-ansi-index.sh`](../render-ansi-index.sh)).
+  regenerated in bulk by [`render-ansi_index.sh`](../render-ansi_index.sh)).
   `drive.py` records every `snap()` byte offset into
   `evidence/<scenario>.frames.json`; the renderer replays only the
   stream up to that offset and rejects frames outside the
@@ -50,23 +51,23 @@ terminal selection background at capture time.
 
 | Surface | Console (wide) | Before | ANSI (style) | Narrow (~40–48 cols) | Full evidence |
 | --- | --- | --- | --- | --- | --- |
-| artifacts | [png](png/artifacts/console.png) | [png](before/artifacts/console.png) | [png](ansi/artifacts.png) | [png](png/artifacts/narrow.png) | [spikes/artifacts-tui/evidence](../../../spikes/artifacts-tui/evidence/) |
-| automations | [png](png/automations/console.png) | [png](before/automations/console.png) | [png](ansi/automations.png) | [png](png/automations/narrow.png) | [spikes/automations-tui/evidence](../../../spikes/automations-tui/evidence/) |
-| checkpoints | [png](png/checkpoints/console.png) | [png](before/checkpoints/console.png) | [png](ansi/checkpoints.png) | [png](png/checkpoints/narrow.png) | [spikes/checkpoints-tui/evidence](../../../spikes/checkpoints-tui/evidence/) |
-| controls | [png](png/controls/console.png) | [png](before/controls/console.png) | [png](ansi/controls.png) | [png](png/controls/narrow.png) | [spikes/controls-tui/evidence](../../../spikes/controls-tui/evidence/) |
-| conversations | [png](png/conversations/console.png) | [png](before/conversations/console.png) | [png](ansi/conversations.png) | [png](png/conversations/narrow.png) | [spikes/conversations-tui/evidence](../../../spikes/conversations-tui/evidence/) |
-| git (repo) | [png](png/git/console.png) | [png](before/git/console.png) | [png](ansi/git.png) | [png](png/git/narrow.png) | [spikes/git-tui/evidence](../../../spikes/git-tui/evidence/) |
-| git — in-body compare | [png](png/git/compare.png) | [png](before/git/compare.png) | — | — | same as above (`main-05-compare.txt`) |
-| git-forge | [png](png/git-forge/console.png) | [png](before/git-forge/console.png) | [png](ansi/git-forge.png) | [png](png/git-forge/narrow.png) | [spikes/git-forge-tui/evidence](../../../spikes/git-forge-tui/evidence/) |
-| handoff | [png](png/handoff/console.png) | [png](before/handoff/console.png) | [png](ansi/handoff.png) | [png](png/handoff/narrow.png) | [spikes/handoff-tui/evidence](../../../spikes/handoff-tui/evidence/) |
-| inbox | [png](png/inbox/console.png) | [png](before/inbox/console.png) | [png](ansi/inbox.png) | [png](png/inbox/narrow.png) | [spikes/inbox-tui/evidence](../../../spikes/inbox-tui/evidence/) |
-| machines | [png](png/machines/console.png) | [png](before/machines/console.png) | [png](ansi/machines.png) | [png](png/machines/narrow.png) | [spikes/machines-tui/evidence](../../../spikes/machines-tui/evidence/) |
-| mcp | [png](png/mcp/console.png) | [png](before/mcp/console.png) | [png](ansi/mcp.png) | [png](png/mcp/narrow.png) | [spikes/mcp-tui/evidence](../../../spikes/mcp-tui/evidence/) |
-| projects | [png](png/projects/console.png) | [png](before/projects/console.png) | [png](ansi/projects.png) | [png](png/projects/narrow.png) | [spikes/projects-tui/evidence](../../../spikes/projects-tui/evidence/) |
-| projects-scripts | [png](png/projects-scripts/console.png) | [png](before/projects-scripts/console.png) | [png](ansi/projects-scripts.png) | [png](png/projects-scripts/narrow.png) | [spikes/projects-scripts-tui/evidence](../../../spikes/projects-scripts-tui/evidence/) |
-| secrets | [png](png/secrets/console.png) | [png](before/secrets/console.png) | [png](ansi/secrets.png) | [png](png/secrets/narrow.png) | [spikes/secrets-tui/evidence](../../../spikes/secrets-tui/evidence/) |
-| textgen | [png](png/textgen/console.png) | [png](before/textgen/console.png) | [png](ansi/textgen.png) | [png](png/textgen/narrow.png) | [spikes/textgen-tui/evidence](../../../spikes/textgen-tui/evidence/) |
-| usage | [png](png/usage/console.png) | [png](before/usage/console.png) | [png](ansi/usage.png) | [png](png/usage/narrow.png) | [spikes/usage-tui/evidence](../../../spikes/usage-tui/evidence/) |
+| artifacts | [png](png/artifacts/console.png) | [png](before/artifacts/console.png) | [png](png/artifacts/ansi.png) | [png](png/artifacts/narrow.png) | [docs/verification/artifacts-tui](../../../docs/verification/artifacts-tui/) |
+| automations | [png](png/automations/console.png) | [png](before/automations/console.png) | [png](png/automations/ansi.png) | [png](png/automations/narrow.png) | [docs/verification/automations-tui](../../../docs/verification/automations-tui/) |
+| checkpoints | [png](png/checkpoints/console.png) | [png](before/checkpoints/console.png) | [png](png/checkpoints/ansi.png) | [png](png/checkpoints/narrow.png) | [docs/verification/checkpoints-tui](../../../docs/verification/checkpoints-tui/) |
+| controls | [png](png/controls/console.png) | [png](before/controls/console.png) | [png](png/controls/ansi.png) | [png](png/controls/narrow.png) | [docs/verification/controls-tui](../../../docs/verification/controls-tui/) |
+| conversations | [png](png/conversations/console.png) | [png](before/conversations/console.png) | [png](png/conversations/ansi.png) | [png](png/conversations/narrow.png) | [docs/verification/conversations-tui](../../../docs/verification/conversations-tui/) |
+| git (repo) | [png](png/git/console.png) | [png](before/git/console.png) | [png](png/git/ansi.png) | [png](png/git/narrow.png) | [docs/verification/git-tui](../../../docs/verification/git-tui/) |
+| git — in-body compare | [png](png/git/compare.png) | [png](before/git/compare.png) | — | — | same as above (`main-05_compare.txt`) |
+| git-forge | [png](png/git-forge/console.png) | [png](before/git-forge/console.png) | [png](png/git-forge/ansi.png) | [png](png/git-forge/narrow.png) | [docs/verification/git-forge-tui](../../../docs/verification/git-forge-tui/) |
+| handoff | [png](png/handoff/console.png) | [png](before/handoff/console.png) | [png](png/handoff/ansi.png) | [png](png/handoff/narrow.png) | [docs/verification/handoff-tui](../../../docs/verification/handoff-tui/) |
+| inbox | [png](png/inbox/console.png) | [png](before/inbox/console.png) | [png](png/inbox/ansi.png) | [png](png/inbox/narrow.png) | [docs/verification/inbox-tui](../../../docs/verification/inbox-tui/) |
+| machines | [png](png/machines/console.png) | [png](before/machines/console.png) | [png](png/machines/ansi.png) | [png](png/machines/narrow.png) | [docs/verification/machines-tui](../../../docs/verification/machines-tui/) |
+| mcp | [png](png/mcp/console.png) | [png](before/mcp/console.png) | [png](png/mcp/ansi.png) | [png](png/mcp/narrow.png) | [docs/verification/mcp-tui](../../../docs/verification/mcp-tui/) |
+| projects | [png](png/projects/console.png) | [png](before/projects/console.png) | [png](png/projects/ansi.png) | [png](png/projects/narrow.png) | [docs/verification/projects-tui](../../../docs/verification/projects-tui/) |
+| projects-scripts | [png](png/projects-scripts/console.png) | [png](before/projects-scripts/console.png) | [png](png/projects-scripts/ansi.png) | [png](png/projects-scripts/narrow.png) | [docs/verification/projects-scripts-tui](../../../docs/verification/projects-scripts-tui/) |
+| secrets | [png](png/secrets/console.png) | [png](before/secrets/console.png) | [png](png/secrets/ansi.png) | [png](png/secrets/narrow.png) | [docs/verification/secrets-tui](../../../docs/verification/secrets-tui/) |
+| textgen | [png](png/textgen/console.png) | [png](before/textgen/console.png) | [png](png/textgen/ansi.png) | [png](png/textgen/narrow.png) | [docs/verification/textgen-tui](../../../docs/verification/textgen-tui/) |
+| usage | [png](png/usage/console.png) | [png](before/usage/console.png) | [png](png/usage/ansi.png) | [png](png/usage/narrow.png) | [docs/verification/usage-tui](../../../docs/verification/usage-tui/) |
 
 `rebuildup.sessions` has no interactive TUI surface (CLI + hoxay GUI
 only, per contract §3.16 / ADR-0040), so it is not listed.
@@ -81,7 +82,7 @@ cols) — as `.txt` screen dumps plus raw `.typescript` ANSI captures.
   against the plugin payload binaries committed at `20cbc39`
   (`build.git_sha` `0ad552b`/`683dc7e` per payload, source tree
   identical for `plugins/` + `crates/`;
-  `scripts/check-binary-freshness.sh` green for all 15 plugins).
+  `scripts/check-binary_freshness.sh` green for all 15 plugins).
   `20cbc39` is the `530` integration head after the #549
   round-3 corrective merges #613–#615 (evidence harness #610,
   shared roles/layout #611, residuals #612) on top of the
@@ -95,7 +96,7 @@ cols) — as `.txt` screen dumps plus raw `.typescript` ANSI captures.
 - **Fixtures:** synthetic — `spikes/socket-stub.py` herdr session
   snapshots (`/tmp/*-tui*-tui549`, `/tmp/herdr-iso-tui549`,
   `/tmp/*-tui-xdg`), seeded plugin state dirs (`/tmp/*-tui-state`),
-  `spikes/git-tui/gh-stub` canned `gh` JSON, `/tmp/gitv2-fixture` git
+  `spikes/git-tui/stub` canned `gh` JSON, `/tmp/gitv2-fixture` git
   fixture, `/tmp/conv-tui-state` conversations fixture.
 - **Dimensions:** console captures at each surface's native wide
   size (100–120 cols × 30–36 rows per the drive defaults); narrow
@@ -125,7 +126,7 @@ cols) — as `.txt` screen dumps plus raw `.typescript` ANSI captures.
   now guards the `wrap_text` line-start hard-split fix.
 - **Theme floors (§2.7):** resolved fg/bg pairs are asserted in
   `crates/tui::theme` tests on canvas and raised/selected surfaces;
-  the `ansi/` renders make the dark palette inspectable per surface.
+  the `ansi.png` renders make the dark palette inspectable per surface.
 
 ## Review checklist (against tui-visual-v2)
 
@@ -150,17 +151,17 @@ cols) — as `.txt` screen dumps plus raw `.typescript` ANSI captures.
   was **invalidated** by the #549 round-2 review — its runner
   exported `COLORFGBG` unquoted, so every window showed a shell
   error. The files are retained under
-  [`real-pixels/superseded/`](../../research/tui-visual-v2-549/real-pixels/superseded/)
+  [`real-pixels/superseded/`](../../verification/tui-visual-v2/tui-visual-v2-549/real-pixels/superseded/)
   for audit only. The validated replacement corpus — 32 PNGs, all
   surfaces × dark/light, every capture gated on window ownership,
   child liveness, alt-screen state, ready anchors, error absence,
   and timeouts — lives in
-  [`real-pixels/`](../../research/tui-visual-v2-549/real-pixels/)
+  [`real-pixels/`](../../verification/tui-visual-v2/tui-visual-v2-549/real-pixels/)
   with per-capture provenance sidecars, produced by the committed
-  [`capture/`](../../research/tui-visual-v2-549/capture/) toolkit.
+  [`capture/`](../../verification/tui-visual-v2/tui-visual-v2-549/capture/) toolkit.
   The git/inbox README pixel captures under
   `docs/readme-assets/{git,inbox}/` still depict the pre-v2 UI.
-- **Host-specific flake:** `tests/mcp-native.test.ts` reconnect test
+- **Host-specific flake:** `tests/mcp/native.test.ts` reconnect test
   fails under load on the verification host (pre-existing, unrelated
   to v2 — see the convergence record's Gates section).
 - Fixture data is synthetic (scratch repos/state under `/tmp`,

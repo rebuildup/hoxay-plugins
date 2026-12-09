@@ -3,7 +3,7 @@
 (Issue #413 evidence).
 
 Spawns `projects tui-scripts main` under a real PTY against the same
-scratch registry/config as spikes/projects-tui (state: 3 projects;
+scratch registry/config as docs/verification/projects-tui/drive.py (state: 3 projects;
 config: defaultScripts ×4; state: runs.json with 3 run records + one
 log file). Sends keystrokes and snapshots the screen via pyte.
 
@@ -43,7 +43,7 @@ BIN = os.environ.get(
 )
 STATE = os.environ.get("PROJECTS_TUI_STATE", "/tmp/projects-tui-state")
 CONFIG = os.environ.get("PROJECTS_TUI_CONFIG", "/tmp/projects-tui-config")
-EV = os.path.join(HERE, "evidence")
+EV = os.path.join(HERE, "..", "..", "docs", "verification", "projects-scripts-tui")
 COLS, ROWS = 120, 32
 
 
@@ -204,33 +204,33 @@ def main():
     if sc == "main":
         s = Session("main")
         s.pump(2.5)  # `list --all` loads on a worker thread
-        s.snap("01-target-console")
+        s.snap("01_target_console")
         s.send("j")
-        s.snap("02-selection-moved")
+        s.snap("02_selection_moved")
         s.send("k", settle=0.3)  # back to hoxay (first target)
         # Enter on hoxay → repo-pick dialog (project has 2 repos).
         s.send("\r", settle=1.2)
-        s.snap("03-repo-pick-overlay")
+        s.snap("03_repo_pick_overlay")
         # Enter picks the first repo (hoxay-plugins, has t3.json).
         s.send("\r", settle=1.2)
-        s.snap("04-script-list-console")
+        s.snap("04_script_list_console")
         s.send("j")
-        s.snap("05-script-selection")
+        s.snap("05_script_selection")
         # Enter → expanded script detail (Paged canvas).
         s.send("\r", settle=0.8)
-        s.snap("06-script-detail-expanded")
+        s.snap("06_script_detail_expanded")
         s.send("\x1b", settle=0.5)  # Esc → back to script list
         # x → run confirm dialog (never accepted).
         s.send("x", settle=0.5)
-        s.snap("07-run-confirm-overlay")
+        s.snap("07_run_confirm_overlay")
         s.send("\x1b", settle=0.4)
         # R → runs view for this target.
         s.send("R", settle=1.2)
-        s.snap("08-runs-console")
+        s.snap("08_runs_console")
         s.send("\r", settle=1.0)  # open first run → expanded detail
-        s.snap("09-run-detail-expanded")
+        s.snap("09_run_detail_expanded")
         s.send("l", settle=1.2)  # logs → expanded paged view
-        s.snap("10-run-logs-expanded")
+        s.snap("10_run_logs_expanded")
         s.send("\x1b", settle=0.4)
         s.send("\x1b", settle=0.4)
         s.send("\x1b", settle=0.4)
@@ -242,11 +242,11 @@ def main():
         s = Session("allruns")
         s.pump(2.5)
         s.click_text("all runs", settle=0.4)
-        s.snap("01-allruns-selected")
+        s.snap("01_allruns_selected")
         s.send("\r", settle=1.2)
-        s.snap("02-runs-console")
+        s.snap("02_runs_console")
         s.send("j")
-        s.snap("03-run-selection")
+        s.snap("03_run_selection")
         s.quit()
 
     elif sc == "overlay":
@@ -255,11 +255,11 @@ def main():
         s.pump(2.5)
         s.click_text("repo path", settle=0.4)
         s.send("\r", settle=0.5)
-        s.snap("01-repopath-prompt")
+        s.snap("01_repopath_prompt")
         s.send("/tmp/repos/typed", settle=0.2)
-        s.snap("02-prompt-draft")
+        s.snap("02_prompt_draft")
         s.send("\x1b", settle=0.3)  # cancel — nothing submitted
-        s.snap("03-after-cancel")
+        s.snap("03_after_cancel")
         s.quit()
 
     elif sc == "narrow":
@@ -267,26 +267,26 @@ def main():
         # stays single-column; chips clip honestly.
         s = Session("narrow")
         s.pump(2.5)
-        s.snap("01-wide-console")
+        s.snap("01_wide_console")
         s.set_size(80, 32)
         s.pump(0.4)
-        s.snap("02-w80-console")
+        s.snap("02_w80_console")
         s.set_size(60, 32)
         s.pump(0.4)
-        s.snap("03-w60-console")
+        s.snap("03_w60_console")
         s.set_size(40, 32)
         s.pump(0.4)
-        s.snap("04-w40-console")
+        s.snap("04_w40_console")
         # hoxay has 2 repos → repo-pick dialog, then Enter picks the
         # first (hoxay-plugins) → script list at w40.
         s.send("\r", settle=0.8)
-        s.snap("05-w40-repo-pick")
+        s.snap("05_w40_repo_pick")
         s.send("\r", settle=1.2)
-        s.snap("06-w40-script-list")
+        s.snap("06_w40_script_list")
         s.send("\x1b", settle=0.4)  # back to target console
         s.set_size(120, 32)
         s.pump(0.4)
-        s.snap("07-wide-console")
+        s.snap("07_wide_console")
         s.quit()
 
     elif sc == "mouse":
@@ -294,28 +294,28 @@ def main():
         # by text, wheel scrolls the expanded canvas.
         s = Session("mouse")
         s.pump(2.5)
-        s.snap("01-target-console")
+        s.snap("01_target_console")
         # Click the hoxay item row ("hoxay · 2 repos" metadata needle —
         # unique to the row; the scope strip's "hoxay — hoxay-plugins"
         # summary would match a title needle first).
         s.click_text("hoxay · 2 repos", settle=0.4)
-        s.snap("02-after-row-click")
+        s.snap("02_after_row_click")
         # Wheel down then up over the list — cursor moves +3/-3 (wraps)
         # and lands back on hoxay before Enter.
         pos = s.find_text("repo path")
         s.wheel((pos[0] if pos else 10) + 2, (pos[1] if pos else 8) + 1, down=True)
-        s.snap("03-after-wheel-down")
+        s.snap("03_after_wheel_down")
         s.wheel((pos[0] if pos else 10) + 2, (pos[1] if pos else 8) + 1, down=False)
         # +3/-3 is symmetric, so the cursor is back on hoxay.
         # Enter → repo-pick dialog (2 repos) → Enter picks hoxay-plugins.
         s.send("\r", settle=0.8)
-        s.snap("04-repo-pick")
+        s.snap("04_repo_pick")
         s.send("\r", settle=1.2)
-        s.snap("05-script-list")
+        s.snap("05_script_list")
         s.send("j", settle=0.3)
         s.send("\r", settle=0.8)
         s.pump(0.6)
-        s.snap("06-script-detail")
+        s.snap("06_script_detail")
         # Esc → script list → R runs → Enter first run → RunDetail.
         s.send("\x1b", settle=0.4)
         s.send("R", settle=1.2)
@@ -324,11 +324,11 @@ def main():
         # Shrink the viewport so the run detail wraps and scrolls.
         s.set_size(100, 14)
         s.pump(0.4)
-        s.snap("07-run-detail")
+        s.snap("07_run_detail")
         pos = s.find_text("run_id")
         s.wheel((pos[0] if pos else 10) + 2, 10)
         s.wheel((pos[0] if pos else 10) + 2, 10)
-        s.snap("08-detail-scrolled")
+        s.snap("08_detail_scrolled")
         s.set_size(120, 32)
         s.pump(0.4)
         # Click the ` logs ` chip — same action as the `l` key.
@@ -336,7 +336,7 @@ def main():
         # the async `scripts logs` task needs an explicit pump.)
         s.click_text(" logs ")
         s.pump(1.5)
-        s.snap("09-logs-via-chip")
+        s.snap("09_logs_via_chip")
         s.send("\x1b", settle=0.3)
         s.send("\x1b", settle=0.3)
         s.send("\x1b", settle=0.3)

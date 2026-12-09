@@ -18,7 +18,7 @@
  * herdr `agent_session` values are NOT bulk-migrated here: they live
  * in a running herdr session and are adopted per session via
  * `sessions adopt --from herdr --agent A --kind K --value V`
- * (see docs/research/session-adopt-migration-verification.md).
+ * (see docs/research/sessions/adopt-migration-verification.md).
  *
  * Usage:
  *   bun scripts/session-migrate.ts                 # dry-run: print plan

@@ -49,5 +49,5 @@ definition, since herdr protocol 22 has no structured attachment API.*
   `o` open externally via the OS handler. The plugin never renders
   payload bytes.
 
-Full contract: `docs/contracts/artifacts-v1.md` · spec
-`docs/specs/artifacts.md` · ADR-0024.
+Full contract: `docs/contracts/access/artifacts-v1.md` · spec
+`docs/specs/access/artifacts.md` · ADR-0024.

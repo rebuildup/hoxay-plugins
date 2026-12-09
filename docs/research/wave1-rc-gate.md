@@ -35,10 +35,10 @@ human visual review.
 | check | result | evidence |
 | --- | --- | --- |
 | `bun run validate:fast` | typecheck ✓, lint ✓; tests **1180 pass / 1 fail** on the first run — `controls-launch` "capability advertises start" hit its 20 s timeout while the machine was under concurrent cargo builds; the file re-run alone passes **15/15** and the full suite re-run is recorded below | §8 |
-| `bun scripts/diff-inbox.ts` | **30/30 identical** (run twice: before and after the binary rebuild) | `scripts/diff-inbox.ts` |
-| `bun scripts/diff-conversations.ts` | **40/40 identical** (×2) | `scripts/diff-conversations.ts` |
-| `bun scripts/diff-git.ts` | **37/37 identical** (×2) | `scripts/diff-git.ts` |
-| `bun scripts/diff-usage.ts` | **33/33 identical** (×2) | `scripts/diff-usage.ts` |
+| `bun tests/inbox/diff.ts` | **30/30 identical** (run twice: before and after the binary rebuild) | `tests/inbox/diff.ts` |
+| `bun tests/conversations/diff.ts` | **40/40 identical** (×2) | `tests/conversations/diff.ts` |
+| `bun tests/git/diff.ts` | **37/37 identical** (×2) | `tests/git/diff.ts` |
+| `bun tests/usage/diff.ts` | **33/33 identical** (×2) | `tests/usage/diff.ts` |
 | `cargo build --workspace` | clean (dev 11 m 24 s; release 37 m 38 s, thin-LTO) | — |
 | `cargo test --workspace` | **56 unit tests, 0 fail** | — |
 | `cargo clippy --workspace --all-targets` | clean, no warnings | — |
@@ -50,7 +50,7 @@ the pinned pre-removal TypeScript and the shipped Rust binary — the
 correctness guard behind "parity". Contract envelopes
 (`contract`/`command`/`warnings`/`coverage`/`source` provenance) are
 covered by the spawn-based native contract suites
-(`tests/*-native.test.ts`) inside `validate:fast`.
+(`tests/*/native.test.ts`) inside `validate:fast`.
 
 ## 2. Real-herdr verification (session `np295rc`)
 
@@ -124,11 +124,11 @@ was then exercised per plugin and the train moved forward again:
 
 Harness: `scripts/perf/measure.ts` (CLI, fresh process per run,
 warm page cache) and `scripts/perf/tui-probe.py` (real PTY). Raw JSON:
-`docs/research/native-performance-baseline/6x–9x-np295rc-*.json`
+`docs/verification/performance-baseline/native-performance-baseline/6x–9x-np295rc-*.json`
 (`6x–7x` = first pass under heavy build load, `8x–9x` = second pass
 after the release build finished; label `77` is absent — an aborted
 probe superseded by `78`/`79`). Baseline = the #287 canonical
-dataset (`native-performance-baseline.md` + `0x–5x` JSONs).
+dataset (`docs/verification/performance-baseline/README.md` + `0x–5x` JSONs).
 
 ### 3.1 Absolute budgets (Program #286 targets)
 
@@ -297,7 +297,7 @@ flake, unrelated to this PR's changes (Rust `main()` only).
 
 ### 7.3 Remaining for #298 (final RC gate)
 
-- Human visual review of `spikes/*-tui/evidence/*.txt` (75 files) —
+- Human visual review of `docs/verification/*-tui/*.txt` (75 files) —
   this pass was a systematic self-review, not the independent human
   review #298 requires. Anomalies queued for that review:
   - `conversations-tui/evidence/main-05-detail.txt`: two U+FFFD

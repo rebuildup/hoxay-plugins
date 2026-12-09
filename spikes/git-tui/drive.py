@@ -38,7 +38,7 @@ BIN = os.environ.get(
     "GIT_TUI_BIN", os.path.join(REPO_ROOT, "target", "release", "git")
 )
 REPO = os.environ.get("GIT_TUI_REPO", "/tmp/git-tui-repo")
-EV = os.path.join(HERE, "evidence")
+EV = os.path.join(HERE, "..", "..", "docs", "verification", "git-tui")
 COLS, ROWS = 110, 32
 
 
@@ -166,26 +166,26 @@ def main():
         # elements (chips, fields, menus, overlays).
         s = Session("main")
         s.pump(3.0)
-        s.snap("01-changes")
+        s.snap("01_changes")
         s.send("2", settle=0.5)
-        s.snap("02-commit-section")
+        s.snap("02_commit_section")
         s.send("3", settle=0.7)
-        s.snap("03-history")
+        s.snap("03_history")
         s.send("\r", settle=0.9)  # open commit pager
-        s.snap("04-commit-pager")
+        s.snap("04_commit_pager")
         s.send("\x1b", settle=0.4)
         s.send("4", settle=0.5)
-        s.snap("05-compare")
+        s.snap("05_compare")
         s.send("5", settle=0.7)
-        s.snap("06-sync")
+        s.snap("06_sync")
         s.send("1", settle=0.4)
         s.send("?", settle=0.3)
-        s.snap("07-help")
+        s.snap("07_help")
         s.send("\x1b", settle=0.2)
         # tier-2 actions menu (tui-visual-v2 §2.8): grouped entries with
         # disabled reasons; esc closes.
         s.send("a", settle=0.4)
-        s.snap("08-actions-menu")
+        s.snap("08_actions_menu")
         s.send("\x1b", settle=0.2)
         s.quit()
 
@@ -194,17 +194,17 @@ def main():
         s = Session("mutations")
         s.pump(3.0)
         s.send("S", settle=0.5)   # stage all -> confirm overlay
-        s.snap("01-stage-confirm")
+        s.snap("01_stage_confirm")
         s.send("y", settle=0.9)
-        s.snap("02-staged")
+        s.snap("02_staged")
         s.send("2", settle=0.4)
         s.send("i", settle=0.2)
         s.send("wip", settle=0.2)
         s.send("\x1b", settle=0.2)
         s.send("c", settle=0.5)   # commit -> confirm overlay
-        s.snap("03-commit-confirm")
+        s.snap("03_commit_confirm")
         s.send("y", settle=2.0)
-        s.snap("04-committed")
+        s.snap("04_committed")
         s.quit()
 
     elif sc == "fields":
@@ -216,16 +216,16 @@ def main():
         s.send("HEAD~0", settle=0.2)
         s.send("\x1b", settle=0.2)
         s.send("c", settle=1.2)   # run compare -> pager
-        s.snap("01-compare-pager")
+        s.snap("01_compare_pager")
         s.send("b", settle=0.4)   # rebase prompt inside pager
-        s.snap("02-rebase-prompt")
+        s.snap("02_rebase_prompt")
         s.send("\x1b", settle=0.3)
         s.send("\x1b", settle=0.3)
         s.send("3", settle=0.5)
         s.send("/", settle=0.2)
         s.send("initial", settle=0.3)
         s.send("\x1b", settle=0.2)
-        s.snap("03-history-filtered")
+        s.snap("03_history_filtered")
         s.quit()
 
     elif sc == "mouse":
@@ -235,9 +235,9 @@ def main():
         # v2 band layout: row 1 context, row 2 scope tabs, body from
         # row 3. Tab hit rects are 0-based x; SGR coords are 1-based.
         s.send("\x1b[<0;20;2M\x1b[<0;20;2m", settle=0.5)  # history tab
-        s.snap("01-tab-click")
+        s.snap("01_tab_click")
         s.send("\x1b[<0;10;4M\x1b[<0;10;4m", settle=0.9)  # commit row -> pager
-        s.snap("02-row-click-pager")
+        s.snap("02_row_click_pager")
         s.send("\x1b", settle=0.4)
         s.send("\x1b[<0;3;2M\x1b[<0;3;2m", settle=0.4)   # changes tab
         # click the right-aligned `diff` affordance on the unstaged
@@ -254,10 +254,10 @@ def main():
             i, ln = target
             col = len(ln.rstrip()) - 2  # SGR is 1-based; aim inside
             s.send(f"\x1b[<0;{col};{i+1}M\x1b[<0;{col};{i+1}m", settle=0.9)
-        s.snap("03-file-diff-click")
+        s.snap("03_file_diff_click")
         s.send("\x1b", settle=0.4)
         s.send("S", settle=0.4)   # keyboard stage-all -> confirm
-        s.snap("04-confirm")
+        s.snap("04_confirm")
         # click the confirm button: locate the footer line carrying
         # `cancel`/`confirm` and aim inside the confirm word.
         for i, ln in enumerate(s.screen.display):
@@ -266,7 +266,7 @@ def main():
                 col = j + 2  # SGR is 1-based; aim inside the word
                 s.send(f"\x1b[<0;{col};{i+1}M\x1b[<0;{col};{i+1}m", settle=0.9)
                 break
-        s.snap("05-after-confirm-click")
+        s.snap("05_after_confirm_click")
         s.quit()
 
     elif sc == "narrow":
@@ -274,19 +274,19 @@ def main():
         s = Session("narrow")
         s.set_size(40, 24)
         s.pump(3.0)
-        s.snap("01-w40")
+        s.snap("01_w40")
         s.set_size(60, 26)
         s.pump(0.5)
-        s.snap("02-w60")
+        s.snap("02_w60")
         s.set_size(80, 28)
         s.pump(0.5)
-        s.snap("03-w80")
+        s.snap("03_w80")
         s.set_size(92, 30)
         s.pump(0.5)
-        s.snap("04-w92")
+        s.snap("04_w92")
         s.set_size(120, 32)
         s.pump(0.5)
-        s.snap("05-w120")
+        s.snap("05_w120")
         s.quit()
 
     else:

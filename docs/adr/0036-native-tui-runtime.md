@@ -3,7 +3,7 @@
 ## Status
 
 Accepted (design foundation for Program #286 native-performance track;
-spike evidence: #289, `docs/research/native-tui-spike-289.md`; first
+spike evidence: #289, `docs/research/native/tui-spike-289.md`; first
 consumer: #291 Inbox vertical slice)
 
 ## Context
@@ -16,7 +16,7 @@ for the Bun era; the native track needs an equivalent renderer in Rust.
 
 Issue #289 spiked a minimal prototype (`spikes/tui/`, ratatui 0.30 +
 crossterm 0.29) against the `tui-v1` capability set. Results
-(`docs/research/native-tui-spike-289.md`):
+(`docs/research/native/tui-spike-289.md`):
 
 - All contract-level capabilities pass on macOS pty harness: list,
   search/input, detail+viewport, confirm dialog, cancellable async op,

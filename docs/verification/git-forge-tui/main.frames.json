@@ -1,0 +1,12 @@
+{
+  "01_home_console": 1632,
+  "02_pr_list_console": 4546,
+  "03_selection_moved": 5221,
+  "04_filter_draft": 6478,
+  "05_filtered": 6760,
+  "06_filter_cleared": 8181,
+  "07_pr_detail_chips": 10965,
+  "08_comments_console": 13685,
+  "09_comment_prompt_overlay": 22477,
+  "10_comment_confirm_overlay": 25652
+}

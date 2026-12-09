@@ -16,12 +16,12 @@ was seeded through the plugin's own CLI. No transcript re-rendering.
 
 | File | Shows |
 | --- | --- |
-| `inbox-main.png` | sectioned console — pinned/linked badges, action chips, filters |
-| `inbox-actions.png` | actions menu open on `w3:p1` — settle/snooze/restore/unpin/archive/move/link |
-| `inbox-detail.png` | pane detail view for `w3:p1` |
+| `main.png` | sectioned console — pinned/linked badges, action chips, filters |
+| `actions.png` | actions menu open on `w3:p1` — settle/snooze/restore/unpin/archive/move/link |
+| `detail.png` | pane detail view for `w3:p1` |
 
 ## `tui-actions.png` — transcript illustration
 
-Faithful re-render of the recorded PTY session (`spikes/inbox-tui`
+Faithful re-render of the recorded PTY session (`docs/verification/inbox-tui`
 typescript via `render-tui.py`) — technical evidence, not a pixel
 screenshot.

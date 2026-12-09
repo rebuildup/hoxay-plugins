@@ -423,7 +423,7 @@ fn cmd_capability() -> Value {
         },
         "notes": [
             "Contract herdr-plugins.artifacts/v1 is STABLE (T4 #143): register/list/get/search/verify/delete/deliver/gc/export are all implemented; additive changes only from here.",
-            "Plugin never executes or renders artifact content; render-time sandbox/CSP/network isolation is a herdr-t3 requirement (ADR-0024, docs/contracts/artifacts-v1.md).",
+            "Plugin never executes or renders artifact content; render-time sandbox/CSP/network isolation is a herdr-t3 requirement (ADR-0024, docs/contracts/access/artifacts-v1.md).",
             "state_copy (default) enforces per-kind caps at register; path_ref records oversize as a warning flag and reports vanished targets as missing_ref.",
             "kind validation: html refuses non-.html/.htm path names and non-document leading bytes (upstream HtmlRender rules); image/pdf/file/other report mime_mismatch / extension_mime_mismatch warnings instead of refusing.",
             "verify re-checks payload existence, sha256, size, mime, and metadata consistency; per-artifact status is ok|corrupt|missing (honest report, exit 0).",

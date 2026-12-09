@@ -1,4 +1,4 @@
-//! Safety helpers enforcing `docs/contracts/tui-v1.md` §5 items 8 and 10.
+//! Safety helpers enforcing `docs/contracts/tui/v1.md` §5 items 8 and 10.
 //! Rust port of `packages/tui/src/safety.ts` (sanitizeDisplay,
 //! BoundedBuffer, boundText). Keep semantics identical — the TS stack
 //! still renders plugin surfaces during coexistence.

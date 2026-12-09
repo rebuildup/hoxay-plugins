@@ -7,11 +7,14 @@
 //! probe bridge), `execute`, `lineage`, `cli`, `tui`.
 
 pub mod cli;
+#[path = "execution/execute.rs"]
 pub mod execute;
 pub mod lineage;
 pub mod model;
 pub mod refs;
+#[path = "execution/remote.rs"]
 pub mod remote;
+#[path = "execution/resume.rs"]
 pub mod resume;
 pub mod state;
 pub mod tui;

@@ -1,5 +1,5 @@
 //! rebuildup.controls interactive TUI — `herdr-plugins.tui/v1`
-//! (ADR-0031/0032/0033, contract docs/contracts/tui-v1.md). Rust port of
+//! (ADR-0031/0032/0033, contract docs/contracts/tui/v1.md). Rust port of
 //! `plugins/controls/src/tui.ts` + `tui-support.ts` + `tui-views.ts`
 //! (Issue #324).
 //!

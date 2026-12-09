@@ -18,7 +18,7 @@ platforms = ["linux", "macos", "windows"]
 # `events_unsubscribe`) — still no daemon; subscriptions die with the
 # client process.
 #
-# Interactive TUI surface (#248, contract docs/contracts/tui-v1.md,
+# Interactive TUI surface (#248, contract docs/contracts/tui/v1.md,
 # ADR-0031/0032/0033): one tab-placed pane entrypoint plus an `open`
 # action that pins the origin context and calls `plugin.pane.open`.
 # DIAGNOSTICS ONLY — the stdio MCP server is never screen-ified

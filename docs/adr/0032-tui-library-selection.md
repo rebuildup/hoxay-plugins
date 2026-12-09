@@ -60,7 +60,7 @@ distributability as a herdr plugin pane entrypoint. Repo constraints:
   rebuildup/herdr-plugins/plugins/<name>` installs the whole repo
   checkout — `plugin_root` is the plugin subdir, and `..` paths reach
   `packages/`). This must be verified per install mode during #230+
-  implementation; the contract (`tui-v1.md`) records the resolution
+  implementation; the contract (`tui/v1.md`) records the resolution
   rule. If relative-path reachability fails for managed checkouts, the
   fallback is a release-time copy step, not a runtime dependency.
 
