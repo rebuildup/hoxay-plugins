@@ -21,7 +21,7 @@ platforms = ["linux", "macos", "windows"]
 # event-driven triggers run inside the long-lived CLI, not as plugin
 # hooks, so a plugin failure can never wedge herdr's event pipeline.
 #
-# Interactive TUI surface (#246, contract docs/contracts/tui-v1.md,
+# Interactive TUI surface (#246, contract docs/contracts/tui/v1.md,
 # ADR-0031/0032/0033): one tab-placed pane entrypoint plus an `open`
 # action that pins the origin context and calls `plugin.pane.open`.
 # The UI consumes this plugin's own CLI for capability/git-context/

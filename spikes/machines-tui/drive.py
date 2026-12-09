@@ -17,7 +17,7 @@ keys/chips are never exercised (they would attempt real SSH).
 Usage:
   MACHINES_TUI_SOCKET=/path/to/herdr.sock \
   MACHINES_TUI_STATE=/path/to/state-dir \
-  MACHINES_TUI_HERDR=spikes/machines-tui/herdr-stub/herdr \
+  MACHINES_TUI_HERDR=spikes/machines-tui/herdr \
   XDG_CONFIG_HOME=... XDG_STATE_HOME=... XDG_DATA_HOME=... \
   /tmp/pyte-venv/bin/python spikes/machines-tui/drive.py [scenario]
 
@@ -43,7 +43,7 @@ BIN = os.environ.get(
     "MACHINES_TUI_BIN",
     os.path.join(REPO, "plugins", "machines", "bin", "machines"),
 )
-EV = os.path.join(HERE, "evidence")
+EV = os.path.join(HERE, "..", "..", "docs", "verification", "machines-tui")
 COLS, ROWS = 100, 30
 
 
@@ -219,37 +219,37 @@ def main():
         # and chips are NOT exercised — they would attempt real SSH.
         s = Session("main")
         s.pump(2.0)  # boot: herdr machine list load via stub
-        s.snap("01-console")
+        s.snap("01_console")
         s.send("j")
-        s.snap("02-selected")
+        s.snap("02_selected")
         # '/' list filter: draft, apply, then clear.
         s.send("/", settle=0.2)
         s.send("bravo", settle=0.2)
-        s.snap("03-filter-draft")
+        s.snap("03_filter_draft")
         s.send("\r", settle=0.3)
-        s.snap("04-filtered")
+        s.snap("04_filtered")
         s.send("/", settle=0.2)
         for _ in range(5):
             s.send("\x7f", settle=0.05)
         s.send("\r", settle=0.3)
-        s.snap("05-filter-cleared")
+        s.snap("05_filter_cleared")
         # Enter → detail canvas (cursor is on Alpha — the filter
         # round-trip resets it to the first row). Content fits at
         # 30 rows, so scroll keys are honest no-ops here; real
         # scrolling is exercised in the narrow scenario.
         s.send("\r", settle=0.5)
         s.pump(0.5)
-        s.snap("06-detail")
+        s.snap("06_detail")
         s.send("j", settle=0.2)
-        s.snap("07-detail-tail")
+        s.snap("07_detail_tail")
         s.send("\x1b", settle=0.3)  # back to console
         # 'i' → capability info canvas.
         s.send("i", settle=0.5)
-        s.snap("08-capability")
+        s.snap("08_capability")
         s.send("\x1b", settle=0.3)
         # '?' → help canvas.
         s.send("?", settle=0.4)
-        s.snap("09-help")
+        s.snap("09_help")
         s.send("\x1b", settle=0.3)
         s.quit()
 
@@ -259,28 +259,28 @@ def main():
         # console stays fully keyboard-navigable at every width.
         s = Session("narrow", cols=120, rows=24)
         s.pump(2.0)
-        s.snap("01-w120")
+        s.snap("01_w120")
         for w in (80, 60, 40):
             s.set_size(w, 18)
             s.pump(0.6)
             s.snap(f"02-w{w}")
         # Keyboard navigation still works at the narrowest width.
         s.send("j", settle=0.2)
-        s.snap("03-w40-selected")
+        s.snap("03_w40_selected")
         s.send("\r", settle=0.5)
         s.pump(0.5)
-        s.snap("04-w40-detail")
+        s.snap("04_w40_detail")
         # Short viewport: the detail canvas must actually scroll.
         s.set_size(100, 12)
         s.pump(0.5)
-        s.snap("05-detail-short")
+        s.snap("05_detail_short")
         for _ in range(3):
             s.send("j", settle=0.1)
-        s.snap("06-detail-scrolled")
+        s.snap("06_detail_scrolled")
         s.send("\x1b", settle=0.3)
         s.set_size(COLS, ROWS)
         s.pump(0.6)
-        s.snap("07-wide-again")
+        s.snap("07_wide_again")
         s.quit()
 
     elif sc == "mouse":
@@ -289,36 +289,36 @@ def main():
         # pushed view. Probe chips are never clicked.
         s = Session("mouse")
         s.pump(2.0)
-        s.snap("01-before-click")
+        s.snap("01_before_click")
         # ' info ' chip (header row) → capability canvas.
         s.click_text(" info ", row=0)
         s.pump(0.5)
-        s.snap("02-chip-info")
+        s.snap("02_chip_info")
         s.send("\x1b", settle=0.3)
         # Row click selects the machine (does not open detail).
         s.click_text("Bravo")
-        s.snap("03-row-click-selected")
+        s.snap("03_row_click_selected")
         # Enter opens the detail canvas; shrink the viewport so the
         # wheel has real scroll travel, then scroll down/up.
         s.send("\r", settle=0.5)
         s.pump(0.5)
         s.set_size(100, 10)
         s.pump(0.5)
-        s.snap("04-detail")
+        s.snap("04_detail")
         s.mouse(65, 40, 5)
-        s.snap("05-detail-scrolled")
+        s.snap("05_detail_scrolled")
         s.mouse(64, 40, 5)
-        s.snap("06-detail-scrolled-up")
+        s.snap("06_detail_scrolled_up")
         s.send("\x1b", settle=0.3)
         s.set_size(COLS, ROWS)
         s.pump(0.5)
         # Wheel over the console list nudges the selection.
         s.mouse(65, 20, 12)
-        s.snap("07-wheel-nudge")
+        s.snap("07_wheel_nudge")
         # ' refresh ' chip → honest list reload via the stub.
         s.click_text(" refresh ", row=0)
         s.pump(1.0)
-        s.snap("08-after-refresh")
+        s.snap("08_after_refresh")
         s.quit()
 
     else:

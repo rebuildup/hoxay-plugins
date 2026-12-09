@@ -1,0 +1,13 @@
+{
+  "01_console": 1122,
+  "02_selection_moved": 1641,
+  "03_events_canvas": 4393,
+  "04_history_scrolled": 4568,
+  "05_detail_canvas": 6025,
+  "06_back_to_console": 7077,
+  "07_search_dialog": 8826,
+  "08_search_canvas": 10670,
+  "09_help_dialog": 14704,
+  "10_confirm_dialog": 18620,
+  "11_after_cancel": 20105
+}

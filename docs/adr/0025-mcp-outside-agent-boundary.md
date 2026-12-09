@@ -15,7 +15,7 @@ first ticket of the #30 `mcp-outside-agents` decomposition)
 Claude Code/Codex, ChatGPT, hosted bots) can read and operate herdr
 sessions and plugin contracts — the T3Code `apps/server/src/mcp/`
 equivalent. The canonized upstream inventory
-(`docs/research/mcp-upstream-inventory.md`, t3code `9cc4018c`,
+(`docs/research/mcp/upstream-inventory.md`, t3code `9cc4018c`,
 herdr 0.9.5 / protocol 22) establishes:
 
 - T3 exposes MCP two ways: remote `McpHttpServer` (HTTP + OAuth +
@@ -130,7 +130,7 @@ it.
 
 ## Consequences
 
-- `docs/contracts/mcp-v1.md` + `docs/specs/mcp.md` are the binding
+- `docs/contracts/access/mcp-v1.md` + `docs/specs/access/mcp.md` are the binding
   skeleton; `plugins/mcp` ships only `capability`/`help` in T1 — the
   stdio server entrypoint (`serve`) lands in T2 (#138).
 - Any client that can spawn a process on the host (terminal agents,

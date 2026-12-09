@@ -52,8 +52,8 @@ that abort `stale_generation` before any mutation.*
 Output is one JSON document on stdout; errors are
 `{contract, ok:false, error:{code,message}}` on stderr.
 
-Full contract: `docs/contracts/controls-v1.md` · spec
-`docs/specs/controls.md`.
+Full contract: `docs/contracts/integrity/controls-v1.md` · spec
+`docs/specs/integrity/controls.md`.
 
 ## Surfaces
 

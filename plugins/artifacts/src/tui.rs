@@ -1,5 +1,5 @@
 //! rebuildup.artifacts interactive TUI — `herdr-plugins.tui-surfaces/v2`
-//! (contract docs/contracts/tui-surfaces-v2.md, ADR-0039, issue #455).
+//! (contract docs/contracts/tui/surfaces-v2.md, ADR-0039, issue #455).
 //! Rust port of `plugins/artifacts/src/tui.ts` + `tui-views.ts`.
 //!
 //! Two entry modes, both argv-only (no shell):

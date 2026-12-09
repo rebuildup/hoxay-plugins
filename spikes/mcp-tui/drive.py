@@ -32,7 +32,7 @@ import pyte
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 BIN = os.environ.get("MCP_TUI_BIN", os.path.join(REPO, "plugins", "mcp", "bin", "mcp"))
-EV = os.path.join(HERE, "evidence")
+EV = os.path.join(HERE, "..", "..", "docs", "verification", "mcp-tui")
 COLS, ROWS = 110, 32
 
 
@@ -196,57 +196,57 @@ def main():
         # shared-chrome help dialog.
         s = Session("main")
         s.pump(1.0)
-        s.snap("01-console")
+        s.snap("01_console")
         s.send("j")
-        s.snap("02-selected")
+        s.snap("02_selected")
         # Enter → detail canvas.
         s.send("\r")
         s.pump(0.3)
-        s.snap("03-detail-canvas")
+        s.snap("03_detail_canvas")
         # Tool detail fits the viewport — j is an honest no-op here;
         # real scroll travel is exercised on the raw JSON canvas and
         # in the mouse scenario.
         s.send("j", settle=0.15)
         s.send("j", settle=0.15)
-        s.snap("04-detail-scroll")
+        s.snap("04_detail_scroll")
         s.send("\x1b", settle=0.2)  # Esc: canvas back to console
         # '/' filter: narrow to tools only, then clear.
         s.send("/")
         s.send("herdr", settle=0.1)
-        s.snap("05-filter-draft")
+        s.snap("05_filter_draft")
         s.send("\r", settle=0.3)
-        s.snap("06-filtered")
+        s.snap("06_filtered")
         s.send("/", settle=0.1)
         for _ in range(5):
             s.send("\x7f", settle=0.02)
         s.send("\r", settle=0.3)
-        s.snap("07-filter-cleared")
+        s.snap("07_filter_cleared")
         # Kind cycle: all → tools → plugins → all.
         s.send("f", settle=0.3)
-        s.snap("08-kind-tools")
+        s.snap("08_kind_tools")
         s.send("f", settle=0.3)
-        s.snap("09-kind-plugins")
+        s.snap("09_kind_plugins")
         s.send("f", settle=0.3)  # plugins → all
         # Document canvases.
         s.send("o", settle=0.3)
-        s.snap("10-overview-canvas")
+        s.snap("10_overview_canvas")
         s.send("\x1b", settle=0.2)
         s.send("i", settle=0.3)
-        s.snap("11-reference-canvas")
+        s.snap("11_reference_canvas")
         s.send("\x1b", settle=0.2)
         s.send("v", settle=0.3)
-        s.snap("12-raw-canvas")
+        s.snap("12_raw_canvas")
         for _ in range(5):
             s.send("j", settle=0.1)
-        s.snap("12b-raw-scrolled")
+        s.snap("12b_raw_scrolled")
         s.send("\x1b", settle=0.2)
         # Help dialog.
         s.send("?", settle=0.3)
-        s.snap("13-help-dialog")
+        s.snap("13_help_dialog")
         s.send("\x1b", settle=0.2)
         # Capability reload via key.
         s.send("r", settle=0.5)
-        s.snap("14-reloaded")
+        s.snap("14_reloaded")
         s.quit()
 
     elif sc == "narrow":
@@ -255,21 +255,21 @@ def main():
         # console stays fully keyboard-navigable at every width.
         s = Session("narrow", cols=120, rows=24)
         s.pump(1.0)
-        s.snap("01-w120")
+        s.snap("01_w120")
         for w in (80, 60, 40):
             s.set_size(w, 18)
             s.pump(0.5)
             s.snap(f"02-w{w}")
         # Keyboard navigation still works at the narrowest width.
         s.send("j", settle=0.2)
-        s.snap("03-w40-selected")
+        s.snap("03_w40_selected")
         s.send("\r", settle=0.4)
         s.pump(0.4)
-        s.snap("04-w40-detail")
+        s.snap("04_w40_detail")
         s.send("\x1b", settle=0.2)
         s.set_size(COLS, ROWS)
         s.pump(0.5)
-        s.snap("05-wide-again")
+        s.snap("05_wide_again")
         s.quit()
 
     elif sc == "mouse":
@@ -278,36 +278,36 @@ def main():
         # pushed view.
         s = Session("mouse")
         s.pump(1.0)
-        s.snap("01-before-click")
+        s.snap("01_before_click")
         # ' overview ' chip (header row) → overview canvas.
         s.click_text(" overview ", row=0)
         s.pump(0.4)
-        s.snap("02-chip-overview")
+        s.snap("02_chip_overview")
         s.send("\x1b", settle=0.2)
         # Row click selects the item (does not open detail).
         s.click_text("session_snapshot")
-        s.snap("03-row-click-selected")
+        s.snap("03_row_click_selected")
         # Enter opens the detail canvas; shrink the viewport so the
         # wheel has real scroll travel, then scroll down/up.
         s.send("\r", settle=0.4)
         s.pump(0.4)
         s.set_size(COLS, 14)
         s.pump(0.4)
-        s.snap("04-detail")
+        s.snap("04_detail")
         s.mouse(65, 40, 5)
-        s.snap("05-detail-scrolled")
+        s.snap("05_detail_scrolled")
         s.mouse(64, 40, 5)
-        s.snap("06-detail-scrolled-up")
+        s.snap("06_detail_scrolled_up")
         s.send("\x1b", settle=0.2)
         s.set_size(COLS, ROWS)
         s.pump(0.5)
         # Wheel over the console list nudges the selection.
         s.mouse(65, 20, 12)
-        s.snap("07-wheel-nudge")
+        s.snap("07_wheel_nudge")
         # ' refresh ' chip → honest capability reload (in-process).
         s.click_text(" refresh ", row=0)
         s.pump(1.0)
-        s.snap("08-after-refresh")
+        s.snap("08_after_refresh")
         s.quit()
 
     else:

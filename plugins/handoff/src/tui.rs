@@ -1,5 +1,5 @@
 //! rebuildup.handoff interactive TUI — `herdr-plugins.tui/v1`
-//! (ADR-0031/0032/0033, contract docs/contracts/tui-v1.md; native Rust
+//! (ADR-0031/0032/0033, contract docs/contracts/tui/v1.md; native Rust
 //! port of `tui.ts` + `tui-support.ts` + `tui-views.ts` for #330).
 //!
 //! Modes:

@@ -18,7 +18,7 @@ import time
 import pyte
 
 BIN = os.path.join(os.path.dirname(__file__), "..", "target", "release", "hoxay-tui-spike")
-EV = os.path.join(os.path.dirname(__file__), "..", "evidence")
+EV = os.path.join(os.path.dirname(__file__), "..", "..", "..", "docs", "verification", "tui")
 COLS, ROWS = 100, 30
 
 
@@ -125,12 +125,12 @@ def main():
 
     if sc == "basic":
         s = Session("basic")
-        s.pump(0.5); s.snap("01-list")
-        s.send("j"); s.send("j"); s.snap("02-selected")
-        s.send("\r"); s.snap("03-detail")
-        s.send("G"); s.pump(0.3); s.snap("04-detail-bottom")
+        s.pump(0.5); s.snap("01_list")
+        s.send("j"); s.send("j"); s.snap("02_selected")
+        s.send("\r"); s.snap("03_detail")
+        s.send("G"); s.pump(0.3); s.snap("04_detail_bottom")
         s.send("\x1b"); s.pump(0.3)
-        s.send("?"); s.snap("05-help")
+        s.send("?"); s.snap("05_help")
         s.send("q"); s.pump(0.2); s.send("q"); s.quit()
 
     elif sc == "filter-paste":
@@ -138,49 +138,49 @@ def main():
         s.pump(0.5)
         s.send("/")
         s.send("café")          # typed incl. precomposed + combining via paste below
-        s.snap("01-filter-typed")
+        s.snap("01_filter_typed")
         # bracketed paste of hostile unicode
         s.send_bytes(b"\x1b[200~" + "絵文字🔍とカフェ\u0301".encode() + b"\x1b[201~")
-        s.snap("02-filter-pasted")
+        s.snap("02_filter_pasted")
         s.send("\x1b")
         s.send("q"); s.quit()
 
     elif sc == "confirm":
         s = Session("confirm")
         s.pump(0.5)
-        s.send("j"); s.send("d"); s.snap("01-confirm")
-        s.send("n"); s.pump(0.2); s.snap("02-cancelled")
-        s.send("d"); s.send("y"); s.pump(0.3); s.snap("03-confirmed")
+        s.send("j"); s.send("d"); s.snap("01_confirm")
+        s.send("n"); s.pump(0.2); s.snap("02_cancelled")
+        s.send("d"); s.send("y"); s.pump(0.3); s.snap("03_confirmed")
         s.send("\x1b"); s.send("q"); s.quit()
 
     elif sc == "async":
         s = Session("async")
         s.pump(0.5)
-        s.send("r"); s.pump(0.35); s.snap("01-progress")
+        s.send("r"); s.pump(0.35); s.snap("01_progress")
         s.send("\x03")          # Ctrl-C cancels op
-        s.pump(0.4); s.snap("02-cancelled")
-        s.send("r"); s.pump(1.5); s.snap("03-done")
+        s.pump(0.4); s.snap("02_cancelled")
+        s.send("r"); s.pump(1.5); s.snap("03_done")
         s.send("q"); s.quit()
 
     elif sc == "mouse":
         s = Session("mouse")
-        s.pump(0.5); s.snap("01-list")
+        s.pump(0.5); s.snap("01_list")
         # SGR click on row 4 (0-based content row ~2 => screen row 4)
         s.send_bytes(b"\x1b[<0;20;5M")
-        s.pump(0.3); s.snap("02-after-click")
-        s.send("\r"); s.pump(0.3); s.snap("03-detail")
+        s.pump(0.3); s.snap("02_after_click")
+        s.send("\r"); s.pump(0.3); s.snap("03_detail")
         # wheel down x3 in detail
         for _ in range(3):
             s.send_bytes(b"\x1b[<65;50;10M")
-        s.pump(0.3); s.snap("04-scrolled")
+        s.pump(0.3); s.snap("04_scrolled")
         s.send("\x1b"); s.send("q"); s.quit()
 
     elif sc == "resize":
         s = Session("resize")
-        s.pump(0.5); s.snap("01-100x30")
-        s.resize(60, 18); s.snap("02-60x18")
-        s.resize(120, 40); s.snap("03-120x40")
-        s.send("j"); s.send("\r"); s.pump(0.3); s.snap("04-detail-wide")
+        s.pump(0.5); s.snap("01_100x30")
+        s.resize(60, 18); s.snap("02_60x18")
+        s.resize(120, 40); s.snap("03_120x40")
+        s.send("j"); s.send("\r"); s.pump(0.3); s.snap("04_detail_wide")
         s.send("\x1b"); s.send("q"); s.quit()
 
     else:

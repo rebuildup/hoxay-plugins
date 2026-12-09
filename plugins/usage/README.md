@@ -49,8 +49,8 @@ is reported, never zero-fabricated.
 ./bin/usage divergence --provider claude
 ```
 
-Full contract: `docs/contracts/usage-v1.md` · spec
-`docs/specs/usage.md` · ADR-0013/0014/0015/0016.
+Full contract: `docs/contracts/activity/usage-v1.md` · spec
+`docs/specs/activity/usage.md` · ADR-0013/0014/0015/0016.
 
 ## Surfaces
 

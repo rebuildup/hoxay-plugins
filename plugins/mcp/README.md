@@ -61,5 +61,5 @@ per-level availability, per-plugin availability, and upstream gaps.
   error codes, upstream gaps. Every read goes through the plugin's own
   `capability` CLI so CLI/MCP/TUI cannot drift.
 
-Full contract: `docs/contracts/mcp-v1.md` · spec `docs/specs/mcp.md` ·
-upstream inventory `docs/research/mcp-upstream-inventory.md`.
+Full contract: `docs/contracts/access/mcp-v1.md` · spec `docs/specs/access/mcp.md` ·
+upstream inventory `docs/research/mcp/upstream-inventory.md`.

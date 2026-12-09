@@ -15,7 +15,7 @@ platforms = ["linux", "macos", "windows"]
 # no durable state of its own (totals are recomputed from the
 # conversations index on every call).
 #
-# Interactive TUI (contract docs/contracts/tui-v1.md, ADR-0031/0032/0033):
+# Interactive TUI (contract docs/contracts/tui/v1.md, ADR-0031/0032/0033):
 # `main` is the usage/quota/cost/divergence report browser; `open` asks
 # herdr to place it in a tab and returns promptly. The plugin has no
 # mutation commands — the TUI is read-only (source refresh is explicit).

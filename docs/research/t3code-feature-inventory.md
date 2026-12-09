@@ -17,13 +17,13 @@ herdr/T3Code upstream changes).
 
 | T3 Code feature | herdr equivalent today | Classification | Notes |
 | --- | --- | --- | --- |
-| Thread inbox / settle / snooze | none (herdr-t3 #173 open) | **new-plugin → `rebuildup.inbox`** | UI-layer organize state; v0.1 contract in `docs/contracts/inbox-v1.md` |
+| Thread inbox / settle / snooze | none (herdr-t3 #173 open) | **new-plugin → `rebuildup.inbox`** | UI-layer organize state; v0.1 contract in `docs/contracts/continuation/inbox-v1.md` |
 | Git status / diff / staging / commit / push / PR | none in herdr core | **new-plugin (candidate)** | Needs per-worktree git ops; no daemon; CLI contract first |
 | Project scripts (per-project commands, run/stop/results) | herdr can spawn panes; no registry | **new-plugin (candidate)** | Depends on pane lifecycle events; result capture needs output subscriptions |
 | Checkpoints (save/restore work state, diffs) | none | **new-plugin (candidate)** | Must preserve uncommitted/untracked/shared-worktree state; provider conversation rewind is a separate capability |
 | Conversations (provider history, structured events, search, usage) | partial via `agent.list`/tokens | **provider-adapter + new-plugin** | Provider session files differ per agent; structured event extraction is provider-specific |
 | Handoff (cross-session context transfer) | Agent Router exists in user env | **provider-adapter** | Coordinate with Agent Router; do not reimplement routing |
-| Approval / user-input prompts | `agent_status=blocked` signal only | **upstream-api gap** | T3 distinguishes approval vs input vs subagent-request; herdr exposes only `blocked`. Documented gap in `docs/specs/inbox.md` |
+| Approval / user-input prompts | `agent_status=blocked` signal only | **upstream-api gap** | T3 distinguishes approval vs input vs subagent-request; herdr exposes only `blocked`. Documented gap in `docs/specs/continuation/inbox.md` |
 | Thread metadata / pins / custom sections | pane metadata tokens | **reuse + projection** | `pane.report_metadata` is the projection surface |
 | Diff review UI, file tree, editor | n/a (TUI/GUI concern) | **gui-only (herdr-t3)** | Not a plugin concern |
 | Cloud sync / mobile | n/a | **out of scope** | — |

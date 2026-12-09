@@ -27,7 +27,7 @@ concurrently, and herdr itself offers no plugin state primitive.
 - No external dependencies; works offline of any daemon.
 - Lock is advisory but sufficient: all writers go through `updateState`.
 - State file format is internal — external clients use the v1 JSON contract
-  (`docs/contracts/inbox-v1.md`), never the file directly.
+  (`docs/contracts/continuation/inbox-v1.md`), never the file directly.
 
 ## Alternatives considered
 

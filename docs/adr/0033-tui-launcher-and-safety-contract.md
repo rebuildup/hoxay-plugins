@@ -58,7 +58,7 @@ safety, and unchanged non-interactive CLI.
   the same keybinding table the UI uses; `herdr plugin action list`
   remains the machine-readable discovery surface.
 
-### 3. TUI safety contract (normative; detailed in `docs/contracts/tui-v1.md`)
+### 3. TUI safety contract (normative; detailed in `docs/contracts/tui/v1.md`)
 
 1. **No mutation on read-only open.** Opening a list/detail/search view
    performs only reads. Lazy drains (inbox `reconcile`, checkpoints
@@ -132,7 +132,7 @@ safety, and unchanged non-interactive CLI.
 
 - Plugins remain independently installable; the launcher is a convenience
   that can be adopted plugin-by-plugin.
-- The safety contract becomes a checklist item in `tui-v1.md` and in each
+- The safety contract becomes a checklist item in `tui/v1.md` and in each
   #230–#233 ticket's acceptance criteria.
 - Upstream gaps stay upstream: structured approval dialogs, runtime
   action registration, and non-terminal UI primitives remain tracked as

@@ -12,7 +12,7 @@ plugin use needs **no Bun/Node/compiler** on the user machine, while
 preserving herdr's official per-plugin install/update/disable/remove,
 version coexistence, and live-update-while-running semantics. Issue #288
 spiked herdr's actual install path; full evidence lives in
-`docs/research/np288-native-distribution-spike.md`.
+`docs/research/native/np288-distribution-spike.md`.
 
 Pinned basis: herdr `0.9.5` = upstream tag `v0.9.5`
 (`2ecf19a92fc3a7fff75b6ce3655ef04f4625ec01`), docs

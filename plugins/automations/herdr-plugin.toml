@@ -22,7 +22,7 @@ platforms = ["linux", "macos", "windows"]
 # `webhook` schedules stay `unsupported_schedule`; contract v1
 # finalized STABLE.
 #
-# Interactive TUI surface (#243, contract docs/contracts/tui-v1.md,
+# Interactive TUI surface (#243, contract docs/contracts/tui/v1.md,
 # ADR-0031/0032/0033): one tab-placed pane entrypoint plus an `open`
 # action that pins the origin context and calls `plugin.pane.open`.
 # The UI consumes this plugin's own CLI for every read/mutation (with

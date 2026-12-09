@@ -53,5 +53,5 @@ only). Probe metadata caches under `HERDR_PLUGIN_STATE_DIR`.
   browser (list + per-machine detail, `p`robe selected/`a`ll on a
   worker thread with cooperative cancel). No mutating affordances.
 
-Full contract: `docs/contracts/machines-v1.md` · spec
-`docs/specs/machines.md` · ADR-0020/0028.
+Full contract: `docs/contracts/access/machines-v1.md` · spec
+`docs/specs/access/machines.md` · ADR-0020/0028.

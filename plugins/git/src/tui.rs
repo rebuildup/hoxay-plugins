@@ -3,7 +3,7 @@
 //! `main` — repository status surface. Rust port of
 //! `plugins/git/src/tui.ts` + `tui/app.ts`, migrated to the
 //! panel-centric `herdr-plugins.tui-surfaces/v1` contract
-//! (`docs/contracts/tui-surfaces-v1.md`, ADR-0038, Issue #397):
+//! (`docs/contracts/tui/surfaces-v1.md`, ADR-0038, Issue #397):
 //! primary list + docked context inspector (or narrow-width sheet),
 //! pager = `expanded` view, prompt/confirm/select/help = `overlay`
 //! modals, SGR mouse click+wheel alongside full keyboard operation.

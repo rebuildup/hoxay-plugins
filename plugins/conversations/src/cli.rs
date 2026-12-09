@@ -1682,7 +1682,7 @@ fn cmd_search(options: &CliOptions) -> Result<Value, RunError> {
     };
     let type_filter = options.event_type.clone();
     // Case-insensitive substring match over the searchable payload
-    // fields; no tokenization in v1 (see docs/specs/conversations.md).
+    // fields; no tokenization in v1 (see docs/specs/activity/conversations.md).
     // TS `toLowerCase()` is Unicode-aware; Rust `to_lowercase` matches.
     let matcher = move |event: &Value| -> Option<Vec<String>> {
         if let Some(tf) = &type_filter {

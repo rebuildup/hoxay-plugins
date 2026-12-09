@@ -52,8 +52,8 @@ flags `stale`/`stale_reason` when a pane id was reused by a different
 agent generation. All reads page with opaque cursors and never
 fabricate missing data.
 
-Full contract: `docs/contracts/conversations-v1.md` · spec
-`docs/specs/conversations.md` · ADR-0012.
+Full contract: `docs/contracts/activity/conversations-v1.md` · spec
+`docs/specs/activity/conversations.md` · ADR-0012.
 
 ## Surfaces
 

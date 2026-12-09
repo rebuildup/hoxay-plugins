@@ -96,7 +96,7 @@ pub struct ArtifactRenderMeta {
 }
 
 /// One durable artifact record — the contract's artifact record
-/// (docs/contracts/artifacts-v1.md §Artifact record). `storage.ref` is
+/// (docs/contracts/access/artifacts-v1.md §Artifact record). `storage.ref` is
 /// state-relative for `state_copy` (`artifacts/<id>/<name>`) and the
 /// resolved realpath for `path_ref`; `resolved_path` is always the
 /// absolute path a consumer may open.

@@ -3,7 +3,7 @@
 # NOT a product plugin. This manifest packages a single committed,
 # prebuilt Rust binary (`bin/np288-dist`, macOS arm64 only) through the
 # official herdr plugin manifest to produce real install/update/disable
-# evidence. See docs/research/np288-native-distribution-spike.md.
+# evidence. See docs/research/native/np288-distribution-spike.md.
 #
 # `platforms` is honestly restricted to macOS: that is the only platform
 # this spike built and verified. Linux/Windows binaries and the
