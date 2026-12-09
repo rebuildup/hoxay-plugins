@@ -41,8 +41,8 @@ use unicode_width::UnicodeWidthStr;
 // Shared safety helpers (ADR-0036): every untrusted string that can
 // reach the renderer goes through `sanitize_display` first.
 use hoxay_tui::console::{
-    console_bands, context_strip, fit_hint_text as fit_console_hint_text, render_list_row,
-    resize_hint, Badge, ConsoleBands, ListRow, MeterSpec, RowAction,
+    console_bands, context_strip, footer_text as console_footer_text, render_list_row, resize_hint,
+    Badge, ConsoleBands, KeyHint, ListRow, MeterSpec, RowAction,
 };
 use hoxay_tui::elements::{button, dialog_header, pad_row, ButtonKind, HitId, HitMap};
 use hoxay_tui::safety::sanitize_display;
@@ -1297,15 +1297,16 @@ fn usage_overview_rows(
                     .unwrap_or(false)
             })
             .count();
-        let coverage_text = match coverage {
-            Some(c) => format!(
-                "sessions {}/{} ok · providers {}/{} supported",
-                fmt_int(num(c.get("sessions_ok"))),
-                fmt_int(num(c.get("sessions_total"))),
-                providers_supported,
-                cov_providers.len(),
+        let (sessions_text, providers_text) = match coverage {
+            Some(c) => (
+                format!(
+                    "{}/{} ok",
+                    fmt_int(num(c.get("sessions_ok"))),
+                    fmt_int(num(c.get("sessions_total"))),
+                ),
+                format!("{}/{} supported", providers_supported, cov_providers.len()),
             ),
-            None => "coverage —".to_string(),
+            None => ("—".to_string(), "—".to_string()),
         };
         if width >= 72 {
             rows.push(BodyRow::plain(Line::from(vec![
@@ -1318,7 +1319,6 @@ fn usage_overview_rows(
                 Span::styled(fmt_usd(reported), theme.foreground),
                 Span::styled(" · not a bill", theme.muted),
             ])));
-            rows.push(stat_line("coverage", &coverage_text, theme));
         } else {
             rows.push(stat_line("total tokens", &fmt_compact(total_tokens), theme));
             rows.push(BodyRow::plain(Line::from(vec![
@@ -1326,8 +1326,9 @@ fn usage_overview_rows(
                 Span::styled(fmt_usd(reported), theme.foreground),
                 Span::styled(" · not a bill", theme.muted),
             ])));
-            rows.push(stat_line("coverage", &coverage_text, theme));
         }
+        rows.push(stat_line("sessions", &sessions_text, theme));
+        rows.push(stat_line("providers", &providers_text, theme));
     } else {
         rows.push(BodyRow::plain(dim_line("(no totals in payload)", theme)));
     }
@@ -2339,14 +2340,33 @@ fn render_console(app: &mut App, frame: &mut ratatui::Frame, bands: ConsoleBands
     // Status line. Report views scroll rather than select, so they do
     // not advertise `enter detail`.
     let list_mode = app.view_ref().map(|v| v.list_mode()).unwrap_or(false);
-    let hints = if list_mode {
-        "1-4 sections · tab cycle · p provider · w window · b breakdowns · r reload · j/k move · enter detail"
+    let hints: Vec<KeyHint> = if list_mode {
+        vec![
+            KeyHint::new("1-4", "sections"),
+            KeyHint::new("tab", "cycle"),
+            KeyHint::new("p", "provider"),
+            KeyHint::new("w", "window"),
+            KeyHint::new("b", "breakdowns"),
+            KeyHint::new("r", "reload"),
+            KeyHint::new("j/k", "move"),
+            KeyHint::new("enter", "detail"),
+        ]
     } else {
-        "1-4 sections · tab cycle · p provider · w window · b breakdowns · d raw · r reload · j/k scroll"
+        vec![
+            KeyHint::new("1-4", "sections"),
+            KeyHint::new("tab", "cycle"),
+            KeyHint::new("p", "provider"),
+            KeyHint::new("w", "window"),
+            KeyHint::new("b", "breakdowns"),
+            KeyHint::new("d", "raw"),
+            KeyHint::new("r", "reload"),
+            KeyHint::new("j/k", "scroll"),
+        ]
     };
+    let footer = console_footer_text("", &hints, width.saturating_sub(1));
     frame.render_widget(
         Paragraph::new(Line::from(Span::styled(
-            format!(" {}", fit_console_hint_text(hints, width.saturating_sub(1))),
+            format!(" {footer}"),
             theme.muted,
         ))),
         Rect::new(bands.status.x, bands.status.y, bands.status.width, 1),
@@ -2767,8 +2787,8 @@ mod tests {
         assert!(joined.contains("100.4M"), "compact total: {joined}");
         assert!(joined.contains("cost reported"), "{joined}");
         assert!(joined.contains("not a bill"), "{joined}");
-        assert!(joined.contains("sessions 4/5 ok"), "{joined}");
-        assert!(joined.contains("providers 2/3 supported"), "{joined}");
+        assert!(joined.contains("4/5 ok"), "{joined}");
+        assert!(joined.contains("2/3 supported"), "{joined}");
         assert!(joined.contains("providers reporting usage"), "{joined}");
         // Provider rows: names, aligned columns, proportional bars.
         let (_, cy) = find_text(&buf, "claude").unwrap();
@@ -2787,6 +2807,15 @@ mod tests {
         assert!(!joined.contains("source:"), "{joined}");
         assert!(!joined.contains("excluded"), "{joined}");
         assert!(!joined.contains("estimate_complete"), "{joined}");
+    }
+
+    #[test]
+    fn coverage_splits_semantic_fields_at_narrow_width() {
+        let mut app = app_with_payload(usage_payload());
+        let buf = render_app(&mut app, 48, 30);
+        let joined = area_text(&buf, buf.area).join("\n");
+        assert!(joined.contains("4/5 ok"), "{joined}");
+        assert!(joined.contains("2/3 supported"), "{joined}");
     }
 
     /// #549 R3-02: provider bars share one fixed geometry per width —

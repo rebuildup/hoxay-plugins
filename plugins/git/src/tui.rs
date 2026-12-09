@@ -49,8 +49,8 @@ use unicode_width::UnicodeWidthStr;
 use hoxay_herdr_client::commands::{self, CallOptions};
 use hoxay_herdr_client::snapshot::SessionSnapshot;
 use hoxay_tui::console::{
-    fit_hint_text as fit_console_hint_text, group_header as console_group_header, master_detail,
-    render_list_row, render_list_row_with_mode, Badge, ListRow, RowAction, WidthMode,
+    footer_text as console_footer_text, group_header as console_group_header, master_detail,
+    render_list_row, render_list_row_with_mode, Badge, KeyHint, ListRow, RowAction, WidthMode,
 };
 use hoxay_tui::elements::{
     button, dialog_footer, dialog_header, pad_row, selected_row, ButtonKind, FieldState, HitMap,
@@ -877,8 +877,6 @@ pub struct GitTui {
     /// Commit body captured by prompt, consumed by the commit mutation.
     /// Remote select purpose awaiting `BgResult::Remotes`.
     pending_select: Option<(SelectPurpose, Option<String>)>,
-    status_left: String,
-    status_right: String,
     /// Pointer hit regions collected during the last frame.
     hits: HitMap,
     /// Semantic theme resolved once at startup (tui-visual-v2).
@@ -898,8 +896,6 @@ impl GitTui {
             tasks: Vec::new(),
             next_pager_id: 1,
             pending_select: None,
-            status_left: "Git".to_string(),
-            status_right: String::new(),
             hits: HitMap::new(),
             theme: Theme::for_terminal(),
         }
@@ -959,14 +955,6 @@ impl GitTui {
                 self.resolve_error = Some(err);
             }
         }
-    }
-
-    fn sync_status_line(&mut self) {
-        // Identity and branch standing live once, on the context strip
-        // (tui-visual-v2 §2.1). The status strip carries hints and
-        // transient notices only.
-        self.status_left = "Git".to_string();
-        self.status_right = self.notice.clone().unwrap_or_default();
     }
 
     fn refresh(&mut self) {
@@ -1031,7 +1019,6 @@ impl GitTui {
         if let Some(task) = self.tasks.iter().rev().find(|t| t.kind != BgKind::Status) {
             task.cancel.store(true, Ordering::SeqCst);
             self.notice = Some(format!("cancelling: {}…", task.label));
-            self.sync_status_line();
         }
     }
 
@@ -1063,7 +1050,6 @@ impl GitTui {
                     }
                     self.status = Some(report);
                     self.resolve_error = None;
-                    self.sync_status_line();
                 }
                 Err(err) => {
                     self.status = None;
@@ -1250,7 +1236,6 @@ impl GitTui {
                 ));
             }
         }
-        self.sync_status_line();
     }
 
     fn refresh_status_task(&mut self) {
@@ -2269,7 +2254,6 @@ impl GitTui {
         let action = mutation.action.clone();
         self.pop(); // remove Confirm
         self.notice = Some(format!("running {}…", mutation.cli_label));
-        self.sync_status_line();
         self.spawn_task(BgKind::Mutation, &mutation.cli_label, move |opts| {
             let mut o = opts;
             o.timeout_ms = Some(MUTATION_TIMEOUT_MS);
@@ -3811,16 +3795,12 @@ fn render(app: &mut GitTui, frame: &mut ratatui::Frame) {
         render_diff_preview(app, frame, detail);
     }
 
-    let status_left = format!(" {} ", app.status_left);
-    let hint_avail = area
-        .width
-        .saturating_sub(status_left.chars().count() as u16);
-    let hint = fit_console_hint_text(&status_hint(app), hint_avail);
+    let footer = console_footer_text("", &status_key_hints(app), area.width.saturating_sub(1));
     frame.render_widget(
-        Paragraph::new(Line::from(vec![
-            Span::styled(status_left, app.theme.muted),
-            Span::styled(hint, app.theme.muted),
-        ])),
+        Paragraph::new(Line::from(Span::styled(
+            format!(" {footer}"),
+            app.theme.muted,
+        ))),
         Rect {
             x: area.x,
             y: status_y,
@@ -4551,27 +4531,55 @@ fn sync_rows(app: &GitTui, width: u16, rows: &mut Vec<BodyRow>) {
     ));
 }
 
-fn status_hint(app: &GitTui) -> String {
+fn status_key_hints(app: &GitTui) -> Vec<KeyHint> {
     if app.surface().field_focus != FieldFocus::None {
-        return "editing field — Esc cancel · Enter done".to_string();
+        return vec![
+            KeyHint::new("Esc", "cancel"),
+            KeyHint::new("Enter", "done"),
+        ];
     }
     match app.surface().section {
-        Section::Changes => {
-            "j/k select · enter diff · s/u stage·unstage · S/U all · c commit · a actions · ? help"
-                .to_string()
-        }
-        Section::Commit => {
-            "i subject · B body · a actions · c commit · esc changes · ? help".to_string()
-        }
-        Section::History => {
-            "j/k select · enter show · d diff vs parent · b branches · / filter · ? help".to_string()
-        }
-        Section::Compare => {
-            "b base · h head · enter run/diff · j/k select · ? help".to_string()
-        }
-        Section::Sync => {
-            "j/k select · enter switch · n new · u upstream · f fetch · p push · ? help".to_string()
-        }
+        Section::Changes => vec![
+            KeyHint::new("j/k", "select"),
+            KeyHint::new("enter", "diff"),
+            KeyHint::new("?", "help"),
+            KeyHint::new("a", "actions"),
+            KeyHint::new("s/u", "stage·unstage"),
+            KeyHint::new("S/U", "all"),
+            KeyHint::new("c", "commit"),
+        ],
+        Section::Commit => vec![
+            KeyHint::new("i", "subject"),
+            KeyHint::new("B", "body"),
+            KeyHint::new("?", "help"),
+            KeyHint::new("a", "actions"),
+            KeyHint::new("c", "commit"),
+            KeyHint::new("esc", "changes"),
+        ],
+        Section::History => vec![
+            KeyHint::new("j/k", "select"),
+            KeyHint::new("enter", "show"),
+            KeyHint::new("?", "help"),
+            KeyHint::new("d", "diff vs parent"),
+            KeyHint::new("b", "branches"),
+            KeyHint::new("/", "filter"),
+        ],
+        Section::Compare => vec![
+            KeyHint::new("b", "base"),
+            KeyHint::new("h", "head"),
+            KeyHint::new("?", "help"),
+            KeyHint::new("enter", "run/diff"),
+            KeyHint::new("j/k", "select"),
+        ],
+        Section::Sync => vec![
+            KeyHint::new("j/k", "select"),
+            KeyHint::new("enter", "switch"),
+            KeyHint::new("?", "help"),
+            KeyHint::new("n", "new"),
+            KeyHint::new("u", "upstream"),
+            KeyHint::new("f", "fetch"),
+            KeyHint::new("p", "push"),
+        ],
     }
 }
 
@@ -5159,10 +5167,18 @@ mod tests {
         GitTui::new(CallOptions::default(), TuiTargetSpec::default())
     }
 
+    fn hint_text(app: &GitTui) -> String {
+        status_key_hints(app)
+            .iter()
+            .map(KeyHint::label)
+            .collect::<Vec<_>>()
+            .join(" · ")
+    }
+
     #[test]
     fn changes_hint_follows_tier_model() {
         let app = test_app();
-        let hint = status_hint(&app);
+        let hint = hint_text(&app);
         // Tier 2 `a actions` and the `S/U` bulk keys are advertised;
         // stage-all is no longer bound to `a` (tui-visual-v2 §2.8).
         assert!(hint.contains("a actions"), "{hint}");
@@ -5174,7 +5190,7 @@ mod tests {
     fn compare_hint_mentions_run_and_diff() {
         let mut app = test_app();
         app.set_section(Section::Compare);
-        let hint = status_hint(&app);
+        let hint = hint_text(&app);
         assert!(hint.contains("enter run/diff"), "{hint}");
     }
 
@@ -5365,6 +5381,19 @@ mod tests {
         let buf = render_buffer(&mut app, 92, 24);
         assert!(find_text(&buf, "diff — src/auth/session.ts").is_some());
         assert!(find_text(&buf, "staged (1)").is_some());
+    }
+
+    #[test]
+    fn footer_is_structured_and_complete_at_split_widths() {
+        use hoxay_tui::testkit::row_text;
+        for (width, expected) in [(40u16, "? help"), (48, "a actions"), (60, "a actions"), (92, "S/U all")] {
+            let mut app = changes_fixture();
+            let buf = render_buffer(&mut app, width, 24);
+            let footer = row_text(&buf, 23, 0, width);
+            assert!(footer.contains("? help"), "w{width}: {footer}");
+            assert!(footer.contains(expected), "w{width}: {footer}");
+            assert!(!footer.contains("Git"), "identity belongs to context strip: {footer}");
+        }
     }
 
     #[test]

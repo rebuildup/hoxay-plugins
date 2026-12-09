@@ -48,8 +48,9 @@ use unicode_width::UnicodeWidthStr;
 use hoxay_herdr_client::socket;
 use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions};
 use hoxay_tui::console::{
-    console_bands, context_strip, fit_hint_text as fit_console_hint_text,
-    group_header as console_group_header, render_list_row, resize_hint, Badge, ListRow, RowAction,
+    console_bands, context_strip, footer_text as console_footer_text,
+    group_header as console_group_header, render_list_row, resize_hint, Badge, KeyHint, ListRow,
+    RowAction,
 };
 use hoxay_tui::elements::{button, dialog_header, pad_row, ButtonKind, HitId, HitMap};
 use hoxay_tui::safety::sanitize_display;
@@ -1583,9 +1584,7 @@ impl App {
                     &if total == 0 {
                         "no bindings declared".to_string()
                     } else {
-                        format!(
-                            "{total} binding(s) — enter detail · r resolve · n run · i inject · c capability · w init config"
-                        )
+                        format!("{total} binding(s)")
                     },
                     "",
                 );
@@ -2415,7 +2414,6 @@ impl App {
                 ));
                 row.metadata = b.env.clone();
                 if let Some(reason) = &b.invalid_reason {
-                    row.primary_style = Some(theme.disabled);
                     row.badges
                         .push(Badge::new("✗", invalid_badge_label(reason), theme.error, 0));
                 } else {
@@ -2434,33 +2432,45 @@ impl App {
         }
 
         // --- status strip: hints + scroll position ----------------------
-        let base_hint = if filtering {
-            "/ filter — enter apply · esc cancel".to_string()
+        let hints: Vec<KeyHint> = if filtering {
+            vec![
+                KeyHint::new("/", "filter"),
+                KeyHint::new("enter", "apply"),
+                KeyHint::new("esc", "cancel"),
+            ]
         } else {
-            "enter detail · / filter · r resolve · n run · i inject · c capability · w init · R refresh · ? help".to_string()
+            vec![
+                KeyHint::new("enter", "detail"),
+                KeyHint::new("?", "help"),
+                KeyHint::new("/", "filter"),
+                KeyHint::new("r", "resolve"),
+                KeyHint::new("n", "run"),
+                KeyHint::new("i", "inject"),
+                KeyHint::new("c", "capability"),
+                KeyHint::new("w", "init"),
+                KeyHint::new("R", "refresh"),
+            ]
         };
         let shown = self.list.filtered_len();
-        let mut hint_src = if shown > body_h {
-            format!(
-                "{} · {}/{}",
-                base_hint,
-                self.list.filtered_position() + 1,
-                shown
-            )
-        } else {
-            base_hint
-        };
         // One footer: transient op status leads, hints + scroll
         // position follow; hints alone when idle.
-        if !transient.is_empty() {
-            hint_src = format!("{} · {}", transient, hint_src);
+        let mut status = transient.to_string();
+        if shown > body_h {
+            let pos = format!("{}/{}", self.list.filtered_position() + 1, shown);
+            status = if status.is_empty() {
+                pos
+            } else {
+                format!("{status} · {pos}")
+            };
         }
+        let footer = console_footer_text(
+            &status,
+            &hints,
+            bands.status.width.saturating_sub(1),
+        );
         frame.render_widget(
             Paragraph::new(Line::from(Span::styled(
-                format!(
-                    " {}",
-                    fit_console_hint_text(&hint_src, bands.status.width.saturating_sub(2).max(10))
-                ),
+                format!(" {footer}"),
                 theme.muted,
             ))),
             bands.status,
@@ -3508,8 +3518,9 @@ pub fn run(args: &[String]) -> i32 {
 
 #[cfg(test)]
 mod tests {
-    use hoxay_tui::testkit::{area_text, find_text, row_text};
+    use hoxay_tui::testkit::{area_text, cell_style, find_text, row_text};
     use ratatui::backend::TestBackend;
+    use ratatui::style::Modifier;
     use ratatui::Terminal;
 
     use super::*;
@@ -3627,5 +3638,30 @@ mod tests {
         // buried, still inspectable — not skipped as disabled).
         let sel = app.list.selected().expect("selection");
         assert_eq!(sel.label, "herdr-env → HERDR_X");
+    }
+
+    #[test]
+    fn footer_keeps_help_token_at_narrow_widths() {
+        for width in [40u16, 48, 60] {
+            let mut app = app_with(vec![binding("stripe-key", "STRIPE_KEY", false)]);
+            let buf = render_app(&mut app, width, 24);
+            let footer = row_text(&buf, 23, 0, width);
+            assert!(footer.contains("? help"), "w{width}: {footer}");
+        }
+    }
+
+    #[test]
+    fn invalid_binding_name_stays_readable() {
+        let mut app = app_with(vec![
+            binding("stripe-key", "STRIPE_KEY", false),
+            binding("herdr-env", "HERDR_X", true),
+        ]);
+        let buf = render_app(&mut app, 80, 24);
+        let (x, y) = find_text(&buf, "herdr-env").expect("invalid binding name");
+        let row = row_text(&buf, y, 0, 80);
+        assert!(row.contains("herdr-env"), "{row}");
+        let style = cell_style(&buf, x, y).expect("name cell");
+        assert!(!style.add_modifier.contains(Modifier::DIM), "{style:?}");
+        assert_ne!(style.fg, app.theme.disabled.fg);
     }
 }
