@@ -1,0 +1,33 @@
+# scenario=main step=02-selection-moved size=120x32 bg_rows=[0, 4]
+ automations — no pinned target · 4 tasks                                 actions   drivers   new   reconcile   refresh
+
+ scheduled (2)
+  nightly review  every 1h · in 11m · last 2d                                              61 missed
+▌ standup digest  weekdays 09:30 · in 7h · last 2d                                          2 missed
+ event (1)
+  pr watcher  on pane agent_status_changed · no next · last ne…
+ disabled (1)
+  one-shot report  once 2027-01-01 09:00 +09:00 · no next · last ne…
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter detail · a actions · n new · H runs · d drivers · c reconcile · r reload · j/k move · / filter · ? help · q quit

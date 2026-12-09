@@ -17,12 +17,12 @@ Inputs (canonical):
 - GitHub Issue #263 — per-command metadata proposal (contract SoT).
 - GitHub Issue #296 — Wave 2 native migration (owns `rebuildup.mcp`'s
   Rust port; this document must not duplicate it).
-- `docs/contracts/mcp-v1.md`, `docs/contracts/README.md`,
-  `docs/specs/mcp.md`, ADR-0025 (MCP boundary), ADR-0019 (structured
+- `docs/contracts/access/mcp-v1.md`, `docs/contracts/README.md`,
+  `docs/specs/access/mcp.md`, ADR-0025 (MCP boundary), ADR-0019 (structured
   dialogs rejection), ADRs 0031–0033 (TUI surface).
 - Shipped evidence: `origin/291` (PR #308, inbox v0.8.0) —
   `plugins/inbox/src/cli.rs` `cmd_capability` and
-  `docs/contracts/inbox-v1.md` "Capability document".
+  `docs/contracts/continuation/inbox-v1.md` "Capability document".
 
 External standard status was re-verified on **2026-11-28** (§2, §3).
 
@@ -207,7 +207,7 @@ that Wave 3 immediately has to re-conform. Recommended order:
    - Public tool catalog + client examples (G4) — generated from the
      contract, runtime-agnostic.
    - Conformance *harness specification* — define scenarios/assertions
-     in `docs/specs/mcp.md` or a new spec section; the harness itself
+     in `docs/specs/access/mcp.md` or a new spec section; the harness itself
      is black-box over `serve` argv so it ports to Rust for free.
 3. **Protocol revision support (G1) — coordinate, default = after
    #296's mcp port:** implementing `2025-11-25`/`2026-07-28` inside the

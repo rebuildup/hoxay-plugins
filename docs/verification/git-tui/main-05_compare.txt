@@ -1,0 +1,33 @@
+# scenario=main step=05-compare size=110x32 bg_rows=[]
+git-tui-repo  ⎇ main · 3 changes                                                                      refresh
+ changes  commit  history  compare  sync
+compare
+base: e.g. HEAD~1 or upstream
+head: e.g. HEAD
+ run compare
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Git b base · h head · enter run/diff · j/k select · ? help

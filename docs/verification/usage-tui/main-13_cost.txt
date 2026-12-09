@@ -1,0 +1,37 @@
+# scenario=main step=13-cost size=120x36 bg_rows=[]
+ cost estimate — cost                                                                                    reload   force
+ usage  quota  cost  divergence                                                             provider: codex   all time
+ all time · 2 providers reporting usage
+ total tokens   69.5k    cost reported $0.0258 · not a bill
+ coverage  sessions 2/5 ok · providers 3/5 supported
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ providers · bar = share of max 59.6k
+ claude ████████████████ 59.6k  in 7.3k  out 1.9k  cache —  cost $0.0234
+ codex  ███░░░░░░░░░░░░░  9.9k  in 1.2k  out  304  cache —  cost $0.002400
+ estimated cost — · partial · priced 0 · unpriced 1 — not a bill
+ estimated_cost_usd is a list-price ESTIMATE computed from the model pricing table (LiteLLM snapshot or user modelPrices
+ overrides) over standard token rates. It is not a bill, invoice, or subscription charge: it excludes speed premiums,
+ context-tier repricing, provider discounts, taxes, and quota consumption. provider_reported_cost_usd is a separate
+ provider-reported figure and is never blended in. Models without a rate report unpriced — see cost.unpriced_models.
+ warning: unpriced_models
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 1-4 sections · tab cycle · p provider · w window · b breakdowns · d raw · r reload · j/k scroll

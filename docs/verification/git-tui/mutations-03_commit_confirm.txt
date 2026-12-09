@@ -1,0 +1,33 @@
+# scenario=mutations step=03-commit-confirm size=110x32 bg_rows=[6, 13, 14, 15, 16, 17, 18, 19]
+gitv2-fixture  ⎇ main · 2 changes                                                                     refresh
+  staged all changes
+ changes  commit  history  compare  sync
+commit — 2 file(s) staged
+subject: wip
+body: (empty — `B` to edit)
+ amend                                                                                               commit
+
+
+
+
+
+
+                         ┌──────────────────────────────────────────────────────────┐
+                         │confirm                                                esc│
+                         │                                                          │
+                         │commit: wip                                               │
+                         │  wip                                                     │
+                         │ cancel  n                                     y  confirm │
+                         └────────────────────────────────────────��─────────────────┘
+
+
+
+
+
+
+
+
+
+
+
+ Git i subject · B body · a actions · c commit · esc changes · ? help

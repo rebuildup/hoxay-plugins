@@ -1,0 +1,31 @@
+# scenario=mouse step=04-wheel size=100x30 bg_rows=[7]
+ inbox — inbox-tui549  5/5                                                                  refresh
+ inbox  all  hidden  attention  log                                                         filter:
+ attention (1)
+  Fix flaky retry test  codex · blocked  inbox                                               settled
+ working (1)
+  Implement TUI theme  claude · working  hoxay
+ inbox (3)
+▌ Migrate git surface  devin · idle  git                                                     settle
+  Polish docs page  pi · idle  docs
+  Review PR #531  devin · idle  crates
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ cancelled j/k move · enter detail · s settle · n snooze · r restore · p pin · a archive…

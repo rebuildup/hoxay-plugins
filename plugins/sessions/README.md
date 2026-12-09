@@ -16,7 +16,7 @@ Router, `rebuildup.handoff`, the hoxay GUI, and you can all refer to
 
 ## The problem this solves
 
-![Continuing the same work across harnesses](../../docs/readme-assets/sessions/continue-across-harnesses.svg)
+![Continuing the same work across harnesses](../../docs/readme-assets/sessions/continue-across_harnesses.svg)
 
 *Model diagram — native harness sessions stay harness-owned; the
 `ses_` id is the durable layer that survives a harness switch.*
@@ -90,7 +90,7 @@ adopts the task as a `ses_` id, `continue-plan` resumes through the
 `omp` binding, the handoff record lands as an external ref, and
 `bind` attaches the `claude` harness — one `ses_` id, two bindings:
 
-![sessions show after transfer](../../docs/readme-assets/sessions/sessions-show-compact.png)
+![sessions show after transfer](../../docs/readme-assets/sessions/show_compact.png)
 
 *Actual `bin/sessions` run — `show` reports both native bindings and
 the full execution history on the same logical session.*
@@ -99,12 +99,12 @@ Settle closes the ledger entry while `fork` keeps a branch open —
 `list` shows the closed parent (2 bindings, 4 executions) beside its
 active fork:
 
-![settle, fork and list](../../docs/readme-assets/sessions/sessions-settle.png)
+![settle, fork and list](../../docs/readme-assets/sessions/settle.png)
 
 The fail-closed guards that make the ledger safe to trust
 (`expected-revision` is the compare-and-swap revision):
 
-![session_closed and stale_revision refusals](../../docs/readme-assets/sessions/sessions-guards.png)
+![session_closed and stale_revision refusals](../../docs/readme-assets/sessions/guards.png)
 
 *Actual CLI output — real `bin/sessions` run, fixture state.*
 
@@ -118,7 +118,7 @@ in-dialog, and CAS-guarded where the contract requires it (`close`
 carries `--expected-revision`; `fork` is create-class). Everything
 else stays read-only: agents and the CLI own the rest.
 
-![hoxay Sessions surface](../../docs/readme-assets/sessions/gui-sessions-surface.png)
+![hoxay Sessions surface](../../docs/readme-assets/sessions/gui_surface.png)
 
 *Fixture render of the real `SessionsSurface` component (hoxay story
 harness, fixture data) — not a live application workflow. A live
@@ -193,13 +193,13 @@ transcripts or payloads.
 
 ## Contract, spec, and evidence
 
-- Contract: [`docs/contracts/session-v1.md`](../../docs/contracts/session-v1.md)
-- Spec: [`docs/specs/session.md`](../../docs/specs/session.md) ·
+- Contract: [`docs/contracts/continuation/session-v1.md`](../../docs/contracts/continuation/session-v1.md)
+- Spec: [`docs/specs/continuation/session.md`](../../docs/specs/continuation/session.md) ·
   ADR-0040 (identity model), ADR-0041 (persistence/resume)
 - Contract tests: `tests/sessions-native.test.ts` (isolated state
   dir only — no herdr session is touched)
 - Real-machine RC evidence:
-  `docs/research/session-v1-rc-verification.md`,
+  `docs/research/sessions/v1-rc-verification.md`,
   `session-convergence-rc-verification.md`,
   `session-residual-rc-verification.md`,
   `session-platform-verification.md`
@@ -211,4 +211,4 @@ task store (`~/.local/state/agent/tasks`) and the conversations index
 — dry-run by default, `--apply` to execute, safe to re-run
 (deduplicates). herdr `agent_session` values are adopted per session
 with `adopt --from herdr`. Evidence:
-`docs/research/session-adopt-migration-verification.md`.
+`docs/research/sessions/adopt-migration-verification.md`.

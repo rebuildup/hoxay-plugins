@@ -1,0 +1,37 @@
+# scenario=mouse step=07-reload-click size=120x36 bg_rows=[2]
+ quota — quota 1 items                                                                                   reload   force
+ usage  quota  cost  divergence                                                                        provider: claude
+▌ claude  Claude OAuth token expired at 2026-11-25T13:31:…                                          ✗ credential_expired
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 1-4 sections · tab cycle · p provider · w window · b breakdowns · r reload · j/k move · enter detail

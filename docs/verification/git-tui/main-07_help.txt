@@ -1,0 +1,33 @@
+# scenario=main step=07-help size=110x32 bg_rows=[3, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
+git-tui-repo  ⎇ main · 3 changes                                                                      refresh
+ changes  commit  history  compare  sync
+ staged (1)                                                                                       unstage all
+ M  src/lib.rs                                                                                    +2 −2  diff
+ unstaged (1)                                                                                       stage all
+  M src/main.rs                                                                                   +5 −4  diff
+ untracked (1)                                                                                      stage all
+ ?? src/scratch.txt                                                                                      diff
+
+
+                         ┌──────────────────────────────────────────────────────────┐
+                         │help                                                   esc│
+                         │                                                          │
+                         │1-5 / Tab        switch section                           │
+                         │j/k or ↑/↓       move cursor / scroll                     │
+                         │r                refresh status + section                 │
+                         │a                actions menu (per section)               │
+                         │?                this help                                │
+                         │q / Esc          close overlay / quit at root             │
+                         │                                                          │
+                         │per-section keys are shown in the status line             │
+                         └──────────────────────────────────────────────────────────┘
+
+
+
+
+
+
+
+
+
+ Git j/k select · enter diff · s/u stage·unstage · S/U all · c commit · a actions · ? help

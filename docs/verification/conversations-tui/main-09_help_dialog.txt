@@ -1,0 +1,31 @@
+# scenario=main step=09-help-dialog size=100x30 bg_rows=[2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
+ conversations — 5 sessions                                                search   index   refresh
+  all · 5
+▌ api-svc · claude  ok · 3d
+  hoxay-plugins · devin  ok · 3d
+  hoxay-plugins · codex  ok · 6d
+  tmp · opencode  ok┌──────────────────────────────────────────────────────────┐
+  legacy · pi  missi│help                                                   esc│ror  ⚠ no transcript
+                    │                                                          │
+                    │conversations TUI keymap                                  │
+                    │                                                          │
+                    │  ↑↓/jk             move / scroll                         │
+                    │  pgup/pgdn/space   page                                  │
+                    │  enter             history / detail                      │
+                    │  /                 filter sessions                       │
+                    │  s                 search all sessions                   │
+                    │  i                 reindex (confirm)                     │
+                    │  n/p               next/prev page (events)               │
+                    │  r                 reload                                │
+                    │  ?                 help                                  │
+                    │  esc/q             back / quit                           │
+                    │                                                          │
+                    │Reads go through the conversations CLI contract; `index` i│
+                    │                                                          │
+                    │esc close  ? close                                        │
+                    └──────────────────────────────────────────────────────────┘
+
+
+
+
+ j/k move · enter open · / filter · s search · i reindex · r reload · ? help · q quit

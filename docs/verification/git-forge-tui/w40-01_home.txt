@@ -1,0 +1,25 @@
+# scenario=w40 step=01-home size=40x24 bg_rows=[2]
+ forge — pane w1:p1         pane   repo
+pane: w1:p1 · repo override: (none) · ca
+▌ Pull requests  list / view / review /…
+  Issues  list / view / create / edit /…
+  PR for current branch  open PR of the…
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter open · j/k move · p pane · o repo
+ Git Forge

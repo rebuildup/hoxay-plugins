@@ -33,7 +33,7 @@ guided its use for auxiliary capability.
 
 ## Decision
 
-Adopt `docs/contracts/tui-surfaces-v2.md` as the normative surface
+Adopt `docs/contracts/tui/surfaces-v2.md` as the normative surface
 contract for new work and migrations:
 
 - **Two layers, explicitly separated.** *Placement* (tab vs split vs

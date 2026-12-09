@@ -1,0 +1,33 @@
+# scenario=mouse step=04-confirm size=110x32 bg_rows=[3, 13, 14, 15, 16, 17, 18, 19]
+gitv2-fixture  ⎇ main · 2 changes                                                                     refresh
+ changes  commit  history  compare  sync
+ staged (1)                                                                                       unstage all
+ A  src/extra.rs                                                                                  +1 −0  diff
+ unstaged (1)                                                                                       stage all
+  M src/main.rs                                                                                   +1 −1  diff
+
+
+
+
+
+
+
+                         ┌──────────────────────────────────────────────────────────┐
+                         │confirm                                                esc│
+                         │                                                          │
+                         │stage all changes                                         │
+                         │  2 file(s) in /private/tmp/gitv2-fixture                 │
+                         │ cancel  n                                     y  confirm │
+                         └──────────────────────────────────────────────────────────┘
+
+
+
+
+
+
+
+
+
+
+
+ Git j/k select · enter diff · s/u stage·unstage · S/U all · c commit · a actions · ? help

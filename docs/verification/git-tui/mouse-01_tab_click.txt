@@ -1,0 +1,33 @@
+# scenario=mouse step=01-tab-click size=110x32 bg_rows=[4]
+gitv2-fixture  ⎇ main · 2 changes                                                                     refresh
+ changes  commit  history  compare  sync
+history
+filter: author or subject
+ 47b6a42 init  t
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Git j/k select · enter show · d diff vs parent · b branches · / filter · ? help

@@ -1,0 +1,31 @@
+# scenario=main step=07-filter-dialog size=100x30 bg_rows=[7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
+ handoffs — 6 records · all statuses · no pinned target                   create   status   refresh
+
+ pending (1)
+  native resume  created 2d · src w1:p3                                                   ⇄ delegate
+ ready (1)
+  portable context  created 2d · src w1:p2                                                        +1
+ completed (2)
+  manual  created 3d┌──────────────────────────────────────────────────────────┐                done
+  portable context  │status filter                                          esc│           delivered
+ superseded (1)     │                                                          │
+  checkpoint ref  cr│▌ all statuses                                            │
+ failed (1)         │  pending                                                 │
+▌ native resume  cre│  ready                                                   │
+                    │  delivered                                               │
+                    │  done                                                    │
+                    │  failed                                                  │
+                    │  superseded                                              │
+                    │                                                          │
+                    │                                                          │
+                    │                                                          │
+                    │                                                          │
+                    │esc cancel                                   enter select │
+                    └──────────────────────────────────────────────────────────┘
+
+
+
+
+
+
+ enter detail · c create · f status · r refresh · / filter · ? help · q quit

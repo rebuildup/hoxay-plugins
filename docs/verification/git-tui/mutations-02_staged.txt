@@ -1,0 +1,33 @@
+# scenario=mutations step=02-staged size=110x32 bg_rows=[4, 5, 6]
+gitv2-fixture  ⎇ main · 2 changes                                                                     refresh
+ ⠿ refresh status  staged all changes
+ changes  commit  history  compare  sync
+ staged (2)                          unstage all  diff — src/extra.rs   vs HEAD
+ A  src/extra.rs                     +1 −0  diff
+ M  src/main.rs                      +1 −1  diff  @@ -0,0 +1 @@
+                                                     1 +fn b() {}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Git j/k select · enter diff · s/u stage·unstage · S/U all · c commit · a actions · ? help

@@ -15,7 +15,7 @@ platforms = ["linux", "macos", "windows"]
 # no polling (same mechanism as plugins/automations #146).
 #
 # Interactive TUI surface (#240 registry browser, #241 dedicated scripts
-# surface; contract docs/contracts/tui-v1.md, ADR-0031/0032/0033): two
+# surface; contract docs/contracts/tui/v1.md, ADR-0031/0032/0033): two
 # tab-placed pane entrypoints plus `open`/`open-scripts` actions that pin
 # the origin context and call `plugin.pane.open`. The UIs consume this
 # plugin's own CLI for every read/mutation, so the public contract stays

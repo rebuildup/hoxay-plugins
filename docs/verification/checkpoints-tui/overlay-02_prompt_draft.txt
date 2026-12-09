@@ -1,0 +1,33 @@
+# scenario=overlay step=02-prompt-draft size=120x32 bg_rows=[0, 3, 12, 13, 14, 15, 16, 17, 18]
+ checkpoints — no pinned target · all repos · pend:? ·                  capture   save group   groups   maint   refresh
+ repo: (all)  group: (all)  limit 500
+ repo2 (2)
+▌ nightly pair  repo2 · main · 1d
+  repo2 checkpoint  repo2 · main · 1d
+ repo1 (4)
+  nightly pair  repo1 · main · 1d
+  repo1 · 1d  repo1 · main · 1d
+  second checkpoint  repo1 · main · 1d
+  first checkpoint  repo1 · main · 1d
+
+
+                              ┌──────────────────────────────────────────────────────────┐
+                              │Repo path to capture                                   esc│
+                              │                                                          │
+                              │  > /tmp/ck-repo▏                                         │
+                              │                                                          │
+                              │esc cancel                                   enter submit │
+                              └──────────────────────────────────────────────────────────┘
+
+
+
+
+
+
+
+
+
+
+
+ enter detail · j/k move · / filter · f/F fields · l limit · c/w new · s group · g groups · m maint · a drain…
+

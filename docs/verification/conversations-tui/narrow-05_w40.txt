@@ -1,0 +1,19 @@
+# scenario=narrow step=05-w40 size=40x18 bg_rows=[2]
+ conversations — 5 sessions      search
+  all · 5
+▌ claude:retry-test  claude · ok · 2d ·…
+  devin:impl-tui  devin · ok · 2d · hox…
+  codex:pr531  codex · ok · 5d … ! stale
+  opencode:scratch  opencode · ok · 9d …
+  pi:old-migr…  pi · mi… ⚠ no transcript
+
+
+
+
+
+
+
+
+
+
+ j/k move · enter open · / filter…

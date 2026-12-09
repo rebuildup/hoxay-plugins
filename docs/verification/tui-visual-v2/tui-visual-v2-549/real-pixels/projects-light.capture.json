@@ -1,0 +1,14 @@
+{
+  "name": "projects-light",
+  "theme": "light",
+  "surface": "projects",
+  "cols": 120,
+  "rows": 36,
+  "anchors": ["hoxay-plugins", "Marketing site refresh", "pinned (1)", "2 repos"],
+  "window_id": 24311,
+  "ghostty_pid": 44840,
+  "child_pid": 44853,
+  "typescript": "/tmp/tui-capture/work/projects-light-1796748417.typescript",
+  "runner": "/tmp/tui-capture/runners/projects-light-1796748417.sh",
+  "captured_at": "2026-12-09T01:47:02+0900"
+}

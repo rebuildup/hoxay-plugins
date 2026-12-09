@@ -6,7 +6,7 @@ secrets residual of `secrets-remote-devices`)
 ## Context
 
 #34's canonized inventory
-(`docs/research/secrets-remote-devices-inventory.md`, t3code
+(`docs/research/secrets/remote-devices-inventory.md`, t3code
 `9cc4018c`, herdr 0.9.5 / protocol 22) assigns the secret-provider
 residual to a plugin ticket (#160): T3Code stores provider references
 (`op://vault/item/field`) in credential fields and resolves them at

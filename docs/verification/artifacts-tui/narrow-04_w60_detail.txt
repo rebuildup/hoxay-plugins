@@ -1,0 +1,21 @@
+# scenario=narrow step=04-w60-detail size=60x20 bg_rows=[]
+ artifacts — session iso549 · 5/5    register   gc   verify
+ artifact art-bbbb2222 — Gone file
+ file  4.0 KiB application/octet-stream ✗ missing
+
+ created 2026-12-04T09:00:00.000Z · iso549 · iso549
+ owner pane pane-live · by pane
+ storage state_copy
+ sha256 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+ path /tmp/artifacts-tui-state/artifacts/art-bbbb2222/data.
+
+ ! storage_ref_missing
+ ✗ PAYLOAD MISSING — the resolved path does not exist or is
+
+ metadata only — the plugin never renders payload bytes (ADR
+ open externally (o) for the file content in the OS handler.
+
+ d delete · l deliver · v verify · o open externally · R ref
+
+
+ open    verify    deliver    delete    refresh        1/16

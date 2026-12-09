@@ -1,0 +1,33 @@
+# scenario=menus step=03-retention-canvas size=120x32 bg_rows=[]
+ retention gc — dry-run
+gc dry-run — ok: yes
+policy: max_count=50 · max_age_days=30 · pre_restore_protect_days=7
+repo /private/tmp/ckpt-seed/repo1
+evaluated: 4 · kept: 4
+would delete: 0
+repo /private/tmp/ckpt-seed/repo2
+evaluated: 2 · kept: 2
+would delete: 0
+totals: evaluated=6 · would_delete=0 · protected=0 · kept=6 · errors=0
+(dry-run — press a to apply, r to re-run)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ a apply for real (confirm) · r re-run dry-run · j/k scroll · esc back                                             1/10
+

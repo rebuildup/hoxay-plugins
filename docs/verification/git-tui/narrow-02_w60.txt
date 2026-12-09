@@ -1,0 +1,27 @@
+# scenario=narrow step=02-w60 size=60x26 bg_rows=[]
+gitv2-fixture  ⎇ main · clean tree                  refresh
+ changes  commit  history  compare  sync
+working tree clean — nothing to stage
+ whole diff
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Git j/k select · enter diff · s/u stage·unstage · S/U all…

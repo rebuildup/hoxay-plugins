@@ -2,7 +2,7 @@
 //!
 //! Deliberately small: list + search/filter + detail + confirm dialog +
 //! one cancellable async operation, on ratatui/crossterm. Purpose is to
-//! exercise the capability set required by docs/contracts/tui-v1.md and
+//! exercise the capability set required by docs/contracts/tui/v1.md and
 //! the program #286 TUI section, not to design the Inbox screens (#291).
 //!
 //! Evidence hooks:

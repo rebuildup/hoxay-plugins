@@ -1,0 +1,14 @@
+{
+  "name": "artifacts-dark",
+  "theme": "dark",
+  "surface": "artifacts",
+  "cols": 120,
+  "rows": 36,
+  "anchors": ["5/5", "Gone file", "art-bbbb2222", "Report page", "healthy (3)"],
+  "window_id": 24067,
+  "ghostty_pid": 28706,
+  "child_pid": 28713,
+  "typescript": "/tmp/tui-capture/work/artifacts-dark-1796748174.typescript",
+  "runner": "/tmp/tui-capture/runners/artifacts-dark-1796748174.sh",
+  "captured_at": "2026-12-09T01:42:58+0900"
+}

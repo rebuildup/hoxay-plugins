@@ -1,0 +1,33 @@
+# scenario=fields step=02-rebase-prompt size=110x32 bg_rows=[]
+gitv2-fixture  ⎇ main · 2 changes                                                                     refresh
+ changes  commit  history  compare  sync
+compare
+base: HEAD~0▏
+head: e.g. HEAD
+ run compare
+HEAD~0...HEAD · ahead 0 · behind 0 · 0 files · +0 −0
+no differences
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Git editing field — Esc cancel · Enter done

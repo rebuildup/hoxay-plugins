@@ -28,7 +28,7 @@ jobs:
       # history for merge-base.
       - name: binary freshness
         if: github.event_name == 'pull_request' || github.event_name == 'push'
-        run: bash scripts/check-binary-freshness.sh
+        run: bash scripts/check-binary_freshness.sh
 
   # #469/ADR-0037: the POSIX freshness gate only exercises the payload
   # for the runner's platform; committed .exe payloads were previously
@@ -44,7 +44,7 @@ jobs:
       - name: binary freshness (.exe payloads)
         if: github.event_name == 'pull_request' || github.event_name == 'push'
         shell: bash
-        run: bash scripts/check-binary-freshness-windows.sh
+        run: bash scripts/check-binary_freshness_windows.sh
 
   # Rust workspace gate (#322): the native plugins' crates were
   # previously only verified by hand before release gates. fmt is

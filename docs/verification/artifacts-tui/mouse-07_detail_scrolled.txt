@@ -1,0 +1,31 @@
+# scenario=mouse step=07-detail-scrolled size=100x30 bg_rows=[]
+ artifacts — session iso549 · 5/5                         register   gc   verify   search   refresh
+ artifact art-cccc3333 — API spec
+ other  2.0 KiB application/yaml ! stale refs:1
+
+ created 2026-12-03T08:00:00.000Z · iso549 · iso549
+ owner pane pane-gone · by script
+ storage state_copy
+ sha256 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ path /tmp/artifacts-tui-state/artifacts/art-cccc3333/api-spec.yaml
+ refs (1)
+   issue:#530
+
+ ! mime_mismatch
+ ! owner_stale
+
+ metadata only — the plugin never renders payload bytes (ADR-0024).
+ open externally (o) for the file content in the OS handler.
+
+ d delete · l deliver · v verify · o open externally · R refresh
+
+
+
+
+
+
+
+
+
+ open    verify    deliver    delete    refresh                                                1/18
+

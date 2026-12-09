@@ -1,0 +1,31 @@
+# scenario=narrow step=01-w120 size=120x30 bg_rows=[2]
+ textgen — 6 tasks  capability ✓                                                                     generate   refresh
+
+▌ Thread title  Short title summarizing a conversation/thread context.
+  Branch name  Slug-style git branch name for a change.
+  Commit message  Conventional-commit-style message candidates for staged ch…
+  PR content  Pull request title + body for a set of changes.
+  Review guide  Read-only multi-step review guide for a checkout…                                     OPT-IN (expensive)
+  Next prompt  Predicted next user prompt for a finished agent turn (agen…
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter generate · / filter · r refresh · c copy · esc/q quit

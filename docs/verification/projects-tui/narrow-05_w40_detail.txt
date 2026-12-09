@@ -1,0 +1,33 @@
+# scenario=narrow step=05-w40-detail size=40x32 bg_rows=[]
+ project hoxay-plugins
+ edit    pin    archive    +repo    -rep
+pinned: true · archived: false
+repos: 2
+created: 2025-01-10T09:00:00.000Z
+updated: 2025-03-01T12:00:00.000Z
+repos:
+/tmp/projects-tui-repos/hoxay-plugins
+← github.com/rebuildup/hoxay-plugins
+/tmp/projects-tui-repos/api-server  ←
+github.com/acme/api-server
+live repo state:
+/tmp/projects-tui-repos/hoxay-plugins
+— branch unknown · dirty unknown ·
+worktrees 0
+worktrees unavailable: not_a_repo
+/tmp/projects-tui-repos/api-server —
+branch unknown · dirty unknown ·
+worktrees 0
+worktrees unavailable: not_a_repo
+skipped
+/tmp/projects-tui-repos/hoxay-plugins
+— git_error
+skipped
+/tmp/projects-tui-repos/api-server —
+git_error
+
+e edit title · p pin/unpin · c archive
+· a add repo · r remove repo · w
+repos+worktrees · s settings · j
+scripts · R refresh
+4/32

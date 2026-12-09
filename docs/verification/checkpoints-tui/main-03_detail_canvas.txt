@@ -1,0 +1,31 @@
+# scenario=main step=03-detail-canvas size=120x30 bg_rows=[]
+loading checkpoint…
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+running…

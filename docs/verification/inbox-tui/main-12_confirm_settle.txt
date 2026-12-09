@@ -1,0 +1,31 @@
+# scenario=main step=12-confirm-settle size=100x30 bg_rows=[8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
+ inbox — inbox-tui549  5/5                                                                  refresh
+ inbox  all  hidden  attention  log                                                         filter:
+
+
+
+
+
+
+                    ┌──────────────────────────────────────────────────────────┐
+                    │confirm                                                esc│
+                    │                                                          │
+                    │Settle pane?                                              │
+                    │pane: w1:p3                                               │
+                    │title: Fix flaky retry test                               │
+                    │cwd: /Users/rebui/work/hoxay-plugins-549/plugins/inbox    │
+                    │cli: inbox settle w1:p3                                   │
+                    │                                                          │
+                    │Hides the pane from the inbox until its agent state       │
+                    │changes. Reversible via restore; attention signals are    │
+                    │never hidden.                                             │
+                    │                                                          │
+                    │ no  n                                             y  yes │              ┘
+                    └──────────────────────────────────────────────────────────┘
+
+
+
+
+
+
+  y/enter apply · n/esc cancel                                                              …

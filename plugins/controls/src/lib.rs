@@ -1,5 +1,5 @@
 //! rebuildup.controls — native Rust port (Issue #324, Program #286,
-//! Wave-2 plan docs/research/wave2-native-migration-plan.md §3.1).
+//! Wave-2 plan docs/research/native/wave2-migration-plan.md §3.1).
 //!
 //! Single binary serving two herdr surfaces:
 //! - CLI contract `herdr-plugins.controls/v1` (`controls <command>`)

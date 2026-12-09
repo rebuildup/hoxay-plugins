@@ -13,8 +13,8 @@ Cross-check basis (pinned):
   `packages/source-control-{gitlab,forgejo,bitbucket,azure-devops,
   gitcafe,cursor-origin}/`, `packages/source-control-core/`,
   `packages/contracts/src/pullRequest.ts`.
-- herdr-plugins contract style: `docs/contracts/git-v1.md`,
-  `docs/specs/git.md`, ADR-0006/0007/0008 (argv spawn, credential
+- herdr-plugins contract style: `docs/contracts/integrity/git-v1.md`,
+  `docs/specs/integrity/git.md`, ADR-0006/0007/0008 (argv spawn, credential
   delegation, additive contract evolution).
 
 ## Method
@@ -231,4 +231,4 @@ These are inputs to the follow-up issues, not decisions made here:
 | Cursor Origin | not-worth-it — niche vendor forge, minimal API | none |
 
 Related: #25 (parent scope), #22 (program), #175 (this survey),
-`docs/contracts/git-v1.md`, ADR-0008.
+`docs/contracts/integrity/git-v1.md`, ADR-0008.

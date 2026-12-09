@@ -9,14 +9,14 @@
       "docs/adr/0032-tui-library-selection.md",
       "docs/adr/0033-tui-launcher-and-safety-contract.md"
     ],
-    "contract": "docs/contracts/tui-v1.md"
+    "contract": "docs/contracts/tui/v1.md"
   },
   "foundation": {
     "ticket": "#236",
     "package": "packages/tui",
     "status": "implemented",
     "adr": "docs/adr/0032-tui-library-selection.md",
-    "contract": "docs/contracts/tui-v1.md",
+    "contract": "docs/contracts/tui/v1.md",
     "provides": [
       "raw-mode UTF-8-safe key parsing with bracketed paste (src/input.ts)",
       "diff renderer: alternate screen, cursor addressing, synchronized output, NO_COLOR/TERM=dumb/ASCII degradation, Unicode-width truncation (src/screen.ts, src/unicode.ts, src/ansi.ts)",
@@ -30,7 +30,7 @@
       "unit_tests": "tests/tui-input.test.ts, tests/tui-unicode.test.ts, tests/tui-safety.test.ts, tests/tui-screen.test.ts, tests/tui-components.test.ts, tests/tui-task.test.ts",
       "pty_smoke": "packages/tui/examples/demo.ts under script(1) PTY: launch, key input, alt-screen enter/exit, clean exit verified",
       "resize": "covered by unit tests (Renderer resize forces full redraw); live PTY resize not exercised in smoke",
-      "install_mode_reachability": "PASS (#237): `herdr plugin install rebuildup/herdr-plugins/plugins/inbox --ref 237` managed checkout is a full-repo clone; `../../../packages/tui` resolves and the pane rendered live on herdr 0.9.5 — see docs/research/inbox-tui-v237-live-verification.md"
+      "install_mode_reachability": "PASS (#237): `herdr plugin install rebuildup/herdr-plugins/plugins/inbox --ref 237` managed checkout is a full-repo clone; `../../../packages/tui` resolves and the pane rendered live on herdr 0.9.5 — see docs/research/inbox/tui-v237-live-verification.md"
     },
     "deviations_from_adr_0032": []
   },
@@ -43,8 +43,8 @@
     "upstream_gap": "non-null = blocked on herdr/T3Code upstream; never worked around by PTY guessing"
   },
   "surface_coverage": {
-    "contract": "docs/contracts/tui-surfaces-v2.md",
-    "contract_v1": "docs/contracts/tui-surfaces-v1.md",
+    "contract": "docs/contracts/tui/surfaces-v2.md",
+    "contract_v1": "docs/contracts/tui/surfaces-v1.md",
     "adr": "docs/adr/0039-tui-auxiliary-panel-gui-operation-model.md",
     "adr_v1": "docs/adr/0038-panel-centric-tui-information-architecture.md",
     "program": "#392",
@@ -79,11 +79,11 @@
           "interactive_tui": "implemented:#237",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/rc-0-1-0-verification.md",
-            "docs/research/inbox-v0-2-0-live-verification.md",
-            "docs/research/inbox-tui-v237-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/inbox-native-rust.md"
+            "docs/research/release-candidates/rc-0-1-0-verification.md",
+            "docs/research/inbox/v0-2-0-live-verification.md",
+            "docs/research/inbox/tui-v237-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/inbox/native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "inbox browser: attention/search/filter/organize state; TUI browser itself (read-only open)"
@@ -97,11 +97,11 @@
           "interactive_tui": "implemented:#237",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/rc-0-1-0-verification.md",
-            "docs/research/inbox-v0-2-0-live-verification.md",
-            "docs/research/inbox-tui-v237-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/inbox-native-rust.md"
+            "docs/research/release-candidates/rc-0-1-0-verification.md",
+            "docs/research/inbox/v0-2-0-live-verification.md",
+            "docs/research/inbox/tui-v237-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/inbox/native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "organize verb; also manifest action 'settle'; TUI key s (confirm)"
@@ -115,11 +115,11 @@
           "interactive_tui": "implemented:#237",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/rc-0-1-0-verification.md",
-            "docs/research/inbox-v0-2-0-live-verification.md",
-            "docs/research/inbox-tui-v237-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/inbox-native-rust.md"
+            "docs/research/release-candidates/rc-0-1-0-verification.md",
+            "docs/research/inbox/v0-2-0-live-verification.md",
+            "docs/research/inbox/tui-v237-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/inbox/native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "organize verb; also manifest action 'snooze'; TUI key n (confirm + spec prompt)"
@@ -133,11 +133,11 @@
           "interactive_tui": "implemented:#237",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/rc-0-1-0-verification.md",
-            "docs/research/inbox-v0-2-0-live-verification.md",
-            "docs/research/inbox-tui-v237-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/inbox-native-rust.md"
+            "docs/research/release-candidates/rc-0-1-0-verification.md",
+            "docs/research/inbox/v0-2-0-live-verification.md",
+            "docs/research/inbox/tui-v237-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/inbox/native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "organize verb; also manifest action 'restore'; TUI key r (confirm)"
@@ -151,11 +151,11 @@
           "interactive_tui": "implemented:#237",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/rc-0-1-0-verification.md",
-            "docs/research/inbox-v0-2-0-live-verification.md",
-            "docs/research/inbox-tui-v237-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/inbox-native-rust.md"
+            "docs/research/release-candidates/rc-0-1-0-verification.md",
+            "docs/research/inbox/v0-2-0-live-verification.md",
+            "docs/research/inbox/tui-v237-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/inbox/native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "organize verb; also manifest action 'pin'; TUI key p (confirm)"
@@ -169,11 +169,11 @@
           "interactive_tui": "implemented:#237",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/rc-0-1-0-verification.md",
-            "docs/research/inbox-v0-2-0-live-verification.md",
-            "docs/research/inbox-tui-v237-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/inbox-native-rust.md"
+            "docs/research/release-candidates/rc-0-1-0-verification.md",
+            "docs/research/inbox/v0-2-0-live-verification.md",
+            "docs/research/inbox/tui-v237-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/inbox/native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "organize verb; also manifest action 'unpin'; TUI key p (confirm)"
@@ -187,11 +187,11 @@
           "interactive_tui": "implemented:#237",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/rc-0-1-0-verification.md",
-            "docs/research/inbox-v0-2-0-live-verification.md",
-            "docs/research/inbox-tui-v237-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/inbox-native-rust.md"
+            "docs/research/release-candidates/rc-0-1-0-verification.md",
+            "docs/research/inbox/v0-2-0-live-verification.md",
+            "docs/research/inbox/tui-v237-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/inbox/native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "organize verb; also manifest action 'archive'; TUI key a (confirm)"
@@ -205,11 +205,11 @@
           "interactive_tui": "implemented:#237",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/rc-0-1-0-verification.md",
-            "docs/research/inbox-v0-2-0-live-verification.md",
-            "docs/research/inbox-tui-v237-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/inbox-native-rust.md"
+            "docs/research/release-candidates/rc-0-1-0-verification.md",
+            "docs/research/inbox/v0-2-0-live-verification.md",
+            "docs/research/inbox/tui-v237-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/inbox/native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "organize verb; also manifest action 'unarchive'; TUI key a (confirm)"
@@ -223,11 +223,11 @@
           "interactive_tui": "implemented:#237",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/rc-0-1-0-verification.md",
-            "docs/research/inbox-v0-2-0-live-verification.md",
-            "docs/research/inbox-tui-v237-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/inbox-native-rust.md"
+            "docs/research/release-candidates/rc-0-1-0-verification.md",
+            "docs/research/inbox/v0-2-0-live-verification.md",
+            "docs/research/inbox/tui-v237-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/inbox/native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "manual ordering; pane-scoped layout hint; TUI keys [ / ] (confirm)"
@@ -241,11 +241,11 @@
           "interactive_tui": "implemented:#237",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/rc-0-1-0-verification.md",
-            "docs/research/inbox-v0-2-0-live-verification.md",
-            "docs/research/inbox-tui-v237-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/inbox-native-rust.md"
+            "docs/research/release-candidates/rc-0-1-0-verification.md",
+            "docs/research/inbox/v0-2-0-live-verification.md",
+            "docs/research/inbox/tui-v237-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/inbox/native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "explicit PR/Issue link on pane; TUI key l (confirm + spec prompt)"
@@ -259,11 +259,11 @@
           "interactive_tui": "implemented:#237",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/rc-0-1-0-verification.md",
-            "docs/research/inbox-v0-2-0-live-verification.md",
-            "docs/research/inbox-tui-v237-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/inbox-native-rust.md"
+            "docs/research/release-candidates/rc-0-1-0-verification.md",
+            "docs/research/inbox/v0-2-0-live-verification.md",
+            "docs/research/inbox/tui-v237-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/inbox/native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "remove PR/Issue link; TUI key u (confirm)"
@@ -277,11 +277,11 @@
           "interactive_tui": "implemented:#237",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/rc-0-1-0-verification.md",
-            "docs/research/inbox-v0-2-0-live-verification.md",
-            "docs/research/inbox-tui-v237-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/inbox-native-rust.md"
+            "docs/research/release-candidates/rc-0-1-0-verification.md",
+            "docs/research/inbox/v0-2-0-live-verification.md",
+            "docs/research/inbox/tui-v237-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/inbox/native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "list links for pane/session; links surfaced in TUI detail/status via list payload"
@@ -295,11 +295,11 @@
           "interactive_tui": "implemented:#237",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/rc-0-1-0-verification.md",
-            "docs/research/inbox-v0-2-0-live-verification.md",
-            "docs/research/inbox-tui-v237-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/inbox-native-rust.md"
+            "docs/research/release-candidates/rc-0-1-0-verification.md",
+            "docs/research/inbox/v0-2-0-live-verification.md",
+            "docs/research/inbox/tui-v237-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/inbox/native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "startup+explicit reconcile; lazy-clear semantics, TUI shows status not auto-run; TUI key c (explicit, confirm; never on open)"
@@ -313,11 +313,11 @@
           "interactive_tui": "implemented:#237",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/rc-0-1-0-verification.md",
-            "docs/research/inbox-v0-2-0-live-verification.md",
-            "docs/research/inbox-tui-v237-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/inbox-native-rust.md"
+            "docs/research/release-candidates/rc-0-1-0-verification.md",
+            "docs/research/inbox/v0-2-0-live-verification.md",
+            "docs/research/inbox/tui-v237-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/inbox/native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "organize-transition log; powers settle-trigger consumers; TUI key t (read-only log view)"
@@ -331,9 +331,9 @@
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/rc-0-1-0-verification.md",
-            "docs/research/inbox-v0-2-0-live-verification.md",
-            "docs/research/inbox-native-rust.md"
+            "docs/research/release-candidates/rc-0-1-0-verification.md",
+            "docs/research/inbox/v0-2-0-live-verification.md",
+            "docs/research/inbox/native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "opt-in watch process; daemon lifecycle stays CLI/systemd"
@@ -347,9 +347,9 @@
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/rc-0-1-0-verification.md",
-            "docs/research/inbox-v0-2-0-live-verification.md",
-            "docs/research/inbox-native-rust.md"
+            "docs/research/release-candidates/rc-0-1-0-verification.md",
+            "docs/research/inbox/v0-2-0-live-verification.md",
+            "docs/research/inbox/native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "opt-in PR watcher daemon; TUI may show status via list/runs only"
@@ -363,9 +363,9 @@
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/rc-0-1-0-verification.md",
-            "docs/research/inbox-v0-2-0-live-verification.md",
-            "docs/research/inbox-native-rust.md"
+            "docs/research/release-candidates/rc-0-1-0-verification.md",
+            "docs/research/inbox/v0-2-0-live-verification.md",
+            "docs/research/inbox/native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "discovery document"
@@ -375,13 +375,13 @@
         "contract": "herdr-plugins.tui-surfaces/v2",
         "status": "implemented:#431",
         "evidence": [
-          "spikes/inbox-tui/evidence/",
-          "docs/research/inbox-tui-v2-431.md",
-          "docs/research/native-performance-baseline/138-431-inbox-tui-key.json",
-          "docs/research/native-performance-baseline/97-394-inbox-tui-panel.json",
-          "docs/research/native-performance-baseline/98-394-inbox-tui-key.json"
+          "docs/verification/inbox-tui/",
+          "docs/research/inbox/tui-v2-431.md",
+          "docs/verification/performance-baseline/native-performance-baseline/138-431_inbox_tui_key.json",
+          "docs/verification/performance-baseline/native-performance-baseline/97-394_inbox_tui_panel.json",
+          "docs/verification/performance-baseline/native-performance-baseline/98-394_inbox_tui_key.json"
         ],
-        "notes": "`inbox tui` migrated to tui-surfaces/v2 (#431): sectioned operations console — scope tabs mirror the GUI organize grouping (inbox/all/hidden/attention) plus a read-only transition-log section, per-row direct-action chips (settle/snooze/restore/pin/actions), inline filter field, per-item actions menu and snooze preset menu with disabled reasons, confirm overlay with clickable [ yes ]/[ no ] buttons; item detail is an expanded pager. All pointer ops keep keyboard equivalents. Split-pane coexistence verified in docs/research/tui-v2-coexistence/.",
+        "notes": "`inbox tui` migrated to tui-surfaces/v2 (#431): sectioned operations console — scope tabs mirror the GUI organize grouping (inbox/all/hidden/attention) plus a read-only transition-log section, per-row direct-action chips (settle/snooze/restore/pin/actions), inline filter field, per-item actions menu and snooze preset menu with disabled reasons, confirm overlay with clickable [ yes ]/[ no ] buttons; item detail is an expanded pager. All pointer ops keep keyboard equivalents. Split-pane coexistence verified in docs/verification/tui-v2-coexistence/.",
         "placements": ["split", "tab"],
         "elements": {
           "action": "implemented",
@@ -392,7 +392,7 @@
           "overlay": "implemented"
         },
         "narrow_mode": "verified 40/48/70/110 cols; chips degrade by width, tabs abbreviate <56",
-        "coexistence_evidence": "docs/research/tui-v2-coexistence/"
+        "coexistence_evidence": "docs/verification/tui-v2-coexistence/"
       }
     },
     "rebuildup.git": {
@@ -409,13 +409,13 @@
           "interactive_tui": "implemented:#238",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/git-pr-read-verification.md",
-            "docs/research/git-pr-mutation-verification.md",
-            "docs/research/git-pr-merge-verification.md",
-            "docs/research/git-issue-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/git-native-rust.md",
-            "spikes/git-tui/evidence/"
+            "docs/research/git/pr-read-verification.md",
+            "docs/research/git/pr-mutation-verification.md",
+            "docs/research/git/pr-merge-verification.md",
+            "docs/research/git/issue-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/git/native-rust.md",
+            "docs/verification/git-tui/"
           ],
           "upstream_gap": null,
           "notes": "status view per repo/pane — TUI surface in Git UI pane (#238)"
@@ -429,13 +429,13 @@
           "interactive_tui": "implemented:#238",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/git-pr-read-verification.md",
-            "docs/research/git-pr-mutation-verification.md",
-            "docs/research/git-pr-merge-verification.md",
-            "docs/research/git-issue-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/git-native-rust.md",
-            "spikes/git-tui/evidence/"
+            "docs/research/git/pr-read-verification.md",
+            "docs/research/git/pr-mutation-verification.md",
+            "docs/research/git/pr-merge-verification.md",
+            "docs/research/git/issue-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/git/native-rust.md",
+            "docs/verification/git-tui/"
           ],
           "upstream_gap": null,
           "notes": "changed-file list feeding diff viewer — TUI surface in Git UI pane (#238)"
@@ -449,13 +449,13 @@
           "interactive_tui": "implemented:#238",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/git-pr-read-verification.md",
-            "docs/research/git-pr-mutation-verification.md",
-            "docs/research/git-pr-merge-verification.md",
-            "docs/research/git-issue-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/git-native-rust.md",
-            "spikes/git-tui/evidence/"
+            "docs/research/git/pr-read-verification.md",
+            "docs/research/git/pr-mutation-verification.md",
+            "docs/research/git/pr-merge-verification.md",
+            "docs/research/git/issue-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/git/native-rust.md",
+            "docs/verification/git-tui/"
           ],
           "upstream_gap": null,
           "notes": "bounded patch view; terminal-friendly already — TUI surface in Git UI pane (#238)"
@@ -469,13 +469,13 @@
           "interactive_tui": "implemented:#238",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/git-pr-read-verification.md",
-            "docs/research/git-pr-mutation-verification.md",
-            "docs/research/git-pr-merge-verification.md",
-            "docs/research/git-issue-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/git-native-rust.md",
-            "spikes/git-tui/evidence/"
+            "docs/research/git/pr-read-verification.md",
+            "docs/research/git/pr-mutation-verification.md",
+            "docs/research/git/pr-merge-verification.md",
+            "docs/research/git/issue-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/git/native-rust.md",
+            "docs/verification/git-tui/"
           ],
           "upstream_gap": null,
           "notes": "commit history / compare base — TUI surface in Git UI pane (#238)"
@@ -489,13 +489,13 @@
           "interactive_tui": "implemented:#238",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/git-pr-read-verification.md",
-            "docs/research/git-pr-mutation-verification.md",
-            "docs/research/git-pr-merge-verification.md",
-            "docs/research/git-issue-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/git-native-rust.md",
-            "spikes/git-tui/evidence/"
+            "docs/research/git/pr-read-verification.md",
+            "docs/research/git/pr-mutation-verification.md",
+            "docs/research/git/pr-merge-verification.md",
+            "docs/research/git/issue-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/git/native-rust.md",
+            "docs/verification/git-tui/"
           ],
           "upstream_gap": null,
           "notes": "branch comparison — TUI surface in Git UI pane (#238)"
@@ -509,13 +509,13 @@
           "interactive_tui": "implemented:#238",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/git-pr-read-verification.md",
-            "docs/research/git-pr-mutation-verification.md",
-            "docs/research/git-pr-merge-verification.md",
-            "docs/research/git-issue-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/git-native-rust.md",
-            "spikes/git-tui/evidence/"
+            "docs/research/git/pr-read-verification.md",
+            "docs/research/git/pr-mutation-verification.md",
+            "docs/research/git/pr-merge-verification.md",
+            "docs/research/git/issue-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/git/native-rust.md",
+            "docs/verification/git-tui/"
           ],
           "upstream_gap": null,
           "notes": "per-file stage; needs confirm on bulk — TUI surface in Git UI pane (#238)"
@@ -529,13 +529,13 @@
           "interactive_tui": "implemented:#238",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/git-pr-read-verification.md",
-            "docs/research/git-pr-mutation-verification.md",
-            "docs/research/git-pr-merge-verification.md",
-            "docs/research/git-issue-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/git-native-rust.md",
-            "spikes/git-tui/evidence/"
+            "docs/research/git/pr-read-verification.md",
+            "docs/research/git/pr-mutation-verification.md",
+            "docs/research/git/pr-merge-verification.md",
+            "docs/research/git/issue-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/git/native-rust.md",
+            "docs/verification/git-tui/"
           ],
           "upstream_gap": null,
           "notes": "per-file unstage — TUI surface in Git UI pane (#238)"
@@ -549,13 +549,13 @@
           "interactive_tui": "implemented:#238",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/git-pr-read-verification.md",
-            "docs/research/git-pr-mutation-verification.md",
-            "docs/research/git-pr-merge-verification.md",
-            "docs/research/git-issue-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/git-native-rust.md",
-            "spikes/git-tui/evidence/"
+            "docs/research/git/pr-read-verification.md",
+            "docs/research/git/pr-mutation-verification.md",
+            "docs/research/git/pr-merge-verification.md",
+            "docs/research/git/issue-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/git/native-rust.md",
+            "docs/verification/git-tui/"
           ],
           "upstream_gap": null,
           "notes": "commit editor surface; irreversible-ish -> confirm — TUI surface in Git UI pane (#238)"
@@ -569,13 +569,13 @@
           "interactive_tui": "implemented:#238",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/git-pr-read-verification.md",
-            "docs/research/git-pr-mutation-verification.md",
-            "docs/research/git-pr-merge-verification.md",
-            "docs/research/git-issue-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/git-native-rust.md",
-            "spikes/git-tui/evidence/"
+            "docs/research/git/pr-read-verification.md",
+            "docs/research/git/pr-mutation-verification.md",
+            "docs/research/git/pr-merge-verification.md",
+            "docs/research/git/issue-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/git/native-rust.md",
+            "docs/verification/git-tui/"
           ],
           "upstream_gap": null,
           "notes": "branch ops (create/switch/delete guards) — TUI surface in Git UI pane (#238)"
@@ -589,13 +589,13 @@
           "interactive_tui": "implemented:#238",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/git-pr-read-verification.md",
-            "docs/research/git-pr-mutation-verification.md",
-            "docs/research/git-pr-merge-verification.md",
-            "docs/research/git-issue-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/git-native-rust.md",
-            "spikes/git-tui/evidence/"
+            "docs/research/git/pr-read-verification.md",
+            "docs/research/git/pr-mutation-verification.md",
+            "docs/research/git/pr-merge-verification.md",
+            "docs/research/git/issue-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/git/native-rust.md",
+            "docs/verification/git-tui/"
           ],
           "upstream_gap": null,
           "notes": "set/unset upstream — TUI surface in Git UI pane (#238)"
@@ -609,13 +609,13 @@
           "interactive_tui": "implemented:#238",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/git-pr-read-verification.md",
-            "docs/research/git-pr-mutation-verification.md",
-            "docs/research/git-pr-merge-verification.md",
-            "docs/research/git-issue-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/git-native-rust.md",
-            "spikes/git-tui/evidence/"
+            "docs/research/git/pr-read-verification.md",
+            "docs/research/git/pr-mutation-verification.md",
+            "docs/research/git/pr-merge-verification.md",
+            "docs/research/git/issue-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/git/native-rust.md",
+            "docs/verification/git-tui/"
           ],
           "upstream_gap": null,
           "notes": "fetch remotes — TUI surface in Git UI pane (#238)"
@@ -629,13 +629,13 @@
           "interactive_tui": "implemented:#238",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/git-pr-read-verification.md",
-            "docs/research/git-pr-mutation-verification.md",
-            "docs/research/git-pr-merge-verification.md",
-            "docs/research/git-issue-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/git-native-rust.md",
-            "spikes/git-tui/evidence/"
+            "docs/research/git/pr-read-verification.md",
+            "docs/research/git/pr-mutation-verification.md",
+            "docs/research/git/pr-merge-verification.md",
+            "docs/research/git/issue-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/git/native-rust.md",
+            "docs/verification/git-tui/"
           ],
           "upstream_gap": null,
           "notes": "push; --force guarded, confirm required — TUI surface in Git UI pane (#238)"
@@ -649,13 +649,13 @@
           "interactive_tui": "implemented:#238",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/git-pr-read-verification.md",
-            "docs/research/git-pr-mutation-verification.md",
-            "docs/research/git-pr-merge-verification.md",
-            "docs/research/git-issue-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/git-native-rust.md",
-            "spikes/git-tui/evidence/"
+            "docs/research/git/pr-read-verification.md",
+            "docs/research/git/pr-mutation-verification.md",
+            "docs/research/git/pr-merge-verification.md",
+            "docs/research/git/issue-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/git/native-rust.md",
+            "docs/verification/git-tui/"
           ],
           "upstream_gap": null,
           "notes": "remote list — TUI surface in Git UI pane (#238)"
@@ -669,13 +669,13 @@
           "interactive_tui": "implemented:#239",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/git-pr-read-verification.md",
-            "docs/research/git-pr-mutation-verification.md",
-            "docs/research/git-pr-merge-verification.md",
-            "docs/research/git-issue-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/git-native-rust.md",
-            "spikes/git-tui/evidence/"
+            "docs/research/git/pr-read-verification.md",
+            "docs/research/git/pr-mutation-verification.md",
+            "docs/research/git/pr-merge-verification.md",
+            "docs/research/git/issue-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/git/native-rust.md",
+            "docs/verification/git-tui/"
           ],
           "upstream_gap": null,
           "notes": "forge TUI pane 'forge': list/status/view + comments/reviews/checks/logs reads, confirm-gated create/review/comment/reply/reviewers/merge with fresh --expect-head revalidation; merge keeps release-train guard; repo-status TUI still planned:#230"
@@ -689,13 +689,13 @@
           "interactive_tui": "implemented:#239",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/git-pr-read-verification.md",
-            "docs/research/git-pr-mutation-verification.md",
-            "docs/research/git-pr-merge-verification.md",
-            "docs/research/git-issue-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/git-native-rust.md",
-            "spikes/git-tui/evidence/"
+            "docs/research/git/pr-read-verification.md",
+            "docs/research/git/pr-mutation-verification.md",
+            "docs/research/git/pr-merge-verification.md",
+            "docs/research/git/issue-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/git/native-rust.md",
+            "docs/verification/git-tui/"
           ],
           "upstream_gap": null,
           "notes": "forge TUI pane 'forge': list/view + confirm-gated create/edit/comment/close-reopen with updated_at drift revalidation (no head sha analog); pane link/unlink/links stay CLI-only"
@@ -709,12 +709,12 @@
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/git-pr-read-verification.md",
-            "docs/research/git-pr-mutation-verification.md",
-            "docs/research/git-pr-merge-verification.md",
-            "docs/research/git-issue-verification.md",
-            "docs/research/git-native-rust.md",
-            "spikes/git-tui/evidence/"
+            "docs/research/git/pr-read-verification.md",
+            "docs/research/git/pr-mutation-verification.md",
+            "docs/research/git/pr-merge-verification.md",
+            "docs/research/git/issue-verification.md",
+            "docs/research/git/native-rust.md",
+            "docs/verification/git-tui/"
           ],
           "upstream_gap": null,
           "notes": "pane metadata projection refresh; agent-facing, no interactive TUI surface"
@@ -728,12 +728,12 @@
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/git-pr-read-verification.md",
-            "docs/research/git-pr-mutation-verification.md",
-            "docs/research/git-pr-merge-verification.md",
-            "docs/research/git-issue-verification.md",
-            "docs/research/git-native-rust.md",
-            "spikes/git-tui/evidence/"
+            "docs/research/git/pr-read-verification.md",
+            "docs/research/git/pr-mutation-verification.md",
+            "docs/research/git/pr-merge-verification.md",
+            "docs/research/git/issue-verification.md",
+            "docs/research/git/native-rust.md",
+            "docs/verification/git-tui/"
           ],
           "upstream_gap": null,
           "notes": "discovery document"
@@ -743,20 +743,20 @@
         "contract": "herdr-plugins.tui-surfaces/v2",
         "status": "implemented:#430 (main) / #463 (forge)",
         "evidence": [
-          "spikes/git-tui/evidence/",
-          "docs/research/git-tui-panel-397.md",
-          "docs/research/native-performance-baseline/101-397-git-tui-panel.json",
-          "docs/research/native-performance-baseline/102-397-git-tui-key.json",
-          "spikes/git-forge-tui/evidence/",
-          "docs/research/git-forge-tui-panel-412.md",
-          "docs/research/native-performance-baseline/125-412-git-forge-tui-panel.json",
-          "docs/research/native-performance-baseline/126-412-git-forge-tui-key.json",
-          "docs/research/git-tui-v2-430.md",
-          "docs/research/native-performance-baseline/138-430-git-tui-v2-key.json",
-          "docs/research/git-forge-tui-v2-463.md",
-          "docs/research/native-performance-baseline/151-463-git-forge-tui-v2-key.json"
+          "docs/verification/git-tui/",
+          "docs/research/git/tui-panel-397.md",
+          "docs/verification/performance-baseline/native-performance-baseline/101-397_git_tui_panel.json",
+          "docs/verification/performance-baseline/native-performance-baseline/102-397_git_tui_key.json",
+          "docs/verification/git-forge-tui/",
+          "docs/research/git/forge-tui-panel-412.md",
+          "docs/verification/performance-baseline/native-performance-baseline/125-412_git_forge_tui_panel.json",
+          "docs/verification/performance-baseline/native-performance-baseline/126-412_git_forge_tui_key.json",
+          "docs/research/git/tui-v2-430.md",
+          "docs/verification/performance-baseline/native-performance-baseline/138-430_git_tui_v2_key.json",
+          "docs/research/git/forge-tui-v2-463.md",
+          "docs/verification/performance-baseline/native-performance-baseline/151-463_git_forge_tui_v2_key.json"
         ],
-        "notes": "`git tui` main migrated to tui-surfaces/v2 (#430): sectioned operations console mirroring GitSurface.tsx — state strip, section tabs, action chips, inline fields, select/confirm overlays, all pointer ops keyboard-equivalent. `git tui forge` migrated to tui-surfaces/v2 (#463): Home console with surface rows + target chips, per-kind list consoles with action/filter/refresh chips and hit-region rows, expanded PR/issue details with gated mutation chips, bordered confirm/select modals with clickable buttons/rows. Split-pane coexistence verified in docs/research/tui-v2-coexistence/.",
+        "notes": "`git tui` main migrated to tui-surfaces/v2 (#430): sectioned operations console mirroring GitSurface.tsx — state strip, section tabs, action chips, inline fields, select/confirm overlays, all pointer ops keyboard-equivalent. `git tui forge` migrated to tui-surfaces/v2 (#463): Home console with surface rows + target chips, per-kind list consoles with action/filter/refresh chips and hit-region rows, expanded PR/issue details with gated mutation chips, bordered confirm/select modals with clickable buttons/rows. Split-pane coexistence verified in docs/verification/tui-v2-coexistence/.",
         "placements": ["split", "tab"],
         "elements": {
           "action": "implemented",
@@ -767,7 +767,7 @@
           "overlay": "implemented"
         },
         "narrow_mode": "verified 40/48/70/110 cols; chips degrade by width, tabs abbreviate <56",
-        "coexistence_evidence": "docs/research/tui-v2-coexistence/"
+        "coexistence_evidence": "docs/verification/tui-v2-coexistence/"
       }
     },
     "rebuildup.projects": {
@@ -784,9 +784,9 @@
           "interactive_tui": "implemented:#240",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/projects-180-live-verification.md",
-            "docs/research/projects-184-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/projects/180-live-verification.md",
+            "docs/research/projects/184-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "project list/search"
@@ -800,9 +800,9 @@
           "interactive_tui": "implemented:#240",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/projects-180-live-verification.md",
-            "docs/research/projects-184-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/projects/180-live-verification.md",
+            "docs/research/projects/184-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "project detail"
@@ -816,9 +816,9 @@
           "interactive_tui": "implemented:#240",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/projects-180-live-verification.md",
-            "docs/research/projects-184-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/projects/180-live-verification.md",
+            "docs/research/projects/184-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "repo discovery for registration"
@@ -832,9 +832,9 @@
           "interactive_tui": "implemented:#240",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/projects-180-live-verification.md",
-            "docs/research/projects-184-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/projects/180-live-verification.md",
+            "docs/research/projects/184-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "register repo(s) as project"
@@ -848,9 +848,9 @@
           "interactive_tui": "implemented:#240",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/projects-180-live-verification.md",
-            "docs/research/projects-184-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/projects/180-live-verification.md",
+            "docs/research/projects/184-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "edit project"
@@ -864,9 +864,9 @@
           "interactive_tui": "implemented:#240",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/projects-180-live-verification.md",
-            "docs/research/projects-184-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/projects/180-live-verification.md",
+            "docs/research/projects/184-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "archive project"
@@ -880,9 +880,9 @@
           "interactive_tui": "implemented:#240",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/projects-180-live-verification.md",
-            "docs/research/projects-184-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/projects/180-live-verification.md",
+            "docs/research/projects/184-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "restore project"
@@ -896,9 +896,9 @@
           "interactive_tui": "implemented:#240",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/projects-180-live-verification.md",
-            "docs/research/projects-184-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/projects/180-live-verification.md",
+            "docs/research/projects/184-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "pin project"
@@ -912,9 +912,9 @@
           "interactive_tui": "implemented:#240",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/projects-180-live-verification.md",
-            "docs/research/projects-184-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/projects/180-live-verification.md",
+            "docs/research/projects/184-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "unpin project"
@@ -928,9 +928,9 @@
           "interactive_tui": "implemented:#240",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/projects-180-live-verification.md",
-            "docs/research/projects-184-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/projects/180-live-verification.md",
+            "docs/research/projects/184-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "settings get/set/unset (set/unset mutating)"
@@ -944,9 +944,9 @@
           "interactive_tui": "implemented:#240,#241",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/projects-180-live-verification.md",
-            "docs/research/projects-184-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/projects/180-live-verification.md",
+            "docs/research/projects/184-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "project-defined scripts run/stop/tick + list; dedicated scripts TUI (#241): project/repo-path target, run, stop, results, logs"
@@ -960,9 +960,9 @@
           "interactive_tui": "implemented:#240",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/projects-180-live-verification.md",
-            "docs/research/projects-184-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/projects/180-live-verification.md",
+            "docs/research/projects/184-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "repo membership add/remove + association list"
@@ -976,8 +976,8 @@
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/projects-180-live-verification.md",
-            "docs/research/projects-184-live-verification.md"
+            "docs/research/projects/180-live-verification.md",
+            "docs/research/projects/184-live-verification.md"
           ],
           "upstream_gap": null,
           "notes": "discovery document"
@@ -987,13 +987,13 @@
         "contract": "herdr-plugins.tui-surfaces/v2",
         "status": "implemented:#451",
         "evidence": [
-          "spikes/projects-tui/evidence/",
-          "docs/research/projects-tui-v2-451.md",
-          "docs/research/native-performance-baseline/149-451-projects-tui-v2-key.json",
-          "spikes/projects-scripts-tui/evidence/",
-          "docs/research/native-performance-baseline/150-451-projects-scripts-tui-v2-key.json",
-          "docs/research/projects-tui-panel-398.md",
-          "docs/research/projects-scripts-tui-panel-413.md"
+          "docs/verification/projects-tui/",
+          "docs/research/projects/tui-v2-451.md",
+          "docs/verification/performance-baseline/native-performance-baseline/149-451_projects_tui_v2_key.json",
+          "docs/verification/projects-scripts-tui/",
+          "docs/verification/performance-baseline/native-performance-baseline/150-451_projects_scripts_tui_v2_key.json",
+          "docs/research/projects/tui-panel-398.md",
+          "docs/research/projects/scripts-tui-panel-413.md"
         ],
         "notes": "both surfaces migrated to tui-surfaces/v2 (#451): `projects tui` registry console (chips [ register ]/[ discover ]/[ archived ]/[ refresh ], summary row, hit-region rows) + expanded project detail with action chips ([ edit ]/[ pin ]/[ archive ]/[ +repo ]/[ -repo ]/[ scripts ]/[ settings ]/[ reload ]) mirroring ProjectsSurface.tsx flag buttons/repo actions/section links; settings+scripts pushed surfaces are consoles too. `projects tui-scripts` target/script-list/runs consoles with [ run ]/[ runs ]/[ refresh ] chips and run-detail overlay chips ([ stop ]/[ logs ]/[ refresh ]) mirroring ProjectScriptsSurface.tsx. All v1 panel machinery removed from both files; modals are bordered overlays with row/button hit regions.",
         "placements": ["split", "tab"],
@@ -1006,7 +1006,7 @@
           "overlay": "implemented"
         },
         "narrow_mode": "verified 70 cols; chips clip by priority, rows clip honestly, overlays go full-width",
-        "coexistence_evidence": "docs/research/tui-v2-coexistence/"
+        "coexistence_evidence": "docs/verification/tui-v2-coexistence/"
       }
     },
     "rebuildup.checkpoints": {
@@ -1023,8 +1023,8 @@
           "interactive_tui": "implemented:#242",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/rc-0-4-0-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/release-candidates/rc-0-4-0-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "capture pane repo state; manifest action 'create'"
@@ -1038,8 +1038,8 @@
           "interactive_tui": "implemented:#242",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/rc-0-4-0-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/release-candidates/rc-0-4-0-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "multi-repo group save"
@@ -1053,8 +1053,8 @@
           "interactive_tui": "implemented:#242",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/rc-0-4-0-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/release-candidates/rc-0-4-0-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "checkpoint list w/ filters"
@@ -1068,8 +1068,8 @@
           "interactive_tui": "implemented:#242",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/rc-0-4-0-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/release-candidates/rc-0-4-0-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "checkpoint detail"
@@ -1083,8 +1083,8 @@
           "interactive_tui": "implemented:#242",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/rc-0-4-0-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/release-candidates/rc-0-4-0-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "checkpoint diff view"
@@ -1098,8 +1098,8 @@
           "interactive_tui": "implemented:#242",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/rc-0-4-0-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/release-candidates/rc-0-4-0-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "restore plan preview (no mutation)"
@@ -1113,8 +1113,8 @@
           "interactive_tui": "implemented:#242",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/rc-0-4-0-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/release-candidates/rc-0-4-0-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "restore; dirty-tree guard + confirm"
@@ -1128,8 +1128,8 @@
           "interactive_tui": "implemented:#242",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/rc-0-4-0-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/release-candidates/rc-0-4-0-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "group restore; confirm"
@@ -1143,8 +1143,8 @@
           "interactive_tui": "implemented:#242",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/rc-0-4-0-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/release-candidates/rc-0-4-0-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "delete checkpoint; confirm"
@@ -1158,8 +1158,8 @@
           "interactive_tui": "implemented:#242",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/rc-0-4-0-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/release-candidates/rc-0-4-0-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "retention GC; confirm w/ count preview"
@@ -1173,8 +1173,8 @@
           "interactive_tui": "implemented:#242",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/rc-0-4-0-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/release-candidates/rc-0-4-0-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "prune; confirm"
@@ -1187,7 +1187,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/rc-0-4-0-verification.md"],
+          "real_machine_evidence": ["docs/research/release-candidates/rc-0-4-0-verification.md"],
           "upstream_gap": null,
           "notes": "discovery document"
         }
@@ -1196,12 +1196,12 @@
         "contract": "herdr-plugins.tui-surfaces/v2",
         "status": "implemented:#440",
         "evidence": [
-          "spikes/checkpoints-tui/evidence/",
-          "docs/research/checkpoints-tui-v2-440.md",
-          "docs/research/native-performance-baseline/139-440-checkpoints-tui-v2-key.json",
-          "docs/research/checkpoints-tui-panel-399.md",
-          "docs/research/native-performance-baseline/105-399-checkpoints-tui-panel.json",
-          "docs/research/native-performance-baseline/106-399-checkpoints-tui-key.json"
+          "docs/verification/checkpoints-tui/",
+          "docs/research/checkpoints/tui-v2-440.md",
+          "docs/verification/performance-baseline/native-performance-baseline/139-440_checkpoints_tui_v2_key.json",
+          "docs/research/checkpoints/tui-panel-399.md",
+          "docs/verification/performance-baseline/native-performance-baseline/105-399_checkpoints_tui_panel.json",
+          "docs/verification/performance-baseline/native-performance-baseline/106-399_checkpoints_tui_key.json"
         ],
         "notes": "`checkpoints tui` migrated to tui-surfaces/v2 (#440): sectioned operations console mirroring CheckpointsSurface.tsx — header action chips ([ refresh ]/[ capture ]/[ save group ]/[ groups ]/[ maint ], [ drain N ] when pending), inline repo/group filter fields + [ limit N ] chip, checkpoint rows with cursor, group-list/group-detail/retention expanded overlays, select/confirm/prompt overlays with clickable rows and [ yes ]/[ no ] buttons; all pointer ops keyboard-equivalent. Narrow <56 hides the group field + limit chip (keys remain live) and ellipsizes the title before the chip zone.",
         "placements": ["split", "tab"],
@@ -1214,7 +1214,7 @@
           "overlay": "implemented"
         },
         "narrow_mode": "verified 40/48/70/120 cols; group field + limit chip hidden <56, title ellipsizes before chip zone",
-        "coexistence_evidence": "docs/research/tui-v2-coexistence/"
+        "coexistence_evidence": "docs/verification/tui-v2-coexistence/"
       }
     },
     "rebuildup.automations": {
@@ -1231,8 +1231,8 @@
           "interactive_tui": "implemented:#243",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/automations-t4-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/automations/t4-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "task CRUD form"
@@ -1246,8 +1246,8 @@
           "interactive_tui": "implemented:#243",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/automations-t4-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/automations/t4-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "task list"
@@ -1261,8 +1261,8 @@
           "interactive_tui": "implemented:#243",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/automations-t4-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/automations/t4-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "task detail"
@@ -1276,8 +1276,8 @@
           "interactive_tui": "implemented:#243",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/automations-t4-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/automations/t4-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "task edit form"
@@ -1291,8 +1291,8 @@
           "interactive_tui": "implemented:#243",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/automations-t4-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/automations/t4-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "enable/disable toggle"
@@ -1306,8 +1306,8 @@
           "interactive_tui": "implemented:#243",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/automations-t4-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/automations/t4-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "delete task; confirm"
@@ -1321,8 +1321,8 @@
           "interactive_tui": "implemented:#243",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/automations-t4-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/automations/t4-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "manual fire; confirm + result view"
@@ -1336,8 +1336,8 @@
           "interactive_tui": "implemented:#243",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/automations-t4-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/automations/t4-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "run history/logs viewer"
@@ -1351,8 +1351,8 @@
           "interactive_tui": "implemented:#243",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/automations-t4-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/automations/t4-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "explicit reconcile; not auto-run on open"
@@ -1365,7 +1365,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/automations-t4-live-verification.md"],
+          "real_machine_evidence": ["docs/research/automations/t4-live-verification.md"],
           "upstream_gap": null,
           "notes": "firing driver internals"
         },
@@ -1378,8 +1378,8 @@
           "interactive_tui": "implemented:#243",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/automations-t4-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/automations/t4-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "explicit tick-now in driver diagnostics (confirm-gated); never auto-run on open"
@@ -1393,8 +1393,8 @@
           "interactive_tui": "implemented:#243",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/automations-t4-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/automations/t4-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "start detached watch via driver diagnostics (confirm-gated); stop via CLI/pid"
@@ -1408,8 +1408,8 @@
           "interactive_tui": "implemented:#243",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/automations-t4-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/automations/t4-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "install/uninstall/status in driver diagnostics; status is explicit (writes driver record)"
@@ -1422,7 +1422,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/automations-t4-live-verification.md"],
+          "real_machine_evidence": ["docs/research/automations/t4-live-verification.md"],
           "upstream_gap": null,
           "notes": "discovery document"
         }
@@ -1431,12 +1431,12 @@
         "contract": "herdr-plugins.tui-surfaces/v2",
         "status": "implemented:#442",
         "evidence": [
-          "spikes/automations-tui/evidence/",
-          "docs/research/automations-tui-v2-442.md",
-          "docs/research/native-performance-baseline/140-442-automations-tui-v2-key.json",
-          "docs/research/automations-tui-panel-400.md",
-          "docs/research/native-performance-baseline/107-400-automations-tui-panel.json",
-          "docs/research/native-performance-baseline/108-400-automations-tui-key.json"
+          "docs/verification/automations-tui/",
+          "docs/research/automations/tui-v2-442.md",
+          "docs/verification/performance-baseline/native-performance-baseline/140-442_automations_tui_v2_key.json",
+          "docs/research/automations/tui-panel-400.md",
+          "docs/verification/performance-baseline/native-performance-baseline/107-400_automations_tui_panel.json",
+          "docs/verification/performance-baseline/native-performance-baseline/108-400_automations_tui_key.json"
         ],
         "notes": "`automations tui` migrated to tui-surfaces/v2 (#442): operations console mirroring AutomationsSurface.tsx — header action chips ([ actions ]/[ drivers ]/[ new ]/[ reconcile ]/[ refresh ]; refresh/reconcile placed last so they survive narrow widths longest), task rows with cursor + inline schedule/next-run/last-status, task detail / runs / drivers / task-actions views render as bordered expanded overlays, select/prompt/confirm modals with clickable rows and buttons; all pointer ops keyboard-equivalent. Narrow drops [ actions ] <72 and [ drivers ] <56, ellipsizes title before chip zone.",
         "placements": ["split", "tab"],
@@ -1449,7 +1449,7 @@
           "overlay": "implemented"
         },
         "narrow_mode": "verified 40/48/70/120 cols; actions chip hidden <72, drivers <56, title ellipsizes before chip zone",
-        "coexistence_evidence": "docs/research/tui-v2-coexistence/"
+        "coexistence_evidence": "docs/verification/tui-v2-coexistence/"
       }
     },
     "rebuildup.conversations": {
@@ -1466,8 +1466,8 @@
           "interactive_tui": "implemented:#244",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/conversations-v1-real-data-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/conversations/v1-real-data-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "reindex action inside history UI"
@@ -1481,8 +1481,8 @@
           "interactive_tui": "implemented:#244",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/conversations-v1-real-data-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/conversations/v1-real-data-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "incremental refresh"
@@ -1496,8 +1496,8 @@
           "interactive_tui": "implemented:#244",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/conversations-v1-real-data-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/conversations/v1-real-data-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "session list"
@@ -1511,8 +1511,8 @@
           "interactive_tui": "implemented:#244",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/conversations-v1-real-data-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/conversations/v1-real-data-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "turn/tool detail browser"
@@ -1526,8 +1526,8 @@
           "interactive_tui": "implemented:#244",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/conversations-v1-real-data-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/conversations/v1-real-data-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "full-text search"
@@ -1541,8 +1541,8 @@
           "interactive_tui": "implemented:#244",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/conversations-v1-real-data-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/conversations/v1-real-data-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "single session/turn detail"
@@ -1556,8 +1556,8 @@
           "interactive_tui": "implemented:#244",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/conversations-v1-real-data-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/conversations/v1-real-data-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "per-session usage summary (feeds usage plugin too)"
@@ -1570,7 +1570,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/conversations-v1-real-data-verification.md"],
+          "real_machine_evidence": ["docs/research/conversations/v1-real-data-verification.md"],
           "upstream_gap": null,
           "notes": "discovery document"
         }
@@ -1579,12 +1579,12 @@
         "contract": "herdr-plugins.tui-surfaces/v2",
         "status": "implemented:#444",
         "evidence": [
-          "spikes/conversations-tui/evidence/",
-          "docs/research/conversations-tui-v2-444.md",
-          "docs/research/native-performance-baseline/141-444-conversations-tui-v2-key.json",
-          "docs/research/conversations-tui-panel-401.md",
-          "docs/research/native-performance-baseline/109-401-conversations-tui-panel.json",
-          "docs/research/native-performance-baseline/110-401-conversations-tui-key.json"
+          "docs/verification/conversations-tui/",
+          "docs/research/conversations/tui-v2-444.md",
+          "docs/verification/performance-baseline/native-performance-baseline/141-444_conversations_tui_v2_key.json",
+          "docs/research/conversations/tui-panel-401.md",
+          "docs/verification/performance-baseline/native-performance-baseline/109-401_conversations_tui_panel.json",
+          "docs/verification/performance-baseline/native-performance-baseline/110-401_conversations_tui_key.json"
         ],
         "notes": "`conversations tui` migrated to tui-surfaces/v2 (#444): operations console mirroring ConversationsSurface.tsx — header chips ([ search ]/[ index ]/[ refresh ]; index chip only when capability advertises it, refresh dropped last at narrow widths), selected-session summary row, session rows with status/stale/error/transcript flags, history+search paged event browser and event detail as bordered expanded overlays, search-prompt/reindex-confirm/help modal overlays with clickable [ apply ]/[ cancel ]; all pointer ops keyboard-equivalent. Narrow drops [ index ] <44 and ellipsizes title before chip zone.",
         "placements": ["split", "tab"],
@@ -1597,7 +1597,7 @@
           "overlay": "implemented"
         },
         "narrow_mode": "verified 40/48/70/100 cols; index chip hidden <44 or when capability-gated, title ellipsizes before chip zone",
-        "coexistence_evidence": "docs/research/tui-v2-coexistence/"
+        "coexistence_evidence": "docs/verification/tui-v2-coexistence/"
       }
     },
     "rebuildup.usage": {
@@ -1614,9 +1614,9 @@
           "interactive_tui": "implemented:#244",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/usage-v1-real-data-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/usage-native-rust.md"
+            "docs/research/usage/v1-real-data-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/usage/native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "totals by provider/model/host/project/session/pane + period filters"
@@ -1630,9 +1630,9 @@
           "interactive_tui": "implemented:#244",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/usage-v1-real-data-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/usage-native-rust.md"
+            "docs/research/usage/v1-real-data-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/usage/native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "subscription quota/reset report"
@@ -1646,9 +1646,9 @@
           "interactive_tui": "implemented:#244",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/usage-v1-real-data-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/usage-native-rust.md"
+            "docs/research/usage/v1-real-data-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/usage/native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "quota-vs-measured divergence"
@@ -1662,9 +1662,9 @@
           "interactive_tui": "implemented:#244",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/usage-v1-real-data-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/usage-native-rust.md"
+            "docs/research/usage/v1-real-data-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/usage/native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "estimated API cost, labeled"
@@ -1677,7 +1677,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/usage-v1-real-data-verification.md"],
+          "real_machine_evidence": ["docs/research/usage/v1-real-data-verification.md"],
           "upstream_gap": null,
           "notes": "discovery document"
         }
@@ -1686,10 +1686,10 @@
         "contract": "herdr-plugins.tui-surfaces/v2",
         "status": "implemented:#438",
         "evidence": [
-          "spikes/usage-tui/evidence/",
-          "docs/research/usage-tui-v2-438.md",
-          "docs/research/native-performance-baseline/111-402-usage-tui-panel.json",
-          "docs/research/native-performance-baseline/112-402-usage-tui-key.json"
+          "docs/verification/usage-tui/",
+          "docs/research/usage/tui-v2-438.md",
+          "docs/verification/performance-baseline/native-performance-baseline/111-402_usage_tui_panel.json",
+          "docs/verification/performance-baseline/native-performance-baseline/112-402_usage_tui_key.json"
         ],
         "notes": "`usage tui` migrated to tui-surfaces/v2 (#438): sectioned report console mirroring UsageSurface.tsx — report-kind tabs (usage/quota/cost/divergence), provider field + window chip (GUI FilterBar), breakdown/window Select menus, item rows with cursor, detail expanded pager, [ reload ]/[ force ] chips; all pointer ops keyboard-equivalent. Narrow <56 hides the provider/window cluster; item detail meta drops below 56 cols.",
         "placements": ["split", "tab"],
@@ -1719,8 +1719,8 @@
           "interactive_tui": "implemented:#245",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/controls-v1-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/controls/v1-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "send text to agent pane w/ target echo"
@@ -1734,8 +1734,8 @@
           "interactive_tui": "implemented:#245",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/controls-v1-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/controls/v1-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "provider slash-command passthrough"
@@ -1749,8 +1749,8 @@
           "interactive_tui": "implemented:#245",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/controls-v1-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/controls/v1-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "wait-for-state; long-running -> progress+cancel"
@@ -1764,8 +1764,8 @@
           "interactive_tui": "implemented:#245",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/controls-v1-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/controls/v1-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "PTY-level interrupt; confirm"
@@ -1779,8 +1779,8 @@
           "interactive_tui": "implemented:#245",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/controls-v1-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/controls/v1-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "scrollback read viewer"
@@ -1794,8 +1794,8 @@
           "interactive_tui": "implemented:#245",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/controls-v1-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/controls/v1-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "pane/agent rename"
@@ -1809,8 +1809,8 @@
           "interactive_tui": "implemented:#245",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/controls-v1-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/controls/v1-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "agent start w/ launch args/model/permission"
@@ -1823,7 +1823,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/controls-v1-live-verification.md"],
+          "real_machine_evidence": ["docs/research/controls/v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "discovery document; also exposes providers/dialogs tables"
         }
@@ -1832,12 +1832,12 @@
         "contract": "herdr-plugins.tui-surfaces/v2",
         "status": "implemented:#456",
         "evidence": [
-          "spikes/controls-tui/evidence/",
-          "docs/research/controls-tui-v2-456.md",
-          "docs/research/native-performance-baseline/146-456-controls-tui-v2-key.json",
-          "docs/research/controls-tui-panel-403.md",
-          "docs/research/native-performance-baseline/113-403-controls-tui-panel.json",
-          "docs/research/native-performance-baseline/114-403-controls-tui-key.json"
+          "docs/verification/controls-tui/",
+          "docs/research/controls/tui-v2-456.md",
+          "docs/verification/performance-baseline/native-performance-baseline/146-456_controls_tui_v2_key.json",
+          "docs/research/controls/tui-panel-403.md",
+          "docs/verification/performance-baseline/native-performance-baseline/113-403_controls_tui_panel.json",
+          "docs/verification/performance-baseline/native-performance-baseline/114-403_controls_tui_key.json"
         ],
         "notes": "`controls tui` migrated to tui-surfaces/v2 (#456): agents console mirroring ControlsSurface.tsx — header action chips ([ start ]/[ refresh ], start capability-gated via mutation_allowed fail-closed, refresh rightmost), `▸` selected-agent summary row, `/`-filterable agent rows with click hit regions; agent detail / scrollback / help are expanded overlays full-width under the header, prompt/select/confirm are centered modal overlays with clickable confirm buttons and select rows. Detail carries GUI-parity action chips ([ send ][ command ][ wait ][ interrupt ][ read ][ rename ][ focus ], mutation chips gated, hidden <72 inner cols); `__focus__` pseudo-mutation routed through accept_focus_mutation on both keyboard and pointer paths. All v1 panel machinery removed.",
         "placements": ["split", "tab"],
@@ -1850,7 +1850,7 @@
           "overlay": "implemented"
         },
         "narrow_mode": "verified 70/100 cols; detail action chips hidden below 72 inner cols (keyboard ops hint remains), console chips survive, overlays go full-width",
-        "coexistence_evidence": "docs/research/tui-v2-coexistence/"
+        "coexistence_evidence": "docs/verification/tui-v2-coexistence/"
       }
     },
     "rebuildup.handoff": {
@@ -1867,9 +1867,9 @@
           "interactive_tui": "implemented:#245",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/handoff-v1-live-verification.md",
-            "docs/research/handoff-remote-api-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/handoff/v1-live-verification.md",
+            "docs/research/handoff/remote-api-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "handoff record composer"
@@ -1883,9 +1883,9 @@
           "interactive_tui": "implemented:#245",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/handoff-v1-live-verification.md",
-            "docs/research/handoff-remote-api-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/handoff/v1-live-verification.md",
+            "docs/research/handoff/remote-api-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "record list/lineage browser"
@@ -1899,9 +1899,9 @@
           "interactive_tui": "implemented:#245",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/handoff-v1-live-verification.md",
-            "docs/research/handoff-remote-api-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/handoff/v1-live-verification.md",
+            "docs/research/handoff/remote-api-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "status lifecycle incl. reconcile-on-delivered"
@@ -1915,9 +1915,9 @@
           "interactive_tui": "implemented:#245",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/handoff-v1-live-verification.md",
-            "docs/research/handoff-remote-api-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/handoff/v1-live-verification.md",
+            "docs/research/handoff/remote-api-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "execute handoff on target; strategy select + confirm"
@@ -1931,9 +1931,9 @@
           "interactive_tui": "implemented:#245",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/handoff-v1-live-verification.md",
-            "docs/research/handoff-remote-api-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/handoff/v1-live-verification.md",
+            "docs/research/handoff/remote-api-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "resume payload preview"
@@ -1947,9 +1947,9 @@
           "interactive_tui": "implemented:#245",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/handoff-v1-live-verification.md",
-            "docs/research/handoff-remote-api-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/handoff/v1-live-verification.md",
+            "docs/research/handoff/remote-api-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "remote target probe"
@@ -1963,9 +1963,9 @@
           "interactive_tui": "implemented:#245",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/handoff-v1-live-verification.md",
-            "docs/research/handoff-remote-api-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/handoff/v1-live-verification.md",
+            "docs/research/handoff/remote-api-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "delegation w/ lineage; target select + confirm"
@@ -1979,9 +1979,9 @@
           "interactive_tui": "implemented:#245",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/handoff-v1-live-verification.md",
-            "docs/research/handoff-remote-api-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/handoff/v1-live-verification.md",
+            "docs/research/handoff/remote-api-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "merge-back; confirm"
@@ -1994,7 +1994,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/session-convergence-rc-verification.md"],
+          "real_machine_evidence": ["docs/research/sessions/convergence-rc-verification.md"],
           "upstream_gap": null,
           "notes": "external-executor delivery settlement (#494); #495 assessment: n/a — agent-facing ledger verb, human settlement review stays in hoxay Handoffs surface"
         },
@@ -2007,8 +2007,8 @@
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/handoff-v1-live-verification.md",
-            "docs/research/handoff-remote-api-verification.md"
+            "docs/research/handoff/v1-live-verification.md",
+            "docs/research/handoff/remote-api-verification.md"
           ],
           "upstream_gap": null,
           "notes": "discovery document"
@@ -2018,12 +2018,12 @@
         "contract": "herdr-plugins.tui-surfaces/v2",
         "status": "implemented:#452",
         "evidence": [
-          "spikes/handoff-tui/evidence/",
-          "docs/research/handoff-tui-v2-452.md",
-          "docs/research/native-performance-baseline/148-452-handoff-tui-v2-key.json",
-          "docs/research/handoff-tui-panel-404.md",
-          "docs/research/native-performance-baseline/115-404-handoff-tui-panel.json",
-          "docs/research/native-performance-baseline/116-404-handoff-tui-key.json"
+          "docs/verification/handoff-tui/",
+          "docs/research/handoff/tui-v2-452.md",
+          "docs/verification/performance-baseline/native-performance-baseline/148-452_handoff_tui_v2_key.json",
+          "docs/research/handoff/tui-panel-404.md",
+          "docs/verification/performance-baseline/native-performance-baseline/115-404_handoff_tui_panel.json",
+          "docs/verification/performance-baseline/native-performance-baseline/116-404_handoff_tui_key.json"
         ],
         "notes": "`handoff tui` migrated to tui-surfaces/v2 (#452): records console mirroring HandoffsSurface.tsx — header action chips ([ create ]/[ filter ]/[ refresh ]), record-count + status-filter title, pinned-target meta line, selected-record summary row (id [status strategy] — first detail line), `/`-filterable record rows with click hit regions; detail is an expanded overlay with capability-gated action chips ([ execute ]/[ delegate ]/[ merge ]/[ reload ]) mirroring the GUI mutation row plus the keyboard ops (i/f/R/s), scroll/resume-info are expanded overlays, prompt/select/confirm are centered bordered modal overlays with clickable select rows and confirm/cancel buttons honoring focus_confirm and refresh_detail_on_cancel. All v1 panel machinery removed (Focus/PanelRects/render_panels/render_primary/render_context_panel/panel_key/toggle_focus/scroll_context/context sheet); revalidate-before-mutate and mutation gating unchanged.",
         "placements": ["split", "tab"],
@@ -2036,7 +2036,7 @@
           "overlay": "implemented"
         },
         "narrow_mode": "verified 70/100 cols; create/filter chips drop before refresh, rows clip honestly, overlays go full-width",
-        "coexistence_evidence": "docs/research/tui-v2-coexistence/"
+        "coexistence_evidence": "docs/verification/tui-v2-coexistence/"
       }
     },
     "rebuildup.textgen": {
@@ -2053,9 +2053,9 @@
           "interactive_tui": "implemented:#246",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/textgen-v1-agent-pane-verification.md",
-            "docs/research/textgen-v1-real-provider-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/textgen/v1-agent-pane-verification.md",
+            "docs/research/textgen/v1-real-provider-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "task picker + contract input form (@file for long text) + provider/model select + confirm-gated generate; result review/copy only — not persisted (#249), generation!=apply; cancel detaches to preserve agent-path cleanup"
@@ -2069,9 +2069,9 @@
           "interactive_tui": "implemented:#246",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/textgen-v1-agent-pane-verification.md",
-            "docs/research/textgen-v1-real-provider-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/textgen/v1-agent-pane-verification.md",
+            "docs/research/textgen/v1-real-provider-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "read-only preview inside the generate flow for --git-pane tasks"
@@ -2085,8 +2085,8 @@
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/textgen-v1-agent-pane-verification.md",
-            "docs/research/textgen-v1-real-provider-verification.md"
+            "docs/research/textgen/v1-agent-pane-verification.md",
+            "docs/research/textgen/v1-real-provider-verification.md"
           ],
           "upstream_gap": null,
           "notes": "opt-in watcher daemon"
@@ -2100,8 +2100,8 @@
           "interactive_tui": "planned:#232",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/textgen-v1-agent-pane-verification.md",
-            "docs/research/textgen-v1-real-provider-verification.md"
+            "docs/research/textgen/v1-agent-pane-verification.md",
+            "docs/research/textgen/v1-real-provider-verification.md"
           ],
           "upstream_gap": null,
           "notes": "provider/model/api-generator config forms"
@@ -2115,8 +2115,8 @@
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/textgen-v1-agent-pane-verification.md",
-            "docs/research/textgen-v1-real-provider-verification.md"
+            "docs/research/textgen/v1-agent-pane-verification.md",
+            "docs/research/textgen/v1-real-provider-verification.md"
           ],
           "upstream_gap": null,
           "notes": "discovery document"
@@ -2126,12 +2126,12 @@
         "contract": "herdr-plugins.tui-surfaces/v2",
         "status": "implemented:#453",
         "evidence": [
-          "spikes/textgen-tui/evidence/",
-          "docs/research/textgen-tui-v2-453.md",
-          "docs/research/native-performance-baseline/147-453-textgen-tui-v2-key.json",
-          "docs/research/textgen-tui-panel-405.md",
-          "docs/research/native-performance-baseline/117-405-textgen-tui-panel.json",
-          "docs/research/native-performance-baseline/118-405-textgen-tui-key.json"
+          "docs/verification/textgen-tui/",
+          "docs/research/textgen/tui-v2-453.md",
+          "docs/verification/performance-baseline/native-performance-baseline/147-453_textgen_tui_v2_key.json",
+          "docs/research/textgen/tui-panel-405.md",
+          "docs/verification/performance-baseline/native-performance-baseline/117-405_textgen_tui_panel.json",
+          "docs/verification/performance-baseline/native-performance-baseline/118-405_textgen_tui_key.json"
         ],
         "notes": "`textgen tui` migrated to tui-surfaces/v2 (#453): tasks console mirroring TextGenSurface.tsx — header action chips ([ generate ]/[ refresh ]), task-count title, selected-task summary row (kind — description, OPT-IN marker), `/`-filterable task rows with click hit regions and AND-of-terms filtering; generate result is an expanded overlay full-width under the header with Clear-first marker-bleed guard, prompt/select/confirm are centered bordered modal overlays with clickable select rows and confirm buttons; provider select shows `N/M` overflow. All v1 panel machinery removed (Focus/PanelRects/render_panels/render_context_panel/panel_key/toggle_focus/scroll_context/context sheet); Esc-cancel of a running generate task preserved; flow dismissal still clears pending flow state.",
         "placements": ["split", "tab"],
@@ -2144,7 +2144,7 @@
           "overlay": "implemented"
         },
         "narrow_mode": "verified 70/100 cols; refresh chip drops first, generate survives, rows clip honestly, modal overlays go full-width",
-        "coexistence_evidence": "docs/research/tui-v2-coexistence/"
+        "coexistence_evidence": "docs/verification/tui-v2-coexistence/"
       }
     },
     "rebuildup.artifacts": {
@@ -2161,8 +2161,8 @@
           "interactive_tui": "implemented:#247",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/artifacts-v1-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/artifacts/v1-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "register file/dir; kind+storage-mode select"
@@ -2176,8 +2176,8 @@
           "interactive_tui": "implemented:#247",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/artifacts-v1-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/artifacts/v1-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "artifact list/search"
@@ -2191,8 +2191,8 @@
           "interactive_tui": "implemented:#247",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/artifacts-v1-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/artifacts/v1-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "artifact detail/metadata"
@@ -2206,8 +2206,8 @@
           "interactive_tui": "implemented:#247",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/artifacts-v1-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/artifacts/v1-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "full-text/metadata search"
@@ -2221,8 +2221,8 @@
           "interactive_tui": "implemented:#247",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/artifacts-v1-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/artifacts/v1-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "integrity/metadata verify"
@@ -2236,8 +2236,8 @@
           "interactive_tui": "implemented:#247",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/artifacts-v1-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/artifacts/v1-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "delete; confirm"
@@ -2251,8 +2251,8 @@
           "interactive_tui": "implemented:#247",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/artifacts-v1-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/artifacts/v1-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "deliver reference; path-safe, confirm"
@@ -2266,8 +2266,8 @@
           "interactive_tui": "implemented:#247",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/artifacts-v1-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/artifacts/v1-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "retention GC; confirm w/ preview"
@@ -2281,8 +2281,8 @@
           "interactive_tui": "implemented:#247",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/artifacts-v1-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/artifacts/v1-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "export index/report"
@@ -2295,7 +2295,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/artifacts-v1-live-verification.md"],
+          "real_machine_evidence": ["docs/research/artifacts/v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "discovery document"
         }
@@ -2304,12 +2304,12 @@
         "contract": "herdr-plugins.tui-surfaces/v2",
         "status": "implemented:#455",
         "evidence": [
-          "spikes/artifacts-tui/evidence/",
-          "docs/research/artifacts-tui-v2-455.md",
-          "docs/research/native-performance-baseline/144-455-artifacts-tui-v2-key.json",
-          "docs/research/artifacts-tui-panel-406.md",
-          "docs/research/native-performance-baseline/119-406-artifacts-tui-panel.json",
-          "docs/research/native-performance-baseline/120-406-artifacts-tui-key.json"
+          "docs/verification/artifacts-tui/",
+          "docs/research/artifacts/tui-v2-455.md",
+          "docs/verification/performance-baseline/native-performance-baseline/144-455_artifacts_tui_v2_key.json",
+          "docs/research/artifacts/tui-panel-406.md",
+          "docs/verification/performance-baseline/native-performance-baseline/119-406_artifacts_tui_panel.json",
+          "docs/verification/performance-baseline/native-performance-baseline/120-406_artifacts_tui_key.json"
         ],
         "notes": "`artifacts tui` migrated to tui-surfaces/v2 (#455): registry console mirroring ArtifactsSurface.tsx — header action chips ([ register ]/[ gc ]/[ verify ]/[ search ]/[ refresh ], capability-gated via mutation_allowed, refresh rightmost), dim index-meta lines, selected-artifact summary row, scrollable rows with HonestFlags suffixes and click hit regions; detail/verify/gc results are expanded overlays full-width under the header, prompt/select/confirm/help are centered modal overlays with clickable confirm buttons and select rows. All v1 panel machinery removed; mutation flows (stale revalidation, force-confirm delete, gc dry-run) unchanged.",
         "placements": ["split", "tab"],
@@ -2322,7 +2322,7 @@
           "overlay": "implemented"
         },
         "narrow_mode": "verified 44/70/100 cols; register+gc chips drop below their min widths, verify/search/refresh survive, overlays go full-width",
-        "coexistence_evidence": "docs/research/tui-v2-coexistence/"
+        "coexistence_evidence": "docs/verification/tui-v2-coexistence/"
       }
     },
     "rebuildup.secrets": {
@@ -2339,8 +2339,8 @@
           "interactive_tui": "implemented:#247",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/secrets-v1-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/secrets/v1-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "metadata-only resolve preview; values never shown"
@@ -2354,8 +2354,8 @@
           "interactive_tui": "implemented:#247",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/secrets-v1-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/secrets/v1-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "explicit run w/ injected env; binding select + confirm"
@@ -2369,8 +2369,8 @@
           "interactive_tui": "implemented:#247",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/secrets-v1-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/secrets/v1-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "inject into surface-create env; confirm"
@@ -2384,8 +2384,8 @@
           "interactive_tui": "implemented:#247",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/secrets-v1-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/secrets/v1-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "bindings config; metadata only"
@@ -2398,7 +2398,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/secrets-v1-live-verification.md"],
+          "real_machine_evidence": ["docs/research/secrets/v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "discovery document; provider/auth status"
         }
@@ -2407,12 +2407,12 @@
         "contract": "herdr-plugins.tui-surfaces/v2",
         "status": "implemented:#454",
         "evidence": [
-          "spikes/secrets-tui/evidence/",
-          "docs/research/secrets-tui-v2-454.md",
-          "docs/research/native-performance-baseline/145-454-secrets-tui-v2-key.json",
-          "docs/research/secrets-tui-panel-407.md",
-          "docs/research/native-performance-baseline/121-407-secrets-tui-panel.json",
-          "docs/research/native-performance-baseline/122-407-secrets-tui-key.json"
+          "docs/verification/secrets-tui/",
+          "docs/research/secrets/tui-v2-454.md",
+          "docs/verification/performance-baseline/native-performance-baseline/145-454_secrets_tui_v2_key.json",
+          "docs/research/secrets/tui-panel-407.md",
+          "docs/verification/performance-baseline/native-performance-baseline/121-407_secrets_tui_panel.json",
+          "docs/verification/performance-baseline/native-performance-baseline/122-407_secrets_tui_key.json"
         ],
         "notes": "`secrets tui` migrated to tui-surfaces/v2 (#454): bindings console mirroring SecretsSurface.tsx — header action chips ([ resolve ]/[ run ]/[ inject ]/[ capability ]/[ init ]/[ refresh ], run/inject/init capability-gated via mutation_allowed fail-closed, refresh rightmost), dim config/warning meta lines, selected-binding summary row (name · env → ref, invalid marker), `/`-filterable binding rows with click hit regions and disabled invalid bindings; binding detail / resolve / inject / capability results / help are expanded overlays full-width under the header, prompt/select/confirm are centered modal overlays with clickable confirm buttons and select rows. All v1 panel machinery removed; run keeps the terminal hand-off; ADR-0027 metadata-only boundary unchanged.",
         "placements": ["split", "tab"],
@@ -2425,7 +2425,7 @@
           "overlay": "implemented"
         },
         "narrow_mode": "verified 56/44/100 cols; resolve/inject/capability chips drop below their min widths, run/init/refresh survive, overlays go full-width",
-        "coexistence_evidence": "docs/research/tui-v2-coexistence/"
+        "coexistence_evidence": "docs/verification/tui-v2-coexistence/"
       }
     },
     "rebuildup.machines": {
@@ -2442,9 +2442,9 @@
           "interactive_tui": "implemented:#247",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/machines-v1-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/machines-native-rust.md"
+            "docs/research/machines/v1-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/machines/native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "machine inventory table"
@@ -2458,9 +2458,9 @@
           "interactive_tui": "implemented:#247",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/machines-v1-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md",
-            "docs/research/machines-native-rust.md"
+            "docs/research/machines/v1-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md",
+            "docs/research/machines/native-rust.md"
           ],
           "upstream_gap": null,
           "notes": "reachability/version/plugin-surface probe; progress+cancel"
@@ -2473,7 +2473,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/machines-v1-live-verification.md"],
+          "real_machine_evidence": ["docs/research/machines/v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "discovery document"
         }
@@ -2482,12 +2482,12 @@
         "contract": "herdr-plugins.tui-surfaces/v2",
         "status": "implemented:#449",
         "evidence": [
-          "spikes/machines-tui/evidence/",
-          "docs/research/machines-tui-v2-449.md",
-          "docs/research/native-performance-baseline/143-449-machines-tui-v2-key.json",
-          "docs/research/machines-tui-panel-408.md",
-          "docs/research/native-performance-baseline/123-408-machines-tui-panel.json",
-          "docs/research/native-performance-baseline/124-408-machines-tui-key.json"
+          "docs/verification/machines-tui/",
+          "docs/research/machines/tui-v2-449.md",
+          "docs/verification/performance-baseline/native-performance-baseline/143-449_machines_tui_v2_key.json",
+          "docs/research/machines/tui-panel-408.md",
+          "docs/verification/performance-baseline/native-performance-baseline/123-408_machines_tui_panel.json",
+          "docs/verification/performance-baseline/native-performance-baseline/124-408_machines_tui_key.json"
         ],
         "notes": "`machines tui` migrated to tui-surfaces/v2 (#449): read-only inventory console mirroring MachinesSurface.tsx — header action chips ([ info ]/[ probe ]/[ probe all ]/[ refresh ]; refresh placed last so it survives narrow widths longest), selected-machine summary row with probe state, scrollable machine rows with click hit regions and probe/disabled tags; machine detail / capability info / probe result / help render as bordered expanded overlays full-width under the header (centered overlay_rect margins let console markers bleed). Probe ops keep v1 cooperative cancel (esc/ctrl-c via task_rx). All pointer ops keyboard-equivalent.",
         "placements": ["split", "tab"],
@@ -2500,7 +2500,7 @@
           "overlay": "implemented"
         },
         "narrow_mode": "verified 44/70/110 cols; probe-all chip hidden <56, title ellipsizes before chip zone, overlays go full-width",
-        "coexistence_evidence": "docs/research/tui-v2-coexistence/"
+        "coexistence_evidence": "docs/verification/tui-v2-coexistence/"
       }
     },
     "rebuildup.mcp": {
@@ -2517,8 +2517,8 @@
           "interactive_tui": "implemented:#248",
           "gui": "consumer:hoxay (#7)",
           "real_machine_evidence": [
-            "docs/research/mcp-v1-live-verification.md",
-            "docs/research/tui-rc-0-11-0-verification.md"
+            "docs/research/mcp/v1-live-verification.md",
+            "docs/research/release-candidates/tui-rc-0-11-0-verification.md"
           ],
           "upstream_gap": null,
           "notes": "access level + tool list + per-plugin availability; diagnostics TUI (read-only, server not screen-ified)"
@@ -2531,7 +2531,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
+          "real_machine_evidence": ["docs/research/mcp/v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "stdio MCP server; NOT screen-ified (ADR-0025)"
         },
@@ -2543,7 +2543,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
+          "real_machine_evidence": ["docs/research/mcp/v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "usage text"
         },
@@ -2555,7 +2555,7 @@
           "tui_action": "declared:open",
           "interactive_tui": "implemented:#446",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/mcp-tui-v2-446.md"],
+          "real_machine_evidence": ["docs/research/mcp/tui-v2-446.md"],
           "upstream_gap": null,
           "notes": "diagnostics-only capability browser; MCP server itself not screen-ified; v2 console"
         }
@@ -2569,7 +2569,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
+          "real_machine_evidence": ["docs/research/mcp/v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
         },
@@ -2581,7 +2581,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
+          "real_machine_evidence": ["docs/research/mcp/v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
         },
@@ -2593,7 +2593,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
+          "real_machine_evidence": ["docs/research/mcp/v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
         },
@@ -2605,7 +2605,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
+          "real_machine_evidence": ["docs/research/mcp/v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
         },
@@ -2617,7 +2617,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
+          "real_machine_evidence": ["docs/research/mcp/v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
         },
@@ -2629,7 +2629,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
+          "real_machine_evidence": ["docs/research/mcp/v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
         },
@@ -2641,7 +2641,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
+          "real_machine_evidence": ["docs/research/mcp/v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
         },
@@ -2653,7 +2653,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
+          "real_machine_evidence": ["docs/research/mcp/v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
         },
@@ -2665,7 +2665,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
+          "real_machine_evidence": ["docs/research/mcp/v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
         },
@@ -2677,7 +2677,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
+          "real_machine_evidence": ["docs/research/mcp/v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
         },
@@ -2689,7 +2689,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
+          "real_machine_evidence": ["docs/research/mcp/v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
         },
@@ -2701,7 +2701,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
+          "real_machine_evidence": ["docs/research/mcp/v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
         },
@@ -2713,7 +2713,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
+          "real_machine_evidence": ["docs/research/mcp/v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
         },
@@ -2725,7 +2725,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
+          "real_machine_evidence": ["docs/research/mcp/v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
         },
@@ -2737,7 +2737,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
+          "real_machine_evidence": ["docs/research/mcp/v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
         },
@@ -2749,7 +2749,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
+          "real_machine_evidence": ["docs/research/mcp/v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
         },
@@ -2761,7 +2761,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
+          "real_machine_evidence": ["docs/research/mcp/v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
         },
@@ -2773,7 +2773,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
+          "real_machine_evidence": ["docs/research/mcp/v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
         },
@@ -2785,7 +2785,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
+          "real_machine_evidence": ["docs/research/mcp/v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
         },
@@ -2797,7 +2797,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
+          "real_machine_evidence": ["docs/research/mcp/v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
         },
@@ -2809,7 +2809,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
+          "real_machine_evidence": ["docs/research/mcp/v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
         },
@@ -2821,7 +2821,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
+          "real_machine_evidence": ["docs/research/mcp/v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
         },
@@ -2833,7 +2833,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
+          "real_machine_evidence": ["docs/research/mcp/v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
         },
@@ -2845,7 +2845,7 @@
           "tui_action": "none",
           "interactive_tui": "n/a (MCP server not screen-ified; diagnostics surface only)",
           "gui": "consumer:hoxay (#7)",
-          "real_machine_evidence": ["docs/research/mcp-v1-live-verification.md"],
+          "real_machine_evidence": ["docs/research/mcp/v1-live-verification.md"],
           "upstream_gap": null,
           "notes": "exposed via stdio MCP; TUI coverage limited to capability/diagnostics per ADR-0025/0033"
         }
@@ -2854,12 +2854,12 @@
         "contract": "herdr-plugins.tui-surfaces/v2",
         "status": "implemented:#446",
         "evidence": [
-          "spikes/mcp-tui/evidence/",
-          "docs/research/mcp-tui-v2-446.md",
-          "docs/research/native-performance-baseline/142-446-mcp-tui-v2-key.json",
-          "docs/research/mcp-tui-panel-409.md",
-          "docs/research/native-performance-baseline/99-409-mcp-tui-panel.json",
-          "docs/research/native-performance-baseline/100-409-mcp-tui-key.json"
+          "docs/verification/mcp-tui/",
+          "docs/research/mcp/tui-v2-446.md",
+          "docs/verification/performance-baseline/native-performance-baseline/142-446_mcp_tui_v2_key.json",
+          "docs/research/mcp/tui-panel-409.md",
+          "docs/verification/performance-baseline/native-performance-baseline/99-409_mcp_tui_panel.json",
+          "docs/verification/performance-baseline/native-performance-baseline/100-409_mcp_tui_key.json"
         ],
         "notes": "`mcp tui` migrated to tui-surfaces/v2 (#446): read-only diagnostics console mirroring McpSurface.tsx — header action chips ([ kind:all|tools|plugins ]/[ overview ]/[ reference ]/[ raw ]/[ refresh ]; refresh placed last so it survives narrow widths longest), selected-item summary row, scrollable tool/plugin rows with click hit regions and right-aligned status tags; item detail / overview / contract reference / raw JSON render as bordered expanded overlays over the console; help is a modal overlay. Doc-view chips hide <64 cols. All pointer ops keyboard-equivalent.",
         "placements": ["split", "tab"],
@@ -2872,7 +2872,7 @@
           "overlay": "implemented"
         },
         "narrow_mode": "verified 44/70/110 cols; doc-view chips hidden <64, kind+refresh always present, title ellipsizes before chip zone",
-        "coexistence_evidence": "docs/research/tui-v2-coexistence/"
+        "coexistence_evidence": "docs/verification/tui-v2-coexistence/"
       }
     },
     "rebuildup.sessions": {
@@ -2889,8 +2889,8 @@
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#981)",
           "real_machine_evidence": [
-            "docs/research/session-v1-rc-verification.md",
-            "docs/research/session-adopt-migration-verification.md"
+            "docs/research/sessions/v1-rc-verification.md",
+            "docs/research/sessions/adopt-migration-verification.md"
           ],
           "upstream_gap": null,
           "notes": "contract self-description; #479 assessment: n/a — agent-facing ledger (ADR-0040), human reads via CLI + hoxay GUI"
@@ -2904,8 +2904,8 @@
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#981)",
           "real_machine_evidence": [
-            "docs/research/session-v1-rc-verification.md",
-            "docs/research/session-adopt-migration-verification.md"
+            "docs/research/sessions/v1-rc-verification.md",
+            "docs/research/sessions/adopt-migration-verification.md"
           ],
           "upstream_gap": null,
           "notes": "mint ses_ logical session; #479 assessment: n/a — agent-facing ledger (ADR-0040), human reads via CLI + hoxay GUI"
@@ -2919,8 +2919,8 @@
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#981)",
           "real_machine_evidence": [
-            "docs/research/session-v1-rc-verification.md",
-            "docs/research/session-adopt-migration-verification.md"
+            "docs/research/sessions/v1-rc-verification.md",
+            "docs/research/sessions/adopt-migration-verification.md"
           ],
           "upstream_gap": null,
           "notes": "idempotent import of existing native history; #479 assessment: n/a — agent-facing ledger (ADR-0040), human reads via CLI + hoxay GUI"
@@ -2934,8 +2934,8 @@
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#981)",
           "real_machine_evidence": [
-            "docs/research/session-v1-rc-verification.md",
-            "docs/research/session-adopt-migration-verification.md"
+            "docs/research/sessions/v1-rc-verification.md",
+            "docs/research/sessions/adopt-migration-verification.md"
           ],
           "upstream_gap": null,
           "notes": "attach NativeBinding (namespace+ref unique fence); #479 assessment: n/a — agent-facing ledger (ADR-0040), human reads via CLI + hoxay GUI"
@@ -2949,8 +2949,8 @@
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#981)",
           "real_machine_evidence": [
-            "docs/research/session-v1-rc-verification.md",
-            "docs/research/session-adopt-migration-verification.md"
+            "docs/research/sessions/v1-rc-verification.md",
+            "docs/research/sessions/adopt-migration-verification.md"
           ],
           "upstream_gap": null,
           "notes": "record ExecutionRef observation; #479 assessment: n/a — agent-facing ledger (ADR-0040), human reads via CLI + hoxay GUI"
@@ -2964,8 +2964,8 @@
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#981)",
           "real_machine_evidence": [
-            "docs/research/session-v1-rc-verification.md",
-            "docs/research/session-adopt-migration-verification.md"
+            "docs/research/sessions/v1-rc-verification.md",
+            "docs/research/sessions/adopt-migration-verification.md"
           ],
           "upstream_gap": null,
           "notes": "read-only continuation plan for a session; #479 assessment: n/a — agent-facing ledger (ADR-0040), human reads via CLI + hoxay GUI"
@@ -2979,8 +2979,8 @@
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#981, #990)",
           "real_machine_evidence": [
-            "docs/research/session-v1-rc-verification.md",
-            "docs/research/session-adopt-migration-verification.md"
+            "docs/research/sessions/v1-rc-verification.md",
+            "docs/research/sessions/adopt-migration-verification.md"
           ],
           "upstream_gap": null,
           "notes": "branch a session with lineage; #479 assessment: n/a — agent-facing ledger (ADR-0040), human reads via CLI + hoxay GUI; hoxay#990 GUI mutation consumer (no CAS — create-class); ADR-0041 §6: human surface = hoxay GUI, TUI stays n/a"
@@ -2994,8 +2994,8 @@
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#981)",
           "real_machine_evidence": [
-            "docs/research/session-v1-rc-verification.md",
-            "docs/research/session-adopt-migration-verification.md"
+            "docs/research/sessions/v1-rc-verification.md",
+            "docs/research/sessions/adopt-migration-verification.md"
           ],
           "upstream_gap": null,
           "notes": "record transfer intent; #479 assessment: n/a — agent-facing ledger (ADR-0040), human reads via CLI + hoxay GUI"
@@ -3009,8 +3009,8 @@
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#981, #990)",
           "real_machine_evidence": [
-            "docs/research/session-v1-rc-verification.md",
-            "docs/research/session-adopt-migration-verification.md"
+            "docs/research/sessions/v1-rc-verification.md",
+            "docs/research/sessions/adopt-migration-verification.md"
           ],
           "upstream_gap": null,
           "notes": "close session (idempotent); #479 assessment: n/a — agent-facing ledger (ADR-0040), human reads via CLI + hoxay GUI; hoxay#990 GUI mutation consumer — CAS --expected-revision + stale_revision/session_closed conflict reload; ADR-0041 §6: human surface = hoxay GUI, TUI stays n/a"
@@ -3024,8 +3024,8 @@
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#981)",
           "real_machine_evidence": [
-            "docs/research/session-v1-rc-verification.md",
-            "docs/research/session-adopt-migration-verification.md"
+            "docs/research/sessions/v1-rc-verification.md",
+            "docs/research/sessions/adopt-migration-verification.md"
           ],
           "upstream_gap": null,
           "notes": "session list; #479 assessment: n/a — agent-facing ledger (ADR-0040), human reads via CLI + hoxay GUI"
@@ -3039,8 +3039,8 @@
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#981)",
           "real_machine_evidence": [
-            "docs/research/session-v1-rc-verification.md",
-            "docs/research/session-adopt-migration-verification.md"
+            "docs/research/sessions/v1-rc-verification.md",
+            "docs/research/sessions/adopt-migration-verification.md"
           ],
           "upstream_gap": null,
           "notes": "session detail; #479 assessment: n/a — agent-facing ledger (ADR-0040), human reads via CLI + hoxay GUI"
@@ -3054,8 +3054,8 @@
           "interactive_tui": "n/a",
           "gui": "consumer:hoxay (#981)",
           "real_machine_evidence": [
-            "docs/research/session-v1-rc-verification.md",
-            "docs/research/session-adopt-migration-verification.md"
+            "docs/research/sessions/v1-rc-verification.md",
+            "docs/research/sessions/adopt-migration-verification.md"
           ],
           "upstream_gap": null,
           "notes": "session event history; #479 assessment: n/a — agent-facing ledger (ADR-0040), human reads via CLI + hoxay GUI"

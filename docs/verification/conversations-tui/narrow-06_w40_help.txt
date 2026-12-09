@@ -1,0 +1,19 @@
+# scenario=narrow step=06-w40-help size=40x18 bg_rows=[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+ ┌────────────────────────────────────┐
+ │help                                │
+▌│                                    │…
+ │conversations TUI keymap            │…
+ │                                    │e
+ │  ↑↓/jk             move / scroll   │…
+ │  pgup/pgdn/space   page            │t
+ │  enter             history / detail│
+ │  /                 filter sessions │
+ │  s                 search all sessi│
+ │  i                 reindex (confirm│
+ │  n/p               next/prev page (│
+ │  r                 reload          │
+ │  ?                 help            │
+ │  esc/q             back / quit     │
+ │                                    │
+ │Reads go through the conversations C│
+ └────────────────────────────────────┘

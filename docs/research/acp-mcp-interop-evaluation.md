@@ -13,9 +13,9 @@ Pins and authorities:
 - Prior boundary decisions: ADR-0019 (#102, structured dialogs),
   ADR-0025 (#135, MCP outside-agent boundary), ADRs 0031–0033 (#228/#229,
   TUI surface).
-- Upstream inventories: `docs/research/mcp-upstream-inventory.md`
+- Upstream inventories: `docs/research/mcp/upstream-inventory.md`
   (t3code `9cc4018c`, herdr 0.9.5 / API protocol 22),
-  `docs/research/secrets-remote-devices-inventory.md`.
+  `docs/research/secrets/remote-devices-inventory.md`.
 - Filed upstream gaps already on record: herdrdev/herdr#6191
   (`agent_session_path`, closed NOT_PLANNED), #6196 (structured
   dialogs), #6197 (message admission / queue-steer), #6199 (remote
@@ -117,7 +117,7 @@ requirements; **#290 changes nothing in `rebuildup.mcp`.**
   (read surface T2/#138, mutations T3/#139, events T4/#140); tools,
   access levels, stale-generation guards, and gap/resync semantics are
   contract-tested (`tests/mcp-*.test.ts`) and live-verified
-  (`docs/research/mcp-v1-live-verification.md`).
+  (`docs/research/mcp/v1-live-verification.md`).
 - **stdio-first:** already the only v1 transport — per-client stdio
   JSON-RPC spawned from user MCP client config; no resident process,
   no daemon, no inbound HTTP/OAuth (remote is the filed upstream gap

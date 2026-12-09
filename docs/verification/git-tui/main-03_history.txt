@@ -1,0 +1,33 @@
+# scenario=main step=03-history size=110x32 bg_rows=[4]
+git-tui-repo  ⎇ main · 3 changes                                                                      refresh
+ changes  commit  history  compare  sync
+history
+filter: author or subject
+ 46be987 expand fixture files  t
+ 28ffcc2 init  t
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Git j/k select · enter show · d diff vs parent · b branches · / filter · ? help

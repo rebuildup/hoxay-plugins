@@ -656,7 +656,16 @@ fn cmd_capability(options: &CliOptions) -> Result<Value, CliFailure> {
     let invalid_json: Vec<Value> = loaded
         .invalid_bindings
         .iter()
-        .map(|b| json!({ "name": b.name, "error": b.error }))
+        .map(|b| {
+            let mut v = json!({ "name": b.name, "error": b.error });
+            if let Some(env) = &b.env {
+                v["env"] = json!(env);
+            }
+            if let Some(r) = &b.ref_ {
+                v["ref"] = json!(r);
+            }
+            v
+        })
         .collect();
 
     Ok(json!({
@@ -887,7 +896,7 @@ fn cmd_config(options: &CliOptions) -> Result<Value, CliFailure> {
             "ok": true,
             "action": "init",
             "file": file,
-            "note": "edit bindings under the 'bindings' array; see docs/specs/secrets.md",
+            "note": "edit bindings under the 'bindings' array; see docs/specs/access/secrets.md",
         }));
     }
     let loaded = load_config(options.config_dir.as_deref()).map_err(secrets_failure)?;
@@ -915,7 +924,16 @@ fn cmd_config(options: &CliOptions) -> Result<Value, CliFailure> {
         "invalid_bindings": loaded
             .invalid_bindings
             .iter()
-            .map(|b| json!({ "name": b.name, "error": b.error }))
+            .map(|b| {
+                let mut v = json!({ "name": b.name, "error": b.error });
+                if let Some(env) = &b.env {
+                    v["env"] = json!(env);
+                }
+                if let Some(r) = &b.ref_ {
+                    v["ref"] = json!(r);
+                }
+                v
+            })
             .collect::<Vec<_>>(),
         "warnings": loaded.warnings,
         "generated_at": now(),

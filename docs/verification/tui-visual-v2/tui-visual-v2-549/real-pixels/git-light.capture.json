@@ -1,0 +1,14 @@
+{
+  "name": "git-light",
+  "theme": "light",
+  "surface": "git",
+  "cols": 120,
+  "rows": 36,
+  "anchors": ["git-tui-repo", "src/lib.rs", "src/scratch.txt", "staged (1)"],
+  "window_id": 24453,
+  "ghostty_pid": 63445,
+  "child_pid": 63454,
+  "typescript": "/tmp/tui-capture/work/git-light-1796748641.typescript",
+  "runner": "/tmp/tui-capture/runners/git-light-1796748641.sh",
+  "captured_at": "2026-12-09T01:50:44+0900"
+}

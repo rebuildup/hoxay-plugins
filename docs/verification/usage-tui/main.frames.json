@@ -1,0 +1,16 @@
+{
+  "01_usage_console": 4578,
+  "02_usage_scrolled": 4753,
+  "03_breakdown_menu": 7661,
+  "04_breakdown_rows": 9520,
+  "05_detail_canvas": 12089,
+  "06_window_menu": 16433,
+  "07_window_applied": 20258,
+  "08_provider_draft": 21004,
+  "09_provider_applied": 23258,
+  "10_quota": 28277,
+  "11_quota_selected": 28885,
+  "12_quota_detail": 31020,
+  "13_cost": 38728,
+  "14_divergence": 43853
+}

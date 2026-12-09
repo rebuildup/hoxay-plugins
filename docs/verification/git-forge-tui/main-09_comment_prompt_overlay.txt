@@ -1,0 +1,33 @@
+# scenario=main step=09-comment-prompt-overlay size=110x32 bg_rows=[11, 12, 13, 14, 15, 16, 17, 18]
+#7  Add forge TUI parity fixes                                                               ● open  mergeable
+by @octo · feat/forge-parity → main · +12 −3 · 2 files · updated 2025-01-02T00:00:00Z
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+--- body ---
+Body text for the evidence PR.
+head sha (expect-head): 0123456789abcdef0123456789abcdef01234567
+
+
+
+
+
+                         ┌──────────────────────────────────────────────────────────┐
+                         │git forge                                              esc│
+                         │                                                          │
+                         │PR comment body (required)                                │
+                         │> hello from v2 tui▏                                      │
+                         │                                                          │
+                         │enter submit  esc cancel                                  │
+                         └───────��──────────────────────────────────────────────────┘
+
+
+
+
+
+
+
+
+
+
+                                                                                                           1/3
+c commen     reviewers   url   merge   review   comment   logs   checks   reviews   comments   refresh   back
+

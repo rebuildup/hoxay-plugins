@@ -11,7 +11,7 @@ Issue #22 (Program: T3 Code 機能の最大化と herdr エコシステムへの
 | `docs/program/feature-ledger.json` | 機械可読台帳 (schema_version 1.0.0) |
 | `docs/program/README.md` | 本ファイル。索引・依存グラフ・リリース計画 |
 | `docs/program/tui-coverage.json` / `tui-coverage.md` | #228 TUI program のコマンド単位 CLI/TUI/GUI/実機/upstream-gap 台帳 (機械可読 + 人間向け索引) |
-| `docs/contracts/tui-v1.md` | TUI surface の規範契約 (`herdr-plugins.tui/v1`)。#230–#233 が実装する基準 |
+| `docs/contracts/tui/v1.md` | TUI surface の規範契約 (`herdr-plugins.tui/v1`)。#230–#233 が実装する基準 |
 | `docs/research/t3code-feature-inventory.md` | 初期調査の履歴 (正本は本ディレクトリ) |
 
 ### 台帳スキーマ (`schema_version: "1.0.0"`)
@@ -102,7 +102,7 @@ Issue 番号ベースの直列・blocked-by 関係 (release-0-2-0):
 | --- | --- | --- | --- |
 | release-0-1-0 | (済) | `inbox-organize` (#7 契約), `git-readonly` (#20/#21) | リリース済み |
 | release-0-2-0 | #2, #23, #24, #25, #35-#39 | Source Control 一連: `git-files-diff`, `git-history-compare`, `git-write-local`, `git-remote-sync`, `forge-github` | 実装完了・リリース承認待ち (#25 残差は後続 train) — リリース済み v0.2.0 (tag `v0.2.0`, PR #55) |
-| release-0-3-0 | #26, #3, #48-#53, #65-#69 | `projects-multi-repo`, `project-scripts` | RC 検証済み・リリース承認待ち (#69: 監査3項目収束 + `docs/research/rc-0-3-0-verification.md`。残差: #60 自動トリガー、#70 clone/init/publish+worktree 関連付け) — リリース済み v0.3.0 (tag `v0.3.0`, PR #63) |
+| release-0-3-0 | #26, #3, #48-#53, #65-#69 | `projects-multi-repo`, `project-scripts` | RC 検証済み・リリース承認待ち (#69: 監査3項目収束 + `docs/research/release-candidates/rc-0-3-0-verification.md`。残差: #60 自動トリガー、#70 clone/init/publish+worktree 関連付け) — リリース済み v0.3.0 (tag `v0.3.0`, PR #63) |
 | release-0-4-0 | #4, #72-#75, #94 | `checkpoints` (#23/#24/#26/#5 と接続) | 実装完了・RC 検証済み (macOS/herdr 0.9.5, `rc-0-4-0-verification.md`)・リリース承認待ち。残差: turn boundary 等の上流 gap (spec 記録)・#83/#96・Linux/Windows 導入検証 — リリース済み v0.4.0 (tag `v0.4.0`, PR #98) |
 | release-0-5-0 | #5, #28, #86-#93 | `conversations`, `usage-quota` | 実装完了・両契約 v1 stable・実データ検証済み (`conversations-v1-real-data-verification.md`, `usage-v1-real-data-verification.md`)・リリース承認待ち。upstream gap は herdrdev/herdr#6191 起票済み。usage 残差: claude quota ok 経路は org OAuth policy で未達 (request_failed を誠実に報告)・hub quota は単体テストのみ・Linux/Windows 未検証 — リリース済み v0.5.0 (tag `v0.5.0`, PR #115) |
 | release-0-6-0 | #27, #6, #29, #99-#110 | `provider-controls-composer`, `handoff-delegation`, `text-generation` | 実装完了・リリース承認待ち。upstream gap は herdrdev/herdr#6196 (dialogs) / #6197 (queue/steer) 起票済み。実機検証: `controls-v1-live-verification.md`, `handoff-v1-live-verification.md`, `handoff-remote-api-verification.md`, `textgen-v1-*-verification.md` — リリース済み v0.6.0 (tag `v0.6.0`, PR #134) |
@@ -110,7 +110,7 @@ Issue 番号ベースの直列・blocked-by 関係 (release-0-2-0):
 | release-0-8-0 | #34, #160, #161, #167 | `secrets-remote-devices` 棚卸し・責務割当 + 残差 `rebuildup.secrets` / `rebuildup.machines` | 実装完了・RC 検証済み (macOS/herdr 0.9.5, `rc-0-8-0-verification.md`, audit 境界違反なし)・リリース承認待ち。upstream-blocked/out-of-scope 残差は台帳 `secrets-remote-devices` の verification に記録 — リリース済み v0.8.0 (tag `v0.8.0`, PR #169。公開前修正: #209/#199/#211) |
 | release-0-9-0 | #25, #33, #60, #70, #132, #7, #171-#186, #214 | `forge-github` 拡張 (git v0.6.0: PR read/mutation/merge + issue surface + pane links), `inbox-extensions` (inbox v0.5.0: pin/archive/order/search/links/transitions/watch-pr), `project-scripts`+`projects-multi-repo` (projects v0.4.0: runOnWorktreeCreate/runOnSettle/stopOnSettle triggers + repo↔worktree read association), `text-generation` (#186 JSON 耐性) | 実装完了・RC 検証済み (macOS/herdr 0.9.5, `rc-0-9-0-verification.md`, audit で O1 軽微指摘のみ)・リリース承認待ち。残差: 実 forge mutation 未実施 (契約テスト証跡)・#209/#211・Linux/Windows 未検証 — リリース済み v0.9.0 (tag `v0.9.0`, PR #217。公開前修正: #216/O2 + 0-8.0 propagation) |
 | release-0-10-0 | #221, #222, #224 | capability `mutation_commands` 告知統一 + tests Windows fixture 隔離 | 実装済み (release-0-10-0 tip が TUI train の base) |
-| release-0-11-0 | #228-#234 | `tui-first-class`: 全14 plugin の TUI 利用面 (foundation #229 → #230-#233 → RC #234) | 設計確定 (#229): ADR-0031/0032/0033 + `docs/contracts/tui-v1.md` + `docs/program/tui-coverage.json`。実装これから |
+| release-0-11-0 | #228-#234 | `tui-first-class`: 全14 plugin の TUI 利用面 (foundation #229 → #230-#233 → RC #234) | 設計確定 (#229): ADR-0031/0032/0033 + `docs/contracts/tui/v1.md` + `docs/program/tui-coverage.json`。実装これから |
 | 上流待ち | #8, #9 | `attention-granularity`, `agent-view-namespacing` | upstream Issue 候補 |
 | 責務外 | — | `client-polish-misc`, `execution-runtime` | out-of-scope |
 | 後続検討 | #25 残差 | `forge-non-github` | GitHub 基盤 (#39) 後に Forge 別分解 |

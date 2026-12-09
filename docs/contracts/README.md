@@ -5,17 +5,23 @@ breaking changes require a new contract id (`/v2`), additive fields
 and commands extend v1 in place.
 
 Cross-plugin surface contracts that are not tied to a single plugin's
-data live here too: `tui-v1.md` (`herdr-plugins.tui/v1`) is the shared
+data live here too: `tui/v1.md` (`herdr-plugins.tui/v1`) is the shared
 interactive-terminal-surface contract for program #228 (ADRs
-0031–0033), and `tui-surfaces-v1.md` (`herdr-plugins.tui-surfaces/v1`)
+0031–0033), and `tui/surfaces-v1.md` (`herdr-plugins.tui-surfaces/v1`)
 norms the in-screen information architecture — panel kinds, bands,
 focus, pointer operation, narrow-width degradation — for program #392
-(ADR-0038). `tui-surfaces-v2.md` (`herdr-plugins.tui-surfaces/v2`)
+(ADR-0038). `tui/surfaces-v2.md` (`herdr-plugins.tui-surfaces/v2`)
 supersedes it for new work and migrations: it separates herdr auxiliary
 placement (split beside agent panes, narrow-first) from the in-surface
 IA, which follows the hoxay GUI operation model (direct buttons, input
 fields, menus, state representations) with per-plugin composition —
-program #392 scope revision (ADR-0039).
+program #392 scope revision (ADR-0039). `tui/visual-v2.md` is the
+canonical TUI visual/IA/operation specification: per-surface
+composition archetypes, shared semantic elements and measurement
+rules, theme contrast floors on all painted surfaces, and normative
+per-screen wireframes for every plugin surface (supersedes
+`tui/visual-v1.md`; amended to v2.1 by the #549 independent visual
+review).
 
 ## Shared conventions
 

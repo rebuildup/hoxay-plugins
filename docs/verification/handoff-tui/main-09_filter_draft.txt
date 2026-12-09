@@ -1,0 +1,31 @@
+# scenario=main step=09-filter-draft size=100x30 bg_rows=[3]
+ handoffs — 1 record · all statuses · no pinned target                    create   status   refresh
+/ pending▏
+ pending (1)
+▌ native resume  created 2d · src w1:p3                                                   ⇄ delegate
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter detail · c create · f status · r refresh · / filter · ? help · q quit

@@ -1,0 +1,31 @@
+# scenario=main step=18-help size=100x30 bg_rows=[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]
+ inbox — inbox-tui549  5/5                                                                  refresh
+ inbox  all  hidden  attention  log                                                         filter:
+      ┌──────────────────────────────────────────────────────────────────────────────────────┐
+      │Inbox TUI keymap                                                                   esc│
+      │                                                                                      │
+      │  1-5/tab           section: inbox / all / hidden / attention / log                   │
+      │  f                 cycle section forward                                             │
+      │  shift+tab         cycle section backward                                            │
+      │  ↑/k/↓/j           move selection (log: scroll)                                      │
+      │  pgup/pgdn         page                                                              │
+      │  home/end          first / last                                                      │
+      │  /                 filter field (text search)                                        │
+      │  enter             item detail                                                       │
+      │  s                 settle pane (confirm)                                             │
+      │  n                 snooze pane — preset menu (confirm)                               │
+      │  r                 restore pane (confirm)                                            │
+      │  p                 pin / unpin (confirm)                                             │
+      │  a                 archive / unarchive (confirm)                                     │
+      │  [/]               move up / down in order group (confirm)                           │
+      │  l                 link PR/Issue (confirm)                                           │
+      │  u                 unlink PR/Issue (confirm)                                         │
+      │  m                 item actions menu                                                 │┘
+      │  5/t               organize-transition log (read-only)                               │
+      │  c                 run reconcile now (explicit, confirm)                             │
+      │  R                 refresh list (read-only)                                          │
+      │  ?/h               help                                                              │
+      │                                                                                      │
+      │                                                                            esc close │
+      └──────────────────────────────────────────────────────────────────────────────────────┘
+  j/k scroll · esc/q close                                                                  …

@@ -851,6 +851,7 @@ pub fn cmd_log(options: &mut CliOptions) -> Result<Value, RunError> {
         since: flag_value(&options.args, "--since"),
         until: flag_value(&options.args, "--until"),
         pathspec: pathspec.clone(),
+        range: None,
     };
     let result = git::collect_log(
         Path::new(&repo.root),

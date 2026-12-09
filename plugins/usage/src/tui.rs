@@ -31,7 +31,7 @@ use crossterm::event::{
     self, Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use ratatui::layout::Rect;
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use ratatui::Terminal;
@@ -40,8 +40,15 @@ use unicode_width::UnicodeWidthStr;
 
 // Shared safety helpers (ADR-0036): every untrusted string that can
 // reach the renderer goes through `sanitize_display` first.
+use hoxay_tui::console::{
+    console_bands, context_strip, footer_text as console_footer_text, render_list_row, resize_hint,
+    Badge, ConsoleBands, KeyHint, ListRow, MeterSpec, RowAction,
+};
+use hoxay_tui::elements::{button, dialog_header, pad_row, ButtonKind, HitId, HitMap};
 use hoxay_tui::safety::sanitize_display;
-use hoxay_tui::text::ellipsize;
+use hoxay_tui::shell::{self, DialogWidth};
+use hoxay_tui::text::{ellipsize, pad_start, wrap_text};
+use hoxay_tui::theme::Theme;
 
 const PLUGIN_ID: &str = "rebuildup.usage";
 const ENTRYPOINT_ID: &str = "main";
@@ -257,7 +264,7 @@ fn fmt_int(n: f64) -> String {
 
 fn fmt_usd(n: Option<f64>) -> String {
     match n {
-        None => "(not reported)".to_string(),
+        None => "—".to_string(),
         Some(v) => {
             if v < 0.01 {
                 format!("${:.6}", v)
@@ -266,6 +273,30 @@ fn fmt_usd(n: Option<f64>) -> String {
             }
         }
     }
+}
+
+/// Compact human unit for token-scale counts (`12.4M`, `340k`,
+/// `1.2B`). `None`/non-finite renders `—` — unknown stays distinct
+/// from a real zero (tui-visual-v2 §3.8.1).
+fn fmt_compact(n: Option<f64>) -> String {
+    let Some(n) = n else {
+        return "—".to_string();
+    };
+    if !n.is_finite() || n < 0.0 {
+        return "—".to_string();
+    }
+    let v = n.round();
+    let (div, suffix) = if v >= 1e9 {
+        (1e9, "B")
+    } else if v >= 1e6 {
+        (1e6, "M")
+    } else if v >= 1e3 {
+        (1e3, "k")
+    } else {
+        return fmt_int(v);
+    };
+    let s = format!("{:.1}", v / div);
+    format!("{}{}", s.trim_end_matches(".0"), suffix)
 }
 
 fn arr(v: Option<&Value>) -> Vec<&Value> {
@@ -317,7 +348,6 @@ fn clip(text: &str, width: usize) -> String {
     out
 }
 
-#[cfg(test)]
 fn display_width(text: &str) -> usize {
     UnicodeWidthStr::width(text)
 }
@@ -841,6 +871,114 @@ fn window_used(windows: Option<&Value>) -> String {
         .join(", ")
 }
 
+fn first_quota_window(data: &Value) -> Option<&Value> {
+    arr(data.get("windows")).first().copied().or_else(|| {
+        data.get("account")
+            .and_then(|a| arr(a.get("windows")).first().copied())
+    })
+}
+
+fn quota_status(data: &Value) -> String {
+    jstr(data.get("status"))
+        .or_else(|| data.get("account").and_then(|a| jstr(a.get("status"))))
+        .or_else(|| jstr(data.get("hub_status")))
+        .unwrap_or_else(|| "?".to_string())
+}
+
+fn quota_reset_label(window: &Value) -> Option<String> {
+    if let Some(raw) = jstr(window.get("resets_at")) {
+        let parsed = chrono::DateTime::parse_from_rfc3339(&raw).ok()?;
+        let delta = parsed.with_timezone(&chrono::Utc) - chrono::Utc::now();
+        let mins = delta.num_minutes().max(0);
+        return Some(if mins >= 120 {
+            format!("resets {}h", (mins + 30) / 60)
+        } else if mins >= 1 {
+            format!("resets {}m", mins)
+        } else {
+            "resets now".to_string()
+        });
+    }
+    window
+        .get("reset_at")
+        .and_then(|v| v.as_i64())
+        .map(|epoch| {
+            let delta = epoch - chrono::Utc::now().timestamp();
+            if delta >= 7200 {
+                format!("resets {}h", (delta + 1800) / 3600)
+            } else if delta >= 60 {
+                format!("resets {}m", delta / 60)
+            } else {
+                "resets now".to_string()
+            }
+        })
+}
+
+fn quota_row_model(item: &ListItem, width: u16, theme: &Theme) -> ListRow {
+    let mut row = ListRow::new(&item.label);
+    let status = quota_status(&item.data);
+    let normalized = status.to_ascii_lowercase();
+    let (glyph, style, priority) = if normalized == "ok" || normalized == "available" {
+        ("✓", theme.success, 20)
+    } else if normalized.contains("unsupported") || normalized.contains("unavailable") {
+        ("…", theme.info, 10)
+    } else if normalized.contains("expired")
+        || normalized.contains("fail")
+        || normalized.contains("error")
+    {
+        ("✗", theme.error, 0)
+    } else {
+        ("⚠", theme.warning, 5)
+    };
+    row.badges.push(Badge::new(glyph, &status, style, priority));
+
+    if let Some(window) = first_quota_window(&item.data) {
+        if let Some(percent) = window.get("used_percent").and_then(|v| v.as_f64()) {
+            if width >= 56 {
+                let ratio = (percent / 100.0).clamp(0.0, 1.0);
+                let fill = if percent >= 90.0 {
+                    theme.error
+                } else if percent >= 75.0 {
+                    theme.warning
+                } else {
+                    theme.success
+                };
+                row.meter = Some(MeterSpec {
+                    width: if width >= 92 { 10 } else { 8 },
+                    ratio,
+                    fill,
+                    empty: theme.muted,
+                });
+            }
+            let mut metadata = format!(
+                "{} · {:.0}%",
+                jstr(window.get("label"))
+                    .or_else(|| jstr(window.get("id")))
+                    .unwrap_or_else(|| "window".to_string()),
+                percent
+            );
+            if let Some(reset) = quota_reset_label(window) {
+                metadata.push_str(" · ");
+                metadata.push_str(&reset);
+            }
+            row.metadata = metadata;
+        } else {
+            // A reported window without a known limit gets no meter
+            // and an honest "unknown" — never a zero-filled bar
+            // (tui-visual-v2 §3.8.1).
+            let label = jstr(window.get("label"))
+                .or_else(|| jstr(window.get("id")))
+                .unwrap_or_else(|| "window".to_string());
+            row.metadata = format!("{} · usage unknown", label);
+        }
+    } else if let Some(detail) = jstr(item.data.get("detail")) {
+        row.metadata = detail;
+    }
+    if jbool(item.data.get("stale")) {
+        row.badges.push(Badge::new("⚠", "stale", theme.warning, 1));
+    }
+    row
+}
+
 /// `divergenceItems` from tui.ts.
 fn divergence_items(payload: &Value) -> Vec<ListItem> {
     arr(payload.get("comparisons"))
@@ -861,8 +999,8 @@ fn divergence_items(payload: &Value) -> Vec<ListItem> {
             }
             if let Some(measured) = rec(c.get("measured")) {
                 bits.push(format!(
-                    "measured total_tokens={}",
-                    fmt_int(num(measured.get("total_tokens")))
+                    "measured {} tokens",
+                    fmt_compact(num_or_null(measured.get("total_tokens")))
                 ));
             }
             ListItem {
@@ -874,205 +1012,397 @@ fn divergence_items(payload: &Value) -> Vec<ListItem> {
         .collect()
 }
 
-// --- usage / cost report lines ---------------------------------------------------------
+// --- usage / cost overview rows (tui-visual-v2 §3.8.1) ------------------------------
 
-fn breakdown_lines(breakdowns: Option<&Value>, dims: &[&str], max_rows: usize) -> Vec<String> {
-    let mut lines = Vec::new();
-    let Some(breakdowns) = breakdowns else {
-        return lines;
-    };
-    for dim in dims {
-        let rows = arr(breakdowns.get(*dim));
-        if rows.is_empty() {
-            continue;
-        }
-        lines.push(format!("  {}:", dim));
-        for r in rows.iter().take(max_rows) {
-            let key = jstr(r.get("key")).unwrap_or_else(|| "(none)".to_string());
-            let cost = r
-                .get("provider_reported_cost_usd")
-                .and_then(|v| v.as_f64())
-                .map(|c| format!(" · cost {}", fmt_usd(Some(c))))
-                .unwrap_or_default();
-            lines.push(format!(
-                "    {:<28} ev={:>7} in={:>10} out={:>10} total={:>12}{}",
-                clip(&key, 28),
-                fmt_int(num(r.get("events"))),
-                fmt_int(num(r.get("input_tokens"))),
-                fmt_int(num(r.get("output_tokens"))),
-                fmt_int(num(r.get("total_tokens"))),
-                cost,
-            ));
-        }
-        if rows.len() > max_rows {
-            lines.push(format!("    … {} more (b — browse)", rows.len() - max_rows));
-        }
-    }
-    lines
+/// One provider's comparison stats, all token counts optional so a
+/// missing field stays `—` rather than impersonating zero.
+struct ProvStat {
+    name: String,
+    input: Option<f64>,
+    output: Option<f64>,
+    cache: Option<f64>,
+    total: Option<f64>,
+    cost: Option<f64>,
 }
 
-/// `usageReportLines` from tui.ts.
-fn usage_report_lines(payload: &Value, title_is_cost: bool) -> Vec<String> {
-    let mut lines: Vec<String> = Vec::new();
+fn cache_tokens_for(payload: &Value, provider: &str) -> Option<f64> {
+    arr(payload
+        .get("cache_tokens")
+        .and_then(|c| c.get("providers")))
+    .iter()
+    .find(|p| jstr(p.get("provider")).as_deref() == Some(provider))
+    .map(|p| {
+        num_or_null(p.get("cache_read_input_tokens")).unwrap_or(0.0)
+            + num_or_null(p.get("cache_creation_input_tokens")).unwrap_or(0.0)
+    })
+}
+
+fn prov_stats(payload: &Value) -> Vec<ProvStat> {
+    arr(payload
+        .get("breakdowns")
+        .and_then(|b| b.get("by_provider")))
+    .iter()
+    .map(|r| {
+        let name = jstr(r.get("key")).unwrap_or_else(|| "(none)".to_string());
+        ProvStat {
+            cache: cache_tokens_for(payload, &name),
+            name,
+            input: num_or_null(r.get("input_tokens")),
+            output: num_or_null(r.get("output_tokens")),
+            total: num_or_null(r.get("total_tokens")),
+            cost: num_or_null(r.get("provider_reported_cost_usd")),
+        }
+    })
+    .collect()
+}
+
+fn stat_line(label: &str, value: &str, theme: &Theme) -> BodyRow {
+    BodyRow::plain(Line::from(vec![
+        Span::styled(format!(" {}", label), theme.muted),
+        Span::styled(format!("  {}", value), theme.foreground),
+    ]))
+}
+
+/// Provider comparison block. `>=80` cols get the aligned table
+/// (name, proportional bar, in/out/cache/total columns); narrower
+/// widths stack label/value pairs and wrap — digits and units are
+/// never cropped (tui-visual-v2 §3.8.1).
+fn provider_rows(stats: &[ProvStat], width: u16, theme: &Theme) -> Vec<BodyRow> {
+    let mut rows = Vec::new();
+    if stats.is_empty() {
+        return rows;
+    }
+    let max_total = stats
+        .iter()
+        .filter_map(|s| s.total)
+        .fold(0.0f64, f64::max);
+    let table = width >= 80;
+    if table {
+        // Column widths from the formatted values so every row aligns.
+        let name_w = stats
+            .iter()
+            .map(|s| display_width(&s.name))
+            .max()
+            .unwrap_or(0)
+            .max(4);
+        // Shared fixed bar width per geometry (#549 R3-02): >=16 cells
+        // at >=92 cols so provider bars are directly comparable.
+        let bar_w = if width >= 92 { 16 } else { 10 };
+
+        let iw = stats
+            .iter()
+            .map(|s| display_width(&fmt_compact(s.input)))
+            .max()
+            .unwrap_or(1);
+        let ow = stats
+            .iter()
+            .map(|s| display_width(&fmt_compact(s.output)))
+            .max()
+            .unwrap_or(1);
+        let cw = stats
+            .iter()
+            .map(|s| display_width(&fmt_compact(s.cache)))
+            .max()
+            .unwrap_or(1);
+        let tw = stats
+            .iter()
+            .map(|s| display_width(&fmt_compact(s.total)))
+            .max()
+            .unwrap_or(1);
+        for s in stats {
+            let name = ellipsize(&sanitize_display(&s.name), name_w);
+            let mut spans = vec![Span::styled(format!(" {}", name), theme.foreground)];
+            let pad = name_w.saturating_sub(display_width(&name));
+            spans.push(Span::raw(" ".repeat(pad + 1)));
+            // Bar proportional to the largest known total; the numeric
+            // total always accompanies it. Unknown stays distinct from
+            // zero — an em-dash, never an empty bar that reads as 0%.
+            match s.total {
+                Some(t) if max_total > 0.0 => {
+                    let filled =
+                        ((t / max_total).clamp(0.0, 1.0) * bar_w as f64).round() as usize;
+                    spans.push(Span::styled("█".repeat(filled.min(bar_w)), theme.primary));
+                    spans.push(Span::styled(
+                        "░".repeat(bar_w.saturating_sub(filled)),
+                        theme.muted,
+                    ));
+                }
+                Some(_) => {
+                    spans.push(Span::styled("░".repeat(bar_w), theme.muted));
+                }
+                None => {
+                    spans.push(Span::styled("—", theme.muted));
+                }
+            }
+            spans.push(Span::raw(" "));
+            spans.push(Span::styled(
+                pad_start(&fmt_compact(s.total), tw),
+                theme.foreground.add_modifier(Modifier::BOLD),
+            ));
+            spans.push(Span::raw("  in "));
+            spans.push(Span::styled(
+                pad_start(&fmt_compact(s.input), iw),
+                theme.foreground,
+            ));
+            spans.push(Span::raw("  out "));
+            spans.push(Span::styled(
+                pad_start(&fmt_compact(s.output), ow),
+                theme.foreground,
+            ));
+            spans.push(Span::raw("  cache "));
+            spans.push(Span::styled(
+                pad_start(&fmt_compact(s.cache), cw),
+                theme.foreground,
+            ));
+            if let Some(c) = s.cost {
+                spans.push(Span::raw("  "));
+                spans.push(Span::styled(
+                    format!("cost {}", fmt_usd(Some(c))),
+                    theme.muted,
+                ));
+            }
+            rows.push(BodyRow::plain(Line::from(spans)));
+        }
+        return rows;
+    }
+    // Stacked: name + bar + total on one row, in/out/cache wrapped on
+    // the next — wrap_text hard-splits only over-wide words, so a
+    // number is never cut mid-value. Column widths are shared across
+    // providers so bars, totals, and the stat numbers align vertically
+    // (#599 review: tracks must not shift per row).
+    let tw = stats
+        .iter()
+        .map(|s| display_width(&fmt_compact(s.total)))
+        .max()
+        .unwrap_or(1);
+    let iw = stats
+        .iter()
+        .map(|s| display_width(&fmt_compact(s.input)))
+        .max()
+        .unwrap_or(1);
+    let ow = stats
+        .iter()
+        .map(|s| display_width(&fmt_compact(s.output)))
+        .max()
+        .unwrap_or(1);
+    let cw = stats
+        .iter()
+        .map(|s| display_width(&fmt_compact(s.cache)))
+        .max()
+        .unwrap_or(1);
+    const STACK_BAR: usize = 8;
+    let cluster_w = STACK_BAR + 1 + tw;
+    for s in stats {
+        let total_text = pad_start(&fmt_compact(s.total), tw);
+        let name = ellipsize(
+            &sanitize_display(&s.name),
+            (width as usize)
+                .saturating_sub(cluster_w + 2)
+                .max(4),
+        );
+        // Right cluster: fixed-width bar + space + right-aligned
+        // total — identical geometry on every provider row.
+        let used = 1 + display_width(&name);
+        let mut spans = vec![Span::styled(format!(" {}", name), theme.foreground)];
+        spans.push(Span::raw(" ".repeat(
+            (width as usize).saturating_sub(used + cluster_w),
+        )));
+        match s.total {
+            Some(t) if max_total > 0.0 => {
+                let filled =
+                    ((t / max_total).clamp(0.0, 1.0) * STACK_BAR as f64).round() as usize;
+                spans.push(Span::styled(
+                    "█".repeat(filled.min(STACK_BAR)),
+                    theme.primary,
+                ));
+                spans.push(Span::styled(
+                    "░".repeat(STACK_BAR.saturating_sub(filled)),
+                    theme.muted,
+                ));
+            }
+            Some(_) => spans.push(Span::styled("░".repeat(STACK_BAR), theme.muted)),
+            None => spans.push(Span::styled("—", theme.muted)),
+        }
+        spans.push(Span::styled(
+            format!(" {}", total_text),
+            theme.foreground.add_modifier(Modifier::BOLD),
+        ));
+        rows.push(BodyRow::plain(Line::from(spans)));
+
+        let stats_text = format!(
+            "in {} · out {} · cache {}",
+            pad_start(&fmt_compact(s.input), iw),
+            pad_start(&fmt_compact(s.output), ow),
+            pad_start(&fmt_compact(s.cache), cw)
+        );
+        for (i, l) in wrap_text(&stats_text, (width as usize).saturating_sub(3))
+            .into_iter()
+            .enumerate()
+        {
+            rows.push(BodyRow::plain(Line::from(Span::styled(
+                if i == 0 {
+                    format!("   {}", l)
+                } else {
+                    format!("     {}", l)
+                },
+                theme.muted,
+            ))));
+        }
+        if let Some(c) = s.cost {
+            rows.push(stat_line("cost", &fmt_usd(Some(c)), theme));
+        }
+    }
+    rows
+}
+
+/// Structured usage/cost overview (tui-visual-v2 §3.8.1): window +
+/// provider count, total tokens, provider-reported cost (never a
+/// bill), coverage counts, then the provider comparison block. Raw
+/// source/debug fields (source block, excluded-event counters,
+/// pricing internals) live in the `d` raw-report detail, not here.
+fn usage_overview_rows(
+    payload: &Value,
+    kind: ReportKind,
+    window_label: &str,
+    width: u16,
+    theme: &Theme,
+) -> Vec<BodyRow> {
+    let mut rows = Vec::new();
     let totals = payload.get("totals").and_then(|v| v.as_object());
-    let mut hints: Vec<String> = Vec::new();
+    let stats = prov_stats(payload);
+
+    rows.push(BodyRow::plain(dim_line(
+        &format!(
+            " {} · {} providers reporting usage",
+            window_label,
+            stats.len()
+        ),
+        theme,
+    )));
+
+    if let Some(t) = totals {
+        let total_tokens = num_or_null(t.get("total_tokens"));
+        let reported = num_or_null(t.get("provider_reported_cost_usd"));
+        let coverage = payload.get("coverage").and_then(|v| v.as_object());
+        let cov_providers = arr(coverage.and_then(|c| c.get("providers")));
+        // `provider_status` is the adapter capability
+        // (supported/unsupported), NOT a health "ok" — counting "ok"
+        // here pinned the metric at 0/5 forever (#599 review). Missing
+        // or unrecognized statuses simply don't count as supported.
+        let providers_supported = cov_providers
+            .iter()
+            .filter(|p| {
+                jstr(p.get("provider_status"))
+                    .map(|s| s.eq_ignore_ascii_case("supported"))
+                    .unwrap_or(false)
+            })
+            .count();
+        let (sessions_text, providers_text) = match coverage {
+            Some(c) => (
+                format!(
+                    "{}/{} ok",
+                    fmt_int(num(c.get("sessions_ok"))),
+                    fmt_int(num(c.get("sessions_total"))),
+                ),
+                format!("{}/{} supported", providers_supported, cov_providers.len()),
+            ),
+            None => ("—".to_string(), "—".to_string()),
+        };
+        if width >= 72 {
+            rows.push(BodyRow::plain(Line::from(vec![
+                Span::styled(" total tokens   ", theme.muted),
+                Span::styled(
+                    fmt_compact(total_tokens),
+                    theme.foreground.add_modifier(Modifier::BOLD),
+                ),
+                Span::styled("    cost reported ", theme.muted),
+                Span::styled(fmt_usd(reported), theme.foreground),
+                Span::styled(" · not a bill", theme.muted),
+            ])));
+        } else {
+            rows.push(stat_line("total tokens", &fmt_compact(total_tokens), theme));
+            rows.push(BodyRow::plain(Line::from(vec![
+                Span::styled(" cost reported  ", theme.muted),
+                Span::styled(fmt_usd(reported), theme.foreground),
+                Span::styled(" · not a bill", theme.muted),
+            ])));
+        }
+        rows.push(stat_line("sessions", &sessions_text, theme));
+        rows.push(stat_line("providers", &providers_text, theme));
+    } else {
+        rows.push(BodyRow::plain(dim_line("(no totals in payload)", theme)));
+    }
+
+    if !stats.is_empty() {
+        // Totals/coverage above form the summary band; a rule line
+        // separates it from the per-provider rows (#549 R3-02).
+        rows.push(BodyRow::plain(Line::from(Span::styled(
+            "─".repeat(width as usize),
+            theme.border,
+        ))));
+        let max_total = stats.iter().filter_map(|s| s.total).fold(0.0f64, f64::max);
+        let scale = if max_total > 0.0 {
+            format!(" · bar = share of max {}", fmt_compact(Some(max_total)))
+        } else {
+            String::new()
+        };
+        rows.push(BodyRow::plain(Line::from(vec![
+            Span::styled(
+                " providers".to_string(),
+                theme.muted.add_modifier(Modifier::BOLD),
+            ),
+            Span::styled(scale, theme.muted),
+        ])));
+        rows.extend(provider_rows(&stats, width, theme));
+    }
+
+    if matches!(kind, ReportKind::Cost) {
+        if let Some(cost) = payload.get("cost").and_then(|v| v.as_object()) {
+            let estimate = num_or_null(cost.get("estimated_cost_usd"));
+            let complete = jbool(cost.get("estimate_complete"));
+            let priced = fmt_int(num(cost.get("priced_models")));
+            let unpriced = arr(cost.get("unpriced_models")).len();
+            rows.push(BodyRow::plain(Line::from(vec![
+                Span::styled(" estimated cost ", theme.muted),
+                Span::styled(
+                    fmt_usd(estimate),
+                    theme.foreground.add_modifier(Modifier::BOLD),
+                ),
+                Span::styled(
+                    format!(
+                        " · {} · priced {} · unpriced {} — not a bill",
+                        if complete { "complete" } else { "partial" },
+                        priced,
+                        unpriced
+                    ),
+                    theme.muted,
+                ),
+            ])));
+            if let Some(disclaimer) = jstr(cost.get("disclaimer")) {
+                for l in wrap_text(
+                    &sanitize_display(&disclaimer),
+                    (width as usize).saturating_sub(1),
+                ) {
+                    rows.push(BodyRow::plain(dim_line(&format!(" {}", l), theme)));
+                }
+            }
+        }
+    }
+
+    // Honest notices only — payload `hint`/`warnings` stay visible;
+    // debug counters and the source block moved to the `d` detail.
     if let Some(hint) = jstr(payload.get("hint")) {
-        hints.push(hint);
+        rows.push(BodyRow::plain(dim_line(&format!(" {}", hint), theme)));
     }
     for w in arr(payload.get("warnings")) {
         if let Some(w) = jstr(Some(w)) {
-            hints.push(format!("warning: {}", w));
+            rows.push(BodyRow::plain(Line::from(Span::styled(
+                format!(" warning: {}", sanitize_display(&w)),
+                theme.warning,
+            ))));
         }
     }
-
-    if let Some(totals) = totals {
-        lines.push("totals:".to_string());
-        lines.push(format!(
-            "  events={} · sessions_with_usage={}",
-            fmt_int(num(totals.get("events"))),
-            fmt_int(num(totals.get("sessions_with_usage"))),
-        ));
-        let thinking = totals
-            .get("thinking_tokens")
-            .filter(|v| !v.is_null())
-            .map(|v| format!(" (thinking={})", fmt_int(num(Some(v)))))
-            .unwrap_or_default();
-        lines.push(format!(
-            "  tokens: in={} out={} cache_read={} cache_write={} total={}{}",
-            fmt_int(num(totals.get("input_tokens"))),
-            fmt_int(num(totals.get("output_tokens"))),
-            fmt_int(num(totals.get("cache_read_input_tokens"))),
-            fmt_int(num(totals.get("cache_creation_input_tokens"))),
-            fmt_int(num(totals.get("total_tokens"))),
-            thinking,
-        ));
-        lines.push(format!(
-            "  provider-reported cost: {} over {} event(s) — not a bill",
-            fmt_usd(num_or_null(totals.get("provider_reported_cost_usd"))),
-            fmt_int(num(totals.get("provider_reported_cost_events"))),
-        ));
-        let excluded = num(totals.get("excluded_untimestamped_events"));
-        let dups = num(totals.get("duplicate_events_skipped"));
-        let no_id = num(totals.get("events_without_event_id"));
-        if excluded + dups + no_id > 0.0 {
-            lines.push(format!(
-                "  excluded: untimestamped={} duplicates={} no_event_id={}",
-                excluded, dups, no_id
-            ));
-        }
-    } else {
-        lines.push("(no totals in payload)".to_string());
-    }
-
-    if title_is_cost {
-        if let Some(cost) = payload.get("cost").and_then(|v| v.as_object()) {
-            lines.push(String::new());
-            lines.push("cost (ESTIMATE — list-price math, never a bill):".to_string());
-            lines.push(format!(
-                "  estimated_cost_usd: {}",
-                fmt_usd(num_or_null(cost.get("estimated_cost_usd")))
-            ));
-            lines.push(format!(
-                "  estimate_complete: {}",
-                jbool(cost.get("estimate_complete"))
-            ));
-            lines.push(format!(
-                "  priced_models={} · unpriced_models={}",
-                fmt_int(num(cost.get("priced_models"))),
-                arr(cost.get("unpriced_models")).len(),
-            ));
-            if let Some(pricing) = cost.get("pricing").and_then(|v| v.as_object()) {
-                lines.push(format!(
-                    "  pricing: {} · source={} · known_models={} · user_overrides={}",
-                    jstr(pricing.get("status")).unwrap_or_else(|| "?".to_string()),
-                    jstr(pricing.get("source")).unwrap_or_else(|| "?".to_string()),
-                    fmt_int(num(pricing.get("known_models"))),
-                    fmt_int(num(pricing.get("user_overrides"))),
-                ));
-                if let Some(detail) = jstr(pricing.get("detail")) {
-                    lines.push(format!("  pricing detail: {}", detail));
-                }
-            }
-            if let Some(disclaimer) = jstr(cost.get("disclaimer")) {
-                lines.push(format!("  {}", disclaimer));
-            }
-        }
-    }
-
-    if let Some(cache_tokens) = payload.get("cache_tokens").and_then(|v| v.as_object()) {
-        let providers = arr(cache_tokens.get("providers"));
-        if !providers.is_empty() {
-            lines.push(String::new());
-            lines.push("cache tokens:".to_string());
-            for p in providers {
-                let detail = jstr(p.get("detail"))
-                    .map(|d| format!(" · {}", d))
-                    .unwrap_or_default();
-                lines.push(format!(
-                    "  {}: {} · read={} write={}{}",
-                    jstr(p.get("provider")).unwrap_or_else(|| "?".to_string()),
-                    jstr(p.get("status")).unwrap_or_else(|| "?".to_string()),
-                    fmt_int(num(p.get("cache_read_input_tokens"))),
-                    fmt_int(num(p.get("cache_creation_input_tokens"))),
-                    detail,
-                ));
-            }
-        }
-    }
-
-    if let Some(coverage) = payload.get("coverage").and_then(|v| v.as_object()) {
-        lines.push(String::new());
-        lines.push(format!(
-            "coverage: sessions={} ok={} issues={} stale={} events_missing={}",
-            fmt_int(num(coverage.get("sessions_total"))),
-            fmt_int(num(coverage.get("sessions_ok"))),
-            fmt_int(num(coverage.get("sessions_with_issues"))),
-            fmt_int(num(coverage.get("sessions_stale"))),
-            fmt_int(num(coverage.get("sessions_events_missing"))),
-        ));
-        let cov_providers = arr(coverage.get("providers"));
-        if !cov_providers.is_empty() {
-            lines.push("  providers:".to_string());
-            for p in cov_providers {
-                lines.push(format!(
-                    "    {}: status={} sessions={} ok={} issues={} usage_events={}",
-                    jstr(p.get("provider")).unwrap_or_else(|| "?".to_string()),
-                    jstr(p.get("provider_status")).unwrap_or_else(|| "?".to_string()),
-                    fmt_int(num(p.get("sessions"))),
-                    fmt_int(num(p.get("sessions_ok"))),
-                    fmt_int(num(p.get("sessions_with_issues"))),
-                    fmt_int(num(p.get("usage_events"))),
-                ));
-            }
-        }
-    }
-
-    let bd = breakdown_lines(payload.get("breakdowns"), &["by_provider", "by_model"], 12);
-    if !bd.is_empty() {
-        lines.push(String::new());
-        lines.push("breakdowns:".to_string());
-        lines.extend(bd);
-    }
-
-    let sessions = arr(payload.get("sessions"));
-    if !sessions.is_empty() {
-        lines.push(String::new());
-        lines.push(format!("sessions contributing: {}", sessions.len()));
-    }
-
-    if let Some(source) = payload.get("source").and_then(|v| v.as_object()) {
-        lines.push(format!(
-            "source: {} via {} · pages={} complete={}",
-            jstr(source.get("plugin")).unwrap_or_else(|| "?".to_string()),
-            jstr(source.get("resolved_via")).unwrap_or_else(|| "?".to_string()),
-            fmt_int(num(source.get("pages"))),
-            jbool(source.get("complete")),
-        ));
-    }
-    for h in hints {
-        lines.push(h);
-    }
-    lines
+    rows
 }
 
 // --- breakdown browsing (usage / cost `b` key) ----------------------------------------
@@ -1288,7 +1618,9 @@ struct App {
     provider: hoxay_tui::elements::FieldState,
     provider_focus: bool,
     notice: String,
-    hits: hoxay_tui::elements::HitMap,
+    hits: HitMap,
+    /// Semantic theme (`tui-visual-v1`) resolved at launch.
+    theme: Theme,
 }
 
 impl App {
@@ -1301,6 +1633,7 @@ impl App {
             provider_focus: false,
             notice: String::new(),
             hits: hoxay_tui::elements::HitMap::new(),
+            theme: Theme::for_terminal(),
         }
     }
 
@@ -1582,6 +1915,22 @@ impl App {
                 self.open_breakdown_menu();
                 return true;
             }
+            // `d` opens the raw report payload — source/debug fields
+            // the overview deliberately does not print (tui-visual-v2
+            // §3.8.1: raw fields move to detail).
+            KeyCode::Char('d')
+                if !self.view_ref().map(|v| v.list_mode()).unwrap_or(false) =>
+            {
+                if let Some(p) = self.view_ref().and_then(|v| v.payload.clone()) {
+                    let title = self.view_ref().map(|v| v.title()).unwrap_or("report");
+                    self.screens.push(Screen::Detail {
+                        title: format!("{} — raw report", title),
+                        lines: json_lines(&p, 400),
+                        scroll: 0,
+                    });
+                }
+                return true;
+            }
             _ => {}
         }
 
@@ -1616,11 +1965,20 @@ impl App {
         self.poll_loads();
         match mouse.kind {
             MouseEventKind::Down(MouseButton::Left) => {
-                if let Some(id) = self.hits.hit(mouse.column, mouse.row) {
-                    self.dispatch_hit(id);
-                } else if matches!(self.screens.last(), Some(Screen::Select(_))) {
-                    // Outside-click closes the menu (contract §3.1).
-                    self.screens.pop();
+                let menu_open = matches!(self.screens.last(), Some(Screen::Select(_)));
+                match self.hits.hit(mouse.column, mouse.row) {
+                    // While a Select dialog is open only its own rows
+                    // act; any other click closes it (contract §3.1).
+                    Some(id)
+                        if menu_open && !(HIT_MENU_BASE..HIT_MENU_BASE + 1_000).contains(&id) =>
+                    {
+                        self.screens.pop();
+                    }
+                    Some(id) => self.dispatch_hit(id),
+                    None if menu_open => {
+                        self.screens.pop();
+                    }
+                    None => {}
                 }
             }
             MouseEventKind::ScrollUp => self.scroll_wheel(-3),
@@ -1713,81 +2071,66 @@ impl App {
     // --- render -----------------------------------------------------------------
 
     /// Body rows for the active section (text report or item list).
-    fn body_rows(&mut self, width: u16) -> Vec<BodyRow> {
+    fn body_rows(&mut self, width: u16, theme: &Theme) -> Vec<BodyRow> {
         let mut rows = Vec::new();
         let view = self.view();
         if view.loading && view.payload.is_none() && view.error.is_none() {
-            rows.push(BodyRow::plain(dim_line("loading…")));
+            rows.push(BodyRow::plain(dim_line("loading…", theme)));
             return rows;
         }
         if let Some(err) = &view.error {
             rows.push(BodyRow::plain(Line::from(Span::styled(
                 format!("error: {}", sanitize_display(err)),
-                Style::default().fg(Color::Red),
+                theme.error,
             ))));
             return rows;
         }
         if view.list_mode() {
             let indices = view.filtered_indices();
             if indices.is_empty() {
-                rows.push(BodyRow::plain(dim_line(if view.query.is_empty() {
-                    "no items"
-                } else {
-                    "no items match filter"
-                })));
+                rows.push(BodyRow::plain(dim_line(
+                    if view.query.is_empty() {
+                        "no items"
+                    } else {
+                        "no items match filter"
+                    },
+                    theme,
+                )));
                 return rows;
             }
-            let show_detail = width >= 56;
             for (pos, &idx) in indices.iter().enumerate() {
                 let item = &view.items[idx];
                 let cursor = pos == view.sel;
-                let mut spans = vec![Span::raw(if cursor { "▸ " } else { "  " }.to_string())];
-                spans.push(Span::styled(
-                    ellipsize(
-                        &item.label,
-                        (width as usize).saturating_sub(if show_detail { 40 } else { 2 }),
-                    ),
-                    if cursor {
-                        Style::default().add_modifier(Modifier::BOLD)
-                    } else {
-                        Style::default()
-                    },
+                let mut row = if matches!(view.kind, ReportKind::Quota) {
+                    quota_row_model(item, width, theme)
+                } else {
+                    let mut row = ListRow::new(&item.label);
+                    row.metadata = sanitize_display(&item.detail);
+                    row
+                };
+                row.selected = cursor;
+                row.marker = Some((
+                    if cursor { "▌ " } else { "  " }.to_string(),
+                    if cursor { theme.primary } else { theme.muted },
                 ));
-                if show_detail && !item.detail.is_empty() {
-                    spans.push(Span::styled(
-                        format!("  {}", ellipsize(&sanitize_display(&item.detail), 60)),
-                        Style::default().add_modifier(Modifier::DIM),
-                    ));
-                }
+                let composed = render_list_row(&row, width, theme);
                 rows.push(BodyRow {
-                    line: Line::from(spans),
+                    line: composed.line,
                     hits: vec![(HIT_ITEM_BASE + pos as u32, 0, width)],
                 });
             }
             return rows;
         }
-        // Text report (usage / cost): pre-rendered lines, scrollable.
-        let lines = view
-            .payload
-            .as_ref()
-            .map(|p| usage_report_lines(p, matches!(view.kind, ReportKind::Cost)))
-            .unwrap_or_default();
-        if lines.is_empty() {
-            rows.push(BodyRow::plain(dim_line(if view.payload.is_some() {
-                "empty report"
-            } else {
-                "no data yet"
-            })));
-            return rows;
-        }
-        let max_scroll = lines.len().saturating_sub(1);
-        view.scroll = view.scroll.min(max_scroll);
-        for (i, l) in lines.iter().enumerate() {
-            rows.push(BodyRow::plain(Line::from(Span::styled(
-                sanitize_display(l),
-                Style::default().add_modifier(Modifier::DIM),
-            ))));
-            let _ = i;
+        // Structured overview (usage / cost): summary metrics +
+        // provider comparison; raw payload fields live behind `d`.
+        if let Some(p) = &view.payload {
+            let window_label = view.window.label();
+            let kind = view.kind;
+            for row in usage_overview_rows(p, kind, window_label, width, theme) {
+                rows.push(row);
+            }
+        } else {
+            rows.push(BodyRow::plain(dim_line("no data yet", theme)));
         }
         rows
     }
@@ -1807,116 +2150,90 @@ impl BodyRow {
     }
 }
 
-fn dim_line(text: &str) -> Line<'static> {
-    Line::from(Span::styled(
-        text.to_string(),
-        Style::default().add_modifier(Modifier::DIM),
-    ))
+fn dim_line(text: &str, theme: &Theme) -> Line<'static> {
+    Line::from(Span::styled(text.to_string(), theme.muted))
 }
 
 fn render(app: &mut App, frame: &mut ratatui::Frame) {
     app.hits.clear();
     let area = frame.area();
-    if area.width < 20 || area.height < 6 {
-        return;
-    }
     app.poll_loads();
 
-    // Chrome: state strip (1) + tab/filter strip (1) + status (1).
-    let chrome = 3u16;
-    let body = Rect {
-        x: area.x,
-        y: area.y + 2,
-        width: area.width,
-        height: area.height.saturating_sub(chrome),
-    };
-
-    render_console(app, frame, area, body);
-
-    // Overlays draw on top of the console.
-    if matches!(app.screens.last(), Some(Screen::Select(_))) {
-        render_menu_overlay(app, frame, area);
-    } else if let Some(Screen::Detail {
+    // A pushed Detail screen replaces the whole console with a
+    // chromeless canvas (tui-visual-v1 §4.5); the sectioned console
+    // stays underneath a Select dialog.
+    if let Some(Screen::Detail {
         title,
         lines,
         scroll,
     }) = app.screens.last()
     {
-        render_detail_overlay(frame, area, title, lines, *scroll);
+        let theme = app.theme.clone();
+        render_detail_canvas(frame, area, title, lines, *scroll, &theme);
+        return;
+    }
+
+    let Some(bands) = console_bands(area) else {
+        frame.render_widget(Paragraph::new(resize_hint(area, &app.theme)), area);
+        return;
+    };
+
+    render_console(app, frame, bands);
+
+    // Select menus draw as a raised dialog over the console.
+    if matches!(app.screens.last(), Some(Screen::Select(_))) {
+        render_menu_overlay(app, frame, area);
     }
 }
 
-fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, body: Rect) {
-    let width = area.width;
-    // Row 0: state strip — title, load state, action chips.
+fn render_console(app: &mut App, frame: &mut ratatui::Frame, bands: ConsoleBands) {
+    let body = bands.body;
+    let width = bands.context.width;
+    let theme = app.theme.clone();
+    // Context strip (tui-visual-v2 §3.8.1): `usage — <section>` + load
+    // state/notice left, `reload`/`force` actions right-aligned through
+    // `context_strip`. `force` stays visible but disabled on reports
+    // without --refresh support (§3.8.1: disabled with reason, never
+    // hidden into a different affordance).
     let view_title = app.view_ref().map(|v| v.title()).unwrap_or("usage");
     let state = match app.view_ref() {
         Some(v) if v.loading => "loading…".to_string(),
         Some(v) if v.error.is_some() => format!("error: {}", v.error.as_deref().unwrap_or("")),
         Some(v) if v.list_mode() => format!("{} items", v.filtered_indices().len()),
-        Some(v) => format!("scroll {}/{}", v.scroll + 1, report_line_count(v)),
+        Some(_) => String::new(),
         None => String::new(),
     };
-    let mut spans = vec![
+    let refreshable = app.view_ref().map(|v| v.refreshable).unwrap_or(false);
+    let mut left: Vec<Span<'static>> = vec![
         Span::styled(
             format!(" {} — {} ", view_title, app.section.label()),
-            Style::default().add_modifier(Modifier::BOLD),
+            theme.foreground.add_modifier(Modifier::BOLD),
         ),
-        Span::styled(state, Style::default().add_modifier(Modifier::DIM)),
+        Span::styled(state, theme.muted),
     ];
     if !app.notice.is_empty() {
-        spans.push(Span::styled(
+        left.push(Span::styled(
             format!("  {}", sanitize_display(&app.notice)),
-            Style::default().fg(Color::Yellow),
+            theme.warning,
         ));
     }
-    // Right-aligned action chips: [ reload ] always, [ force ] when the
-    // report supports --refresh (quota/cost).
-    let refreshable = app.view_ref().map(|v| v.refreshable).unwrap_or(false);
-    let chips: &[(&str, u32)] = if refreshable {
-        &[("[ reload ]", HIT_REFRESH), ("[ force ]", HIT_FORCE)]
-    } else {
-        &[("[ reload ]", HIT_REFRESH)]
-    };
-    let chip_w: usize = chips.iter().map(|(c, _)| c.len() + 1).sum();
-    let used: usize = spans.iter().map(|s| s.content.chars().count()).sum();
-    if (used + chip_w) as u16 <= width {
-        spans.push(Span::raw(
-            " ".repeat((width as usize).saturating_sub(used + chip_w)),
-        ));
-        for (i, (label, _)) in chips.iter().enumerate() {
-            if i > 0 {
-                spans.push(Span::raw(" "));
-            }
-            let (sp, _w) = hoxay_tui::elements::action_chip(
-                label.trim_matches(|c| c == '[' || c == ']' || c == ' '),
-                true,
-                i == 0,
-            );
-            spans.extend(sp);
-        }
-        // Recompute chip x positions for hits (right-aligned block).
-        let mut cx = width.saturating_sub(chip_w as u16);
-        for (_, id) in chips {
-            let label_len = chips
-                .iter()
-                .find(|(_, d)| d == id)
-                .map(|(c, _)| c.len())
-                .unwrap_or(0);
-            app.hits
-                .push(*id, Rect::new(cx, area.y, label_len as u16, 1));
-            cx += label_len as u16 + 1;
-        }
+    let actions = vec![
+        RowAction::secondary("reload", true),
+        RowAction::secondary("force", refreshable),
+    ];
+    let ctx_hits = [HIT_REFRESH, HIT_FORCE];
+    let (strip, rects) = context_strip(left, &actions, bands.context.width, &theme);
+    frame.render_widget(Paragraph::new(strip), bands.context);
+    for ((x, w), hit) in rects.iter().zip(ctx_hits.iter()) {
+        app.hits
+            .push(*hit, Rect::new(bands.context.x + x, bands.context.y, *w, 1));
     }
-    frame.render_widget(
-        Paragraph::new(Line::from(spans)),
-        Rect::new(area.x, area.y, width, 1),
-    );
 
-    // Row 1: section tabs + provider field + window chip.
-    let y = area.y + 1;
+    // Scope strip: section tabs + provider field + window chip.
+    let scope = bands.scope;
+    let y = scope.y;
     let mut spans: Vec<Span> = Vec::new();
-    let mut x = area.x;
+    let mut x = scope.x;
     // Reserve room for the provider field + window chip on the right so
     // tabs never collide with them at narrow widths.
     // Below 56 cols the provider/window cluster is hidden entirely —
@@ -1929,7 +2246,7 @@ fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, body: R
     } else {
         12
     };
-    let tab_limit = area.x + width.saturating_sub(right_reserve);
+    let tab_limit = scope.x + width.saturating_sub(right_reserve);
     for (i, s) in Section::ALL.iter().enumerate() {
         let label = s.label();
         let active = *s == app.section;
@@ -1937,75 +2254,78 @@ fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, body: R
         if x + w > tab_limit {
             break;
         }
-        let text = if active {
-            format!("[ {} ]", label)
-        } else {
-            format!(" {} ", label)
-        };
+        let text = format!(" {} ", label);
         spans.push(Span::styled(
             text,
-            if active {
-                Style::default().add_modifier(Modifier::BOLD)
-            } else {
-                Style::default().add_modifier(Modifier::DIM)
-            },
+            if active { theme.primary } else { theme.muted },
         ));
         app.hits
             .push(HIT_TAB_BASE + i as u32, Rect::new(x, y, w, 1));
         x += w;
     }
-    // Right side: provider field + window chip (drawn after the tab row).
     frame.render_widget(
         Paragraph::new(Line::from(spans)),
-        Rect::new(area.x, y, width, 1),
+        Rect::new(scope.x, y, width, 1),
     );
 
-    let field_text = format!(" provider: {}", app.provider.text);
-    let cursor_marker = if app.provider_focus { "▏" } else { "" };
-    let field_line = format!("{}{}", field_text, cursor_marker);
-    let win_label = app
-        .view_ref()
-        .map(|v| format!("[ {} ]", v.window.label()))
-        .unwrap_or_default();
-    let right_w = (field_line.chars().count() + win_label.len() + 2) as u16;
-    if show_cluster && right_w + 8 < width {
-        let rx = area.x + width - right_w - 1;
+    // Right side: provider field + window chip.
+    let provider_display = if app.provider.text.is_empty() && !app.provider_focus {
+        "(all)".to_string()
+    } else {
+        app.provider.text.clone()
+    };
+    let field_text = format!(" provider: {}", provider_display);
+    let field_w =
+        UnicodeWidthStr::width(field_text.as_str()) as u16 + u16::from(app.provider_focus);
+    let windowed = app.view_ref().map(|v| v.windowed).unwrap_or(false);
+    let (win_spans, win_w) = if windowed {
+        let label = app
+            .view_ref()
+            .map(|v| v.window.label().to_string())
+            .unwrap_or_default();
+        button(&label, ButtonKind::Secondary, true, false, &theme)
+    } else {
+        (Vec::new(), 0)
+    };
+    let cluster_w = field_w + if windowed { win_w + 2 } else { 0 };
+    if show_cluster && cluster_w + 8 < width {
+        let rx = scope.x + width - cluster_w - 1;
+        let mut line_spans = vec![
+            Span::styled(" provider: ", theme.muted),
+            Span::styled(
+                provider_display,
+                if app.provider_focus {
+                    theme.foreground
+                } else {
+                    theme.muted
+                },
+            ),
+        ];
+        if app.provider_focus {
+            line_spans.push(Span::styled("▏", theme.primary));
+        }
         frame.render_widget(
-            Paragraph::new(Line::from(vec![
-                Span::styled(" provider: ", Style::default().add_modifier(Modifier::DIM)),
-                Span::styled(
-                    app.provider.text.clone(),
-                    if app.provider_focus {
-                        Style::default()
-                    } else {
-                        Style::default().add_modifier(Modifier::DIM)
-                    },
-                ),
-                Span::raw(if app.provider_focus { "▏" } else { "" }),
-            ])),
-            Rect::new(rx, y, (field_line.chars().count() + 1) as u16, 1),
+            Paragraph::new(Line::from(line_spans)),
+            Rect::new(rx, y, field_w, 1),
         );
         app.hits
             .push(HIT_PROVIDER, Rect::new(rx, y, 30.min(width / 3), 1));
-        let wx = rx + (field_line.chars().count() + 2) as u16;
-        frame.render_widget(
-            Paragraph::new(Span::styled(win_label.clone(), Style::default())),
-            Rect::new(wx, y, win_label.len() as u16, 1),
-        );
-        if app.view_ref().map(|v| v.windowed).unwrap_or(false) {
-            app.hits
-                .push(HIT_WINDOW, Rect::new(wx, y, win_label.len() as u16, 1));
+        if windowed {
+            let wx = rx + field_w + 2;
+            frame.render_widget(
+                Paragraph::new(Line::from(win_spans)),
+                Rect::new(wx, y, win_w, 1),
+            );
+            app.hits.push(HIT_WINDOW, Rect::new(wx, y, win_w, 1));
         }
     }
 
     // Body rows with scroll.
-    let rows = app.body_rows(body.width);
+    let rows = app.body_rows(body.width, &theme);
     let visible = body.height as usize;
-    let max_scroll = rows.len().saturating_sub(visible);
     // Scroll position: list-mode uses view.sel tracking; text mode uses
     // view.scroll. Compute a unified top.
-    let (top, total) = body_scroll_state(app, &rows, visible);
-    let _ = (max_scroll, total);
+    let (top, _total) = body_scroll_state(app, &rows, visible);
     for (i, row) in rows.iter().skip(top).take(visible).enumerate() {
         let ry = body.y + i as u16;
         for (hit, hx, hw) in &row.hits {
@@ -2017,22 +2337,40 @@ fn render_console(app: &mut App, frame: &mut ratatui::Frame, area: Rect, body: R
         );
     }
 
-    // Status line.
-    let hints = "1-4 sections · tab cycle · p provider · w window · b breakdowns · r reload · j/k move · enter detail";
+    // Status line. Report views scroll rather than select, so they do
+    // not advertise `enter detail`.
+    let list_mode = app.view_ref().map(|v| v.list_mode()).unwrap_or(false);
+    let hints: Vec<KeyHint> = if list_mode {
+        vec![
+            KeyHint::new("1-4", "sections"),
+            KeyHint::new("tab", "cycle"),
+            KeyHint::new("p", "provider"),
+            KeyHint::new("w", "window"),
+            KeyHint::new("b", "breakdowns"),
+            KeyHint::new("r", "reload"),
+            KeyHint::new("j/k", "move"),
+            KeyHint::new("enter", "detail"),
+        ]
+    } else {
+        vec![
+            KeyHint::new("1-4", "sections"),
+            KeyHint::new("tab", "cycle"),
+            KeyHint::new("p", "provider"),
+            KeyHint::new("w", "window"),
+            KeyHint::new("b", "breakdowns"),
+            KeyHint::new("d", "raw"),
+            KeyHint::new("r", "reload"),
+            KeyHint::new("j/k", "scroll"),
+        ]
+    };
+    let footer = console_footer_text("", &hints, width.saturating_sub(1));
     frame.render_widget(
-        Paragraph::new(Span::styled(
-            format!(" {}", hints),
-            Style::default().add_modifier(Modifier::DIM),
-        )),
-        Rect::new(area.x, area.y + area.height - 1, width, 1),
+        Paragraph::new(Line::from(Span::styled(
+            format!(" {footer}"),
+            theme.muted,
+        ))),
+        Rect::new(bands.status.x, bands.status.y, bands.status.width, 1),
     );
-}
-
-fn report_line_count(v: &ReportView) -> usize {
-    v.payload
-        .as_ref()
-        .map(|p| usage_report_lines(p, matches!(v.kind, ReportKind::Cost)).len())
-        .unwrap_or(0)
 }
 
 /// Unified scroll top for the body: list-mode tracks `sel`, text mode
@@ -2051,6 +2389,7 @@ fn body_scroll_state(app: &mut App, rows: &[BodyRow], visible: usize) -> (usize,
 }
 
 fn render_menu_overlay(app: &mut App, frame: &mut ratatui::Frame, area: Rect) {
+    let theme = app.theme.clone();
     let Some(Screen::Select(sel)) = app.screens.last() else {
         return;
     };
@@ -2061,125 +2400,170 @@ fn render_menu_overlay(app: &mut App, frame: &mut ratatui::Frame, area: Rect) {
     let cursor = sel.cursor;
     let filtered: Vec<ListItem> = sel.filtered().into_iter().cloned().collect();
 
-    frame.render_widget(Clear, area);
-    let w = (area.width.saturating_sub(8)).min(72);
-    let h = (filtered.len() as u16 + 5).min(area.height.saturating_sub(2));
-    let x = area.x + (area.width.saturating_sub(w)) / 2;
-    let y = area.y + (area.height.saturating_sub(h)) / 2;
-    let rect = Rect::new(x, y, w, h);
+    // Compact raised dialog sized to the filtered list (header +
+    // blank + optional filter line + items + 2 borders).
+    let want = filtered.len() + usize::from(filterable) + 3;
+    let list_h = want
+        .clamp(6, 18)
+        .min(area.height.saturating_sub(8) as usize);
+    let h = (list_h as u16 + 4).min(area.height).max(4);
+    let rect = shell::dialog_rect(area, DialogWidth::Large, h);
     let block = Block::default()
         .borders(Borders::ALL)
-        .title(format!(" {} ", sanitize_display(&title)));
-    let inner = block.inner(rect);
-    frame.render_widget(block, rect);
+        .border_style(theme.border)
+        .style(theme.raised);
+    let inner = Rect::new(
+        rect.x + 1,
+        rect.y + 1,
+        rect.width.saturating_sub(2),
+        rect.height.saturating_sub(2),
+    );
+    let body_h = inner.height.saturating_sub(2) as usize;
+    let visible = body_h.saturating_sub(usize::from(filterable));
+    let scroll_top = cursor.saturating_sub(visible.saturating_sub(1));
 
-    let mut ly = inner.y;
+    let mut all: Vec<Line<'static>> = vec![
+        dialog_header(&sanitize_display(&title), "esc", &theme, inner.width),
+        Line::from(""),
+    ];
     if filterable {
         let q = if filter_mode {
-            format!("/{}▏", query)
+            format!("/{}▏", sanitize_display(&query))
         } else if query.is_empty() {
             "/ filter".to_string()
         } else {
-            format!("/ {}", query)
+            format!("/ {}", sanitize_display(&query))
         };
-        frame.render_widget(
-            Paragraph::new(Span::styled(
-                q,
-                Style::default().add_modifier(Modifier::DIM),
-            )),
-            Rect::new(inner.x, ly, inner.width, 1),
-        );
-        ly += 1;
+        all.push(Line::from(vec![
+            Span::styled("/", theme.primary),
+            Span::styled(
+                clip(&q[1..], inner.width as usize),
+                if filter_mode {
+                    theme.foreground
+                } else {
+                    theme.muted
+                },
+            ),
+        ]));
     }
-    let visible = inner.height.saturating_sub(ly - inner.y) as usize;
-    let scroll_top = cursor.saturating_sub(visible.saturating_sub(1));
     for (i, item) in filtered.iter().enumerate().skip(scroll_top).take(visible) {
-        let ry = ly + (i - scroll_top) as u16;
         let active = i == cursor;
-        let mut spans = vec![Span::raw(if active { "▸ " } else { "  " }.to_string())];
+        let marker_style = if active { theme.primary } else { theme.muted };
+        let label_style = if active {
+            theme.foreground.add_modifier(Modifier::BOLD)
+        } else {
+            theme.foreground
+        };
+        let mut spans = vec![Span::styled(
+            if active { "▌ " } else { "  " }.to_string(),
+            marker_style,
+        )];
         spans.push(Span::styled(
             ellipsize(&item.label, (inner.width as usize).saturating_sub(30)),
-            if active {
-                Style::default().add_modifier(Modifier::BOLD)
-            } else {
-                Style::default()
-            },
+            label_style,
         ));
         if !item.detail.is_empty() {
             spans.push(Span::styled(
                 format!("  {}", ellipsize(&item.detail, 40)),
-                Style::default().add_modifier(Modifier::DIM),
+                theme.muted,
             ));
         }
-        frame.render_widget(
-            Paragraph::new(Line::from(spans)),
-            Rect::new(inner.x, ry, inner.width, 1),
-        );
-        app.hits.push(
-            HIT_MENU_BASE + i as u32,
-            Rect::new(inner.x, ry, inner.width, 1),
-        );
+        let line = Line::from(spans);
+        let line = if active {
+            pad_row(line, inner.width, theme.selected)
+        } else {
+            line
+        };
+        all.push(line);
+        // Item rows sit below header + blank + optional filter line.
+        let chrome = 2 + usize::from(filterable);
+        let ry = inner.y + chrome as u16 + (i - scroll_top) as u16;
+        if ry < inner.y + inner.height {
+            app.hits.push(
+                HIT_MENU_BASE + i as HitId,
+                Rect::new(inner.x, ry, inner.width, 1),
+            );
+        }
     }
     if filtered.is_empty() {
-        frame.render_widget(
-            Paragraph::new(Span::styled(
-                "(empty)",
-                Style::default().add_modifier(Modifier::DIM),
-            )),
-            Rect::new(inner.x, ly, inner.width, 1),
-        );
+        all.push(Line::from(Span::styled("(empty)", theme.muted)));
     }
+    while all.len() < body_h + 2 {
+        all.push(Line::from(""));
+    }
+    frame.render_widget(Clear, rect);
+    frame.render_widget(Paragraph::new(all).block(block), rect);
 }
 
-fn render_detail_overlay(
+/// Chromeless scroll canvas for the Detail screen (tui-visual-v1
+/// §4.5): bold title, `─` rule, wrapped body lines, muted footer with
+/// key hint left and `n/m` position right.
+fn render_detail_canvas(
     frame: &mut ratatui::Frame,
     area: Rect,
     title: &str,
     lines: &[String],
     scroll: usize,
+    theme: &Theme,
 ) {
-    frame.render_widget(Clear, area);
-    let w = (area.width.saturating_sub(8)).min(100);
-    let h = (area.height.saturating_sub(4)).min(30);
-    let x = area.x + (area.width.saturating_sub(w)) / 2;
-    let y = area.y + (area.height.saturating_sub(h)) / 2;
-    let rect = Rect::new(x, y, w, h);
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .title(format!(" {} ", sanitize_display(title)));
-    let inner = block.inner(rect);
-    frame.render_widget(block, rect);
-    let max_scroll = lines.len().saturating_sub(inner.height as usize);
-    let top = scroll.min(max_scroll);
-    for (i, l) in lines
-        .iter()
-        .skip(top)
-        .take(inner.height as usize)
-        .enumerate()
-    {
-        frame.render_widget(
-            Paragraph::new(Line::from(Span::styled(
-                sanitize_display(l),
-                Style::default(),
-            ))),
-            Rect::new(inner.x, inner.y + i as u16, inner.width, 1),
-        );
+    let width = area.width as usize;
+    if width == 0 || area.height < 4 {
+        return;
     }
-    if max_scroll > 0 {
-        let hint = format!(" {}/{} ", top + 1, max_scroll + 1);
-        frame.render_widget(
-            Paragraph::new(Span::styled(
-                hint,
-                Style::default().add_modifier(Modifier::DIM),
-            )),
-            Rect::new(
-                inner.x,
-                inner.y + inner.height.saturating_sub(1),
-                inner.width,
-                1,
+    let title_text = clip(&sanitize_display(title), width.saturating_sub(13));
+    let title_w = 1 + UnicodeWidthStr::width(title_text.as_str());
+    let gap = width.saturating_sub(title_w + 9);
+    frame.render_widget(
+        Paragraph::new(Line::from(vec![
+            Span::styled(
+                format!(" {title_text}"),
+                theme.foreground.add_modifier(Modifier::BOLD),
             ),
-        );
+            Span::raw(" ".repeat(gap)),
+            Span::styled("esc close", theme.muted),
+        ])),
+        Rect::new(area.x, area.y, area.width, 1),
+    );
+    frame.render_widget(
+        Paragraph::new(Line::from(Span::styled("─".repeat(width), theme.border))),
+        Rect::new(area.x, area.y + 1, area.width, 1),
+    );
+    let body_area = Rect::new(
+        area.x,
+        area.y + 2,
+        area.width,
+        area.height.saturating_sub(3),
+    );
+    let height = body_area.height as usize;
+    if height == 0 {
+        return;
     }
+    let max_scroll = lines.len().saturating_sub(height);
+    let top = scroll.min(max_scroll);
+    let mut out: Vec<Line<'static>> = Vec::new();
+    for l in lines.iter().skip(top).take(height.saturating_sub(1)) {
+        out.push(Line::from(Span::styled(
+            clip(&sanitize_display(l), width),
+            theme.foreground,
+        )));
+    }
+    while out.len() + 1 < height {
+        out.push(Line::from(""));
+    }
+    let pos = if lines.is_empty() {
+        "0/0".to_string()
+    } else {
+        format!("{}/{}", (top + 1).min(lines.len()), lines.len())
+    };
+    let hint = "j/k scroll · esc close";
+    let hint_w = UnicodeWidthStr::width(hint);
+    let gap = width.saturating_sub(hint_w + 1 + pos.len());
+    out.push(Line::from(vec![
+        Span::styled(format!(" {hint}"), theme.muted),
+        Span::raw(" ".repeat(gap)),
+        Span::styled(pos, theme.muted),
+    ]));
+    frame.render_widget(Paragraph::new(out), body_area);
 }
 
 // --- entrypoint ------------------------------------------------------------------------
@@ -2314,7 +2698,263 @@ pub fn run(args: &[String]) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use hoxay_tui::testkit::{area_text, find_text, row_text};
+    use ratatui::backend::TestBackend;
     use serde_json::json;
+
+    fn usage_payload() -> Value {
+        json!({
+            "totals": {
+                "events": 11, "sessions_with_usage": 2,
+                "input_tokens": 12400000, "output_tokens": 340000,
+                "cache_read_input_tokens": 80000000,
+                "cache_creation_input_tokens": 8000000,
+                "total_tokens": 100400000,
+                "provider_reported_cost_usd": 3.18,
+                "provider_reported_cost_events": 8,
+                "excluded_untimestamped_events": 1,
+                "duplicate_events_skipped": 0,
+                "events_without_event_id": 2
+            },
+            "coverage": {
+                "sessions_total": 5, "sessions_ok": 4,
+                "sessions_with_issues": 1, "sessions_stale": 0,
+                "sessions_events_missing": 0,
+                "providers": [
+                    {"provider": "claude", "provider_status": "supported"},
+                    {"provider": "codex", "provider_status": "supported"},
+                    {"provider": "opencode", "provider_status": "unsupported"}
+                ]
+            },
+            "breakdowns": {"by_provider": [
+                {"key": "claude", "events": 6, "input_tokens": 9000000,
+                 "output_tokens": 300000, "total_tokens": 90000000,
+                 "provider_reported_cost_usd": 3.10},
+                {"key": "codex", "events": 4, "input_tokens": 3400000,
+                 "output_tokens": 40000, "total_tokens": 10400000,
+                 "provider_reported_cost_usd": 0.08},
+                {"key": "mystery", "events": 1, "input_tokens": null,
+                 "output_tokens": null, "total_tokens": null,
+                 "provider_reported_cost_usd": null}
+            ]},
+            "cache_tokens": {"providers": [
+                {"provider": "claude", "status": "ok",
+                 "cache_read_input_tokens": 80000000,
+                 "cache_creation_input_tokens": 8000000}
+            ]},
+            "source": {"plugin": "usage", "resolved_via": "socket",
+                       "pages": 1, "complete": true},
+            "hint": "some hint"
+        })
+    }
+
+    fn app_with_payload(payload: Value) -> App {
+        let mut app = App::new();
+        app.views[Section::Usage.index()] = Some(ReportView {
+            kind: ReportKind::Usage,
+            windowed: true,
+            refreshable: false,
+            provider: String::new(),
+            window: WindowPreset::All,
+            provider_ids: Vec::new(),
+            payload: Some(payload),
+            error: None,
+            loading: false,
+            rx: None,
+            load_started: None,
+            scroll: 0,
+            sel: 0,
+            query: String::new(),
+            filter_mode: false,
+            items: Vec::new(),
+        });
+        app
+    }
+
+    fn render_app(app: &mut App, width: u16, height: u16) -> ratatui::buffer::Buffer {
+        let backend = TestBackend::new(width, height);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal.draw(|f| render(app, f)).unwrap();
+        terminal.backend().buffer().clone()
+    }
+
+    #[test]
+    fn overview_wide_shows_metrics_bars_and_columns() {
+        let mut app = app_with_payload(usage_payload());
+        let buf = render_app(&mut app, 120, 30);
+        let joined = area_text(&buf, buf.area).join("\n");
+        assert!(joined.contains("total tokens"), "{joined}");
+        assert!(joined.contains("100.4M"), "compact total: {joined}");
+        assert!(joined.contains("cost reported"), "{joined}");
+        assert!(joined.contains("not a bill"), "{joined}");
+        assert!(joined.contains("4/5 ok"), "{joined}");
+        assert!(joined.contains("2/3 supported"), "{joined}");
+        assert!(joined.contains("providers reporting usage"), "{joined}");
+        // Provider rows: names, aligned columns, proportional bars.
+        let (_, cy) = find_text(&buf, "claude").unwrap();
+        let crow = row_text(&buf, cy, 0, 120);
+        assert!(crow.contains("in ") && crow.contains("out ") && crow.contains("cache "));
+        assert!(crow.contains("90M"), "claude total: {crow}");
+        assert!(crow.contains('█'), "bar missing: {crow}");
+        let (_, dy) = find_text(&buf, "codex").unwrap();
+        let drow = row_text(&buf, dy, 0, 120);
+        assert!(drow.contains("10.4M"), "codex total: {drow}");
+        // Unknown totals stay '—', never zero.
+        let (_, my) = find_text(&buf, "mystery").unwrap();
+        let mrow = row_text(&buf, my, 0, 120);
+        assert!(mrow.contains('—'), "unknown must be distinct: {mrow}");
+        // Raw source/debug fields are not console text.
+        assert!(!joined.contains("source:"), "{joined}");
+        assert!(!joined.contains("excluded"), "{joined}");
+        assert!(!joined.contains("estimate_complete"), "{joined}");
+    }
+
+    #[test]
+    fn coverage_splits_semantic_fields_at_narrow_width() {
+        let mut app = app_with_payload(usage_payload());
+        let buf = render_app(&mut app, 48, 30);
+        let joined = area_text(&buf, buf.area).join("\n");
+        assert!(joined.contains("4/5 ok"), "{joined}");
+        assert!(joined.contains("2/3 supported"), "{joined}");
+    }
+
+    /// #549 R3-02: provider bars share one fixed geometry per width —
+    /// same start column and same cell count on every row — and the
+    /// scale is stated explicitly. Asserted on rendered cells, not
+    /// glyph counts in source.
+    #[test]
+    fn provider_bars_share_fixed_geometry_and_explicit_scale() {
+        let mut app = app_with_payload(usage_payload());
+        let buf = render_app(&mut app, 120, 30);
+        let joined = area_text(&buf, buf.area).join("\n");
+        assert!(joined.contains("bar = share of max"), "{joined}");
+
+        // (row y, expected filled cells) for the two known providers.
+        let mut geometries = Vec::new();
+        for name in ["claude", "codex"] {
+            let (_, y) = find_text(&buf, name).unwrap();
+            let mut start = None;
+            let mut filled = 0usize;
+            let mut total = 0usize;
+            for x in 0..120u16 {
+                let sym = buf[(x, y)].symbol();
+                if sym == "█" || sym == "░" {
+                    if start.is_none() {
+                        start = Some(x);
+                    }
+                    total += 1;
+                    if sym == "█" {
+                        filled += 1;
+                    }
+                } else if start.is_some() && total > 0 {
+                    break;
+                }
+            }
+            geometries.push((name, start.unwrap(), total, filled, y));
+        }
+        let (n0, s0, t0, f0, _) = geometries[0];
+        let (n1, s1, t1, f1, _) = geometries[1];
+        assert_eq!(s0, s1, "{n0}/{n1} bar start columns differ");
+        assert_eq!(t0, t1, "{n0}/{n1} bar widths differ");
+        assert_eq!(t0, 16, "{n0} bar must be 16 cells at 120 cols");
+        // claude 90M vs codex 10.4M of max 90M -> ~16 vs ~2 filled.
+        assert!(f0 > f1, "{n0} should fill more than {n1}: {f0} vs {f1}");
+        assert!(f1 >= 1, "{n1} proportional fill missing");
+
+        // Unknown provider renders an em-dash, not a bar.
+        let (_, my) = find_text(&buf, "mystery").unwrap();
+        let mut has_bar = false;
+        for x in 0..120u16 {
+            let sym = buf[(x, my)].symbol();
+            if sym == "█" || sym == "░" {
+                has_bar = true;
+            }
+        }
+        assert!(!has_bar, "unknown provider must not render a bar");
+    }
+
+    /// #549 R3-03: stacked (narrow) provider bars share one fixed
+    /// geometry too — same start column and cell count on every row,
+    /// so meters cannot render unequal by accident.
+    #[test]
+    fn stacked_provider_bars_share_geometry() {
+        let mut app = app_with_payload(usage_payload());
+        let buf = render_app(&mut app, 60, 30);
+        let mut starts = Vec::new();
+        let mut widths = Vec::new();
+        for name in ["claude", "codex"] {
+            let (_, y) = find_text(&buf, name).unwrap();
+            let mut start = None;
+            let mut total = 0usize;
+            for x in 0..60u16 {
+                let sym = buf[(x, y)].symbol();
+                if sym == "█" || sym == "░" {
+                    if start.is_none() {
+                        start = Some(x);
+                    }
+                    total += 1;
+                } else if start.is_some() {
+                    break;
+                }
+            }
+            starts.push(start.expect("bar missing"));
+            widths.push(total);
+        }
+        assert_eq!(starts[0], starts[1], "stacked bar start columns differ");
+        assert_eq!(widths[0], widths[1], "stacked bar widths differ");
+        assert_eq!(widths[0], 8, "stacked bar is the compact 8-cell meter");
+    }
+
+    #[test]
+    fn overview_narrow_stacks_without_cropping_digits() {
+        let mut app = app_with_payload(usage_payload());
+        let buf = render_app(&mut app, 40, 30);
+        let joined = area_text(&buf, buf.area).join("\n");
+        assert!(joined.contains("100.4M"), "total cropped: {joined}");
+        assert!(joined.contains("cost reported"), "{joined}");
+        // Stacked provider rows keep full values with units; the
+        // shared column widths right-align the numbers.
+        assert!(joined.contains("in   9M"), "{joined}");
+        assert!(joined.contains("out 300k"), "{joined}");
+        assert!(joined.contains("cache 88M"), "{joined}");
+        assert!(joined.contains("10.4M"), "{joined}");
+    }
+
+    #[test]
+    fn overview_stacked_bars_and_columns_align_across_providers() {
+        // #599 review: tracks must share one width/scale and numeric
+        // columns must not shift per provider row.
+        let mut app = app_with_payload(usage_payload());
+        let buf = render_app(&mut app, 60, 30);
+        let bar_x = |name: &str| -> (usize, usize) {
+            let (_bx, by) = find_text(&buf, name).unwrap();
+            let row = row_text(&buf, by, 0, 60);
+            let bar = row.find('█').or_else(|| row.find('░')).expect("bar");
+            // total is the last token on the row
+            let total = row.split_whitespace().last().unwrap().to_string();
+            let tx = row.rfind(&total).unwrap();
+            (bar, tx + total.len())
+        };
+        let (cb, ce) = bar_x("claude");
+        let (db, de) = bar_x("codex");
+        assert_eq!(cb, db, "bar start x differs: claude={cb} codex={db}");
+        assert_eq!(ce, de, "total end x differs: claude={ce} codex={de}");
+        // Stat numbers share column widths: claude's 2-cell "9M" is
+        // padded to codex's 4-cell "3.4M" column.
+        let joined = area_text(&buf, buf.area).join("\n");
+        assert!(joined.contains("in   9M"), "{joined}");
+        assert!(joined.contains("in 3.4M"), "{joined}");
+    }
+
+    #[test]
+    fn fmt_compact_units_and_unknown() {
+        assert_eq!(fmt_compact(Some(100_400_000.0)), "100.4M");
+        assert_eq!(fmt_compact(Some(340_000.0)), "340k");
+        assert_eq!(fmt_compact(Some(88_000_000.0)), "88M");
+        assert_eq!(fmt_compact(Some(500.0)), "500");
+        assert_eq!(fmt_compact(None), "—");
+        assert_eq!(fmt_compact(Some(f64::NAN)), "—");
+    }
 
     #[test]
     fn pane_open_args_opens_main_as_tab() {
@@ -2435,7 +3075,7 @@ mod tests {
         assert_eq!(items.len(), 1);
         assert_eq!(items[0].label, "claude");
         assert!(items[0].detail.contains("different_units"));
-        assert!(items[0].detail.contains("total_tokens=1,234"));
+        assert!(items[0].detail.contains("measured 1.2k tokens"));
     }
 
     #[test]

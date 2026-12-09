@@ -1,0 +1,31 @@
+# scenario=main step=11-select-overlay size=100x30 bg_rows=[0, 2, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+ controls v0.6.0 — no pinned target 3/3                                             start   refresh
+cancelled
+▌ permission prompt needed  codex · w1:p3 · hoxay                                            blocked
+  Fix flaky retry test  claude · w1:p2 · api-svc                                             working
+  scratch notes  pi · w1:p4 · scratch                                                           idle
+
+
+
+      ┌──────────────────────────────────────────────────────────────────────────────────────┐
+      │start — pick a shell pane                                                          esc│
+      │                                                                                      │
+      │▌ w1:p3  permission prompt needed  /tmp/ctl-seed/hoxay                                │
+      │    pane: w1:p3                                                                       │
+      │    workspace: w1 · tab: w1:t1                                                        │
+      │    cwd: /tmp/ctl-seed/hoxay                                                          │
+      │    already runs an agent — agent.start would conflict                                │
+      │  w1:p2  Fix flaky retry test  /tmp/ctl-seed/api-svc                                  │
+      │  w1:p4  scratch notes  /tmp/ctl-seed/scratch                                         │
+      │                                                                                      │
+      │j/k move  enter select                                                     esc cancel │
+      └──────────────────────────────────────────────────────────────────────────────────────┘
+
+
+
+
+
+
+
+ enter detail · / filter · s start · r refresh · ? help · q quit
+cancelled

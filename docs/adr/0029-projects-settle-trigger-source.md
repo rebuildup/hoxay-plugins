@@ -13,8 +13,8 @@ settle pair has no herdr event source: herdr 0.9.5
 `PLUGIN_HOOK_EVENT_KINDS` is `pane.agent_status_changed` /
 `pane.closed` / `worktree.*` only, and **settle is not an execution
 event at all** — it is `rebuildup.inbox`'s user-side organize state
-(`settle`/`snooze`/`restore`, `docs/contracts/inbox-v1.md`,
-`docs/specs/inbox.md`). #181 must decide whether a faithful trigger
+(`settle`/`snooze`/`restore`, `docs/contracts/continuation/inbox-v1.md`,
+`docs/specs/continuation/inbox.md`). #181 must decide whether a faithful trigger
 source exists before #182 implements anything.
 
 The four questions #181 poses, answered against the code:
@@ -37,7 +37,7 @@ The four questions #181 poses, answered against the code:
    flip. Rejected; the distinction is contract-level, not cosmetic.
 3. **Automations boundary?** Automations' `event` schedules subscribe
    only to herdr hook events delivered via manifest `[[events]]`
-   (`docs/contracts/automations-v1.md` §Event triggers). Bridging inbox
+   (`docs/contracts/generation/automations-v1.md` §Event triggers). Bridging inbox
    transitions into automations would need a second cross-plugin
    contract for no v1 consumer. Projects reads the inbox surface
    directly — the shallowest dependency (same ADR-0013 pattern usage→

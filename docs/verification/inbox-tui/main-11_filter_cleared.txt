@@ -1,0 +1,31 @@
+# scenario=main step=11-filter-cleared size=100x30 bg_rows=[3, 4, 21]
+ inbox — inbox-tui549  5/5                                                                  refresh
+ inbox  all  hidden  attention  log                                                         filter:
+ attention (1)
+▌ Fix flaky retry test                                                                       settled
+  codex · blocked  inbox
+ working (1)
+  Implement TUI theme
+  claude · working  hoxay
+ inbox (3)
+  Migrate git surface
+  devin · idle  git
+  Polish docs page
+  pi · idle  docs
+  Review PR #531
+  devin · idle  crates
+
+
+
+
+
+
+                                                                                              ┘
+
+
+
+
+
+
+
+  j/k move · enter detail · s settle · n snooze · r restore · p pin · a archive · m actions……

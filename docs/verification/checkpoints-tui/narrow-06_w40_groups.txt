@@ -1,0 +1,19 @@
+# scenario=narrow step=06-w40-groups size=40x18 bg_rows=[1]
+ groups — named checkpoint sets
+▌ group grp-mxb9 — 2 checkpoint(s) · …
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

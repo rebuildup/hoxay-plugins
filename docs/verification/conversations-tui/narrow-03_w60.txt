@@ -1,0 +1,23 @@
+# scenario=narrow step=03-w60 size=60x22 bg_rows=[2]
+ conversations — 5 sessions        search   index   refresh
+  all · 5
+▌ claude:retry-test  claude · ok · 2d · api-svc
+  devin:impl-tui  devin · ok · 2d · hoxay-plug…
+  codex:pr531  codex · ok · 5d · hoxay-…             ! stale
+  opencode:scratch  opencode · ok · 9d · tmp
+  pi:old-migr…  pi · missing · ---- …        ⚠ no transcript
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ j/k move · enter open · / filter · s search · i reindex…

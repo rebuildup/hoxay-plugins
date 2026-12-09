@@ -1,0 +1,31 @@
+# scenario=main step=09-group-detail size=120x30 bg_rows=[1, 19]
+ group grp-mxb9 — 2 member(s) · 2 repo(s) · r restore-group
+▌ mxb96kti [manual] nightly pair group:grp-mxb9 — 2026-12-06T02…  │ mxb96kti [manual] nightly pair group:grp-mxb9 — 2026
+  mxb96jv5 [manual] nightly pair group:grp-mxb9 — 2026-12-06T02…  │ id: mxb96kti-a00663c4
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                                                        ┘
+
+
+
+
+
+
+
+
+
+

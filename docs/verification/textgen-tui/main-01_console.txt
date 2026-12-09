@@ -1,0 +1,31 @@
+# scenario=main step=01-console size=100x30 bg_rows=[2]
+ textgen — 6 tasks  capability ✓                                                 generate   refresh
+
+▌ Thread title  Short title summarizing a co…   task Thread title
+  Branch name  Slug-style git branch name fo…    kind: thread_title
+  Commit message  Conventional-commit-style …    Short title summarizing a conversation/thread
+  PR content  Pull request title + body for …    context.
+  Review guide  Read-only… OPT-IN (expensive)    paths: agent/api · output: text · requires context
+  Next prompt  Predicted next user prompt fo…    fields: context, instruction
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter generate · / filter · r refresh · c copy · esc/q quit

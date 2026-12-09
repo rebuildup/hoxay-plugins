@@ -72,7 +72,7 @@ upstream initialization prompt here.
 - The herdr TUI is a first-class plugin surface (program #228): every new
   human-facing feature MUST consider its TUI/GUI coverage, record gaps in
   `docs/program/tui-coverage.json`, and implement interactive surfaces
-  against `docs/contracts/tui-v1.md` (ADRs 0031–0033). CLI or GUI
+  against `docs/contracts/tui/v1.md` (ADRs 0031–0033). CLI or GUI
   completion alone never counts as TUI coverage.
 - Real-herdr verification uses an isolated named session only; never touch
   the user's live session, agents, worktrees, or harness config/auth
@@ -88,6 +88,8 @@ upstream initialization prompt here.
   harness config and must be justified in the evidence.
 
 - Public README visual explanations MUST conform to [`docs/contracts/readme-visual-v1.md`](docs/contracts/readme-visual-v1.md). Use deliberately composed standalone SVG diagrams and honest product captures; do not substitute Mermaid/code or raw JSON images for structural explanation. Review actual rendered presentation, not only source.
+
+- Interactive TUI visual and interaction design MUST satisfy [`docs/contracts/tui/visual-v2.md`](docs/contracts/tui/visual-v2.md) (which supersedes `tui/visual-v1.md`) in addition to the placement, safety and domain contracts. Shared primitives are not a shared screen template; §3 wireframes are the canonical per-screen designs — deviations require a recorded reason and a spec amendment.
 
 ## 5. Bootstrap and validation
 

@@ -9,7 +9,7 @@ real-machine verification, and true upstream gaps.
 Design basis: ADR-0031 (architecture + measured herdr 0.9.5
 capabilities), ADR-0032 (shared `packages/tui` library), ADR-0033
 (launcher + safety contract). The normative contract subsequent tickets
-implement against is [`docs/contracts/tui-v1.md`](../contracts/tui-v1.md).
+implement against is [`docs/contracts/tui/v1.md`](../contracts/tui/v1.md).
 
 ## How to read the statuses
 
@@ -24,7 +24,7 @@ implement against is [`docs/contracts/tui-v1.md`](../contracts/tui-v1.md).
 
 ## Surface IA coverage (`tui-surfaces`, program #392 / ADRs 0038–0039)
 
-**Migration target is `tui-surfaces/v2`** ([`docs/contracts/tui-surfaces-v2.md`](../contracts/tui-surfaces-v2.md), ADR-0039): auxiliary `split` placement beside agent panes + hoxay GUI operation-model elements, per-plugin IA. All 14 plugin surfaces plus both git surfaces (main #430, forge #463) are migrated to **v2**; Git #430 and Inbox #431 were the reference implementations.
+**Migration target is `tui-surfaces/v2`** ([`docs/contracts/tui/surfaces-v2.md`](../contracts/tui/surfaces-v2.md), ADR-0039): auxiliary `split` placement beside agent panes + hoxay GUI operation-model elements, per-plugin IA. All 14 plugin surfaces plus both git surfaces (main #430, forge #463) are migrated to **v2**; Git #430 and Inbox #431 were the reference implementations.
 
 Per-plugin in-screen information architecture is recorded in the
 optional `tui_surface` object of `tui-coverage.json` (schema documented
@@ -36,10 +36,10 @@ crossterm mouse scope — every pointer op keeps a keyboard equivalent),
 `narrow` (`sheet|stacked|expanded-only` context-panel degradation),
 `breakpoint_cols` (plugin-declared collapse threshold), and `evidence`
 (`docs/research/` verification paths). The normative contract is
-[`docs/contracts/tui-surfaces-v1.md`](../contracts/tui-surfaces-v1.md).
+[`docs/contracts/tui/surfaces-v1.md`](../contracts/tui/surfaces-v1.md).
 v2-migrated surfaces additionally record `placements`, `elements`,
 `narrow_mode`, and `coexistence_evidence` per
-[`tui-surfaces-v2.md`](../contracts/tui-surfaces-v2.md) §10.
+[`tui/surfaces-v2.md`](../contracts/tui/surfaces-v2.md) §10.
 
 ## Summary by plugin
 
@@ -64,7 +64,7 @@ v2-migrated surfaces additionally record `placements`, `elements`,
 
 The shared zero-dependency TUI core `packages/tui` (raw-mode input,
 diff renderer, shared components, task runner, safety helpers per
-ADR-0032/ADR-0033 and `tui-v1.md`) is implemented and recorded in the
+ADR-0032/ADR-0033 and `tui/v1.md`) is implemented and recorded in the
 machine-readable ledger under `foundation`. Verification: dedicated unit
 suites (`tests/tui-*.test.ts`) plus a real-PTY smoke of
 `packages/tui/examples/demo.ts` via `script(1)`.
@@ -84,14 +84,14 @@ rebuildup/herdr-plugins/plugins/inbox --ref 237` produces a full-repo
 managed checkout, so `../../../packages/tui` resolves and the pane
 renders on herdr 0.9.5 — the ADR-0032 relative-import approach needs no
 vendored copy. Live evidence:
-`docs/research/inbox-tui-v237-live-verification.md` (isolated session
+`docs/research/inbox/tui-v237-live-verification.md` (isolated session
 `verify237`; pane open via entrypoint and via `open` action, `?`/`f`/`s`/
 `r`/`q` keys, confirm-gated settle→restore round-trip, clean exit,
 focus return).
 
 ## Git TUI surface (#238)
 
-`rebuildup.git` ships its interactive surface per `tui-v1.md`: manifest
+`rebuildup.git` ships its interactive surface per `tui/v1.md`: manifest
 `[[panes]]` entrypoint `main` (`placement = "tab"`) plus an `open` action
 that runs `herdr plugin pane open` via `HERDR_BIN_PATH` and returns
 promptly. The UI (`plugins/git/src/tui.ts` + `src/tui/{model,repo,app}.ts`)
@@ -132,7 +132,7 @@ uses the isolated-session harness only.
   the daemon lifecycle.
 - **Mutation commands keep their guards in TUI**: every `mutating: true`
   command maps to a confirm-gated or explicitly-targeted UI operation per
-  the safety contract (ADR-0033 §3, `tui-v1.md` §safety).
+  the safety contract (ADR-0033 §3, `tui/v1.md` §safety).
 - **Existing manifest actions are preserved**: TUI work adds `open`
   actions/panes; it never removes or renames existing action ids.
 - **True upstream gaps** recorded in the ledger stay `upstream_gap`
@@ -144,7 +144,7 @@ uses the isolated-session harness only.
 
 Release-candidate verification of every interactive TUI surface across
 all 14 plugins at `release-0-11-0` is recorded in
-[`docs/research/tui-rc-0-11-0-verification.md`](../research/tui-rc-0-11-0-verification.md).
+[`docs/research/release-candidates/tui-rc-0-11-0-verification.md`](../research/release-candidates/tui-rc-0-11-0-verification.md).
 The RC doc path is appended to `real_machine_evidence` for every
 command whose `interactive_tui` status is `implemented:*` (108 entries).
 Headline results: full keyboard→operation→readback→focus-return pass on

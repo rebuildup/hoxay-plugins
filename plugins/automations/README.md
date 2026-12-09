@@ -55,5 +55,5 @@ provenance.*
   confirm-gated and re-validate via `get`. GUI-less operation works:
   every CLI call carries the resolved `--socket`.
 
-Full contract: `docs/contracts/automations-v1.md` · spec
-`docs/specs/automations.md`.
+Full contract: `docs/contracts/generation/automations-v1.md` · spec
+`docs/specs/generation/automations.md`.

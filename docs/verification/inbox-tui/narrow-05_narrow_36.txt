@@ -1,0 +1,21 @@
+# scenario=narrow step=05-narrow-36 size=36x20 bg_rows=[3]
+ inbox — inbox-tui549  5/5
+ inbo  all  hidd  atte  log
+ attn (1)
+▌ Fix flaky retry test  cod… settled
+ working (1)
+  Implement TUI theme  claude · wor…
+ inbox (2)
+  Polish docs page  pi · idle  docs
+  Review PR #531  devin · idle  cra…
+ org (1)
+  Migrate git surface  devi… settled
+
+
+
+
+
+
+
+
+ 4 inbox · 1 attention j/k move…

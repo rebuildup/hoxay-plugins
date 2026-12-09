@@ -1,0 +1,31 @@
+# scenario=mouse step=10-after-pane-click size=100x30 bg_rows=[7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+ handoffs — 6 records · all statuses · no pinned target                   create   status   refresh
+
+ pending (1)
+  native resume  created 1d · src w1:p3                                    pending  ⇄ subagent_spawn
+ ready (1)
+  portable context  created 1d · src w1:p2                                                 ready  +1
+ completed (2)
+▌ manual  created 2d · src w1:p4 → dst w1:p5                                                    done
+  portable context  ┌──────────────────────────────────────────────────────────┐           delivered
+ superseded (1)     │create handoff — strategy (pane w1:p2)                 esc│
+  checkpoint ref  cr│                                                          │          superseded
+ failed (1)         │▌ native_resume                                           │
+  native resume  cre│  portable_context                                        │              failed
+                    │  checkpoint_ref                                          │
+                    │  manual                                                  │
+                    │                                                          │
+                    │                                                          │
+                    │                                                          │
+                    │                                                          │
+                    │esc cancel                                   enter select │
+                    └──────────────────────────────────────────────────────────┘
+
+
+
+
+
+
+
+
+ enter detail · c create · f status · r refresh · / filter · ? help · q quit

@@ -1,5 +1,5 @@
 //! Record model for `herdr-plugins.session/v1` (contract
-//! docs/contracts/session-v1.md, spec docs/specs/session.md).
+//! docs/contracts/continuation/session-v1.md, spec docs/specs/continuation/session.md).
 //!
 //! A Session is the durable logical identity for one unit of agent work
 //! or conversation. It owns no PTY, transcript, route decision, or

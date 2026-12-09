@@ -1,0 +1,15 @@
+# scenario=mouse step=08-detail-scrolled size=100x14 bg_rows=[]
+ run run run-20250310-002
+ stop    logs    refresh
+result: failed · exit 1
+repo: /tmp/projects-tui-repos/hoxay-plugins ← github.com/rebuildup/hoxay-plugins
+project: hoxay
+pane: w9:p4 · workspace: w9 · tab: —
+cwd: /tmp/projects-tui-repos/hoxay-plugins
+started: 2025-03-10T15:10:00.000Z · finished: 2025-03-10T15:10:42.000Z
+shell: ? (?)
+host: local · session_key: default
+log_path: —
+trigger: manual
+error: exit code 1
+                                                                                                5/15

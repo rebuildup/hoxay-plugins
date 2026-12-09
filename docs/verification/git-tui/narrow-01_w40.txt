@@ -1,0 +1,25 @@
+# scenario=narrow step=01-w40 size=40x24 bg_rows=[]
+gitv2-fixture  ⎇ main · clean tree
+ chg  cmt  log  cmp  sync
+working tree clean — nothing to stage
+ whole diff
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Git j/k select · enter diff…

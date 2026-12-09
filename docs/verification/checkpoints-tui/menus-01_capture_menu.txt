@@ -1,0 +1,33 @@
+# scenario=menus step=01-capture-menu size=120x32 bg_rows=[0, 3, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+ checkpoints — no pinned target · all repos · pend:? ·                  capture   save group   groups   maint   refresh
+ repo: (all)  group: (all)  limit 500
+ repo2 (2)
+▌ nightly pair  repo2 · main · 1d
+  repo2 checkpoint  repo2 · main · 1d
+ repo1 (4)
+  nightly pair  repo1 · main · 1d
+  repo1 · 1d  repo1 · main · 1d
+  second checkpoint  repo1 · main · 1d
+  first checkpoi┌──────────────────────────────────────────────────────────────────────────────────────┐
+                │capture target                                                                     esc│
+                │                                                                                      │
+                │▌ focused pane (pinned at launch)              │ focused pane (pinned at launch)      │
+                │  repository path                              │ capture the pane's repo worktree     │
+                │                                                                                      │
+                │                                                                                      │
+                │                                                                                      │
+                │                                                                                      │
+                │                                                                                      │
+                │j/k move  enter select                                                     esc cancel │
+                └──────────────────────────────────────────────────────────────────────────────────────┘
+
+
+
+
+
+
+
+
+
+ enter detail · j/k move · / filter · f/F fields · l limit · c/w new · s group · g groups · m maint · a drain…
+

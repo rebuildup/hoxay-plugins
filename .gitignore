@@ -9,3 +9,5 @@ coverage/
 spikes/*/target/
 spikes/tui/.venv/
 target/
+__pycache__/
+*.pyc

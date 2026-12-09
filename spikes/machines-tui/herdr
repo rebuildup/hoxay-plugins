@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# machines TUI evidence stub: serves a fixed saved-machine inventory and
+# refuses every remote/probe call honestly (probe keys are never
+# exercised by the drive scenarios — real SSH must not run).
+set -u
+
+if [ "${1:-}" = "machine" ] && [ "${2:-}" = "list" ] && [ "${3:-}" = "--json" ]; then
+cat <<'JSON'
+[
+  {
+    "id": "aa11bb22cc33dd44ee55ff6600011122",
+    "label": "Alpha",
+    "target": "alpha.example.test",
+    "session": "default",
+    "enabled": true,
+    "selected": true
+  },
+  {
+    "id": "bb22cc33dd44ee55ff66000111223344",
+    "label": "Bravo",
+    "target": "bravo.example.test",
+    "session": "work",
+    "enabled": true
+  },
+  {
+    "id": "cc33dd44ee55ff660001112233445566",
+    "label": "Charlie",
+    "target": "charlie.example.test",
+    "session": "default",
+    "enabled": false
+  },
+  {
+    "id": "dd44ee55ff6600112233445566778899",
+    "label": "Delta Lab",
+    "target": "delta-lab.example.test",
+    "session": "lab",
+    "enabled": true
+  }
+]
+JSON
+exit 0
+fi
+
+echo "herdr-stub: refusing remote call: $*" >&2
+exit 1

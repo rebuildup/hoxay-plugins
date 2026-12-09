@@ -1,0 +1,37 @@
+# scenario=main step=08-provider-draft size=120x36 bg_rows=[]
+ usage — usage                                                                                           reload   force
+ usage  quota  cost  divergence                                                            provider: codex▏   last 24h
+ last 24h · 0 providers reporting usage
+ total tokens   0    cost reported — · not a bill
+ coverage  sessions 2/5 ok · providers 3/5 supported
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 1-4 sections · tab cycle · p provider · w window · b breakdowns · d raw · r reload · j/k scroll

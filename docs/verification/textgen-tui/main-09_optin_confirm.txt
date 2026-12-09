@@ -1,0 +1,31 @@
+# scenario=main step=09-optin-confirm size=100x30 bg_rows=[6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+ textgen — 6 tasks  capability ✓                                                 generate   refresh
+
+  Thread title  Short title summarizing a co…   task Review guide
+  Branch name  Slug-style git branch name fo…    OPT-IN: expensive — confirm before generate
+  Commit message  Conventional-commit-style …    kind: review_guide
+  PR content  Pull request title + body for …    Read-only multi-step review guide for a checkout/PR
+▌ Review guide  Read-only… OPT-IN (expensive)    (agent providers only).
+  Next prompt  Predicted next user prompt fo…    paths: agent · output: text · requires target
+                    ┌──────────────────────────────────────────────────────────┐wd
+                    │confirm                                                esc│
+                    │                                                          │
+                    │review_guide requires opt-in                              │
+                    │task: review_guide                                        │
+                    │runs a multi-step read-only agent investigation           │
+                    │largest subscription cost of any textgen task             │
+                    │                                                          │
+                    │pass --allow-expensive for THIS run only? (config         │
+                    │guards.expensiveTaskOptIn stays unchanged)                │─┘
+                    │                                                          │
+                    │ cancel  n esc                           y  Allow this run│
+                    └──────────────────────────────────────────────────────────┘
+
+
+
+
+
+
+
+
+ enter generate · / filter · r refresh · c copy · esc/q quit

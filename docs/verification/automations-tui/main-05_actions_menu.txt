@@ -1,0 +1,33 @@
+# scenario=main step=05-actions-menu size=120x32 bg_rows=[0, 4, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
+ automations — no pinned target · 4 tasks                                 actions   drivers   new   reconcile   refresh
+
+ scheduled (2)
+  nightly review  every 1h · in 11m · last 2d                                              61 missed
+▌ standup digest  weekdays 09:30 · in 7h · last 2d                                          2 missed
+ event (1)
+  pr watcher  on pane agent_status_changed · no next · last ne…
+ disabled (1)
+  one-shot report  once 2027-01-01 09:00 +09:00 · no next · last ne…
+                ┌──────────────────────────────────────────────────────────────────────────────────────┐
+                │actions — standup digest                                                           esc│
+                │                                                                                      │
+                │▌ disable                                      │ disable                              │
+                │  run now                                      │ stop/start future fires (confirm)    │
+                │  edit                                         │                                      │
+                │  runs                                         │                                      │
+                │  delete                                       │                                      │
+                │                                                                                      │
+                │                                                                                      │
+                │                                                                                      │
+                │j/k move  enter select                                                     esc cancel │
+                └──────────────────────────────────────────────────────────────────────────────────────┘
+
+
+
+
+
+
+
+
+
+ enter detail · a actions · n new · H runs · d drivers · c reconcile · r reload · j/k move · / filter · ? help · q quit

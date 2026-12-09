@@ -1,0 +1,23 @@
+# scenario=narrow step=05-w60-scrollback size=60x22 bg_rows=[0]
+ controls v0.6.0 — no pinned target 3/3     start   refresh
+ scrollback w1:p3 — recent
+stub scrollback line 1
+stub scrollback line 2
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ j/k scroll · esc back                                  1/2
+running: read…

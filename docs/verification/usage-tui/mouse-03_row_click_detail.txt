@@ -1,0 +1,37 @@
+# scenario=mouse step=03-row-click-detail size=120x36 bg_rows=[]
+ claude                                                                                                        esc close
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+{
+  "provider": "claude",
+  "status": "credential_expired",
+  "detail": "Claude OAuth token expired at 2026-11-25T13:31:20.781Z; token refresh is out of scope",
+  "plan": null,
+  "windows": [],
+  "checked_at": null,
+  "fetched_at": "2026-12-07T22:18:13.179Z",
+  "stale": false,
+  "stale_reason": null,
+  "reset_credits_available": null,
+  "cache": {
+    "hit": false,
+    "age_seconds": null,
+    "ttl_seconds": 300
+  }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ j/k scroll · esc close                                                                                             1/17
+

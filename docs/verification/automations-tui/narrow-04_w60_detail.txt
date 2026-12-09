@@ -1,0 +1,23 @@
+# scenario=narrow step=04-w60-detail size=60x22 bg_rows=[]
+ task nightly review — task_cf3057c3-f9f9-47a4-a5e4-3fddaf0…
+task nightly review
+task_id: task_cf3057c3-f9f9-47a4-a5e4-3fddaf00a5d9
+name: nightly review
+enabled: yes · misfire: skip · runs: 2
+schedule: every 1h
+destination: pane w1:t1:p1
+driver: none — no firing driver reporting — occurrences
+resolve as missed until `schedule install` or `watch` runs
+next_run_at: 2026-12-07T23:10:50.706Z
+missed: 43
+created: 2026-12-06T03:10:50.706Z by cli
+updated: 2026-12-06T03:10:56.775Z
+enabled_at: 2026-12-06T03:10:50.706Z · disabled_at: —
+last_run_at: 2026-12-06T03:10:56.769Z
+prompt: Review open PRs and summarize.
+recent runs: (none)
+
+e edit · t enable/disable · x run now (confirm) · v runs ·
+c reconcile · D delete (confirm) · R refresh
+
+ j/k scroll · esc back                                 1/19

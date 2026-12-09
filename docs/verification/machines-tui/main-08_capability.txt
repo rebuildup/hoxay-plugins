@@ -1,0 +1,31 @@
+# scenario=main step=08-capability size=100x30 bg_rows=[]
+ capability contract & probe taxonomy
+contract: herdr-plugins.machines/v1 (draft)
+plugin: rebuildup.machines v0.1.0
+read_only: yes
+probe states: ok, disabled, unreachable, unsupported_remote, error
+plugin surfaces: supported, unsupported, unknown
+transport: herdr machine list --json + herdr --machine <id> <cli> (SavedSshApiBridge)
+notes:
+- Read-only inventory (ADR-0028): machine lifecycle — add/remove/rename/enable/disable/reconnect —
+is owned by the herdr CLI (`herdr machine …`); this plugin never mutates it.
+- No credential handling: SSH keys/agent and machine auth are OpenSSH/herdr-owned; the plugin
+passes target strings to argv only and stores probe metadata (timestamps, versions, reachability)
+under HERDR_PLUGIN_STATE_DIR.
+- probe performs remote `api snapshot` (reachability, server_version, protocol) then remote `plugin
+list --json` (plugin surface). Disabled machines report state=disabled without any SSH attempt;
+unreachable/bridge-less remotes report unreachable/unsupported_remote — success is never assumed.
+- plugin_surface=unsupported means the remote answered api snapshot but `plugin list` failed or
+returned no usable result (older herdr without the plugin.list API method); upstream gap candidate
+recorded in ADR-0028.
+- list merges live `herdr machine list --json` with last-known probe metadata (state.probes); it
+never probes live — run `probe` to refresh.
+- Global flags --socket PATH / --session NAME select the local herdr target; the herdr CLI has no
+target flags, so they are forwarded to spawned children as HERDR_SOCKET_PATH / HERDR_SESSION
+(explicit flag beats ambient env).
+
+
+
+
+
+ 4 machine(s) — p probe selected · a probe all · i capability · j/k/pgup/pgdn scroll · esc bac 1/23

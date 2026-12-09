@@ -1,0 +1,37 @@
+# scenario=main step=10-quota size=120x36 bg_rows=[2]
+ quota — quota 3 items                                                                                   reload   force
+ usage  quota  cost  divergence                                                                         provider: codex
+▌ claude  Claude OAuth token expired at 2026-11…                                ✗ credential_expired
+  codex  ██████████  Session · 100% · resets 34m                                                ✓ ok
+  opencode  opencode auth.json stores per-provider AP…                                 … unsupported
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 1-4 sections · tab cycle · p provider · w window · b breakdowns · r reload · j/k move · enter detail

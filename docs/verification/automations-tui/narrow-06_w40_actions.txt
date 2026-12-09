@@ -1,0 +1,19 @@
+# scenario=narrow step=06-w40-actions size=40x18 bg_rows=[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+ automations — no pinned target · 4 task
+
+ ┌────────────────────────────────────┐
+▌│actions — nightly review            │d
+ │                                    │d
+ │▌ disable                           │
+ │  run now                           │…
+ │  edit                              │
+ │  runs                              │d
+ │  delete                            │
+ │                                    │
+ │                                    │
+ │                                    │
+ │j/k move  enter select              │
+ └────────────────────────────────────┘
+
+
+ enter detail · a actions · n new…

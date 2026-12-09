@@ -1,0 +1,37 @@
+# scenario=mouse step=01-console size=120x36 bg_rows=[]
+ usage — usage                                                                                           reload   force
+ usage  quota  cost  divergence                                                             provider: (all)   all time
+ all time · 2 providers reporting
+ total tokens   69.5k    cost reported $0.0258 · not a bill
+ coverage  sessions 2/5 · providers 0/5
+ providers
+ claude ██████████ 59.6k  in 7.3k  out 1.9k  cache 50.4k  cost $0.0234
+ codex  ██░░░░░░░░  9.9k  in 1.2k  out  304  cache  8.4k  cost $0.002400
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 1-4 sections · tab cycle · p provider · w window · b breakdowns · d raw · r reload · j/k scroll

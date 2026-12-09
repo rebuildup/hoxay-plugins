@@ -1,0 +1,14 @@
+{
+  "name": "automations-dark",
+  "theme": "dark",
+  "surface": "automations",
+  "cols": 120,
+  "rows": 36,
+  "anchors": ["4 tasks", "nightly review", "standup digest", "pr watcher", "one-shot report"],
+  "window_id": 24442,
+  "ghostty_pid": 63395,
+  "child_pid": 63400,
+  "typescript": "/tmp/tui-capture/work/automations-dark-1796748635.typescript",
+  "runner": "/tmp/tui-capture/runners/automations-dark-1796748635.sh",
+  "captured_at": "2026-12-09T01:50:38+0900"
+}

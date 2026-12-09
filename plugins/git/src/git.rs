@@ -714,6 +714,11 @@ pub struct FileChange {
     /// Binary detection from `git diff --numstat`: true/false for tracked
     /// changes, None when not determinable (untracked, conflicted).
     pub binary: Option<bool>,
+    /// Added/deleted line counts summed across the staged and worktree
+    /// numstat passes (tui-visual-v1 row metadata). `None` when the file
+    /// has no tracked diff (untracked/conflicted) or numstat was binary.
+    pub adds: Option<i64>,
+    pub dels: Option<i64>,
 }
 
 impl FileChange {
@@ -794,6 +799,8 @@ pub fn parse_porcelain_z(output: &str) -> Vec<FileChange> {
             staged: tracked && x != ' ' && x != '?' && x != '!',
             unstaged: tracked && y != ' ' && y != '?' && y != '!',
             binary: None,
+            adds: None,
+            dels: None,
         });
     }
     entries
@@ -1006,8 +1013,8 @@ pub fn collect_files(
     let unstaged = unstaged_r?;
     let staged = staged_r?;
     let mut files = parse_porcelain_z(&porcelain);
-    let (bin_u, _) = parse_numstat_z(&unstaged);
-    let (bin_s, _) = parse_numstat_z(&staged);
+    let (bin_u, stat_u) = parse_numstat_z(&unstaged);
+    let (bin_s, stat_s) = parse_numstat_z(&staged);
     let binary_paths: HashSet<String> = bin_u.union(&bin_s).cloned().collect();
     for file in files.iter_mut() {
         if matches!(
@@ -1016,14 +1023,31 @@ pub fn collect_files(
         ) {
             continue;
         }
-        file.binary = Some(
-            binary_paths.contains(&file.path)
-                || file
-                    .old_path
-                    .as_ref()
-                    .map(|o| binary_paths.contains(o))
-                    .unwrap_or(false),
-        );
+        let is_binary = binary_paths.contains(&file.path)
+            || file
+                .old_path
+                .as_ref()
+                .map(|o| binary_paths.contains(o))
+                .unwrap_or(false);
+        file.binary = Some(is_binary);
+        if !is_binary {
+            // Total churn across index + worktree; either side may be
+            // absent depending on which porcelain columns are dirty.
+            let mut adds = 0i64;
+            let mut dels = 0i64;
+            let mut seen = false;
+            for map in [&stat_s, &stat_u] {
+                if let Some(&(a, d)) = map.get(&file.path) {
+                    adds += a;
+                    dels += d;
+                    seen = true;
+                }
+            }
+            if seen {
+                file.adds = Some(adds);
+                file.dels = Some(dels);
+            }
+        }
     }
     Ok(FilesResult { files })
 }
@@ -1106,6 +1130,10 @@ pub struct LogRequest {
     pub since: Option<String>,
     pub until: Option<String>,
     pub pathspec: Vec<String>,
+    /// Revision range (e.g. `@{upstream}..HEAD`) for internal callers
+    /// such as the sync section's unpushed list. The CLI never sets
+    /// this; values are git-arg-safe by construction (internal only).
+    pub range: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -1150,6 +1178,9 @@ pub fn collect_log(
     }
     if let Some(until) = &request.until {
         args.push(format!("--until={until}"));
+    }
+    if let Some(range) = &request.range {
+        args.push(range.clone());
     }
     if !request.pathspec.is_empty() {
         args.push("--".into());
@@ -1222,6 +1253,9 @@ pub struct CompareResult {
     pub ahead: i64,
     pub behind: i64,
     pub files: Vec<NameStatusEntry>,
+    /// Per-path `+adds −dels` from `git diff --numstat -z`; binary
+    /// paths are absent (rendered without a diffstat).
+    pub stats: HashMap<String, (i64, i64)>,
     pub stat: String,
     pub patch: DiffResult,
 }
@@ -1285,6 +1319,18 @@ pub fn collect_compare(
         ],
         opts,
     )?;
+    let numstat = git_ok(
+        repo_root,
+        &[
+            "diff".into(),
+            "--numstat".into(),
+            "-z".into(),
+            merge_base.clone(),
+            head.clone(),
+        ],
+        opts,
+    )?;
+    let (_, stats) = parse_numstat_z(&numstat);
     let stat = git_ok(
         repo_root,
         &[
@@ -1311,6 +1357,7 @@ pub fn collect_compare(
         ahead,
         behind,
         files: parse_name_status_z(&name_status),
+        stats,
         stat: stat.trim_end().to_string(),
         patch,
     })

@@ -1,0 +1,37 @@
+# scenario=main step=12-quota-detail size=120x36 bg_rows=[]
+ codex                                                                                                         esc close
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+{
+  "provider": "codex",
+  "status": "ok",
+  "detail": null,
+  "plan": "Plus",
+  "windows": [
+    {
+      "id": "primary",
+      "label": "Session",
+      "kind": "session",
+      "used_percent": 100.0,
+      "resets_at": "2026-12-08T17:16:47.000Z",
+      "window_duration_mins": 300.0
+    },
+    {
+      "id": "secondary",
+      "label": "Weekly",
+      "kind": "weekly",
+      "used_percent": 100.0,
+      "resets_at": "2026-12-12T04:41:15.000Z",
+      "window_duration_mins": 10080.0
+    }
+  ],
+  "checked_at": "2026-12-08T16:41:42.912Z",
+  "fetched_at": "2026-12-08T16:41:41.930Z",
+  "stale": false,
+  "stale_reason": null,
+  "reset_credits_available": 0.0,
+  "cache": {
+    "hit": false,
+    "age_seconds": null,
+    "ttl_seconds": 300
+ j/k scroll · esc close                                                                                             1/34
+

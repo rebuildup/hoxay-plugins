@@ -1,0 +1,15 @@
+# scenario=mouse step=06-detail-scrolled-up size=110x14 bg_rows=[]
+ detail tool session_snapshot
+tool: session_snapshot
+access floor: read-only
+read-only annotation: yes
+status: implemented
+backs onto: session.snapshot (herdr-client)
+negotiated access level: read-only
+
+availability by access level:
+  read-only: allowed
+  supervised: allowed
+  full: allowed
+
+ j/k/pgup/pgdn scroll · esc back                                                                         1/14

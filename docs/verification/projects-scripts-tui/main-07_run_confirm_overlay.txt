@@ -1,0 +1,33 @@
+# scenario=main step=07-run-confirm-overlay size=120x32 bg_rows=[3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+ scripts — hoxay-plugins (hoxay)  src t3.json                                                      run   runs   refresh
+
+  check  cargo check --workspace
+▌ test  cargo test --workspace
+  build  cargo build --workspace
+
+
+                              ┌──────────────────────────────────────────────────────────┐
+                              │confirm                                                esc│
+                              │                                                          │
+                              │Run script "test"?                                        │
+                              │project: hoxay                                            │
+                              │script: test (test)                                       │
+                              │command: cargo test --workspace                           │
+                              │repo: /tmp/projects-tui-repos/hoxay-plugins               │
+                              │shell: auto                                               │
+                              │target: no pinned target                                  │
+                              │                                                          │
+                              │executes the repo-defined command in a dedicated herdr    │
+                              │pane (trusted repo content); result stays 'running' until │
+                              │the completion marker is observed                         │              ─┘
+                              │                                                          │
+                              │ Cancel  n esc                                      y  Run│
+                              └──────────────────────────────────────────────────────────┘
+
+
+
+
+
+
+
+ enter detail · x run · R runs · / filter · j/k move · r refresh

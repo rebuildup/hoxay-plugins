@@ -1,0 +1,33 @@
+# scenario=narrow step=07-wide-again size=120x32 bg_rows=[0, 3]
+ automations — no pinned target · 4 tasks                                 actions   drivers   new   reconcile   refresh
+
+ scheduled (2)
+▌ nightly review  every 1h · in 53m · last 1d                                                                  43 missed
+  standup digest  weekdays 09:30 · in 2h · last 1d                                                              1 missed
+ event (1)
+  pr watcher  on pane.agent_status_changed · no next · last never run
+ disabled (1)
+  one-shot report  once at 2027-01-01T00:00:00.000Z · no next · last nev…                                       disabled
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter detail · a actions · n new · H runs · d drivers · c reconcile · r reload · j/k move · / filter · ? help · q quit

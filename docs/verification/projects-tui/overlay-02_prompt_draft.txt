@@ -1,0 +1,33 @@
+# scenario=overlay step=02-prompt-draft size=120x32 bg_rows=[3, 12, 13, 14, 15, 16, 17, 18]
+ projects — 2                                                                  register   discover   archived   refresh
+
+ pinned (1)
+▌ hoxay-plugins  hoxay · hoxay-plugins · 2 repos
+ active (1)
+  Marketing site refresh  web · Marketing site refresh · 1 repo
+
+
+
+
+
+
+                              ┌──────────────────────────────────────────────────────────┐
+                              │Repo path to register                                  esc│
+                              │                                                          │
+                              │/tmp/repos/typed▏                                         │
+                              │                                                          │
+                              │enter submit · esc cancel                                 │
+                              └──────────────────────────────────────────────────────────┘
+
+
+
+
+
+
+
+
+
+
+
+
+ enter open · / filter · j/k move · n register · d discover · a archived · r refresh · esc/q quit

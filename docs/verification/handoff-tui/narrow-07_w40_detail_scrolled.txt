@@ -1,0 +1,19 @@
+# scenario=narrow step=07-w40-detail-scrolled size=40x18 bg_rows=[]
+ handoff ho-mxba9s… delegate   reload
+superseded · strategy: checkpoint_ref
+source: host mac · session tui549 · ws
+w1 · tab w1:t1 · pane w1:p3
+provider: codex · agent_session:
+sess-codex-1 · seq: 7.0
+execution: never executed
+transfer_check: ok · target_check:
+unchecked (not_executed) ·
+remote_check: unknown
+payload refs: unresolved
+(--no-resolve-refs; press R to resolve)
+
+ops: x execute · d delegate · m
+merge-back · i resume-info · f focus
+source · R refresh+refs · s reconcile ·
+r reload
+ j/k/pgup/pgdn scroll · x execute  2/17

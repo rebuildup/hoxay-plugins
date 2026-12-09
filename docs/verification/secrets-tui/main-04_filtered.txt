@@ -1,0 +1,31 @@
+# scenario=main step=04-filtered size=100x30 bg_rows=[3]
+ secrets — no pinned target · 6 bindings       resolve   run   inject   capability   init   refresh
+ filter: api
+ valid (1)
+▌ api-token  API_TOKEN                                                                             ✓
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 6 binding(s) — enter detail · r resolve · n run · i inject · c capability · w init config…

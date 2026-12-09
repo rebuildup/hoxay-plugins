@@ -1,0 +1,33 @@
+# scenario=mouse step=09-logs-via-chip size=120x32 bg_rows=[]
+logs — run-20250310-002
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+run: run-20250310-002
+result: failed
+exit_code: 1
+log_path: —
+
+test result: FAILED. 41 passed; 2 failed
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                                                                     1/7

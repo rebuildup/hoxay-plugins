@@ -1,0 +1,19 @@
+# scenario=narrow step=03-w40-selected size=40x18 bg_rows=[3]
+ machines — no pinned target · 4 machine
+ all · 4
+  Alpha  alpha.exa… ✓ healthy  ● current
+▌ Bravo  bravo.example.test   ▲ degraded
+  Charlie  charlie.example.t… ○ disabled
+  Delta Lab      ? unknown  never probed
+
+
+
+
+
+
+
+
+
+
+ j/k move · enter detail · p probe…
+4 machine(s) — p probe selected · a prob

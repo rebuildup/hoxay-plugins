@@ -1,0 +1,33 @@
+# scenario=narrow step=02-w80-console size=80x32 bg_rows=[2]
+ choose target — 5                                                      refresh
+
+▌ hoxay-plugins  hoxay · 2 repos                                          pinned
+  Legacy billing import  legacy · 1 repo                                archived
+  Marketing site refresh  web · 1 repo
+  repo path…  explicit repo path — scripts list/resu…
+  all runs  every recorded script run across proje…
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter choose · / filter · j/k move · r refresh

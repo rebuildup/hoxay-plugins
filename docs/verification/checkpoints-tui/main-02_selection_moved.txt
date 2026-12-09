@@ -1,0 +1,31 @@
+# scenario=main step=02-selection-moved size=120x30 bg_rows=[0, 4]
+ checkpoints — no pinned target · all repos · pend:? ·                  capture   save group   groups   maint   refresh
+ repo: (all)  group: (all)  limit 500
+ repo2 (2)
+  nightly pair  main · 2d
+▌ repo2 checkpoint  main · 2d
+ repo1 (4)
+  nightly pair  main · 2d
+  unnamed checkpoint · 2d  main
+  second checkpoint  main · 2d
+  first checkpoint  main · 2d
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter detail · j/k move · / filter · f/F fields · l limit · c/w new · s group · g groups · m maint · a drain…
+

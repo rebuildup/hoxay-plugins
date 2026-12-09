@@ -1,0 +1,31 @@
+# scenario=main step=05-git-pane-prompt size=100x30 bg_rows=[4, 11, 12, 13, 14, 15, 16, 17]
+ textgen — 6 tasks  capability ✓                                                 generate   refresh
+
+  Thread title  Short title summarizing a co…   task Commit message
+  Branch name  Slug-style git branch name fo…    kind: commit_message
+▌ Commit message  Conventional-commit-style …    Conventional-commit-style message candidates for
+  PR content  Pull request title + body for …    staged changes.
+  Review guide  Read-only… OPT-IN (expensive)    paths: agent/api · output: text_list · requires
+  Next prompt  Predicted next user prompt fo…    diff
+                                                 fields: diff, conventions, instruction, candidates
+
+
+                    ┌──────────────────────────────────────────────────────────┐
+                    │Pane id for repo context via rebuildup.git (blank…     esc│
+                    │                                                          │
+                    │▏                                                         │
+                    │                                                          │
+                    │enter submit · esc cancel                                 │
+                    └──────────────────────────────────────────────────────────┘
+
+
+
+
+
+
+
+
+
+
+
+ enter generate · / filter · r refresh · c copy · esc/q quit

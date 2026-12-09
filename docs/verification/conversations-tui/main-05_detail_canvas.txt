@@ -1,0 +1,31 @@
+# scenario=main step=05-detail-canvas size=100x30 bg_rows=[]
+ event user_message · evt-0001
+type:        user_message
+event_id:    evt-0001
+session:     claude:retry-test
+turn:        1
+timestamp:   2026-12-05T14:02:11.000Z
+
+text:
+retry the flaky test in ci
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ ↑↓/jk scroll · pgup/pgdn page · esc back                                                       1/8
+

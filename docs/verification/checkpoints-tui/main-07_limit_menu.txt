@@ -1,0 +1,31 @@
+# scenario=main step=07-limit-menu size=120x30 bg_rows=[8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+failed to load checkpoints
+git_missing: git executable not found on PATH
+R — retry
+
+
+
+
+
+                ┌──────────────────────────────────────────────────────────────────────────────────────┐
+                │list limit                                                                         esc│
+                │                                                                                      │
+                │▌ 50                                                                                  │
+                │  100                                                                                 │
+                │  200                                                                                 │
+                │  500                                                                                 │
+                │                                                                                      │
+                │                                                                                      │
+                │                                                                                      │
+                │j/k move  enter select                                                     esc cancel │
+                └────────────────────────────────────────────────��─────────────────────────────────────┘
+
+
+
+
+
+
+
+
+
+

@@ -1,0 +1,19 @@
+# scenario=narrow step=05-w40 size=40x18 bg_rows=[12]
+ handoffs — 6 records · all statuses · n
+
+ pending (1)
+  native resu… pending  ⇄ subagent_spawn
+ ready (1)
+  portable context  created 1… ready  +1
+ completed (2)
+  manual  created 2d · src w1:p4 →… done
+  portable context  created 6… delivered
+ superseded (1)
+  checkpoint ref  created 4d… superseded
+ failed (1)
+▌ native resume  created 5d · sr… failed
+
+
+
+
+ enter detail · c create · f status…

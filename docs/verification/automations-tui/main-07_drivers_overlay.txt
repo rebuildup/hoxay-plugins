@@ -1,0 +1,33 @@
+# scenario=main step=07-drivers-overlay size=120x32 bg_rows=[]
+ drivers — no pinned target
+driver coverage: none — no firing driver reporting — occurrences resolve as missed until `schedule install` or `watch`
+runs
+pinned target: no pinned target
+drivers: OS scheduler entry (schedule install) · opt-in watch process · manual tick.
+tick/reconcile/watch/schedule-status are mutations — explicit keys only.
+
+s schedule status (mutation) · i install OS scheduler (confirm) · u uninstall (confirm) · t tick now (confirm) · w
+start watch (confirm) · R refresh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ j/k scroll · esc back                                                                                              1/8

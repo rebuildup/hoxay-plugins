@@ -1,0 +1,31 @@
+# scenario=main step=11-after-cancel size=100x30 bg_rows=[2]
+ conversations — 5 sessions                                                search   index   refresh
+ cancelled
+▌ api-svc · claude  ok · 3d
+  hoxay-plugins · devin  ok · 3d
+  hoxay-plugins · codex  ok · 6d
+  tmp · opencode  ok · 10d
+  legacy · pi  missing · ----                                               ✗ error  ⚠ no transcript
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ cancelled · j/k move · enter open · / filter · s search · i reindex · r reload · ? help · q quit

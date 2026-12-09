@@ -55,5 +55,5 @@ ODB — `git gc` remains git's job.
   read-only (`--no-drain`); pending marks drain only via explicit `a`
   or inside mutations.
 
-Full contract: `docs/contracts/checkpoints-v1.md` · spec
-`docs/specs/checkpoints.md`.
+Full contract: `docs/contracts/integrity/checkpoints-v1.md` · spec
+`docs/specs/integrity/checkpoints.md`.

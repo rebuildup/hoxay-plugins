@@ -1,5 +1,5 @@
 //! rebuildup.handoff interactive TUI — `herdr-plugins.tui/v1`
-//! (ADR-0031/0032/0033, contract docs/contracts/tui-v1.md; native Rust
+//! (ADR-0031/0032/0033, contract docs/contracts/tui/v1.md; native Rust
 //! port of `tui.ts` + `tui-support.ts` + `tui-views.ts` for #330).
 //!
 //! Modes:
@@ -48,7 +48,7 @@ use crossterm::event::{
     MouseEventKind,
 };
 use ratatui::layout::Rect;
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use ratatui::Terminal;
@@ -59,8 +59,18 @@ use hoxay_herdr_client::commands::{session_snapshot, CallOptions};
 use hoxay_herdr_client::snapshot::{PaneInfo, SessionSnapshot, WorkspaceInfo};
 use hoxay_herdr_client::socket;
 use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions};
-use hoxay_tui::elements::{action_chip, HitId, HitMap};
+use hoxay_tui::console::{
+    console_bands, context_strip, fit_hint_text as fit_console_hint_text,
+    group_header as console_group_header, render_list_row, resize_hint, Badge, ListRow,
+    RowAction,
+};
+use hoxay_tui::elements::{
+    button, dialog_footer, dialog_header, pad_row, ButtonKind, HitId, HitMap,
+};
 use hoxay_tui::safety::sanitize_display;
+use hoxay_tui::text::wrap_text;
+use hoxay_tui::shell;
+use hoxay_tui::theme::Theme;
 
 use crate::cli::{self, CliFail};
 use crate::model::{HANDOFF_STATUSES, HANDOFF_STRATEGIES, PLUGIN_ID};
@@ -312,8 +322,17 @@ fn cli_error_line(err: &CliFail) -> String {
     format!("{kind}: {}", err.message)
 }
 
+/// List-row payload for one handoff record: the id used for open/detail
+/// flows plus the raw `list` item so the v2 row can compose
+/// id/kind/status/route without re-parsing display strings.
+#[derive(Clone)]
+struct RecordItem {
+    id: String,
+    raw: Map<String, Value>,
+}
+
 /// List-item row for one handoff record (from `list` payload `items[]`).
-fn record_select_item(item: &Map<String, Value>) -> SelectItem<PickValue> {
+fn record_select_item(item: &Map<String, Value>) -> SelectItem<RecordItem> {
     let id = jstr(item.get("id")).unwrap_or_else(|| "?".into());
     let status = jstr(item.get("status")).unwrap_or_else(|| "?".into());
     let strategy = jstr(item.get("strategy")).unwrap_or_else(|| "?".into());
@@ -361,12 +380,140 @@ fn record_select_item(item: &Map<String, Value>) -> SelectItem<PickValue> {
     ]
     .join("\n");
     SelectItem {
-        value: PickValue::Str(id),
+        value: RecordItem {
+            id: id.clone(),
+            raw: item.clone(),
+        },
         label,
         detail,
         disabled: false,
         disabled_reason: String::new(),
     }
+}
+
+/// Compact age from an RFC3339 timestamp (`2h`, `3d`, …); falls back to
+/// the date prefix when the timestamp does not parse.
+fn age_label(created_at: &str) -> String {
+    let Ok(ts) = chrono::DateTime::parse_from_rfc3339(created_at) else {
+        return created_at.chars().take(10).collect();
+    };
+    let secs = (chrono::Utc::now() - ts.with_timezone(&chrono::Utc))
+        .num_seconds()
+        .max(0);
+    if secs < 60 {
+        "now".to_string()
+    } else if secs < 3600 {
+        format!("{}m", secs / 60)
+    } else if secs < 86_400 {
+        format!("{}h", secs / 3600)
+    } else if secs < 86_400 * 30 {
+        format!("{}d", secs / 86_400)
+    } else {
+        format!("{}mo", secs / (86_400 * 30))
+    }
+}
+
+/// §3.10.1 group rank from the real record status: pending → ready →
+/// completed (delivered/done) → superseded → failed. Unknown statuses
+/// sort last, honestly unlabeled.
+fn status_group_rank(status: &str) -> u8 {
+    match status {
+        "pending" => 0,
+        "ready" => 1,
+        "delivered" | "done" => 2,
+        "superseded" => 3,
+        "failed" => 4,
+        _ => 5,
+    }
+}
+
+fn record_group_rank(item: &SelectItem<RecordItem>) -> u8 {
+    status_group_rank(jstr(item.value.raw.get("status")).as_deref().unwrap_or("?"))
+}
+
+/// §3.10.1 console row: strategy primary (operation/type), status
+/// badge, muted `created <age> · src <pane> → dst <pane>` metadata.
+fn record_list_row(
+    item: &SelectItem<RecordItem>,
+    is_sel: bool,
+    theme: &Theme,
+) -> ListRow {
+    let raw = &item.value.raw;
+    let status = jstr(raw.get("status")).unwrap_or_else(|| "?".into());
+    let strategy = jstr(raw.get("strategy")).unwrap_or_else(|| "?".into());
+    let created = jstr(raw.get("created_at")).unwrap_or_default();
+    let transfer = raw.get("transfer").and_then(Value::as_object);
+    let src_pane = transfer.and_then(|t| jstr(t.get("pane_id")));
+    let dst_pane = jstr(raw.get("target_pane_id"));
+    let child_count = raw
+        .get("child_count")
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    let check_state = raw
+        .get("transfer_check")
+        .and_then(Value::as_object)
+        .and_then(|c| jstr(c.get("state")));
+
+    let mut row = ListRow::new(&strategy.replace('_', " "));
+    row.marker = Some((
+        if is_sel { "▌ " } else { "  " }.to_string(),
+        if is_sel { theme.primary } else { theme.muted },
+    ));
+    // §3.10.1: record ids (`ho-…`) live in detail only — no id
+    // prefix on the row.
+    let mut meta = format!("created {}", age_label(&created));
+    if let Some(src) = src_pane {
+        meta.push_str(&format!(" · src {src}"));
+        if let Some(dst) = dst_pane {
+            meta.push_str(&format!(" → dst {dst}"));
+        }
+    }
+    row.metadata = meta;
+
+    // §3.10.1: the group header already names pending/ready/
+    // superseded/failed — repeating the identical status on every row
+    // is group-common noise. `delivered` vs `done` are distinct
+    // substates inside the completed group, so they keep the badge.
+    let group_common = matches!(
+        status.as_str(),
+        "pending" | "ready" | "superseded" | "failed"
+    );
+    if !group_common {
+        let status_style = match status.as_str() {
+            "done" | "delivered" => theme.success,
+            _ => theme.info,
+        };
+        row.badges.push(Badge::plain(&status, status_style, 1));
+    }
+    if let Some(rel) = raw.get("relationship").and_then(Value::as_object) {
+        let kind = jstr(rel.get("kind")).unwrap_or_else(|| "link".into());
+        // Linked record ids stay in detail (§3.10.1); the row shows a
+        // human relationship label — the raw kind (`subagent_spawn`
+        // etc.) stays in the detail canvas (#549 R3-03).
+        let label = match kind.as_str() {
+            "subagent_spawn" => "delegate",
+            "subagent_result" => "result",
+            "merge_back" => "merge",
+            "provider_handoff" => "handoff",
+            other => other,
+        };
+        row.badges
+            .push(Badge::plain(&format!("⇄ {label}"), theme.muted, 10));
+    }
+    if child_count > 0 {
+        row.badges
+            .push(Badge::plain(&format!("+{child_count}"), theme.muted, 10));
+    }
+    match check_state.as_deref() {
+        Some("stale") => row
+            .badges
+            .push(Badge::plain("stale", theme.warning, 3)),
+        Some("unchecked") => row
+            .badges
+            .push(Badge::plain("unchecked", theme.muted, 12)),
+        _ => {}
+    }
+    row
 }
 
 /// Header + check lines for a `status` payload (detail view top).
@@ -933,8 +1080,6 @@ fn hostname_fallback() -> String {
         .unwrap_or_else(|_| "localhost".to_string())
 }
 
-// __CHUNK2__
-
 // --- select-list model (port of packages/tui SelectList semantics) ------------
 
 /// Value carried by a select item. Strings cover ids/modes/filter values;
@@ -947,6 +1092,13 @@ enum PickValue {
     Workspace(WorkspaceInfo),
     Machine(Value),
 }
+
+/// Optional group-header spec for `render_rows` (§3.10.1): rank per
+/// item plus a header-line composer `(rank, count, width, theme)`.
+type GroupSpec<'a, T> = (
+    &'a dyn Fn(&SelectItem<T>) -> u8,
+    &'a dyn Fn(u8, usize, u16, &Theme) -> Line<'static>,
+);
 
 #[derive(Clone)]
 struct SelectItem<T> {
@@ -1155,15 +1307,113 @@ impl<T: Clone> SelectList<T> {
         }
     }
 
-    /// List-only render — no inline detail column. Returns
+    /// List-only render (tui-visual-v1 §5.7): themed filter line,
+    /// `▌` + `theme.selected` rows, muted position footer. Returns
     /// `(lines, scroll_top, chrome_rows, item_rows)` where the last
     /// three describe the item-row hit-test geometry.
     fn render_panel(
         &mut self,
         width: usize,
         height: usize,
+        theme: &Theme,
     ) -> (Vec<Line<'static>>, usize, usize, usize) {
-        self.render_impl(width, height, false)
+        let f = self.filtered_indices();
+        let list_len = f.len();
+        let chrome = usize::from(self.filter_active || !self.committed_filter.is_empty())
+            + usize::from(list_len > 0);
+        let visible = height.saturating_sub(chrome + 1).max(1);
+
+        let pos = self.filtered_position();
+        if pos < self.scroll_top {
+            self.scroll_top = pos;
+        }
+        if pos >= self.scroll_top + visible {
+            self.scroll_top = pos + 1 - visible;
+        }
+        self.scroll_top = self.scroll_top.min(list_len.saturating_sub(visible));
+
+        let mut rows: Vec<Line<'static>> = Vec::new();
+        if self.filter_active || !self.committed_filter.is_empty() {
+            let q = self.filter_query();
+            let mut spans = vec![
+                Span::styled("/", theme.primary),
+                Span::styled(
+                    clip(&sanitize_display(&q), width.saturating_sub(2)),
+                    if self.filter_active {
+                        theme.foreground
+                    } else {
+                        theme.muted
+                    },
+                ),
+            ];
+            if self.filter_active {
+                spans.push(Span::styled("▌", theme.primary));
+            }
+            rows.push(Line::from(spans));
+        }
+        if list_len == 0 {
+            rows.push(Line::from(Span::styled(
+                format!("  {}", self.empty_text),
+                theme.muted,
+            )));
+        } else {
+            for i in 0..visible.min(list_len.saturating_sub(self.scroll_top)) {
+                let row_idx = f[self.scroll_top + i];
+                let item = &self.items[row_idx];
+                let is_sel = row_idx == self.cursor;
+                let label_style = if item.disabled {
+                    theme.disabled
+                } else {
+                    theme.foreground
+                };
+                let label_w = width.saturating_sub(4);
+                let shown = ellipsize(&sanitize_display(&item.label), label_w);
+                let mut spans = vec![
+                    Span::styled(
+                        if is_sel { "▌ " } else { "  " },
+                        if is_sel { theme.primary } else { theme.muted },
+                    ),
+                    Span::styled(pad_end(&shown, label_w), label_style),
+                ];
+                if item.disabled && !item.disabled_reason.is_empty() {
+                    spans.push(Span::styled(
+                        format!(
+                            " {}",
+                            ellipsize(
+                                &item.disabled_reason,
+                                width.saturating_sub(UnicodeWidthStr::width(shown.as_str()) + 14)
+                            )
+                        ),
+                        theme.muted,
+                    ));
+                }
+                let line = Line::from(spans);
+                rows.push(if is_sel {
+                    pad_row(line, width as u16, theme.selected)
+                } else {
+                    line
+                });
+            }
+            if list_len > visible {
+                let pos_text = format!("{}/{}", self.filtered_position() + 1, list_len);
+                rows.push(Line::from(Span::styled(
+                    pad_start(&pos_text, width),
+                    theme.muted,
+                )));
+            }
+        }
+
+        let chrome_rows = usize::from(self.filter_active || !self.committed_filter.is_empty());
+        let item_rows = if list_len == 0 {
+            0
+        } else {
+            visible.min(list_len.saturating_sub(self.scroll_top))
+        };
+        rows.truncate(height);
+        while rows.len() < height {
+            rows.push(Line::from(""));
+        }
+        (rows, self.scroll_top, chrome_rows, item_rows)
     }
 
     /// Wheel-style cursor move (clamped through the filtered,
@@ -1185,175 +1435,134 @@ impl<T: Clone> SelectList<T> {
         self.filtered_indices().len()
     }
 
-    /// Render the list into styled lines for `width`×`height`;
-    /// `show_detail` enables the inline detail column used by the
-    /// legacy two-pane list (and the select modal).
-    fn render_impl(
+    /// Whether the `/` filter line is rendered (editing or committed).
+    fn filter_line_visible(&self) -> bool {
+        self.filter_active || !self.committed_filter.is_empty()
+    }
+
+    /// Render filtered rows through the v2 `ListRow` anatomy
+    /// (tui-visual-v2 §2.3). Returns styled lines, `(filtered_pos,
+    /// line_index)` hit pairs for mouse dispatch, and the post-render
+    /// `scroll_top`.
+    fn render_rows(
         &mut self,
-        width: usize,
+        width: u16,
         height: usize,
-        show_detail: bool,
-    ) -> (Vec<Line<'static>>, usize, usize, usize) {
+        theme: &Theme,
+        make_row: impl Fn(&SelectItem<T>, bool, &Theme) -> ListRow,
+        groups: Option<GroupSpec<'_, T>>,
+    ) -> (Vec<Line<'static>>, Vec<(usize, usize)>, usize) {
         let f = self.filtered_indices();
         let list_len = f.len();
-        let use_detail = show_detail
-            && width >= 60
-            && self
-                .selected()
-                .map(|i| !i.detail.is_empty())
-                .unwrap_or(false);
-        let list_w = if use_detail { width * 55 / 100 } else { width };
-        let detail_w = width.saturating_sub(list_w + 1);
-        let chrome = usize::from(self.filter_active || !self.committed_filter.is_empty())
-            + usize::from(list_len > 0);
-        let visible = height.saturating_sub(chrome + 1).max(1);
-
+        let visible = height.max(1);
         let pos = self.filtered_position();
+
+        if let Some((group_of, header)) = groups {
+            // Plan rows: state-group headers + items; scroll operates
+            // in plan-row units (§3.10.1).
+            let mut counts = [0usize; 8];
+            for &ri in &f {
+                counts[(group_of(&self.items[ri]) as usize).min(7)] += 1;
+            }
+            enum Ent {
+                Group(u8),
+                Item { row_idx: usize, fpos: usize },
+            }
+            let mut plan: Vec<Ent> = Vec::new();
+            let mut plan_index_of_pos = vec![0usize; list_len];
+            let mut current = u8::MAX;
+            for (p, &ri) in f.iter().enumerate() {
+                let r = group_of(&self.items[ri]);
+                if r != current {
+                    plan.push(Ent::Group(r));
+                    current = r;
+                }
+                plan_index_of_pos[p] = plan.len();
+                plan.push(Ent::Item {
+                    row_idx: ri,
+                    fpos: p,
+                });
+            }
+            if list_len > 0 {
+                let cplan = plan_index_of_pos[pos.min(list_len - 1)];
+                if cplan < self.scroll_top {
+                    self.scroll_top = cplan;
+                }
+                if cplan >= self.scroll_top + visible {
+                    self.scroll_top = cplan + 1 - visible;
+                }
+                if plan.len() > visible {
+                    self.scroll_top = self.scroll_top.min(plan.len() - visible);
+                }
+            } else {
+                self.scroll_top = 0;
+            }
+            let mut lines: Vec<Line<'static>> = Vec::new();
+            let mut hits: Vec<(usize, usize)> = Vec::new();
+            if list_len == 0 {
+                lines.push(Line::from(Span::styled(
+                    format!("  {}", self.empty_text),
+                    theme.muted,
+                )));
+            } else {
+                for ent in plan.iter().skip(self.scroll_top).take(visible) {
+                    match ent {
+                        Ent::Group(r) => {
+                            let count = counts[(*r as usize).min(7)];
+                            lines.push(header(*r, count, width, theme));
+                        }
+                        Ent::Item { row_idx, fpos } => {
+                            let item = &self.items[*row_idx];
+                            let is_sel = *row_idx == self.cursor;
+                            let mut row = make_row(item, is_sel, theme);
+                            row.selected = is_sel;
+                            hits.push((*fpos, lines.len()));
+                            lines.push(render_list_row(&row, width, theme).line);
+                        }
+                    }
+                }
+            }
+            while lines.len() < height {
+                lines.push(Line::from(""));
+            }
+            lines.truncate(height);
+            return (lines, hits, self.scroll_top);
+        }
+
         if pos < self.scroll_top {
             self.scroll_top = pos;
         }
         if pos >= self.scroll_top + visible {
             self.scroll_top = pos + 1 - visible;
         }
-        self.scroll_top = self.scroll_top.min(list_len.saturating_sub(visible));
-
-        let mut rows: Vec<Line<'static>> = Vec::new();
-        if self.filter_active || !self.committed_filter.is_empty() {
-            let q = self.filter_query();
-            let mut spans = vec![
-                Span::styled("/", Style::default().add_modifier(Modifier::BOLD)),
-                Span::styled(
-                    clip(&sanitize_display(&q), list_w.saturating_sub(2)),
-                    if self.filter_active {
-                        Style::default()
-                    } else {
-                        Style::default().add_modifier(Modifier::DIM)
-                    },
-                ),
-            ];
-            if self.filter_active {
-                spans.push(Span::styled(
-                    "▌",
-                    Style::default().add_modifier(Modifier::REVERSED),
-                ));
-            }
-            rows.push(Line::from(spans));
+        if list_len > visible {
+            self.scroll_top = self.scroll_top.min(list_len.saturating_sub(visible));
         }
+
+        let mut lines: Vec<Line<'static>> = Vec::new();
+        let mut hits: Vec<(usize, usize)> = Vec::new();
         if list_len == 0 {
-            rows.push(Line::from(Span::styled(
+            lines.push(Line::from(Span::styled(
                 format!("  {}", self.empty_text),
-                Style::default().add_modifier(Modifier::DIM),
+                theme.muted,
             )));
         } else {
             for i in 0..visible.min(list_len.saturating_sub(self.scroll_top)) {
-                let row_idx = f[self.scroll_top + i];
+                let filtered_pos = self.scroll_top + i;
+                let row_idx = f[filtered_pos];
                 let item = &self.items[row_idx];
                 let is_sel = row_idx == self.cursor;
-                let base_style = if item.disabled {
-                    Style::default().add_modifier(Modifier::DIM)
-                } else if is_sel {
-                    Style::default()
-                        .fg(Color::Cyan)
-                        .add_modifier(Modifier::BOLD)
-                } else {
-                    Style::default()
-                };
-                let label_w = list_w.saturating_sub(4);
-                let shown = ellipsize(&sanitize_display(&item.label), label_w);
-                let mut spans = vec![
-                    Span::styled(if is_sel { "❯ " } else { "  " }, base_style),
-                    Span::styled(pad_end(&shown, label_w), base_style),
-                ];
-                if item.disabled && !item.disabled_reason.is_empty() {
-                    spans.push(Span::styled(
-                        format!(
-                            " {}",
-                            ellipsize(
-                                &item.disabled_reason,
-                                list_w.saturating_sub(UnicodeWidthStr::width(shown.as_str()) + 14)
-                            )
-                        ),
-                        Style::default().add_modifier(Modifier::DIM),
-                    ));
-                }
-                rows.push(Line::from(spans));
-            }
-            if list_len > visible {
-                let pos_text = format!("{}/{}", self.filtered_position() + 1, list_len);
-                rows.push(Line::from(Span::styled(
-                    pad_start(&pos_text, list_w),
-                    Style::default().add_modifier(Modifier::DIM),
-                )));
+                let mut row = make_row(item, is_sel, theme);
+                row.selected = is_sel;
+                hits.push((filtered_pos, lines.len()));
+                lines.push(render_list_row(&row, width, theme).line);
             }
         }
-
-        let detail_lines: Vec<String> = if use_detail {
-            self.selected()
-                .map(|i| wrap_text(&i.detail, detail_w.saturating_sub(2).max(8)))
-                .unwrap_or_default()
-        } else {
-            Vec::new()
-        };
-        let detail_title = if use_detail {
-            self.selected()
-                .map(|i| clip(&sanitize_display(&i.label), detail_w))
-                .unwrap_or_default()
-        } else {
-            String::new()
-        };
-        let filter_offset = usize::from(self.filter_active || !self.committed_filter.is_empty());
-        let mut out: Vec<Line<'static>> = Vec::new();
-        for (r, base) in rows.iter().enumerate().take(height) {
-            let base_w: usize = base
-                .spans
-                .iter()
-                .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
-                .sum();
-            let mut spans = base.spans.clone();
-            spans.push(Span::raw(" ".repeat(list_w.saturating_sub(base_w))));
-            if !use_detail {
-                out.push(Line::from(spans));
-                continue;
-            }
-            spans.push(Span::styled(
-                "│",
-                Style::default().add_modifier(Modifier::DIM),
-            ));
-            spans.push(Span::raw(" "));
-            let detail_row_idx = r as isize - filter_offset as isize;
-            let (d_text, d_style) = if detail_row_idx == 0 {
-                (
-                    detail_title.clone(),
-                    Style::default().add_modifier(Modifier::BOLD),
-                )
-            } else if detail_row_idx > 0 {
-                let idx = (detail_row_idx - 1) as usize;
-                detail_lines
-                    .get(idx)
-                    .map(|l| {
-                        (
-                            clip(&sanitize_display(l), detail_w.saturating_sub(1)),
-                            Style::default().add_modifier(Modifier::DIM),
-                        )
-                    })
-                    .unwrap_or_else(|| (String::new(), Style::default()))
-            } else {
-                (String::new(), Style::default())
-            };
-            spans.push(Span::styled(d_text, d_style));
-            out.push(Line::from(spans));
+        while lines.len() < height {
+            lines.push(Line::from(""));
         }
-        while out.len() < height {
-            out.push(Line::from(""));
-        }
-        out.truncate(height);
-        let chrome_rows = usize::from(self.filter_active || !self.committed_filter.is_empty());
-        let item_rows = if list_len == 0 {
-            0
-        } else {
-            visible.min(list_len.saturating_sub(self.scroll_top))
-        };
-        (out, self.scroll_top, chrome_rows, item_rows)
+        lines.truncate(height);
+        (lines, hits, self.scroll_top)
     }
 }
 
@@ -1421,53 +1630,6 @@ fn pad_start(s: &str, width: usize) -> String {
     format!("{}{s}", " ".repeat(width - w))
 }
 
-fn wrap_text(text: &str, width: usize) -> Vec<String> {
-    let width = width.max(1);
-    let mut out = Vec::new();
-    for raw in text.split('\n') {
-        let mut line = String::new();
-        let mut w = 0usize;
-        for word in raw.split(' ') {
-            let ww = UnicodeWidthStr::width(word);
-            if w > 0 && w + 1 + ww > width {
-                out.push(std::mem::take(&mut line));
-                w = 0;
-            }
-            if w > 0 {
-                line.push(' ');
-                w += 1;
-            }
-            let mut rest = word;
-            while UnicodeWidthStr::width(rest) > width.saturating_sub(w) && w > 0 {
-                let mut cut = 0usize;
-                let mut cw = 0usize;
-                for ch in rest.chars() {
-                    let c = unicode_width::UnicodeWidthChar::width(ch).unwrap_or(0);
-                    if cw + c > width - w {
-                        break;
-                    }
-                    cw += c;
-                    cut += ch.len_utf8();
-                }
-                if cut == 0 {
-                    break;
-                }
-                line.push_str(&rest[..cut]);
-                out.push(std::mem::take(&mut line));
-                rest = &rest[cut..];
-                w = 0;
-            }
-            line.push_str(rest);
-            w += UnicodeWidthStr::width(rest);
-        }
-        out.push(line);
-    }
-    if out.is_empty() {
-        out.push(String::new());
-    }
-    out
-}
-
 // --- screens ---------------------------------------------------------------------
 
 #[derive(Clone, Copy, PartialEq)]
@@ -1480,7 +1642,7 @@ enum Phase {
 }
 
 struct ListScreen {
-    list: SelectList<PickValue>,
+    list: SelectList<RecordItem>,
     phase: Phase,
     error_text: String,
     status_filter: String,
@@ -1827,13 +1989,12 @@ enum Modal {
     Confirm(Box<ConfirmModal>),
 }
 
-// __CHUNK3__
-
 // --- app ---------------------------------------------------------------------------
 
 struct App {
     target: PinnedTarget,
     capability: Option<CapabilityDoc>,
+    theme: Theme,
     /// Screen stack; index 0 is always the record list (root).
     stack: Vec<Screen>,
     modal: Option<Modal>,
@@ -1855,6 +2016,7 @@ impl App {
         App {
             target,
             capability,
+            theme: Theme::for_terminal(),
             stack: vec![Screen::List(ListScreen::new())],
             modal: None,
             status_left: String::new(),
@@ -2006,9 +2168,13 @@ impl App {
                             a.iter()
                                 .filter_map(Value::as_object)
                                 .map(record_select_item)
-                                .collect()
+                                .collect::<Vec<_>>()
                         })
                         .unwrap_or_default();
+                    // §3.10.1: state groups (pending/ready/completed/
+                    // failed) — stable within each group.
+                    let mut items = items;
+                    items.sort_by_key(record_group_rank);
                     s.list.set_items(items);
                     s.phase = Phase::Ready;
                     s.error_text.clear();
@@ -3598,50 +3764,10 @@ impl App {
 
     fn render(&mut self, frame: &mut ratatui::Frame, area: Rect) {
         self.hits.clear();
-        let chunks = ratatui::layout::Layout::vertical([
-            ratatui::layout::Constraint::Min(0),
-            ratatui::layout::Constraint::Length(1),
-        ])
-        .split(area);
-        // v2 console for the record list; Detail/Scroll are expanded
-        // bordered overlays. The modal overlay draws on top afterwards.
-        if matches!(self.top(), Screen::List(_)) {
-            self.render_console(frame, chunks[0]);
-        } else {
-            let title = match self.top() {
-                Screen::Detail(s) => format!("handoff {}", s.record_id),
-                Screen::Scroll(s) => s.title.clone(),
-                _ => unreachable!("non-list screens are Detail or Scroll"),
-            };
-            frame.render_widget(Clear, chunks[0]);
-            let block = Block::default()
-                .borders(Borders::ALL)
-                .title(format!(" expanded — {} ", sanitize_display(&title)));
-            let inner = block.inner(chunks[0]);
-            frame.render_widget(block, chunks[0]);
-            if matches!(self.top(), Screen::Detail(_)) {
-                // Action chips mirror the GUI mutation row
-                // (Execute / Delegate / Merge back) plus reload.
-                let mut inner = inner;
-                if inner.height > 1 {
-                    let (chip_area, body) = (
-                        Rect::new(inner.x, inner.y, inner.width, 1),
-                        Rect {
-                            y: inner.y + 1,
-                            height: inner.height - 1,
-                            ..inner
-                        },
-                    );
-                    inner = body;
-                    self.render_detail_chips(frame, chip_area);
-                }
-                self.render_screen(frame, inner);
-            } else {
-                self.render_screen(frame, inner);
-            }
-        }
-        // Status line.
-        let status = format!(
+        // The status row carries only transient op state; when empty
+        // the console/canvas keeps the row — exactly one persistent
+        // footer (tui-visual-v2 shared acceptance).
+        let status_text = format!(
             "{}{}",
             if self.status_left.is_empty() {
                 String::new()
@@ -3650,235 +3776,178 @@ impl App {
             },
             self.status_right
         );
-        frame.render_widget(
-            Paragraph::new(clip(&status, chunks[1].width as usize))
-                .style(Style::default().add_modifier(Modifier::DIM)),
-            chunks[1],
-        );
+        let chunks = ratatui::layout::Layout::vertical([
+            ratatui::layout::Constraint::Min(0),
+            ratatui::layout::Constraint::Length(if status_text.is_empty() { 0 } else { 1 }),
+        ])
+        .split(area);
+        // tui-visual-v1: themed console for the record list; Detail and
+        // Scroll render as chromeless canvases. The modal overlay draws
+        // on top afterwards.
+        if matches!(self.top(), Screen::List(_)) {
+            self.render_console(frame, chunks[0]);
+        } else {
+            frame.render_widget(Clear, chunks[0]);
+            self.render_screen(frame, chunks[0]);
+        }
+        // Status line — transient op state only; when empty the
+        // console keeps the row (one persistent footer, §shared).
+        if !status_text.is_empty() {
+            frame.render_widget(
+                Paragraph::new(clip(&status_text, chunks[1].width as usize)).style(self.theme.muted),
+                chunks[1],
+            );
+        }
         if self.modal.is_some() {
             self.render_modal(frame, area);
         }
     }
 
-    /// v2 console (`tui-surfaces/v2` §3): header action chips
-    /// mirroring the GUI `HandoffsSurface` operations (create /
-    /// status filter / refresh — refresh rightmost so it drops last
-    /// at narrow widths), a dim meta line, the selected-record
-    /// summary row, the `/`-filterable record list with hit regions,
-    /// and a hint footer.
+    /// Console (tui-visual-v2 §3.10.1): four-band grammar — the context
+    /// strip carries `handoffs — N records` identity plus the create /
+    /// status-filter / refresh actions; the scope strip shows the `/`
+    /// filter draft or the selected-record summary; the body renders
+    /// `ListRow` records; the status band carries hints and the
+    /// ` n/m ` scroll position.
     fn render_console(&mut self, frame: &mut ratatui::Frame, area: Rect) {
-        let width = area.width as usize;
-        if width == 0 || area.height == 0 {
+        let theme = self.theme.clone();
+        let Some(bands) = console_bands(area) else {
+            frame.render_widget(Paragraph::new(resize_hint(area, &theme)), area);
+            return;
+        };
+        let width = bands.context.width;
+        let Some(Screen::List(s)) = self.stack.last_mut() else {
+            return;
+        };
+        if s.phase != Phase::Ready {
+            let lines = loading_error_lines(
+                s.phase,
+                "loading handoff records…",
+                "failed to load records",
+                &s.error_text,
+                area.width as usize,
+                area.height as usize,
+                "R — retry · c create · f status · r refresh",
+                &theme,
+            );
+            frame.render_widget(Paragraph::new(lines), area);
             return;
         }
 
-        // --- header: title + action chips -------------------------------
-        let (title, count, meta) = match self.top() {
-            Screen::List(s) => {
-                let count = if s.phase == Phase::Ready {
-                    s.list.filtered_len()
-                } else {
-                    0
-                };
-                let title = if s.status_filter.is_empty() {
-                    format!("handoffs — {count}")
-                } else {
-                    format!(
-                        "handoffs · status:{} — {count}",
-                        sanitize_display(&s.status_filter)
-                    )
-                };
-                let meta = format!(
-                    "{} · {}",
-                    if s.status_filter.is_empty() {
-                        "all statuses".to_string()
-                    } else {
-                        format!("status: {}", sanitize_display(&s.status_filter))
-                    },
-                    format_target_label(&self.target)
-                );
-                (title, count, meta)
-            }
-            _ => ("handoffs".to_string(), 0, String::new()),
+        // --- context strip: identity · count + surface actions --------
+        let count = s.list.filtered_len();
+        let status_part = if s.status_filter.is_empty() {
+            "all statuses".to_string()
+        } else {
+            format!("status: {}", sanitize_display(&s.status_filter))
         };
-        let _ = count;
-
-        let cap = self.capability.as_ref();
-        let chips: Vec<(HitId, String, bool, u16)> = vec![
-            (HIT_CREATE, " create ".into(), true, 64),
-            (HIT_FILTER, " filter ".into(), true, 52),
-            (HIT_REFRESH, " refresh ".into(), true, 44),
+        let left = vec![Span::styled(
+            format!(
+                " handoffs — {} record{} · {} · {} ",
+                count,
+                if count == 1 { "" } else { "s" },
+                status_part,
+                sanitize_display(&format_target_label(&self.target)),
+            ),
+            theme.foreground.add_modifier(Modifier::BOLD),
+        )];
+        let actions = vec![
+            RowAction::secondary("create", true),
+            RowAction::secondary("status", true),
+            RowAction::secondary("refresh", true),
         ];
-        let _ = cap;
-        let title_zone = width.saturating_sub(240);
-        frame.render_widget(
-            Paragraph::new(Line::from(Span::styled(
-                clip(&title, title_zone.max(8)),
-                Style::default().add_modifier(Modifier::BOLD),
-            ))),
-            Rect::new(area.x, area.y, area.width.min(title_zone.max(8) as u16), 1),
-        );
-        let mut cx = area.x + area.width;
-        for (id, label, enabled, min_w) in chips.iter().rev() {
-            let (spans, w) = action_chip(label, *enabled, false);
-            if area.width < *min_w {
-                continue;
-            }
-            if cx.saturating_sub(w) < area.x + title_zone as u16 {
-                continue;
-            }
-            cx = cx.saturating_sub(w);
-            frame.render_widget(
-                Paragraph::new(Line::from(spans)),
-                Rect::new(cx, area.y, w, 1),
+        let ctx_hits = [HIT_CREATE, HIT_FILTER, HIT_REFRESH];
+        let (strip, rects) = context_strip(left, &actions, width, &theme);
+        frame.render_widget(Paragraph::new(strip), bands.context);
+        for ((x, w), id) in rects.iter().zip(ctx_hits.iter()) {
+            self.hits.push(
+                *id,
+                Rect::new(bands.context.x + x, bands.context.y, *w, 1),
             );
-            self.hits.push(*id, Rect::new(cx, area.y, w, 1));
-            cx = cx.saturating_sub(1);
         }
 
-        let mut y = area.y + 1;
-        let footer_y = area.y + area.height.saturating_sub(1);
-
-        // --- meta line ----------------------------------------------------
-        if y < footer_y && !meta.is_empty() {
-            frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(
-                    clip(&meta, width),
-                    Style::default().add_modifier(Modifier::DIM),
-                ))),
-                Rect::new(area.x, y, area.width, 1),
-            );
-            y += 1;
-        }
-
-        // --- summary row: selected record --------------------------------
-        if y < footer_y {
-            let summary = match self.top() {
-                Screen::List(s) if s.phase == Phase::Ready => match s.list.selected() {
-                    Some(item) => {
-                        let mut text =
-                            format!(" ▸ {}", sanitize_display(&ellipsize(&item.label, 48)));
-                        let first = item.detail.lines().next().unwrap_or("");
-                        if !first.is_empty() {
-                            text.push_str(&format!(
-                                " — {}",
-                                sanitize_display(&ellipsize(first, 60))
-                            ));
-                        }
-                        if item.disabled {
-                            text.push_str(" · disabled");
-                        }
-                        text
-                    }
-                    None => " no handoff records — c create one from a pane".to_string(),
-                },
-                Screen::List(s) if s.phase == Phase::Loading => {
-                    " loading handoff records…".to_string()
-                }
-                Screen::List(s) if s.phase == Phase::Error => {
-                    format!(" failed to load records: {}", s.error_text)
-                }
-                _ => String::new(),
+        // --- scope strip: `/` filter state, else selected summary ------
+        let scope_line = if s.list.filter_line_visible() {
+            let q = s.list.filter_query();
+            let draft = if s.list.filter_active {
+                format!("/ {}▏", sanitize_display(&q))
+            } else {
+                format!(" filter: {}", sanitize_display(&q))
             };
-            frame.render_widget(
-                Paragraph::new(Line::from(Span::styled(
-                    clip(&summary, width),
-                    Style::default().add_modifier(Modifier::DIM),
-                ))),
-                Rect::new(area.x, y, area.width, 1),
-            );
-            y += 1;
-        }
+            Line::from(Span::styled(draft, theme.primary))
+        } else {
+            // §3.10.1: no selected-record echo — the scope band carries
+            // filter state only; transient status lives on the footer.
+            Line::from("")
+        };
+        frame.render_widget(Paragraph::new(scope_line), bands.scope);
 
         // --- body: record rows -------------------------------------------
-        let body_h = footer_y.saturating_sub(y) as usize;
+        let body = bands.body;
+        let body_h = body.height as usize;
         if body_h == 0 {
             return;
         }
-        let body = Rect::new(area.x, y, area.width, body_h as u16);
-        if let Screen::List(s) = self.top_mut() {
-            if s.phase == Phase::Ready {
-                let (list_lines, top, chrome, rows) = s.list.render_panel(width, body_h);
-                let mut lines = list_lines;
-                lines.truncate(body_h);
-                while lines.len() < body_h {
-                    lines.push(Line::from(""));
-                }
-                frame.render_widget(Paragraph::new(lines), body);
-                for i in 0..rows {
-                    let ry = y + chrome as u16 + i as u16;
-                    if ry < footer_y {
-                        self.hits.push(
-                            HIT_ITEM_BASE + (top + i) as HitId,
-                            Rect::new(area.x, ry, area.width, 1),
-                        );
-                    }
-                }
-            } else {
-                let lines = loading_error_lines(
-                    s.phase,
-                    "loading handoff records…",
-                    "failed to load records",
-                    &s.error_text,
-                    width,
-                    body_h,
-                    "R — retry · Esc — quit",
-                );
-                frame.render_widget(Paragraph::new(lines), body);
-            }
-        }
-
-        // --- footer hint --------------------------------------------------
-        frame.render_widget(
-            Paragraph::new(Line::from(Span::styled(
-                clip(
-                    "enter detail · c create · f filter · r refresh · / filter · esc/q quit",
-                    width,
-                ),
-                Style::default().add_modifier(Modifier::DIM),
-            ))),
-            Rect::new(area.x, footer_y, area.width, 1),
-        );
-    }
-
-    /// Action-chip row inside the expanded Detail overlay — mirrors the
-    /// GUI `HandoffsSurface` mutation row (Execute / Delegate /
-    /// Merge back) plus reload. Mutations stay capability-gated and
-    /// confirm-gated through the same flows as the keyboard path.
-    fn render_detail_chips(&mut self, frame: &mut ratatui::Frame, area: Rect) {
-        let width = area.width as usize;
-        if width == 0 {
-            return;
-        }
-        let gate = |cmd: &str| mutation_allowed(self.capability.as_ref(), cmd).allowed;
-        let chips: Vec<(HitId, String, bool, u16)> = vec![
-            (HIT_DETAIL_EXECUTE, " execute ".into(), gate("execute"), 72),
-            (
-                HIT_DETAIL_DELEGATE,
-                " delegate ".into(),
-                gate("delegate"),
-                72,
-            ),
-            (HIT_DETAIL_MERGE, " merge ".into(), gate("merge-back"), 64),
-            (HIT_DETAIL_RELOAD, " reload ".into(), true, 52),
-        ];
-        let mut cx = area.x + area.width;
-        for (id, label, enabled, min_w) in chips.iter().rev() {
-            let (spans, w) = action_chip(label, *enabled, false);
-            if width < *min_w as usize {
-                continue;
-            }
-            if cx.saturating_sub(w) < area.x + 8 {
-                continue;
-            }
-            cx = cx.saturating_sub(w);
-            frame.render_widget(
-                Paragraph::new(Line::from(spans)),
-                Rect::new(cx, area.y, w, 1),
+        // §3.10.1 groups: pending / ready / completed / superseded /
+        // failed — mapped from real record states, never invented.
+        let group_of = |item: &SelectItem<RecordItem>| -> u8 { record_group_rank(item) };
+        let group_header = |rank: u8, count: usize, w: u16, t: &Theme| -> Line<'static> {
+            let (label, style) = match rank {
+                0 => ("pending", t.info),
+                1 => ("ready", t.primary),
+                2 => ("completed", t.muted),
+                3 => ("superseded", t.disabled),
+                4 => ("failed", t.error),
+                _ => ("other", t.muted),
+            };
+            console_group_header(label, count, style, None, w, t).0
+        };
+        let (lines, item_hits, scroll_pos) = {
+            let (ls, hits, top) = s.list.render_rows(
+                body.width,
+                body_h,
+                &theme,
+                record_list_row,
+                Some((&group_of, &group_header)),
             );
-            self.hits.push(*id, Rect::new(cx, area.y, w, 1));
-            cx = cx.saturating_sub(1);
+            (
+                ls,
+                hits,
+                (
+                    s.list.filtered_position(),
+                    s.list.filtered_len(),
+                    top,
+                ),
+            )
+        };
+        frame.render_widget(Paragraph::new(lines), body);
+        for (pos, ly) in item_hits {
+            self.hits.push(
+                HIT_ITEM_BASE + pos as HitId,
+                Rect::new(body.x, body.y + ly as u16, body.width, 1),
+            );
         }
+
+        // --- status strip: hints + scroll position ----------------------
+        let hint_src = "enter detail · c create · f status · r refresh · / filter · ? help · q quit";
+        let pos = if scroll_pos.1 > body_h {
+            format!(" {}/{} ", scroll_pos.0 + 1, scroll_pos.1)
+        } else {
+            String::new()
+        };
+        let hint_budget = (bands.status.width as usize).saturating_sub(pos.len() + 1);
+        let fitted = fit_console_hint_text(hint_src, hint_budget.max(10) as u16);
+        let mut fspans = vec![Span::styled(format!(" {fitted}"), theme.muted)];
+        if !pos.is_empty() {
+            let used: usize = fspans
+                .iter()
+                .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
+                .sum();
+            let pad = (bands.status.width as usize).saturating_sub(used + pos.len());
+            fspans.push(Span::raw(" ".repeat(pad)));
+            fspans.push(Span::styled(pos, theme.muted));
+        }
+        frame.render_widget(Paragraph::new(Line::from(fspans)), bands.status);
     }
 
     // --- v2 console surface (tui-surfaces/v2, ADR-0039) ----------------------
@@ -4006,82 +4075,168 @@ impl App {
         }
     }
 
-    fn render_screen(&mut self, frame: &mut ratatui::Frame, area: Rect) {
+    /// Chromeless detail canvas (tui-visual-v1 §5): ` handoff <id> `
+    /// header with right-aligned `button()` actions (Execute /
+    /// Delegate / Merge back / reload — capability-gated, same flows as
+    /// the keyboard path), wrapped status body, muted `n/total` footer.
+    fn render_detail_canvas(&mut self, frame: &mut ratatui::Frame, area: Rect) {
+        let theme = self.theme.clone();
         let width = area.width as usize;
         let height = area.height as usize;
-        match self.top_mut() {
-            Screen::List(_) => {}
-            Screen::Detail(s) => {
-                if s.phase != Phase::Ready {
-                    let title = if s.phase == Phase::Missing {
-                        format!("handoff not found: {}", s.record_id)
-                    } else if s.phase == Phase::Loading {
-                        format!("loading handoff {}…", s.record_id)
-                    } else {
-                        "failed to load handoff".to_string()
-                    };
-                    let lines = loading_error_lines(
-                        s.phase,
-                        &format!("loading handoff {}…", s.record_id),
-                        &title,
-                        &s.error_text,
-                        width,
-                        height,
-                        "R — retry · Esc — back",
-                    );
-                    frame.render_widget(Paragraph::new(lines), area);
-                    return;
-                }
-                let source = s
-                    .status_payload
-                    .as_ref()
-                    .map(format_status_lines)
-                    .unwrap_or_default();
-                // Word-wrap like the TS view (width - 2).
-                let wrapped = wrap_all(&source, width.saturating_sub(2).max(1));
-                let body_h = height.saturating_sub(2).max(1);
-                let max_scroll = wrapped.len().saturating_sub(body_h);
-                s.scroll = s.scroll.min(max_scroll);
-                let view: Vec<String> = wrapped
-                    .iter()
-                    .skip(s.scroll)
-                    .take(body_h)
-                    .cloned()
-                    .collect();
-                let mut lines: Vec<Line> = Vec::new();
-                lines.push(Line::from(Span::styled(
-                    clip(&format!("handoff {}", s.record_id), width),
-                    Style::default().add_modifier(Modifier::BOLD),
-                )));
-                for v in &view {
-                    lines.push(Line::from(clip(v, width)));
-                }
-                while lines.len() + 1 < height {
-                    lines.push(Line::from(""));
-                }
-                let pos = if wrapped.is_empty() {
-                    "0/0".to_string()
-                } else {
-                    format!("{}/{}", s.scroll + 1, wrapped.len())
-                };
-                lines.push(Line::from(Span::styled(
-                    clip(&pos, width),
-                    Style::default().add_modifier(Modifier::DIM),
-                )));
-                lines.truncate(height);
-                frame.render_widget(Paragraph::new(lines), area);
+        if width == 0 || height == 0 {
+            return;
+        }
+        let gates = [
+            mutation_allowed(self.capability.as_ref(), "execute").allowed,
+            mutation_allowed(self.capability.as_ref(), "delegate").allowed,
+            mutation_allowed(self.capability.as_ref(), "merge-back").allowed,
+        ];
+        let Screen::Detail(s) = self.top_mut() else {
+            return;
+        };
+        if s.phase != Phase::Ready {
+            let title = if s.phase == Phase::Missing {
+                format!("handoff not found: {}", s.record_id)
+            } else if s.phase == Phase::Loading {
+                format!("loading handoff {}…", s.record_id)
+            } else {
+                "failed to load handoff".to_string()
+            };
+            let lines = loading_error_lines(
+                s.phase,
+                &format!("loading handoff {}…", s.record_id),
+                &title,
+                &s.error_text,
+                width,
+                height,
+                "R — retry · Esc — back",
+                &theme,
+            );
+            frame.render_widget(Paragraph::new(lines), area);
+            return;
+        }
+        let record_id = s.record_id.clone();
+        let source = s
+            .status_payload
+            .as_ref()
+            .map(format_status_lines)
+            .unwrap_or_default();
+        let wrapped = wrap_all(&source, width.saturating_sub(1).max(1));
+        let body_h = height.saturating_sub(2).max(1);
+        let max_scroll = wrapped.len().saturating_sub(body_h);
+        s.scroll = s.scroll.min(max_scroll);
+        let scroll = s.scroll;
+
+        // Header: ` handoff <id> ` left, action buttons right. Buttons
+        // are placed right-to-left; the leftmost (execute) drops first
+        // at narrow widths.
+        let full_title_w = 9 + 28 + 1; // " handoff " + clipped id + " "
+        let reserve = full_title_w.min(width / 2).max(1);
+        let chips: Vec<(HitId, &str, bool)> = vec![
+            (HIT_DETAIL_EXECUTE, "execute", gates[0]),
+            (HIT_DETAIL_DELEGATE, "delegate", gates[1]),
+            (HIT_DETAIL_MERGE, "merge-back", gates[2]),
+            (HIT_DETAIL_RELOAD, "reload", true),
+        ];
+        let mut cx = width;
+        let mut placed: Vec<(HitId, Vec<Span<'static>>, u16, u16)> = Vec::new();
+        for (id, label, enabled) in chips.iter().rev() {
+            let (spans, w) = button(label, ButtonKind::Secondary, *enabled, false, &theme);
+            if cx < w as usize + reserve + 1 {
+                continue;
             }
-            Screen::Scroll(s) => {
-                let lines = render_scroll_body(
-                    &s.title,
-                    &s.lines,
-                    &mut s.scroll,
-                    width,
-                    height,
-                    "esc back",
-                );
-                frame.render_widget(Paragraph::new(lines), area);
-            }
+            cx -= w as usize;
+            placed.push((*id, spans, w, cx as u16));
+            cx = cx.saturating_sub(1);
+        }
+        // Clip the id so ` handoff <id> ` fits left of the buttons.
+        let id_budget = cx.saturating_sub(10).min(28);
+        let id_text = sanitize_display(&ellipsize(&record_id, id_budget));
+        let title_text_w = 9 + UnicodeWidthStr::width(id_text.as_str()) + 1;
+        let gap = cx.saturating_sub(title_text_w);
+        let mut header: Vec<Span> = vec![
+            Span::styled(" handoff ".to_string(), theme.primary),
+            Span::styled(id_text, theme.foreground.add_modifier(Modifier::BOLD)),
+            Span::raw(" ".repeat(gap)),
+        ];
+        for (_, spans, _, _) in placed.iter().rev() {
+            header.extend(spans.iter().cloned());
+            header.push(Span::raw(" ".to_string()));
+        }
+        // Trailing pad keeps the header surface uniform.
+        let header_line = Line::from(header);
+        let used: usize = header_line
+            .spans
+            .iter()
+            .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
+            .sum();
+        let mut header_spans = header_line.spans;
+        if used < width {
+            header_spans.push(Span::raw(" ".repeat(width - used)));
+        }
+
+        let mut lines: Vec<Line> = Vec::with_capacity(height);
+        lines.push(Line::from(header_spans));
+        for v in wrapped.iter().skip(scroll).take(body_h) {
+            lines.push(Line::from(Span::styled(
+                clip(&sanitize_display(v), width),
+                theme.foreground,
+            )));
+        }
+        while lines.len() + 1 < height {
+            lines.push(Line::from(""));
+        }
+        // Footer: hint left (clipped to leave room), position right.
+        let pos = if wrapped.is_empty() {
+            "0/0".to_string()
+        } else {
+            format!("{}/{}", scroll + 1, wrapped.len())
+        };
+        let pos_w = UnicodeWidthStr::width(pos.as_str());
+        let hint = clip(
+            " j/k/pgup/pgdn scroll · x execute · d delegate · m merge · i resume · f focus · R refs · s reconcile · r reload · esc back ",
+            width.saturating_sub(pos_w + 2),
+        );
+        let hint_w = UnicodeWidthStr::width(hint.as_str());
+        let fgap = width.saturating_sub(hint_w + pos_w + 1);
+        lines.push(Line::from(vec![
+            Span::styled(hint, theme.muted),
+            Span::raw(" ".repeat(fgap)),
+            Span::styled(pos, theme.muted),
+        ]));
+        lines.truncate(height);
+        frame.render_widget(Paragraph::new(lines), area);
+        for (id, _, w, rx) in placed {
+            self.hits.push(id, Rect::new(area.x + rx, area.y, w, 1));
+        }
+    }
+
+    /// Chromeless scroll canvas for read-only formatted output
+    /// (resume-info): themed title header, wrapped body, muted footer.
+    fn render_scroll_canvas(&mut self, frame: &mut ratatui::Frame, area: Rect) {
+        let theme = self.theme.clone();
+        let width = area.width as usize;
+        let height = area.height as usize;
+        let Screen::Scroll(s) = self.top_mut() else {
+            return;
+        };
+        let lines = render_scroll_body(
+            &theme,
+            &s.title,
+            &s.lines,
+            &mut s.scroll,
+            width,
+            height,
+            "esc back",
+        );
+        frame.render_widget(Paragraph::new(lines), area);
+    }
+
+    fn render_screen(&mut self, frame: &mut ratatui::Frame, area: Rect) {
+        if matches!(self.top(), Screen::Detail(_)) {
+            self.render_detail_canvas(frame, area);
+        } else if matches!(self.top(), Screen::Scroll(_)) {
+            self.render_scroll_canvas(frame, area);
         }
     }
 
@@ -4096,54 +4251,30 @@ impl App {
                 placeholder,
                 label,
             } => {
-                let w = (area.width as usize * 3 / 5).clamp(30, 72);
-                let h = 7usize;
-                let x = area.x + (area.width.saturating_sub(w as u16)) / 2;
-                let y = area.y + (area.height.saturating_sub(h as u16)) / 2;
-                let lines = [
-                    Line::from(Span::styled(
-                        format!(" {label}"),
-                        Style::default().add_modifier(Modifier::BOLD),
-                    )),
-                    Line::from(""),
-                    Line::from(Span::styled(
-                        format!("❯ {draft}▌"),
-                        Style::default().fg(Color::Cyan),
-                    )),
-                    Line::from(Span::styled(
-                        format!("  {placeholder}"),
-                        Style::default().add_modifier(Modifier::DIM),
-                    )),
-                    Line::from(""),
-                    Line::from(Span::styled(
-                        "Enter — submit · Esc — cancel",
-                        Style::default().add_modifier(Modifier::DIM),
-                    )),
-                ];
-                let mut all: Vec<Line> = vec![Line::from(Span::raw(
-                    "┌".to_string() + &"─".repeat(w - 2) + "┐",
-                ))];
-                for l in lines.iter() {
-                    let text: String = l.spans.iter().map(|s| s.content.clone()).collect();
-                    all.push(Line::from(vec![
-                        Span::raw("│".to_string()),
-                        Span::raw(format!(" {:<width$} ", clip(&text, w - 4), width = w - 4)),
-                        Span::raw("│".to_string()),
-                    ]));
-                }
-                while all.len() < h + 1 {
-                    all.push(Line::from(vec![
-                        Span::raw("│".to_string()),
-                        Span::raw(format!(" {:<width$} ", "", width = w - 4)),
-                        Span::raw("│".to_string()),
-                    ]));
-                }
-                all.push(Line::from(Span::raw(
-                    "└".to_string() + &"─".repeat(w - 2) + "┘",
-                )));
-                let rect = Rect::new(x, y, w as u16, (h + 2) as u16);
-                frame.render_widget(Clear, rect);
-                frame.render_widget(Paragraph::new(all), rect);
+                let theme = self.theme.clone();
+                let body = if draft.is_empty() {
+                    vec![Line::from(vec![
+                        Span::styled("  > ".to_string(), theme.muted),
+                        Span::styled(placeholder.clone(), theme.muted),
+                        Span::styled("▏".to_string(), theme.primary),
+                    ])]
+                } else {
+                    vec![Line::from(vec![
+                        Span::styled("  > ".to_string(), theme.muted),
+                        Span::styled(sanitize_display(&draft), theme.foreground),
+                        Span::styled("▏".to_string(), theme.primary),
+                    ])]
+                };
+                render_dialog(
+                    &theme,
+                    frame,
+                    area,
+                    shell::DialogWidth::Medium,
+                    &label,
+                    &body,
+                    &[("esc", "cancel")],
+                    &[("enter", "submit")],
+                );
                 // Re-insert the modal (render consumed it).
                 self.modal = Some(Modal::Prompt {
                     kind,
@@ -4161,140 +4292,126 @@ impl App {
         }
     }
 
+    /// Select picker dialog (tui-visual-v1 §4.2/§4.3): shared dialog
+    /// chrome around the themed `SelectList` rows; item rows keep
+    /// `HIT_SELECT_BASE + filtered position` hit regions.
     fn render_select_modal(
         &mut self,
         frame: &mut ratatui::Frame,
         area: Rect,
         mut sel: SelectModal,
     ) {
-        let w = (area.width as usize * 3 / 5).clamp(30, 80);
-        let h = (area.height as usize * 3 / 5).clamp(8, 20);
-        let x = area.x + (area.width.saturating_sub(w as u16)) / 2;
-        let y = area.y + (area.height.saturating_sub(h as u16)) / 2;
-        let rect = Rect::new(x, y, w as u16, h as u16);
-        frame.render_widget(Clear, rect);
-        let inner_w = w.saturating_sub(2);
-        let inner_h = h.saturating_sub(2);
-        let (body, top, chrome, rows) = sel.list.render_panel(inner_w, inner_h);
-        let mut lines = body;
-        lines.truncate(inner_h);
-        while lines.len() < inner_h {
-            lines.push(Line::from(""));
-        }
-        let block = Block::default().borders(Borders::ALL).title(Span::styled(
-            format!(" {} ", sel.title),
-            Style::default().add_modifier(Modifier::BOLD),
-        ));
-        frame.render_widget(Paragraph::new(lines).block(block), rect);
-        // Item rows start one line below the top border; `chrome`
-        // non-item rows (filter line) precede them.
+        let theme = self.theme.clone();
+        // Size the list body to content (filter row + items + pos
+        // line), bounded so the dialog stays a dialog.
+        let list_h = (sel.list.filtered_len() + 3).clamp(5, 14);
+        let inner_w = shell::DialogWidth::Medium.cols().saturating_sub(2) as usize;
+        let (body, top, chrome, rows) = sel.list.render_panel(inner_w, list_h, &theme);
+        let dialog = render_dialog(
+            &theme,
+            frame,
+            area,
+            shell::DialogWidth::Medium,
+            &sel.title,
+            &body,
+            &[("esc", "cancel")],
+            &[("enter", "select")],
+        );
+        let inner = dialog_inner(dialog);
+        // Dialog content: border(1) + header(1) + blank(1) → list lines
+        // start at dialog.y + 3; `chrome` non-item rows precede items.
         for i in 0..rows {
-            let ry = y + 1 + chrome as u16 + i as u16;
-            if ry < y + h as u16 - 1 {
+            let ry = dialog.y + 3 + chrome as u16 + i as u16;
+            if ry < dialog.y + dialog.height.saturating_sub(1) {
                 self.hits.push(
                     HIT_SELECT_BASE + (top + i) as HitId,
-                    Rect::new(x + 1, ry, inner_w as u16, 1),
+                    Rect::new(inner.x, ry, inner.width, 1),
                 );
             }
         }
         self.modal = Some(Modal::Select(sel));
     }
 
+    /// Irreversible-action confirm (tui-visual-v1 §4.3): shared dialog
+    /// chrome; the footer paints real `button()` spans (affirmative
+    /// primary + danger mark, cancel secondary) whose hit rects match
+    /// the rendered cells.
     fn render_confirm_modal(&mut self, frame: &mut ratatui::Frame, area: Rect, c: ConfirmModal) {
-        let w = (area.width as usize * 3 / 5).clamp(30, 76);
-        let content_h = 3 + c.target_lines.len() + 2 + c.consequence.lines().count() + 2;
-        let h = (content_h + 2).min(area.height as usize).max(6);
-        let x = area.x + (area.width.saturating_sub(w as u16)) / 2;
-        let y = area.y + (area.height.saturating_sub(h as u16)) / 2;
+        let theme = self.theme.clone();
         let mut lines: Vec<Line> = Vec::new();
-        lines.push(Line::from(Span::styled(
-            format!(" {}", c.title),
-            Style::default().add_modifier(Modifier::BOLD),
-        )));
-        lines.push(Line::from(""));
         for t in &c.target_lines {
-            lines.push(Line::from(Span::styled(format!("  {t}"), Style::default())));
-        }
-        lines.push(Line::from(""));
-        for cl in c.consequence.lines() {
             lines.push(Line::from(Span::styled(
-                format!("  {cl}"),
-                Style::default().add_modifier(Modifier::DIM),
+                format!("  {}", sanitize_display(t)),
+                theme.foreground,
             )));
         }
-        lines.push(Line::from(""));
-        let (yes_style, no_style) = if c.focus_confirm {
-            (
-                Style::default()
-                    .fg(Color::Cyan)
-                    .add_modifier(Modifier::BOLD),
-                Style::default().add_modifier(Modifier::DIM),
-            )
-        } else {
-            (
-                Style::default().add_modifier(Modifier::DIM),
-                Style::default()
-                    .fg(Color::Cyan)
-                    .add_modifier(Modifier::BOLD),
-            )
-        };
-        let danger_mark = if c.danger { " ⚠" } else { "" };
-        lines.push(Line::from(vec![
-            Span::styled(format!("[{}]", c.confirm_label), yes_style),
-            Span::styled(danger_mark, Style::default().fg(Color::Red)),
-            Span::raw("   "),
-            Span::styled("[Esc] cancel", no_style),
-        ]));
-        lines.truncate(h.saturating_sub(1));
-        while lines.len() < h.saturating_sub(1) {
+        if !c.target_lines.is_empty() {
             lines.push(Line::from(""));
         }
-        let mut all: Vec<Line> = vec![Line::from(Span::styled(
-            format!("┌{}┐", "─".repeat(w.saturating_sub(2))),
-            Style::default().add_modifier(Modifier::DIM),
-        ))];
-        for l in &lines {
-            let text: String = l.spans.iter().map(|s| s.content.clone()).collect();
-            all.push(Line::from(vec![
-                Span::styled("│", Style::default().add_modifier(Modifier::DIM)),
-                Span::raw(format!(
-                    " {:<width$} ",
-                    clip(&text, w.saturating_sub(4)),
-                    width = w.saturating_sub(4)
-                )),
-                Span::styled("│", Style::default().add_modifier(Modifier::DIM)),
-            ]));
+        for cl in c.consequence.lines() {
+            lines.push(Line::from(Span::styled(
+                format!("  {}", sanitize_display(cl)),
+                theme.muted,
+            )));
         }
-        all.push(Line::from(Span::styled(
-            format!("└{}┘", "─".repeat(w.saturating_sub(2))),
-            Style::default().add_modifier(Modifier::DIM),
-        )));
-        let rect = Rect::new(x, y, w as u16, ((h + 2).min(area.height as usize)) as u16);
-        frame.render_widget(Clear, rect);
-        frame.render_widget(Paragraph::new(all), rect);
-        // Button hit regions: content lines render one row below the
-        // top border; the button line index derives from the builder
-        // layout (title + blank + targets + blank + consequence +
-        // blank + buttons).
-        let btn_idx = 4usize + c.target_lines.len() + c.consequence.lines().count();
-        let btn_y = y + 1 + btn_idx as u16;
-        let yes_w = (c.confirm_label.len() + 2 + if c.danger { 2 } else { 0 }) as u16;
-        let text_x = x + 2;
-        if btn_y < y + rect.height {
-            self.hits.push(
-                HIT_CONFIRM_YES,
-                Rect::new(text_x, btn_y, yes_w.min(w as u16 - 4), 1),
-            );
-            self.hits.push(
-                HIT_CONFIRM_NO,
-                Rect::new(
-                    text_x + yes_w + 3,
-                    btn_y,
-                    (w as u16 - 4).saturating_sub(yes_w + 3),
-                    1,
-                ),
-            );
+        let dialog = render_dialog(
+            &theme,
+            frame,
+            area,
+            shell::DialogWidth::Medium,
+            &c.title,
+            &lines,
+            &[],
+            &[],
+        );
+        // Footer buttons on the dialog's last inner row.
+        let inner = dialog_inner(dialog);
+        let inner_w = inner.width as usize;
+        let (yes_spans, yes_w) = button(
+            &c.confirm_label,
+            ButtonKind::Primary,
+            true,
+            c.focus_confirm,
+            &theme,
+        );
+        let (no_spans, no_w) = button(
+            "cancel",
+            ButtonKind::Secondary,
+            true,
+            !c.focus_confirm,
+            &theme,
+        );
+        let danger_w = if c.danger { 2usize } else { 0 };
+        let mut footer: Vec<Span> = vec![Span::styled("y ".to_string(), theme.muted)];
+        footer.extend(yes_spans);
+        if c.danger {
+            footer.push(Span::styled(" ⚠".to_string(), theme.error));
         }
+        let left_w = 2 + yes_w as usize + danger_w;
+        let right_w = no_w as usize + 6; // "n esc " + cancel button
+        let gap = inner_w.saturating_sub(left_w + right_w);
+        footer.push(Span::raw(" ".repeat(gap)));
+        footer.push(Span::styled("n esc ".to_string(), theme.muted));
+        footer.extend(no_spans);
+        let fy = inner.y + inner.height.saturating_sub(1);
+        let fy_rect = Rect::new(inner.x, fy, inner.width, 1);
+        frame.render_widget(
+            Paragraph::new(Line::from(footer)).style(theme.raised),
+            fy_rect,
+        );
+        self.hits.push(
+            HIT_CONFIRM_YES,
+            Rect::new(inner.x, fy, (left_w as u16).min(inner.width), 1),
+        );
+        self.hits.push(
+            HIT_CONFIRM_NO,
+            Rect::new(
+                inner.x + inner.width.saturating_sub(right_w as u16),
+                fy,
+                (right_w as u16).min(inner.width),
+                1,
+            ),
+        );
         self.modal = Some(Modal::Confirm(Box::new(c)));
     }
 }
@@ -4387,10 +4504,7 @@ fn list_key_action(s: &mut ListScreen, ev: &KeyEvent) -> KeyAct {
         ListKeyResult::Ignored => {}
         ListKeyResult::OpenDetail => {
             return match s.list.selected() {
-                Some(item) => match &item.value {
-                    PickValue::Str(id) => KeyAct::OpenRecord(id.clone()),
-                    _ => KeyAct::None,
-                },
+                Some(item) => KeyAct::OpenRecord(item.value.id.clone()),
                 None => KeyAct::None,
             };
         }
@@ -4476,6 +4590,7 @@ fn wrap_all(lines: &[String], width: usize) -> Vec<String> {
     out
 }
 
+#[allow(clippy::too_many_arguments)]
 fn loading_error_lines(
     phase: Phase,
     loading: &str,
@@ -4484,28 +4599,20 @@ fn loading_error_lines(
     width: usize,
     height: usize,
     hint: &str,
+    theme: &Theme,
 ) -> Vec<Line<'static>> {
     let mut lines: Vec<Line> = Vec::new();
     if phase == Phase::Loading {
-        lines.push(Line::from(Span::styled(
-            loading.to_string(),
-            Style::default().add_modifier(Modifier::DIM),
-        )));
+        lines.push(Line::from(Span::styled(loading.to_string(), theme.muted)));
     } else {
         lines.push(Line::from(Span::styled(
             error_title.to_string(),
-            Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
+            theme.error.add_modifier(Modifier::BOLD),
         )));
         for l in error_text.lines() {
-            lines.push(Line::from(Span::styled(
-                clip(l, width),
-                Style::default().fg(Color::Red),
-            )));
+            lines.push(Line::from(Span::styled(clip(l, width), theme.error)));
         }
-        lines.push(Line::from(Span::styled(
-            hint.to_string(),
-            Style::default().add_modifier(Modifier::DIM),
-        )));
+        lines.push(Line::from(Span::styled(hint.to_string(), theme.muted)));
     }
     while lines.len() < height {
         lines.push(Line::from(""));
@@ -4514,9 +4621,10 @@ fn loading_error_lines(
     lines
 }
 
-/// Shared scrollable-body renderer (ScrollableTextView port): title,
-/// dim rule, wrapped source lines, position footer.
+/// Chromeless scrollable-body renderer (tui-visual-v1 §5): themed
+/// title header, wrapped source lines, muted `hint … n/total` footer.
 fn render_scroll_body(
+    theme: &Theme,
     title: &str,
     source_lines: &[String],
     scroll: &mut usize,
@@ -4524,26 +4632,25 @@ fn render_scroll_body(
     height: usize,
     footer_hint: &str,
 ) -> Vec<Line<'static>> {
-    let body_h = height
-        .saturating_sub(if title.is_empty() { 1 } else { 3 })
-        .max(1);
-    let wrapped = wrap_all(source_lines, width.saturating_sub(2).max(1));
+    let body_h = height.saturating_sub(2).max(1);
+    let wrapped = wrap_all(source_lines, width.saturating_sub(1).max(1));
     let max_scroll = wrapped.len().saturating_sub(body_h);
     *scroll = (*scroll).min(max_scroll);
-    let view: Vec<String> = wrapped.iter().skip(*scroll).take(body_h).cloned().collect();
     let mut lines: Vec<Line> = Vec::new();
     if !title.is_empty() {
-        lines.push(Line::from(Span::styled(
-            clip(title, width),
-            Style::default().add_modifier(Modifier::BOLD),
-        )));
-        lines.push(Line::from(Span::styled(
-            "─".repeat(width),
-            Style::default().add_modifier(Modifier::DIM),
-        )));
+        lines.push(Line::from(vec![
+            Span::styled(" scroll ".to_string(), theme.primary),
+            Span::styled(
+                sanitize_display(&ellipsize(title, width.saturating_sub(14))),
+                theme.foreground.add_modifier(Modifier::BOLD),
+            ),
+        ]));
     }
-    for v in &view {
-        lines.push(Line::from(clip(v, width)));
+    for v in wrapped.iter().skip(*scroll).take(body_h) {
+        lines.push(Line::from(Span::styled(
+            clip(&sanitize_display(v), width),
+            theme.foreground,
+        )));
     }
     while lines.len() + 1 < height {
         lines.push(Line::from(""));
@@ -4557,12 +4664,65 @@ fn render_scroll_body(
             wrapped.len()
         )
     };
-    lines.push(Line::from(Span::styled(
-        clip(&format!("{pos} · {footer_hint}"), width),
-        Style::default().add_modifier(Modifier::DIM),
-    )));
+    let pos_w = UnicodeWidthStr::width(pos.as_str());
+    let hint = clip(footer_hint, width.saturating_sub(pos_w + 2));
+    let hint_w = UnicodeWidthStr::width(hint.as_str());
+    let gap = width.saturating_sub(hint_w + pos_w + 1);
+    lines.push(Line::from(vec![
+        Span::styled(hint, theme.muted),
+        Span::raw(" ".repeat(gap)),
+        Span::styled(pos, theme.muted),
+    ]));
     lines.truncate(height);
     lines
+}
+
+/// Raised dialog surface (tui-visual-v1 §4.3): `theme.raised` fill,
+/// `theme.border` boundary, `dialog_header` title row,
+/// `dialog_footer` action band. Returns the dialog rect so callers
+/// can place hit regions.
+#[allow(clippy::too_many_arguments)]
+fn render_dialog(
+    theme: &Theme,
+    frame: &mut ratatui::Frame,
+    body: Rect,
+    width: shell::DialogWidth,
+    title: &str,
+    body_lines: &[Line<'static>],
+    footer_secondary: &[(&str, &str)],
+    footer_primary: &[(&str, &str)],
+) -> Rect {
+    let inner_w = width.cols().saturating_sub(2);
+    // header + blank + body + blank + footer must fit the block's
+    // inner height (h - 2 borders), so h = lines + 6.
+    let h = (body_lines.len() as u16 + 6).min(body.height).max(3);
+    let area = shell::dialog_rect(body, width, h);
+    frame.render_widget(Clear, area);
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_style(theme.border)
+        .style(theme.raised);
+    let mut lines = vec![dialog_header(title, "esc", theme, inner_w), Line::from("")];
+    lines.extend(body_lines.iter().cloned());
+    lines.push(Line::from(""));
+    lines.push(dialog_footer(
+        footer_secondary,
+        footer_primary,
+        theme,
+        inner_w,
+    ));
+    frame.render_widget(Paragraph::new(lines).block(block), area);
+    area
+}
+
+/// Inner content rect of a dialog returned by [`render_dialog`].
+fn dialog_inner(area: Rect) -> Rect {
+    Rect::new(
+        area.x + 1,
+        area.y + 1,
+        area.width.saturating_sub(2),
+        area.height.saturating_sub(2),
+    )
 }
 
 // --- entry points -------------------------------------------------------------------
@@ -4661,5 +4821,67 @@ pub fn run(args: &[String]) -> i32 {
             eprintln!("unknown tui command: {other}");
             2
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use hoxay_tui::testkit::row_text;
+    use ratatui::backend::TestBackend;
+    use ratatui::widgets::Paragraph;
+    use ratatui::Terminal;
+    use serde_json::json;
+
+    use super::*;
+
+    fn render_row(row: &ListRow, width: u16) -> String {
+        let theme = Theme::for_terminal();
+        let line = render_list_row(row, width, &theme).line;
+        let backend = TestBackend::new(width, 1);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal
+            .draw(|f| f.render_widget(Paragraph::new(vec![line]), f.area()))
+            .unwrap();
+        row_text(terminal.backend().buffer(), 0, 0, width)
+    }
+
+    #[test]
+    fn row_is_operation_title_with_relationship_metadata() {
+        let theme = Theme::for_terminal();
+        let item = record_select_item(
+            &json!({
+                "id": "ho-abc12345-deadbeef",
+                "status": "ready",
+                "strategy": "agent-handoff",
+                "created_at": "2025-01-01T00:00:00Z",
+                "transfer": {"pane_id": "w1:p1"},
+                "target_pane_id": "w1:p2",
+            })
+            .as_object()
+            .unwrap()
+            .clone(),
+        );
+        let row = record_list_row(&item, false, &theme);
+        for width in [40u16, 60, 92, 120] {
+            let text = render_row(&row, width);
+            assert!(
+                text.contains("agent-handoff") || text.contains("handoff"),
+                "w{width} title: {text}"
+            );
+            if width >= 92 {
+                assert!(text.contains("→"), "w{width} relationship: {text}");
+            }
+            assert!(!text.contains("deadbeef"), "w{width} no record id: {text}");
+            assert!(!text.contains("ho-abc"), "w{width} no record id: {text}");
+        }
+    }
+
+    #[test]
+    fn status_groups_order_pending_ready_completed_failed() {
+        assert!(status_group_rank("pending") < status_group_rank("ready"));
+        assert!(status_group_rank("ready") < status_group_rank("delivered"));
+        assert!(status_group_rank("delivered") < status_group_rank("failed"));
+        assert!(status_group_rank("superseded") < status_group_rank("failed"));
+        assert_eq!(status_group_rank("mystery"), 5);
     }
 }

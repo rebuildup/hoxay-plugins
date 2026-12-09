@@ -1,0 +1,33 @@
+# scenario=overlay step=01-repopath-prompt size=120x32 bg_rows=[5, 12, 13, 14, 15, 16, 17, 18]
+ choose target — 5                                                                                              refresh
+
+  hoxay-plugins  hoxay · 2 repos                                                                                  pinned
+  Legacy billing import  legacy · 1 repo                                                                        archived
+  Marketing site refresh  web · 1 repo
+▌ repo path…  explicit repo path — scripts list/results/logs work for an…
+  all runs  every recorded script run across projects (scripts results…
+
+
+
+
+
+                              ┌──────────────────────────────────────────────────────────┐
+                              │Repo path                                              esc│
+                              │                                                          │
+                              │▏                                                         │
+                              │                                                          │
+                              │enter submit · esc cancel                                 │
+                              └──────────────────────────────────────────────────────────┘
+
+
+
+
+
+
+
+
+
+
+
+
+ enter choose · / filter · j/k move · r refresh

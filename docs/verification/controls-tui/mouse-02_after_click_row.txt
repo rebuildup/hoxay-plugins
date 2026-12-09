@@ -1,0 +1,31 @@
+# scenario=mouse step=02-after-click-row size=100x30 bg_rows=[0, 2]
+ controls v0.6.0 — no pinned target 3/3                                             start   refresh
+ cwd: /tmp/ctl-seed/hoxay
+▌ permission prompt needed  codex · w1:p3 · hoxay                                            blocked
+  Fix flaky retry test  claude · w1:p2 · api-svc                                             working
+  scratch notes  pi · w1:p4 · scratch                                                           idle
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter detail · / filter · s start · r refresh · ? help · q quit

@@ -1,0 +1,37 @@
+# scenario=main step=14-divergence size=120x36 bg_rows=[2]
+ quota vs measured divergence — divergence 5 items                                                       reload   force
+ usage  quota  cost  divergence                                                             provider: codex   all time
+▌ claude  quota_unavailable · Claude OAuth token expired a…
+  codex  different_units · quota windows report provider-…
+  devin  no_data · no quota source registered for this pr…
+  opencode  no_data · opencode auth.json stores per-provider…
+  pi  no_data · no quota source registered for this pr…
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 1-4 sections · tab cycle · p provider · w window · b breakdowns · r reload · j/k move · enter detail

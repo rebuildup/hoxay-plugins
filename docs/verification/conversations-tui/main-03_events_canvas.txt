@@ -1,0 +1,31 @@
+# scenario=main step=03-events-canvas size=100x30 bg_rows=[]
+ events history — api-svc · claude — page 1/1
+ session: claude:retry-test
+ id: claude:retry-test · ok · 42 events · 2 turns · last 12-05 14:04 · /Users/rebui/work/api-svc
+  [user_message]     t1    12-05 14:02 retry the flaky test in ci
+  [assistant_message] t1    12-05 14:02 looking at the retry logic and the cache layer…
+  [tool_call]        t1    12-05 14:03 ran bun test (12 pass / 1 fail) [tool:bash]
+  [user_message]     t2    12-05 14:04 bump the timeout to 30s
+  [assistant_message] t2    12-05 14:04 done — timeout is now 30s and the suite is green
+  [assistant_message] t3    12-05 14:10 usage-bearing assistant turn
+  [assistant_message] t3    12-05 14:11 usage-bearing assistant turn
+  [assistant_message] t4    12-05 14:12 usage-bearing assistant turn
+  [assistant_message] t4    12-05 14:13 usage-bearing assistant turn
+  [assistant_message] t5    12-05 14:14 usage-bearing assistant turn
+  [assistant_message] t5    12-05 14:15 usage-bearing assistant turn
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ ↑↓/jk scroll · enter detail · n/p page · r reload · esc back                                  1/11
+

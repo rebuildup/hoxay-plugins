@@ -1,0 +1,31 @@
+# scenario=mouse step=06-detail-verify size=100x30 bg_rows=[]
+ artifacts — session iso549 · 5/5                         register   gc   verify   search   refresh
+ verify — art-cccc3333
+
+verify summary — total 1 · ok 0 · corrupt 1 · missing 0
+art-cccc3333 — corrupt (sha256_mismatch, size_mismatch, mime_drift)
+  mime_match: unknown
+  payload_exists: unknown
+  sha256_match: unknown
+  size_match: unknown
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ j/k scroll · esc back                                                                          1/8
+

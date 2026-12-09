@@ -52,7 +52,7 @@ pub struct ArtifactsState {
     /// Index records keyed by artifact_id. BTreeMap keeps a deterministic
     /// order; the TS writer preserves insertion order, which only matters
     /// for exact `created_at` ties in list ordering (documented in
-    /// docs/research/artifacts-native-rust.md).
+    /// docs/research/artifacts/native-rust.md).
     pub artifacts: BTreeMap<String, ArtifactRecord>,
     /// Ids whose persisted record failed parsing (reported, never hidden).
     pub corrupt: Vec<String>,

@@ -1,0 +1,31 @@
+# scenario=narrow step=04-w40 size=40x30 bg_rows=[2]
+ textgen — 6 tasks  capability ✓
+
+▌ Thread title  Short title summarizing…
+  Branch name  Slug-style git branch na…
+  Commit message  Conventional-commit-s…
+  PR content  Pull request title + body…
+  Review guide  Read… OPT-IN (expensive)
+  Next prompt  Predicted next user prom…
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter generate · / filter · r refresh…

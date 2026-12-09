@@ -1,0 +1,31 @@
+# scenario=main step=08-search-canvas size=100x30 bg_rows=[]
+ events search — "cache" — page 1/1
+  [assistant_message] t1    12-05 14:02 looking at the retry logic and the cache layer…
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ ↑↓/jk scroll · enter detail · n/p page · r reload · esc back                                   1/1
+

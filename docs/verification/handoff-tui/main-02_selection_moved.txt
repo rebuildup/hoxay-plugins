@@ -1,0 +1,31 @@
+# scenario=main step=02-selection-moved size=100x30 bg_rows=[5]
+ handoffs — 6 records · all statuses · no pinned target                   create   status   refresh
+
+ pending (1)
+  native resume  created 2d · src w1:p3                                                   ⇄ delegate
+ ready (1)
+▌ portable context  created 2d · src w1:p2                                                        +1
+ completed (2)
+  manual  created 3d · src w1:p4 → dst w1:p5                                                    done
+  portable context  created 7d · src w1:p1 → dst w1:p6                                     delivered
+ superseded (1)
+  checkpoint ref  created 5d · src w1:p3
+ failed (1)
+  native resume  created 6d · src w1:p2 → dst w1:p6
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter detail · c create · f status · r refresh · / filter · ? help · q quit

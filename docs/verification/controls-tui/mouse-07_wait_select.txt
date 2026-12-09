@@ -1,0 +1,31 @@
+# scenario=mouse step=07-wait-select size=100x30 bg_rows=[0, 1, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+ controls v0.6.0 — no pinned target 3/3                                             start   refresh
+ agent w1:p3                              send   command   wait   interrupt   read   rename   focus
+pane: w1:p3
+agent: codex
+status: blocked
+state_change_seq: 7
+workspace: unknown · tab: unknown
+cwd: /tmp/ctl-seed/hoxay
+agent_session: sess-codex-1 (unknown/unknown)
+intera┌──────────────────────────────────────────────────────────────────────────────────────┐
+      │wait — until status                                                                esc│
+ops: s│                                                                                      │
+      │▌ default (idle|done|blocked)                                                         │
+      │  idle                                                                                │
+      │  working                                                                             │
+      │  blocked                                                                             │
+      │  done                                                                                │
+      │                                                                                      │
+      │j/k move  enter select                                                     esc cancel │
+      └──────────────────────────────────────────────────────────────────────────────────────┘
+
+
+
+
+
+
+
+
+
+ j/k scroll · esc back                                                                           1/1

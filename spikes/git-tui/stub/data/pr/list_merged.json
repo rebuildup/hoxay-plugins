@@ -1,0 +1,15 @@
+[
+  {
+    "number": 5,
+    "title": "Ship forge TUI parity fixes",
+    "state": "MERGED",
+    "isDraft": false,
+    "author": {
+      "login": "octo"
+    },
+    "headRefName": "feat/forge-parity",
+    "baseRefName": "main",
+    "updatedAt": "2025-01-04T00:00:00Z",
+    "url": "https://github.com/octo/repo/pull/5"
+  }
+]

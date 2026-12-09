@@ -25,5 +25,7 @@ pub mod pluginroot;
 
 pub mod cli;
 pub mod tui;
+#[path = "screens/tui_forge.rs"]
 pub mod tui_forge;
+#[path = "screens/tui_model.rs"]
 pub mod tui_model;

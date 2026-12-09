@@ -59,5 +59,5 @@ privileges.
   project via `show` before writing — vanished → `stale`, changed
   `updated_at` → asks first.
 
-Full contract: `docs/contracts/projects-v1.md` · spec
-`docs/specs/projects.md` · ADR-0009/0010/0029.
+Full contract: `docs/contracts/integrity/projects-v1.md` · spec
+`docs/specs/integrity/projects.md` · ADR-0009/0010/0029.

@@ -1,0 +1,25 @@
+# scenario=w60 step=03-detail size=60x24 bg_rows=[]
+#7  Add forge TUI parity fixes             ● open  mergeable
+by @octo · feat/forge-parity → main · +12 −3 · 2 files · upd
+────────────────────────────────────────────────────────────
+--- body ---
+Body text for the evidence PR.
+head sha (expect-head):
+0123456789abcdef0123456789abcdef01234567
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                         1/4
+c comme logs   checks   reviews   comments   refresh   back
+ Git Forge

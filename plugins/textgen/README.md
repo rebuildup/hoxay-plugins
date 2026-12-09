@@ -58,8 +58,8 @@ allowlist; output is validated before return.*
 Results are not retained (contract persists nothing) — the TUI states
 this plainly and has no apply/adopt action by design.
 
-Full contract: `docs/contracts/textgen-v1.md` · spec
-`docs/specs/textgen.md`.
+Full contract: `docs/contracts/generation/textgen-v1.md` · spec
+`docs/specs/generation/textgen.md`.
 
 ## Surfaces
 

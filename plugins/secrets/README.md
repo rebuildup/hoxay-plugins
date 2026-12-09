@@ -47,5 +47,5 @@ sinks.*
   (exact bindings + env names + target shown; Esc cancels). Non-TTY
   stdin degrades to a plain-text binding-metadata list.
 
-Full contract: `docs/contracts/secrets-v1.md` · spec
-`docs/specs/secrets.md`.
+Full contract: `docs/contracts/access/secrets-v1.md` · spec
+`docs/specs/access/secrets.md`.

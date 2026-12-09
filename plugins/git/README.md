@@ -43,11 +43,12 @@ applying.*
 ./bin/git diff <pane_id> --stat
 ./bin/git commit <pane_id> -m "msg"
 ./bin/git pr view <pane_id> 12 --repo owner/name
-./bin/git pr merge <pane_id> 12 --squash --expect-head <sha>
+./bin/git pr merge <pane_id> 12 \
+  --squash --expect-head <sha>
 ```
 
-Full command reference: `docs/contracts/git-v1.md`,
-`docs/specs/git.md`.
+Full command reference: `docs/contracts/integrity/git-v1.md`,
+`docs/specs/integrity/git.md`.
 
 ## See it running
 
@@ -56,12 +57,12 @@ actual `git` TUI binary, no re-rendering.
 
 Repo lane — a real worktree with unstaged and untracked changes:
 
-![git TUI — repo lane](../../docs/readme-assets/git/git-main.png)
+![git TUI — repo lane](../../docs/readme-assets/git/main.png)
 
 *Actual — per-file stage/unstage/diff actions on the repo's own
 status.*
 
-![git TUI — worktree diff](../../docs/readme-assets/git/git-diff.png)
+![git TUI — worktree diff](../../docs/readme-assets/git/diff.png)
 
 *Actual — the diff console renders the real `git diff` output for the
 selected file.*
@@ -71,16 +72,16 @@ chips (`--expect-head` is required for every mutation). Captured
 against an isolated herdr session with a stubbed `gh`: the UI is the
 real product surface, the PR data is fixture:
 
-![git-forge TUI — PR list](../../docs/readme-assets/git/git-forge-prlist.png)
+![git-forge TUI — PR list](../../docs/readme-assets/git/forge_prlist.png)
 
-![git-forge TUI — PR detail](../../docs/readme-assets/git/git-forge-prdetail.png)
+![git-forge TUI — PR detail](../../docs/readme-assets/git/forge_prdetail.png)
 
-*Actual UI, fixture forge data — PR state, mergeable/reviewDecision,
-and the guarded action chips.*
+*Actual UI, fixture forge data — PR state, checks/mergeability, and
+the guarded action chips.*
 
 Earlier terminal transcript illustrations of the same surfaces
 (re-rendered PTY recordings, not pixel screenshots) remain as
-technical evidence: `tui-changes.png`, `tui-forge-pr.png` under
+technical evidence: `tui-changes.png`, `tui-forge_pr.png` under
 `docs/readme-assets/git/`.
 
 ## Surfaces

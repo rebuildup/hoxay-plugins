@@ -1,0 +1,17 @@
+# scenario=narrow step=05-w40 size=40x16 bg_rows=[3]
+ artifacts — session iso549 · 5/5
+
+ missing (1)
+▌ Gone file  file · 4.0 KiB · ar… warn:1
+ stale (1)
+  API spec  other · 2.0 … warn:2  refs:1
+ healthy (3)
+  Report page  html · 10.0 KiB ·… refs:2
+  Logo  image · 1.0 KiB · art-dddd4444
+  bundle.pdf  pdf · 512.0 KiB · art-eee…
+
+
+
+
+
+ enter detail · / filter · s search…

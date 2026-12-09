@@ -1,0 +1,33 @@
+# scenario=mouse step=06-issue-detail-chips size=110x32 bg_rows=[]
+#5  Forge TUI shows stale pane id                                                                  ● open  bug
+by @octo · bug · updated 2025-01-02T00:00:00Z
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+--- body ---
+Issue body for the evidence run.
+
+comments (1):
+#unknown c1 @ 2025-01-02T03:00:00Z
+reproduced on np292
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                                                           1/6
+c comment · e edit · x close/reopen · u url · R refresh         comment   edit   close   url   refresh   back
+ issue state filter → closed

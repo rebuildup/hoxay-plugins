@@ -1,0 +1,31 @@
+# scenario=main step=02-selection-moved size=100x30 bg_rows=[3]
+ textgen — 6 tasks  capability ✓                                                 generate   refresh
+
+  Thread title  Short title summarizing a co…   task Branch name
+▌ Branch name  Slug-style git branch name fo…    kind: branch_name
+  Commit message  Conventional-commit-style …    Slug-style git branch name for a change.
+  PR content  Pull request title + body for …    paths: agent/api · output: text
+  Review guide  Read-only… OPT-IN (expensive)    fields: change_summary, diff, instruction
+  Next prompt  Predicted next user prompt fo…
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter generate · / filter · r refresh · c copy · esc/q quit

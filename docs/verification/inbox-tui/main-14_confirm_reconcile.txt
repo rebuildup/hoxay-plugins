@@ -1,0 +1,31 @@
+# scenario=main step=14-confirm-reconcile size=100x30 bg_rows=[8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
+ inbox — inbox-tui549  5/5                                                                  refresh
+ inbox  all  hidden  attention  log                                                         filter:
+
+
+
+
+
+
+                    ┌──────────────────────────────────────────────────────────┐
+                    │confirm                                                esc│
+                    │                                                          │
+                    │Run reconcile now?                                        │
+                    │session: inbox-tui549                                     │
+                    │cli: inbox reconcile                                      │
+                    │                                                          │
+                    │Resolves expired snoozes and stale generation marks,      │
+                    │prunes absent-pane entries, and re-projects pane          │
+                    │metadata tokens. This is an explicit mutation — it never  │
+                    │runs on open.                                             │
+                    │                                                          │
+                    │ no  n                                             y  yes │
+                    └──────────────────────────────────────────────────────────┘              ┘
+
+
+
+
+
+
+
+ settle w1:p3 (1 warning) y/enter apply · n/esc cancel                                      …

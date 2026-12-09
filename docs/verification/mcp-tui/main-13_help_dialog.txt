@@ -1,0 +1,33 @@
+# scenario=main step=13-help-dialog size=110x32 bg_rows=[3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]
+ ✓ mcp — no pinned target 30/30                                          overview   reference   raw   refresh
+ kind:all
+ tools · read-only (19)
+▌ herdr_capability  backs onto contract + session.snapshot liveness
+  session_s┌──────────────────────────────────────────────────────────────────────────────────────┐
+  agent_lis│mcp — help                                                                         esc│
+  agent_get│                                                                                      │
+  agent_rea│  ↑/k/↓/j          move selection                                                     │
+  workspace│  pgup/pgdn        page                                                               │
+  pane_list│  home/end         first / last                                                       │
+  conversat│  /                filter (text search)                                               │
+  conversat│  f                cycle kind: all → tools → plugins                                  │
+  git_statu│  r                reload capability (read-only)                                      │
+  git_files│  enter            item detail                                                        │
+  git_log  │  o                overview                                                           │
+  projects_│  i                contract reference                                                 │
+  usage_rep│  v                raw capability JSON                                                │
+  agent_wai│  ?                help                                                               │
+  events_su│  esc              back (top level: quit)                                             │
+  events_po│  q                quit                                                               │
+  events_wa│  mouse            click chips/rows · wheel scrolls                                   │
+  events_un│                                                                                      │
+ tools · mu│Diagnostics only — the MCP server itself is not screen-ified; this surface reads the  │
+  agent_pro│plugin's own capability document.                                                     │
+  agent_int│                                                                                      │
+  agent_sta│esc close                                                                             │
+  workspace└──────────────────────────────────────────────────────────────────────────────────────┘
+  handoff_invoke  backs onto rebuildup.handoff execute/delegate/merge-b…
+ plugins (6)
+  rebuildup.conversations  contract herdr-plugins.conversations/v1 · resolved vi…
+  rebuildup.git  contract herdr-plugins.git/v1 · resolved via sibling
+ enter detail · o/i/v views · f kind · / filter · r reload · ? help · 1/30

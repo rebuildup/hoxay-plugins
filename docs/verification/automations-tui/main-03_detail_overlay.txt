@@ -1,0 +1,33 @@
+# scenario=main step=03-detail-overlay size=120x32 bg_rows=[]
+ task standup digest — task_01327619-2b53-460e-a0b5-d569ecd4ad33
+task standup digest
+task_id: task_01327619-2b53-460e-a0b5-d569ecd4ad33
+name: standup digest
+enabled: yes · misfire: skip · runs: 1
+schedule: weekdays 09:30
+destination: pane w1:t1:p1
+driver: none — no firing driver reporting — occurrences resolve as missed until `schedule install` or `watch` runs
+next_run_at: 2026-12-09T00:30:00.000Z
+missed: 2
+created: 2026-12-06T03:10:50.730Z by cli
+updated: 2026-12-06T03:10:56.796Z
+enabled_at: 2026-12-06T03:10:50.730Z · disabled_at: —
+last_run_at: 2026-12-06T03:10:56.790Z
+prompt: Summarize yesterday.
+recent runs: (none)
+
+e edit · t enable/disable · x run now (confirm) · v runs · c reconcile · D delete (confirm) · R refresh
+
+
+
+
+
+
+
+
+
+
+
+
+
+ j/k scroll · esc back                                                                                             1/17

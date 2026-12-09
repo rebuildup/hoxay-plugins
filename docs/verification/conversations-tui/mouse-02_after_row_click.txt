@@ -1,0 +1,31 @@
+# scenario=mouse step=02-after-row-click size=100x30 bg_rows=[3]
+ conversations — 5 sessions                                                search   index   refresh
+  all · 5
+  claude:retry-test  claude · ok · 2d · api-svc
+▌ devin:impl-tui  devin · ok · 2d · hoxay-plugins
+  codex:pr531  codex · ok · 5d · hoxay-plugins                                               ! stale
+  opencode:scratch  opencode · ok · 9d · tmp
+  pi:old-migr…  pi · missing · ---- · legacy                                         ⚠ no transcript
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ j/k move · enter open · / filter · s search · i reindex · r reload · ? help · q quit

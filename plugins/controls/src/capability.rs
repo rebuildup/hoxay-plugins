@@ -185,7 +185,7 @@ pub fn capability_payload(plugin_version: &str, generated_at: &str) -> Value {
         "dialogs": Value::Object(dialogs),
         "upstream_gaps": [
             "structured interrupt API (interrupt is PTY-level key injection)",
-            "queued message / steer session concept (agent.prompt during a working turn is provider-dependent follow-up behavior, not a herdr guarantee; plugin-side queue deferred — herdrdev/herdr#6197, see docs/specs/controls.md)",
+            "queued message / steer session concept (agent.prompt during a working turn is provider-dependent follow-up behavior, not a herdr guarantee; plugin-side queue deferred — herdrdev/herdr#6197, see docs/specs/integrity/controls.md)",
             "structured approval/question dialog events and responses (blocked agents reject agent.prompt; upstream request herdrdev/herdr#6196, ADR-0019)",
             "structured conversation history (agent.read is scrollback; see rebuildup.conversations)",
             "agent_session_path is not exposed for claude/codex, so path-kind resume is unavailable there; resume uses the reported session id only (herdrdev/herdr#6191, closed upstream not-planned)",

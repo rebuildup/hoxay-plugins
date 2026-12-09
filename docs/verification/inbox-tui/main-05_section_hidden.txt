@@ -1,0 +1,31 @@
+# scenario=main step=05-section-hidden size=100x30 bg_rows=[]
+ inbox — inbox-tui549  0/5                                                                  refresh
+ inbox  all  hidden  attention  log                                                         filter:
+ no organized/hidden panes
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  j/k move · enter detail · s settle · n snooze · r restore · p pin · a archive · m actions……

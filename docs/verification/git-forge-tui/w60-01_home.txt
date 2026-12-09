@@ -1,0 +1,25 @@
+# scenario=w60 step=01-home size=60x24 bg_rows=[2]
+ forge — pane w1:p1                             pane   repo
+pane: w1:p1 · repo override: (none) · capability: herdr-plug
+▌ Pull requests  list / view / review / comme…
+  Issues  list / view / create / edit …
+  PR for current branch  open PR of the pinned pane's…
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter open · j/k move · p pane · o repo · q quit
+ Git Forge

@@ -1,0 +1,33 @@
+# scenario=main step=08-actions-menu size=110x32 bg_rows=[3, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
+git-tui-repo  ⎇ main · 3 changes                                                                      refresh
+ changes  commit  history  compare  sync
+ staged (1)                                                                                       unstage all
+ M  src/lib.rs                                                                                    +2 −2  diff
+ unstaged (1)                                                                                       stage all
+  M src/main.rs                                                                                   +5 −4  diff
+ untracked (1)                                                                                      stage all
+ ?? src/scratch.txt                                                                                      diff
+
+
+
+           ┌──────────────────────────────────────────────────────────────────────────────────────┐
+           │actions — changes                                                                  esc│
+           │                                                                                      │
+           │▌ diff selected file  src/lib.rs                                                      │
+           │  stage selected file  src/lib.rs  — already staged                                   │
+           │  unstage selected file  src/lib.rs                                                   │
+           │  stage all  stage every change (1 + 1)                                               │
+           │  unstage all  unstage every staged change (1)                                        │
+           │  diff whole tree  all changes in one pager                                           │
+           │  go to commit  write the commit message                                              │
+           └───────────���──────────────────────────────────────────────────────────────────────────┘
+
+
+
+
+
+
+
+
+
+ Git j/k select · enter diff · s/u stage·unstage · S/U all · c commit · a actions · ? help

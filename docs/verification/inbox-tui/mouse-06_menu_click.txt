@@ -1,0 +1,31 @@
+# scenario=mouse step=06-menu-click size=100x30 bg_rows=[9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
+ inbox — inbox-tui549  5/5                                                                  refresh
+ inbox  all  hidden  attention  log                                                         filter:
+
+
+
+
+
+
+
+      ┌──────────────────────────────────────────────────────────────────────────────────────┐
+      │snooze — w1:p1                                                                     esc│
+      │                                                                                      │
+      │▌ snooze +15m  until the deadline, then auto-restore                                  │
+      │  snooze +30m  until the deadline, then auto-restore                                  │
+      │  snooze +1h  until the deadline, then auto-restore                                   │
+      │  snooze +4h  until the deadline, then auto-restore                                   │
+      │  snooze +1d  until the deadline, then auto-restore                                   │
+      │  snooze +3d  until the deadline, then auto-restore                                   │
+      │  custom…  +30m / +2h / +1d or ISO-8601                                               │
+      │                                                                                      │
+      │j/k move  enter select  esc cancel                                                    │
+      └──────────────────────────────────────────────────────────────────────────────────────┘
+
+
+
+
+
+
+
+ cancelled j/k move · enter select · esc cancel

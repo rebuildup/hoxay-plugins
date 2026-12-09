@@ -1,0 +1,19 @@
+# scenario=narrow step=05-w40 size=40x18 bg_rows=[3]
+ automations — no pinned target · 4 task
+
+ scheduled (2)
+▌ nightly review  every 1h · … 43 missed
+  standup digest  weekdays 09:… 1 missed
+ event (1)
+  pr watcher  on pane.agent_status_chan…
+ disabled (1)
+  one-shot report  once at 202… disabled
+
+
+
+
+
+
+
+
+ enter detail · a actions · n new…

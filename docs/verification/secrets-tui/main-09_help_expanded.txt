@@ -1,0 +1,31 @@
+# scenario=main step=09-help-expanded size=100x30 bg_rows=[]
+ help — keymap
+────────────────────────────────────────────────────────────────────────────────────────────────────
+secrets — secret bindings browser (ADR-0027: values never displayed)
+
+  header chips     resolve · run · inject · capability · init · refresh (clickable)
+  ↑/k ↓/j        move · click row selects
+  /              filter
+  enter          binding detail
+  r              resolve preview (metadata only)
+  n              run command w/ env (confirm)
+  i              inject into new surface (confirm)
+  c              capability / provider info
+  w              init starter config (confirm)
+  R              refresh
+  ?/h            help
+  esc/q          back / close
+
+Secret values are never rendered — binding names only (ADR-0027).
+
+
+
+
+
+
+
+
+
+
+
+no bindings selected — cancelled · esc — back                                                   1/16

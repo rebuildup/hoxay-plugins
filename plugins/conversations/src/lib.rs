@@ -10,12 +10,16 @@
 //! calls the domain core in-process (no self-respawn), per the #291
 //! inbox pattern.
 
+#[path = "providers/claude.rs"]
 pub mod claude;
 pub mod cli;
+#[path = "providers/codex.rs"]
 pub mod codex;
 pub mod indexer;
 pub mod model;
+#[path = "providers/opencode.rs"]
 pub mod opencode;
+#[path = "providers/mod.rs"]
 pub mod providers;
 pub mod read;
 pub mod state;

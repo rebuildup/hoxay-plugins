@@ -1,0 +1,33 @@
+# scenario=fields step=01-compare-pager size=110x32 bg_rows=[]
+gitv2-fixture  ⎇ main · 2 changes                                                                     refresh
+ changes  commit  history  compare  sync
+compare
+base: HEAD~0
+head: e.g. HEAD
+ run compare
+HEAD~0...HEAD · ahead 0 · behind 0 · 0 files · +0 −0
+no differences
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Git b base · h head · enter run/diff · j/k select · ? help

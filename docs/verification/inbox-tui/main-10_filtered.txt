@@ -1,0 +1,31 @@
+# scenario=main step=10-filtered size=100x30 bg_rows=[3, 4, 21]
+ inbox — inbox-tui549  1/5                                                                  refresh
+ inbox  all  hidden  attention  log                                                       filter: p1
+ inbox (1)
+▌ Migrate git surface   settle
+  devin · idle  git
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                                              ┘
+
+
+
+
+
+
+
+  j/k move · enter detail · s settle · n snooze · r restore · p pin · a archive · m actions……

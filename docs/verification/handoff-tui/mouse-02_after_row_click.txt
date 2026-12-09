@@ -1,0 +1,31 @@
+# scenario=mouse step=02-after-row-click size=100x30 bg_rows=[3]
+ handoffs — 6 records · all statuses · no pinned target                   create   status   refresh
+
+ pending (1)
+▌ native resume  created 1d · src w1:p3                                    pending  ⇄ subagent_spawn
+ ready (1)
+  portable context  created 1d · src w1:p2                                                 ready  +1
+ completed (2)
+  manual  created 2d · src w1:p4 → dst w1:p5                                                    done
+  portable context  created 6d · src w1:p1 → dst w1:p6                                     delivered
+ superseded (1)
+  checkpoint ref  created 4d · src w1:p3                                                  superseded
+ failed (1)
+  native resume  created 5d · src w1:p2 → dst w1:p6                                           failed
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter detail · c create · f status · r refresh · / filter · ? help · q quit

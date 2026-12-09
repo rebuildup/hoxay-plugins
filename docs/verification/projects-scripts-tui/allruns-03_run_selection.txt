@@ -1,0 +1,33 @@
+# scenario=allruns step=03-run-selection size=120x32 bg_rows=[3]
+ runs — all runs                                                                                                refresh
+
+  build  run-20250311-003 · 2025-03-11T09:30:00.000Z                                                           ● running
+▌ test  run-20250310-002 · 2025-03-10T15:10:00.000Z                                                             ✗ failed
+  check  run-20250310-001 · 2025-03-10T14:55:00.000Z                                                                ✓ ok
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter detail · / filter · j/k move · r refresh

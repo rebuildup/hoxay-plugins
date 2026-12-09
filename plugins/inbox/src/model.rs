@@ -2,7 +2,7 @@
 //! state machine is unit-testable without a live herdr session.
 //!
 //! Rust port of `plugins/inbox/src/model.ts`. Semantics inherited from
-//! T3 Code settle/snooze (docs/specs/inbox.md):
+//! T3 Code settle/snooze (docs/specs/continuation/inbox.md):
 //! - settle/snooze are user-side organize state keyed by pane identity
 //!   (pane_id + agent_session fingerprint + state_change_seq generation).
 //! - Any advance of state_change_seq, an agent-session mismatch, or

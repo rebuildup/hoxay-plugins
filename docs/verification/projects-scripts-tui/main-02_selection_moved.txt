@@ -1,0 +1,33 @@
+# scenario=main step=02-selection-moved size=120x32 bg_rows=[3]
+ choose target — 5                                                                                              refresh
+
+  hoxay-plugins  hoxay · 2 repos                                                              pinned
+▌ Legacy billing import  legacy · 1 repo                                                    archived
+  Marketing site refresh  web · 1 repo
+  repo path…  explicit repo path — scripts list/results/logs w…
+  all runs  every recorded script run across projects (scrip…
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter choose · / filter · j/k move · r refresh

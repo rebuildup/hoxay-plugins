@@ -1,0 +1,31 @@
+# scenario=mouse step=01-before-click size=100x30 bg_rows=[3]
+ secrets — session iso549 · 6 bindings         resolve   run   inject   capability   init   refresh
+ config /tmp/secrets-tui-config/config.json · ⚠ 2
+ invalid / reserved (2)
+▌ herdr-env  HERDR_AGENT_TOKEN → infisical:dev:/agent:T…                                  ✗ reserved
+  legacy-ref  LEGACY_KEY → op://vault/legacy/item                                      ✗ invalid ref
+ valid (4)
+  api-token  API_TOKEN → infisical:dev:/api:TOKEN                                                  ✓
+  db-password  DB_PASSWORD → infisical:prod:/db:DB_PASSWORD                                        ✓
+  github-token  GITHUB_TOKEN → infisical:prod:/ci:GITHUB_TOKEN                                     ✓
+  stripe-key  STRIPE_KEY → infisical:prod:/billing:STRIPE_KEY                                      ✓
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ enter detail · / filter · r resolve · n run · i inject · c capability · w init · R refresh…
+6 binding(s) — enter detail · r resolve · n run · i inject · c capability · w init config

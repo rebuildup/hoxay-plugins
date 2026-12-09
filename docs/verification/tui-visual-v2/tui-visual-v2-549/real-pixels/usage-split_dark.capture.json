@@ -1,0 +1,14 @@
+{
+  "name": "usage-split-dark",
+  "theme": "dark",
+  "surface": "usage",
+  "cols": 48,
+  "rows": 30,
+  "anchors": ["all time \u00b7 2 providers reporting", "claude", "codex"],
+  "window_id": 24432,
+  "ghostty_pid": 63236,
+  "child_pid": 63254,
+  "typescript": "/tmp/tui-capture/work/usage-split-dark-1796748630.typescript",
+  "runner": "/tmp/tui-capture/runners/usage-split-dark-1796748630.sh",
+  "captured_at": "2026-12-09T01:50:33+0900"
+}

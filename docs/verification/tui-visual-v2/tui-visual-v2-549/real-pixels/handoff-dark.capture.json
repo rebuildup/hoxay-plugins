@@ -1,0 +1,14 @@
+{
+  "name": "handoff-dark",
+  "theme": "dark",
+  "surface": "handoff",
+  "cols": 120,
+  "rows": 36,
+  "anchors": ["6 records", "native resume", "portable context", "delivered"],
+  "window_id": 24150,
+  "ghostty_pid": 33043,
+  "child_pid": 33107,
+  "typescript": "/tmp/tui-capture/work/handoff-dark-1796748269.typescript",
+  "runner": "/tmp/tui-capture/runners/handoff-dark-1796748269.sh",
+  "captured_at": "2026-12-09T01:44:34+0900"
+}

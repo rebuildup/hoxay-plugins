@@ -1,0 +1,31 @@
+# scenario=main step=16-log size=100x30 bg_rows=[21]
+ inbox — inbox-tui549  0/5                                                                  refresh
+ inbox  all  hidden  attention  log                                                         filter:
+head_seq=1 oldest=1 dropped=0
+
+#1 settled w1:p3 @ 2026-12-08T16:40:42.261Z ws=w1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                                              ┘
+
+
+
+
+
+
+
+  j/k scroll · 1-4 sections · esc quit                                                      …

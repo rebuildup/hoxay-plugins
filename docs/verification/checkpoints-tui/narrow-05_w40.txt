@@ -1,0 +1,19 @@
+# scenario=narrow step=05-w40 size=40x18 bg_rows=[3]
+ checkpoints — no pinned target · all re
+ repo: (all)
+ repo2 (2)
+▌ nightly pair  repo2 · main · 1d
+  repo2 checkpoint  repo2 · main · 1d
+ repo1 (4)
+  nightly pair  repo1 · main · 1d
+  repo1 · 1d  repo1 · main · 1d
+  second checkpoint  repo1 · main · 1d
+  first checkpoint  repo1 · main · 1d
+
+
+
+
+
+
+ enter detail · j/k move · / filter…
+
