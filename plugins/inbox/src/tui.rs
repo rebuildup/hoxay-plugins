@@ -54,8 +54,8 @@ use serde_json::Value;
 // Shared safety helpers (ADR-0036): every untrusted string that can
 // reach the renderer goes through `sanitize_display` first.
 use hoxay_tui::console::{
-    console_bands, context_strip, fit_hint_text as fit_console_hint_text,
-    group_header as console_group_header, render_list_row, resize_hint, Badge, ListRow,
+    console_bands, context_strip, footer_text as console_footer_text,
+    group_header as console_group_header, render_list_row, resize_hint, Badge, KeyHint, ListRow,
     RowAction, WidthMode,
 };
 use hoxay_tui::elements::{
@@ -266,6 +266,16 @@ impl Section {
             Section::All => "all",
             Section::Hidden => "hidden",
             Section::Attention => "attention",
+            Section::Log => "log",
+        }
+    }
+
+    fn short_label(self) -> &'static str {
+        match self {
+            Section::Inbox => "inbox",
+            Section::All => "all",
+            Section::Hidden => "hid",
+            Section::Attention => "attn",
             Section::Log => "log",
         }
     }
@@ -1682,20 +1692,16 @@ fn render(app: &mut App, frame: &mut ratatui::Frame) {
     app.screen = screen;
 
     // --- status band: transient status + fitted key hints -----------
-    let status_text = format!(" {} ", sanitize_display(&app.status));
-    // Fit the hint into the remaining width, cutting at a `·` group
-    // boundary so a label is never sliced mid-word (tui-visual-v1
-    // §5.2 — same rule as the git surface).
-    let hint_avail = bands
-        .status
-        .width
-        .saturating_sub(status_text.chars().count() as u16);
-    let hint = fit_console_hint_text(&status_hint(app), hint_avail);
+    let footer = console_footer_text(
+        &app.status,
+        &status_key_hints(app),
+        bands.status.width.saturating_sub(1),
+    );
     frame.render_widget(
-        Paragraph::new(Line::from(vec![
-            Span::styled(status_text, app.theme.muted),
-            Span::styled(hint, app.theme.muted),
-        ])),
+        Paragraph::new(Line::from(Span::styled(
+            format!(" {footer}"),
+            app.theme.muted,
+        ))),
         bands.status,
     );
 }
@@ -1753,7 +1759,7 @@ fn render_section_strip(app: &mut App, frame: &mut ratatui::Frame, scope: Rect) 
     let narrow = width < 60;
     for (i, s) in Section::ALL.iter().enumerate() {
         let label: String = if narrow {
-            s.label().chars().take(4).collect()
+            s.short_label().to_string()
         } else {
             s.label().to_string()
         };
@@ -2155,7 +2161,27 @@ fn item_project_label(item: &TuiItem) -> Option<String> {
 /// project label (cwd's final component — the full path stays in
 /// detail). Empty when the pane carries neither.
 fn item_metadata(item: &TuiItem) -> String {
-    let mut secondary = item_agent_status(item);
+    let agent = item
+        .agent_session
+        .as_ref()
+        .and_then(|s| s.agent.clone())
+        .unwrap_or_default();
+    let status = item.agent_status.clone().unwrap_or_default();
+    let mut secondary = if matches!(
+        status.to_lowercase().as_str(),
+        "working" | "blocked"
+    ) {
+        let mut parts = Vec::new();
+        if !status.is_empty() {
+            parts.push(sanitize_display(&status));
+        }
+        if !agent.is_empty() {
+            parts.push(sanitize_display(&agent));
+        }
+        parts.join(" · ")
+    } else {
+        item_agent_status(item)
+    };
     if let Some(project) = item_project_label(item) {
         if !secondary.is_empty() {
             secondary.push_str("  ");
@@ -2600,23 +2626,58 @@ fn danger_style(danger: bool, theme: &Theme) -> Style {
     }
 }
 
-fn status_hint(app: &App) -> String {
+fn status_key_hints(app: &App) -> Vec<KeyHint> {
     match &app.screen {
         Screen::Surface => {
             if app.filter_focus {
-                "enter done · esc unfocus · / filter · 1-5 sections · m actions · n snooze · ? help"
-                    .to_string()
+                vec![
+                    KeyHint::new("enter", "done"),
+                    KeyHint::new("esc", "unfocus"),
+                    KeyHint::new("?", "help"),
+                    KeyHint::new("m", "actions"),
+                    KeyHint::new("/", "filter"),
+                    KeyHint::new("1-5", "sections"),
+                    KeyHint::new("n", "snooze"),
+                ]
             } else if app.section == Section::Log {
-                "j/k scroll · 1-4 sections · esc quit".to_string()
+                vec![
+                    KeyHint::new("j/k", "scroll"),
+                    KeyHint::new("1-4", "sections"),
+                    KeyHint::new("esc", "quit"),
+                    KeyHint::new("?", "help"),
+                ]
             } else {
-                "j/k move · enter detail · s settle · n snooze · r restore · p pin · a archive · m actions · / filter · ? help".to_string()
+                vec![
+                    KeyHint::new("j/k", "move"),
+                    KeyHint::new("enter", "detail"),
+                    KeyHint::new("?", "help"),
+                    KeyHint::new("m", "actions"),
+                    KeyHint::new("s", "settle"),
+                    KeyHint::new("n", "snooze"),
+                    KeyHint::new("r", "restore"),
+                    KeyHint::new("p", "pin"),
+                    KeyHint::new("a", "archive"),
+                    KeyHint::new("/", "filter"),
+                ]
             }
         }
-        Screen::Detail { .. } => "j/k scroll · esc/q close".to_string(),
-        Screen::Menu { .. } => "j/k move · enter select · esc cancel".to_string(),
-        Screen::Prompt { .. } => "type · enter submit · esc cancel".to_string(),
-        Screen::Confirm { .. } => "y/enter apply · n/esc cancel".to_string(),
-        Screen::Help => "j/k scroll · esc/q close".to_string(),
+        Screen::Detail { .. } | Screen::Help => vec![
+            KeyHint::new("j/k", "scroll"),
+            KeyHint::new("esc/q", "close"),
+        ],
+        Screen::Menu { .. } => vec![
+            KeyHint::new("j/k", "move"),
+            KeyHint::new("enter", "select"),
+            KeyHint::new("esc", "cancel"),
+        ],
+        Screen::Prompt { .. } => vec![
+            KeyHint::new("enter", "submit"),
+            KeyHint::new("esc", "cancel"),
+        ],
+        Screen::Confirm { .. } => vec![
+            KeyHint::new("y/enter", "apply"),
+            KeyHint::new("n/esc", "cancel"),
+        ],
     }
 }
 
@@ -3197,5 +3258,42 @@ mod tests {
         let body = out.trim_end_matches('…');
         assert!(body.ends_with(|c: char| c.is_alphanumeric()));
         assert!(!body.ends_with(" f"));
+    }
+
+    #[test]
+    fn narrow_tabs_use_meaningful_labels_and_hit_targets() {
+        let mut app = app_with(vec![tui_item("Plain inbox task", false)]);
+        let buf = render_app(&mut app, 48, 24);
+        let scope = row_text(&buf, 1, 0, 48);
+        assert!(scope.contains(" attn "), "scope: {scope}");
+        assert!(scope.contains(" hid "), "scope: {scope}");
+        assert!(!scope.contains(" inbo "), "scope: {scope}");
+        assert!(!scope.contains(" hidd "), "scope: {scope}");
+        assert!(!scope.contains(" atte "), "scope: {scope}");
+        let (x, y) = find_text(&buf, "attn").expect("attention tab");
+        assert_eq!(app.hits.hit(x + 1, y), Some(InboxHit::Tab(3).id()));
+    }
+
+    #[test]
+    fn footer_keeps_help_token_at_narrow_widths() {
+        for width in [40u16, 48, 60] {
+            let mut app = app_with(vec![tui_item("Plain inbox task", false)]);
+            let buf = render_app(&mut app, width, 24);
+            let footer = row_text(&buf, 23, 0, width);
+            assert!(footer.contains("? help"), "w{width}: {footer}");
+        }
+    }
+
+    #[test]
+    fn blocked_status_precedes_project_metadata_when_narrow() {
+        let mut item = tui_item("Blocked task", true);
+        item.cwd = Some("/repo/hox".to_string());
+        let mut app = app_with(vec![item]);
+        let buf = render_app(&mut app, 48, 24);
+        let (_, y) = find_text(&buf, "Blocked task").expect("item row");
+        let row = row_text(&buf, y, 0, 48);
+        let blocked = row.find("blocked").expect("blocked status");
+        let project = row.find("hox").expect("project metadata");
+        assert!(blocked < project, "status must lead metadata: {row}");
     }
 }

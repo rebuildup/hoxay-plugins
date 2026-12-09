@@ -11,6 +11,8 @@
 //! input routing, while these functions make the visual contract hard
 //! to accidentally reimplement differently in fifteen places.
 
+use std::collections::HashSet;
+
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
@@ -172,6 +174,111 @@ pub fn fit_hint_text(hints: &str, width: u16) -> String {
         "…".to_string()
     } else {
         String::new()
+    }
+}
+
+/// One persistent-footer key/action token. `key` is the discoverable
+/// binding (`j/k`, `enter`, `?`); `action` is what it does. Tokens are
+/// composed by the surface in left-to-right priority order — the
+/// renderer deduplicates by key and sheds whole groups, never legacy
+/// prose fragments.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeyHint {
+    pub key: String,
+    pub action: String,
+}
+
+impl KeyHint {
+    pub fn new(key: impl Into<String>, action: impl Into<String>) -> Self {
+        Self {
+            key: sanitize_display(&key.into()),
+            action: sanitize_display(&action.into()),
+        }
+    }
+
+    pub fn label(&self) -> String {
+        match (self.key.is_empty(), self.action.is_empty()) {
+            (true, true) => String::new(),
+            (true, false) => self.action.clone(),
+            (false, true) => self.key.clone(),
+            (false, false) => format!("{} {}", self.key, self.action),
+        }
+    }
+}
+
+fn key_hint_labels(hints: &[KeyHint]) -> Vec<String> {
+    let mut seen_keys = HashSet::new();
+    let mut labels = Vec::new();
+    for hint in hints {
+        if hint.key.is_empty() || !seen_keys.insert(hint.key.clone()) {
+            continue;
+        }
+        let label = hint.label();
+        if !label.is_empty() {
+            labels.push(label);
+        }
+    }
+    labels
+}
+
+fn fit_hint_label_list(labels: &[String], width: u16) -> String {
+    let width = width as usize;
+    let full = labels.join(" · ");
+    if UnicodeWidthStr::width(full.as_str()) <= width {
+        return full;
+    }
+    for count in (1..labels.len()).rev() {
+        let head = labels[..count].join(" · ");
+        if UnicodeWidthStr::width(head.as_str()) < width {
+            return format!("{head}…");
+        }
+    }
+    if width >= 1 {
+        "…".to_string()
+    } else {
+        String::new()
+    }
+}
+
+/// Fit structured footer tokens into `width` display cells. Duplicate
+/// keys keep their first occurrence; overflow drops whole `·` groups
+/// from the right and marks the cut with `…`.
+pub fn fit_key_hints(hints: &[KeyHint], width: u16) -> String {
+    fit_hint_label_list(&key_hint_labels(hints), width)
+}
+
+/// Compose one footer line from optional status prose plus ordered key
+/// hints. The status keeps at least enough room for the first hint
+/// token so discoverable help/actions are not squeezed out by a long
+/// transient message; hints still shed whole groups left-to-right.
+pub fn footer_text(status: &str, hints: &[KeyHint], width: u16) -> String {
+    let width = width as usize;
+    let status = sanitize_display(status).trim().to_string();
+    let labels = key_hint_labels(hints);
+    if labels.is_empty() {
+        return ellipsize(&status, width);
+    }
+
+    let first_hint_w = UnicodeWidthStr::width(labels[0].as_str());
+    let status_budget = width.saturating_sub(first_hint_w + 4);
+    let mut status = status;
+    if !status.is_empty() {
+        status = if status_budget == 0 {
+            String::new()
+        } else {
+            ellipsize(&status, status_budget)
+        };
+    }
+    let status_w = UnicodeWidthStr::width(status.as_str());
+    let sep = usize::from(!status.is_empty());
+    let hint_budget = width.saturating_sub(status_w + sep * 3);
+    let hints = fit_hint_label_list(&labels, hint_budget as u16);
+
+    match (status.is_empty(), hints.is_empty()) {
+        (true, true) => String::new(),
+        (true, false) => hints,
+        (false, true) => status,
+        (false, false) => format!("{status} · {hints}"),
     }
 }
 
@@ -689,6 +796,32 @@ mod tests {
         // groups, so the pair is never split when truncating.
         let out = fit_hint_text("s/u stage·unstage · S/U all · a actions", 20);
         assert_eq!(out, "s/u stage·unstage…");
+    }
+
+    #[test]
+    fn key_hints_dedup_keys_and_shed_whole_groups() {
+        let hints = vec![
+            KeyHint::new("j/k", "move"),
+            KeyHint::new("enter", "detail"),
+            KeyHint::new("enter", "run/diff"),
+            KeyHint::new("?", "help"),
+            KeyHint::new("m", "actions"),
+        ];
+        let out = fit_key_hints(&hints, 24);
+        assert_eq!(out, "j/k move · enter detail…");
+        assert!(!out.contains("run/diff"));
+    }
+
+    #[test]
+    fn footer_text_keeps_first_hint_when_status_is_long() {
+        let hints = vec![KeyHint::new("?", "help"), KeyHint::new("m", "actions")];
+        let out = footer_text(
+            "a very long transient status that would otherwise eat the row",
+            &hints,
+            24,
+        );
+        assert!(out.contains("? help"), "{out}");
+        assert!(UnicodeWidthStr::width(out.as_str()) <= 24);
     }
 
     #[test]

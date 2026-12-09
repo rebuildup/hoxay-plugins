@@ -41,8 +41,8 @@ use unicode_width::UnicodeWidthStr;
 use hoxay_herdr_client::socket;
 use hoxay_herdr_client::target::{resolve_target, ResolveTargetOptions};
 use hoxay_tui::console::{
-    console_bands, context_strip, fit_hint_text as fit_console_hint_text, render_list_row,
-    resize_hint, Badge, ListRow, RowAction,
+    console_bands, context_strip, footer_text as console_footer_text, render_list_row, resize_hint,
+    Badge, KeyHint, ListRow, RowAction,
 };
 use hoxay_tui::elements::{HitId, HitMap};
 use hoxay_tui::safety::sanitize_display;
@@ -364,7 +364,7 @@ fn machine_badges(item: &MachineItem, theme: &Theme) -> Vec<Badge> {
     }
     match &item.last_probe {
         None => {
-            out.push(Badge::plain("never probed", theme.disabled, 40));
+            out.push(Badge::plain("never probed", theme.muted, 40));
         }
         // Disabled machines keep their raw probe state as secondary
         // detail (unless the probe itself was disabled — §2.2 forbids
@@ -1244,9 +1244,7 @@ impl MachinesApp {
                         let left = if total == 0 {
                             "no saved machines".to_string()
                         } else {
-                            format!(
-                                "{total} machine(s) — p probe selected · a probe all · i capability"
-                            )
+                            format!("{total} machine(s)")
                         };
                         self.set_status(&left, "");
                     }
@@ -1663,29 +1661,45 @@ impl MachinesApp {
         }
 
         // --- status strip: hints + scroll position ----------------------
-        let hint = if filtering {
-            "/ filter — enter apply · esc cancel".to_string()
+        let hints: Vec<KeyHint> = if filtering {
+            vec![
+                KeyHint::new("/", "filter"),
+                KeyHint::new("enter", "apply"),
+                KeyHint::new("esc", "cancel"),
+            ]
         } else {
-            "j/k move · enter detail · p probe · a probe all · i info · / filter · r refresh · ? help".to_string()
+            vec![
+                KeyHint::new("j/k", "move"),
+                KeyHint::new("enter", "detail"),
+                KeyHint::new("?", "help"),
+                KeyHint::new("p", "probe"),
+                KeyHint::new("a", "probe all"),
+                KeyHint::new("i", "info"),
+                KeyHint::new("/", "filter"),
+                KeyHint::new("r", "refresh"),
+            ]
         };
         let shown = self.list.filtered_len();
         let body_h = bands.body.height as usize;
         // One footer: transient op status leads, hints + scroll
         // position follow; hints alone when idle.
-        let mut hint_src = if shown > body_h {
-            format!("{} · {}/{}", hint, self.list.filtered_position() + 1, shown)
-        } else {
-            hint
-        };
-        if !transient.is_empty() {
-            hint_src = format!("{} · {}", transient, hint_src);
+        let mut status = transient.to_string();
+        if shown > body_h {
+            let pos = format!("{}/{}", self.list.filtered_position() + 1, shown);
+            status = if status.is_empty() {
+                pos
+            } else {
+                format!("{status} · {pos}")
+            };
         }
+        let footer = console_footer_text(
+            &status,
+            &hints,
+            bands.status.width.saturating_sub(1),
+        );
         frame.render_widget(
             Paragraph::new(Line::from(Span::styled(
-                format!(
-                    " {}",
-                    fit_console_hint_text(&hint_src, bands.status.width.saturating_sub(2).max(10))
-                ),
+                format!(" {footer}"),
                 theme.muted,
             ))),
             bands.status,
@@ -1982,8 +1996,9 @@ pub fn run(args: &[String]) -> i32 {
 
 #[cfg(test)]
 mod tests {
-    use hoxay_tui::testkit::area_text;
+    use hoxay_tui::testkit::{area_text, cell_style, find_text, row_text};
     use ratatui::backend::TestBackend;
+    use ratatui::style::Modifier;
     use ratatui::Terminal;
 
     use super::*;
@@ -2114,5 +2129,28 @@ mod tests {
             "transient status missing from footer: {}",
             hint_rows[0]
         );
+    }
+
+    #[test]
+    fn footer_keeps_help_token_at_narrow_widths() {
+        for width in [40u16, 48, 60] {
+            let mut healthy = machine("m-aaaabbbbcccc", "Alpha", "local-mac", true);
+            probed(&mut healthy, "ok");
+            let mut app = app_with(vec![healthy]);
+            let buf = render_app(&mut app, width, 24);
+            let footer = row_text(&buf, 23, 0, width);
+            assert!(footer.contains("? help"), "w{width}: {footer}");
+            assert!(!footer.contains("p probe selected"), "w{width}: {footer}");
+        }
+    }
+
+    #[test]
+    fn never_probed_is_muted_not_disabled() {
+        let mut app = app_with(vec![machine("m-aaaabbbbcccc", "Alpha", "local-mac", true)]);
+        let buf = render_app(&mut app, 80, 24);
+        let (x, y) = find_text(&buf, "never probed").expect("never probed badge");
+        let style = cell_style(&buf, x, y).expect("badge cell");
+        assert_ne!(style.fg, app.theme.disabled.fg);
+        assert!(!style.add_modifier.contains(Modifier::DIM));
     }
 }
