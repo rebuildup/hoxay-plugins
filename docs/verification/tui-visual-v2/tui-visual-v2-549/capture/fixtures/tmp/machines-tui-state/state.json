@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "probes": {
+    "aa11bb22cc33dd44ee55ff6600011122": {
+      "contract": "herdr-plugins.machines/v1",
+      "machine_id": "aa11bb22cc33dd44ee55ff6600011122",
+      "state": "ok",
+      "probed_at": "2026-12-06T09:12:00.000Z",
+      "reachable": true,
+      "server_version": "0.14.2",
+      "protocol": 3.0,
+      "plugin_surface": "supported",
+      "plugins": [
+        {
+          "id": "rebuildup.inbox",
+          "name": "Inbox",
+          "version": "0.2.0"
+        },
+        {
+          "id": "rebuildup.git",
+          "name": "Git",
+          "version": "0.3.1"
+        }
+      ],
+      "plugin_surface_error": null,
+      "error_kind": null,
+      "error": null
+    },
+    "bb22cc33dd44ee55ff66000111223344": {
+      "contract": "herdr-plugins.machines/v1",
+      "machine_id": "bb22cc33dd44ee55ff66000111223344",
+      "state": "unreachable",
+      "probed_at": "2026-12-06T08:40:00.000Z",
+      "reachable": false,
+      "server_version": null,
+      "protocol": null,
+      "plugin_surface": "unknown",
+      "plugins": null,
+      "plugin_surface_error": null,
+      "error_kind": "remote_timeout",
+      "error": "ssh bravo.example.test timed out after 10s"
+    },
+    "cc33dd44ee55ff660001112233445566": {
+      "contract": "herdr-plugins.machines/v1",
+      "machine_id": "cc33dd44ee55ff660001112233445566",
+      "state": "disabled",
+      "probed_at": "2026-12-05T22:03:00.000Z",
+      "reachable": null,
+      "server_version": null,
+      "protocol": null,
+      "plugin_surface": "unknown",
+      "plugins": null,
+      "plugin_surface_error": null,
+      "error_kind": null,
+      "error": null
+    }
+  }
+}

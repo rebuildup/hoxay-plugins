@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "sessions": {
+    "claude:retry-test": {
+      "key": "claude:retry-test", "provider": "claude", "session_id": "retry-test",
+      "transcript_path": "/tmp/conv-tui-state/transcripts/retry-test.txt",
+      "cwd": "/Users/rebui/work/api-svc", "status": "ok",
+      "identity": {"pane_id": "pane-live", "agent_session": {"value": "sess-current"}},
+      "turn_count": 2, "event_count": 42,
+      "first_event_at": "2026-12-05T14:02:11.000Z", "last_event_at": "2026-12-05T14:04:55.000Z",
+      "last_indexed_at": "2026-12-05T15:00:00.000Z"
+    },
+    "devin:impl-tui": {
+      "key": "devin:impl-tui", "provider": "devin", "session_id": "impl-tui",
+      "transcript_path": "/tmp/conv-tui-state/transcripts/impl-tui.txt",
+      "cwd": "/Users/rebui/work/hoxay-plugins", "status": "ok",
+      "identity": {"pane_id": "pane-live", "agent_session": {"value": "sess-current"}},
+      "turn_count": 31, "event_count": 118,
+      "first_event_at": "2026-12-04T09:00:00.000Z", "last_event_at": "2026-12-05T11:30:00.000Z",
+      "last_indexed_at": "2026-12-05T15:00:00.000Z"
+    },
+    "codex:pr531": {
+      "key": "codex:pr531", "provider": "codex", "session_id": "pr531",
+      "transcript_path": "/tmp/conv-tui-state/transcripts/pr531.txt",
+      "cwd": "/Users/rebui/work/hoxay-plugins", "status": "ok",
+      "identity": {"pane_id": "pane-live", "agent_session": {"value": "sess-old"}},
+      "turn_count": 4, "event_count": 9,
+      "first_event_at": "2026-12-02T10:00:00.000Z", "last_event_at": "2026-12-02T10:40:00.000Z",
+      "last_indexed_at": "2026-12-05T15:00:00.000Z"
+    },
+    "pi:old-migration": {
+      "key": "pi:old-migration", "provider": "pi", "session_id": "old-migration",
+      "transcript_path": "/tmp/conv-tui-state/transcripts/missing.jsonl",
+      "cwd": "/Users/rebui/work/legacy", "status": "missing", "error": "transcript file not found",
+      "turn_count": 0, "event_count": 0,
+      "last_indexed_at": "2026-12-01T08:00:00.000Z"
+    },
+    "opencode:scratch": {
+      "key": "opencode:scratch", "provider": "opencode", "session_id": "scratch",
+      "transcript_path": "/tmp/conv-tui-state/transcripts/scratch.txt",
+      "cwd": "/tmp", "status": "ok",
+      "identity": {"pane_id": "pane-live", "agent_session": {"value": "sess-current"}},
+      "turn_count": 1, "event_count": 3,
+      "first_event_at": "2026-11-28T09:00:00.000Z", "last_event_at": "2026-11-28T09:20:00.000Z",
+      "last_indexed_at": "2026-12-05T15:00:00.000Z"
+    }
+  }
+}

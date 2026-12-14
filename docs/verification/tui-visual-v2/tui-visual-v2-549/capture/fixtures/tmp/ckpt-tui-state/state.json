@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "checkpoints": {
+    "mxb9626x-4975a852": {
+      "id": "mxb9626x-4975a852",
+      "repo_root": "/private/tmp/ckpt-seed/repo1",
+      "repo_key": "3753de24990c9e17",
+      "ref": "refs/herdr-plugins/checkpoints/3753de24990c9e17/mxb9626x-4975a852",
+      "commit": "eba1436455a310a1653254fca0807fa1863c1f75",
+      "head_sha": "8e5b5c73e14d42e51ac0ad700340c69f3c63a191",
+      "branch": "main",
+      "created_at": "2026-12-06T02:59:14.457Z",
+      "label": "first checkpoint",
+      "files_summary": "A\tMa.txt\nM\ta.txt\n",
+      "files_summary_truncated": false,
+      "kind": "manual"
+    },
+    "mxb9664z-adbc7478": {
+      "id": "mxb9664z-adbc7478",
+      "repo_root": "/private/tmp/ckpt-seed/repo1",
+      "repo_key": "3753de24990c9e17",
+      "ref": "refs/herdr-plugins/checkpoints/3753de24990c9e17/mxb9664z-adbc7478",
+      "commit": "3cac8f34862f9663f19d4f2e844cbad1ec16df54",
+      "head_sha": "8e5b5c73e14d42e51ac0ad700340c69f3c63a191",
+      "branch": "main",
+      "created_at": "2026-12-06T02:59:19.571Z",
+      "label": "second checkpoint",
+      "files_summary": "A\tMa.txt\nM\ta.txt\n",
+      "files_summary_truncated": false,
+      "kind": "manual"
+    },
+    "mxb96a4s-3e46be1e": {
+      "id": "mxb96a4s-3e46be1e",
+      "repo_root": "/private/tmp/ckpt-seed/repo1",
+      "repo_key": "3753de24990c9e17",
+      "ref": "refs/herdr-plugins/checkpoints/3753de24990c9e17/mxb96a4s-3e46be1e",
+      "commit": "fd19df83a8adb459ad4192f62da1200db7e54855",
+      "head_sha": "8e5b5c73e14d42e51ac0ad700340c69f3c63a191",
+      "branch": "main",
+      "created_at": "2026-12-06T02:59:24.748Z",
+      "files_summary": "A\tMa.txt\nA\tP1.txt\nM\ta.txt\n",
+      "files_summary_truncated": false,
+      "kind": "manual"
+    },
+    "mxb96bk2-926e310e": {
+      "id": "mxb96bk2-926e310e",
+      "repo_root": "/private/tmp/ckpt-seed/repo2",
+      "repo_key": "a38db2e5e24081f8",
+      "ref": "refs/herdr-plugins/checkpoints/a38db2e5e24081f8/mxb96bk2-926e310e",
+      "commit": "1292ed0ed6591b4e3547934b4646254612e7ac75",
+      "head_sha": "7b0e56630d20a5de2e5fcad9c74862b7c7bac8a5",
+      "branch": "main",
+      "created_at": "2026-12-06T02:59:26.594Z",
+      "label": "repo2 checkpoint",
+      "files_summary": "A\tP2.txt\nA\tb.txt\n",
+      "files_summary_truncated": false,
+      "kind": "manual"
+    },
+    "mxb96jv5-4fa46cb0": {
+      "id": "mxb96jv5-4fa46cb0",
+      "repo_root": "/private/tmp/ckpt-seed/repo1",
+      "repo_key": "3753de24990c9e17",
+      "ref": "refs/herdr-plugins/checkpoints/3753de24990c9e17/mxb96jv5-4fa46cb0",
+      "commit": "d947505034b77a610b0508475dcb1efefb696a23",
+      "head_sha": "8e5b5c73e14d42e51ac0ad700340c69f3c63a191",
+      "branch": "main",
+      "created_at": "2026-12-06T02:59:37.361Z",
+      "label": "nightly pair",
+      "files_summary": "A\tMa.txt\nA\tP1.txt\nM\ta.txt\n",
+      "files_summary_truncated": false,
+      "kind": "manual",
+      "group_id": "grp-mxb96jna-c3aa2cc2"
+    },
+    "mxb96kti-a00663c4": {
+      "id": "mxb96kti-a00663c4",
+      "repo_root": "/private/tmp/ckpt-seed/repo2",
+      "repo_key": "a38db2e5e24081f8",
+      "ref": "refs/herdr-plugins/checkpoints/a38db2e5e24081f8/mxb96kti-a00663c4",
+      "commit": "3ec36a8c23b31628e69c7ecbc608a08bc9599a98",
+      "head_sha": "7b0e56630d20a5de2e5fcad9c74862b7c7bac8a5",
+      "branch": "main",
+      "created_at": "2026-12-06T02:59:38.598Z",
+      "label": "nightly pair",
+      "files_summary": "A\tP2.txt\nA\tb.txt\n",
+      "files_summary_truncated": false,
+      "kind": "manual",
+      "group_id": "grp-mxb96jna-c3aa2cc2"
+    }
+  }
+}

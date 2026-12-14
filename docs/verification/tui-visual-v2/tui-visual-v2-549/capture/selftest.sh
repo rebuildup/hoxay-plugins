@@ -123,5 +123,95 @@ print("PASS  ptylog echo leak (no bytes echoed)")
 PYEOF
 [ $? -eq 0 ] && PASS=$((PASS+1)) || FAIL=$((FAIL+1))
 
+# 9. Keystroke injection channel (#619): bytes written to the
+#    PTYLOG_INJECT fifo must reach the child's stdin — `cat` echoes
+#    them back through the PTY master.
+"$PY" - "$PTYLOG" <<'PYEOF'
+import os, pty, select, subprocess, sys, time
+ptylog = sys.argv[1]
+fifo = "/tmp/cap-selftest/inject.fifo"
+try:
+    os.mkfifo(fifo)
+except FileExistsError:
+    pass
+env = dict(os.environ, PTYLOG_INJECT=fifo)
+master, slave = pty.openpty()
+p = subprocess.Popen(
+    [sys.executable, ptylog, "/tmp/cap-selftest/inj.typescript",
+     "/tmp/cap-selftest/inj.exit", "--", "cat"],
+    stdin=slave, stdout=slave, stderr=slave, close_fds=True, env=env)
+os.close(slave)
+time.sleep(0.5)
+wd = os.open(fifo, os.O_WRONLY)
+os.write(wd, b"inject-probe-549\n")
+os.close(wd)
+deadline = time.time() + 5
+got = b""
+while time.time() < deadline and b"inject-probe-549" not in got:
+    r, _, _ = select.select([master], [], [], 0.5)
+    if r:
+        try:
+            got += os.read(master, 4096)
+        except OSError:
+            break
+p.terminate()
+if b"inject-probe-549" in got:
+    print("PASS  ptylog inject fifo reaches child stdin")
+    sys.exit(0)
+print(f"FAIL  ptylog inject fifo: child never saw probe ({got!r})")
+sys.exit(1)
+PYEOF
+[ $? -eq 0 ] && PASS=$((PASS+1)) || FAIL=$((FAIL+1))
+
+# 10. --send requires --send-anchor: cap.py must refuse before any
+#     window opens.
+"$PY" "$CAP" selftest-send dark "$T/send.png" --settle 5 \
+  --send $'\r' -- /bin/true >/dev/null 2>"$T/send.err"
+rc=$?
+if [ $rc -ne 0 ] && [ ! -f "$T/send.png" ]; then
+  ok "--send without --send-anchor rejected (rc=$rc)"
+else
+  bad "--send without --send-anchor (rc=$rc)"
+fi
+
+# 11. Manifest validation (#619): a tampered manifest copy must fail
+#     --assets-only; the committed manifests must pass --validate.
+MANIFEST=$REPO/docs/verification/tui-visual-v2/tui-visual-v2-549/real-pixels/manifest.json
+if [ -f "$MANIFEST" ]; then
+  "$PY" "$HERE/manifest.py" --validate --assets-only "$MANIFEST" \
+    >/dev/null 2>&1
+  rc=$?
+  if [ $rc -eq 0 ]; then
+    ok "manifest --assets-only clean copy validates"
+  else
+    bad "manifest --assets-only clean copy validates (rc=$rc)"
+  fi
+  # The tampered copy must live next to the assets: --assets-only
+  # resolves asset paths relative to the manifest's own directory.
+  TAMPERED=$(dirname "$MANIFEST")/.manifest-tampered.json
+  cp "$MANIFEST" "$TAMPERED"
+  "$PY" - "$TAMPERED" <<'PYEOF'
+import json, sys
+p = sys.argv[1]
+d = json.load(open(p))
+for e in d.get("captures", d.get("assets", [])):
+    if isinstance(e, dict) and e.get("image_sha256"):
+        e["image_sha256"] = "0" * 64
+        break
+json.dump(d, open(p, "w"))
+PYEOF
+  "$PY" "$HERE/manifest.py" --validate --assets-only "$TAMPERED" \
+    >/dev/null 2>&1
+  rc=$?
+  rm -f "$TAMPERED"
+  if [ $rc -ne 0 ]; then
+    ok "manifest tampered digest rejected (rc=$rc)"
+  else
+    bad "manifest tampered digest rejected (rc=$rc)"
+  fi
+else
+  echo "SKIP  manifest validation tests (manifest.json not generated yet)"
+fi
+
 echo "== $PASS passed, $FAIL failed =="
 [ $FAIL -eq 0 ]

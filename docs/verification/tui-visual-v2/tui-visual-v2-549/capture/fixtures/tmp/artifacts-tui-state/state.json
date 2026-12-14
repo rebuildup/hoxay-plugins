@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "artifacts": {
+    "art-aaaa1111": {
+      "artifact_id": "art-aaaa1111",
+      "kind": "html",
+      "title": "Report page",
+      "host": "iso549",
+      "session": "iso549",
+      "owner": {"pane_id": "pane-live", "agent_session": "hf-3f2a", "created_by": "agent"},
+      "storage": {"mode": "state_copy", "ref": "artifacts/art-aaaa1111/report.html", "resolved_path": "/tmp/artifacts-tui-state/artifacts/art-aaaa1111/report.html"},
+      "size": 10240,
+      "mime": "text/html",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "oversize": false,
+      "created_at": "2026-12-05T10:00:00.000Z",
+      "refs": ["session:hf-3f2a", "issue:#531"],
+      "meta": {"render": {"isolation": "required", "policy": "client"}}
+    },
+    "art-bbbb2222": {
+      "artifact_id": "art-bbbb2222",
+      "kind": "file",
+      "title": "Gone file",
+      "host": "iso549",
+      "session": "iso549",
+      "owner": {"pane_id": "pane-live", "created_by": "pane"},
+      "storage": {"mode": "state_copy", "ref": "artifacts/art-bbbb2222/data.bin", "resolved_path": "/tmp/artifacts-tui-state/artifacts/art-bbbb2222/data.bin"},
+      "size": 4096,
+      "mime": "application/octet-stream",
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "oversize": false,
+      "created_at": "2026-12-04T09:00:00.000Z"
+    },
+    "art-cccc3333": {
+      "artifact_id": "art-cccc3333",
+      "kind": "other",
+      "title": "API spec",
+      "host": "iso549",
+      "session": "iso549",
+      "owner": {"pane_id": "pane-gone", "created_by": "script"},
+      "storage": {"mode": "state_copy", "ref": "artifacts/art-cccc3333/api-spec.yaml", "resolved_path": "/tmp/artifacts-tui-state/artifacts/art-cccc3333/api-spec.yaml"},
+      "size": 2048,
+      "mime": "application/yaml",
+      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "oversize": false,
+      "created_at": "2026-12-03T08:00:00.000Z",
+      "refs": ["issue:#530"],
+      "warnings": ["mime_mismatch"]
+    },
+    "art-dddd4444": {
+      "artifact_id": "art-dddd4444",
+      "kind": "image",
+      "title": "Logo",
+      "host": "iso549",
+      "session": "iso549",
+      "owner": {"pane_id": "pane-live", "created_by": "cli"},
+      "storage": {"mode": "path_ref", "ref": "/tmp/artifacts-tui-state/files/logo.svg", "resolved_path": "/tmp/artifacts-tui-state/files/logo.svg"},
+      "size": 1024,
+      "mime": "image/svg+xml",
+      "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "oversize": false,
+      "created_at": "2026-12-02T07:00:00.000Z"
+    },
+    "art-eeeee555": {
+      "artifact_id": "art-eeeee555",
+      "kind": "pdf",
+      "host": "iso549",
+      "session": "iso549",
+      "owner": {"pane_id": "pane-live", "created_by": "handoff"},
+      "storage": {"mode": "state_copy", "ref": "artifacts/art-eeeee555/bundle.pdf", "resolved_path": "/tmp/artifacts-tui-state/artifacts/art-eeeee555/bundle.pdf"},
+      "size": 524288,
+      "mime": "application/pdf",
+      "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "oversize": false,
+      "created_at": "2026-12-01T06:00:00.000Z"
+    }
+  },
+  "corrupt": []
+}

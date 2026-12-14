@@ -1,0 +1,7 @@
+{
+  "session": {"name": "iso549"},
+  "workspaces": [{"workspace_id": "ws-1", "title": "main", "cwd": "/tmp"}],
+  "tabs": [{"tab_id": "tab-1", "workspace_id": "ws-1", "title": "tui"}],
+  "panes": [{"pane_id": "pane-live", "workspace_id": "ws-1", "tab_id": "tab-1", "cwd": "/tmp"}],
+  "agents": [{"pane_id": "pane-live", "agent": "claude", "agent_status": "working"}]
+}

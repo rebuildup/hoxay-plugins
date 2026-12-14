@@ -1,0 +1,24 @@
+{
+ "name": "projects-scripts-dark",
+ "theme": "dark",
+ "surface": "projects-scripts",
+ "cols": 120,
+ "rows": 36,
+ "anchors": [
+  "choose target \u2014 5",
+  "hoxay-plugins",
+  "Marketing site refresh",
+  "all runs"
+ ],
+ "window_id": 28484,
+ "ghostty_pid": 45067,
+ "child_pid": 45072,
+ "typescript": "/tmp/tui-capture/work/projects-scripts-dark-1796811484.typescript",
+ "runner": "/tmp/tui-capture/runners/projects-scripts-dark-1796811484.sh",
+ "outer_winsize": [
+  36,
+  120
+ ],
+ "sends": [],
+ "captured_at": "2026-12-09T19:18:10+0900"
+}

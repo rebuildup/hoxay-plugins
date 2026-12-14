@@ -1,0 +1,107 @@
+{
+  "version": 2,
+  "runs": {
+    "run-20250310-001": {
+      "run_id": "run-20250310-001",
+      "project_id": "hoxay",
+      "script": {
+        "id": "check",
+        "name": "check",
+        "command": "cargo check --workspace",
+        "source": "t3.json"
+      },
+      "repo": {
+        "root": "/tmp/projects-tui-repos/hoxay-plugins",
+        "remote": "github.com/rebuildup/hoxay-plugins"
+      },
+      "pane_id": "w9:p3",
+      "workspace_id": "w9",
+      "tab_id": null,
+      "cwd": "/tmp/projects-tui-repos/hoxay-plugins",
+      "command_line": "cargo check --workspace",
+      "script_path": null,
+      "shell_family": null,
+      "shell_source": null,
+      "started_at": "2025-03-10T14:55:00.000Z",
+      "finished_at": "2025-03-10T14:55:38.000Z",
+      "exit_code": 0,
+      "result": "success",
+      "host": "local",
+      "session_key": "default",
+      "stop_requested_at": null,
+      "log_path": null,
+      "error": null,
+      "trigger": {
+        "kind": "manual"
+      }
+    },
+    "run-20250310-002": {
+      "run_id": "run-20250310-002",
+      "project_id": "hoxay",
+      "script": {
+        "id": "test",
+        "name": "test",
+        "command": "cargo test --workspace",
+        "source": "t3.json"
+      },
+      "repo": {
+        "root": "/tmp/projects-tui-repos/hoxay-plugins",
+        "remote": "github.com/rebuildup/hoxay-plugins"
+      },
+      "pane_id": "w9:p4",
+      "workspace_id": "w9",
+      "tab_id": null,
+      "cwd": "/tmp/projects-tui-repos/hoxay-plugins",
+      "command_line": "cargo test --workspace",
+      "script_path": null,
+      "shell_family": null,
+      "shell_source": null,
+      "started_at": "2025-03-10T15:10:00.000Z",
+      "finished_at": "2025-03-10T15:10:42.000Z",
+      "exit_code": 1,
+      "result": "failed",
+      "host": "local",
+      "session_key": "default",
+      "stop_requested_at": null,
+      "log_path": null,
+      "error": "exit code 1",
+      "trigger": {
+        "kind": "manual"
+      }
+    },
+    "run-20250311-003": {
+      "run_id": "run-20250311-003",
+      "project_id": "web",
+      "script": {
+        "id": "build",
+        "name": "build",
+        "command": "cargo build --workspace",
+        "source": "env-default"
+      },
+      "repo": {
+        "root": "/tmp/projects-tui-repos/marketing-site",
+        "remote": "github.com/acme/marketing-site"
+      },
+      "pane_id": "w9:p7",
+      "workspace_id": "w9",
+      "tab_id": null,
+      "cwd": "/tmp/projects-tui-repos/marketing-site",
+      "command_line": "cargo build --workspace",
+      "script_path": null,
+      "shell_family": "sh",
+      "shell_source": null,
+      "started_at": "2025-03-11T09:30:00.000Z",
+      "finished_at": null,
+      "exit_code": null,
+      "result": "running",
+      "host": "mac",
+      "session_key": "mac /private/tmp/herdr-iso-tui549/projects/herdr.sock",
+      "stop_requested_at": null,
+      "log_path": null,
+      "error": "session mismatch: run belongs to a different herdr session/socket",
+      "trigger": {
+        "kind": "manual"
+      }
+    }
+  }
+}

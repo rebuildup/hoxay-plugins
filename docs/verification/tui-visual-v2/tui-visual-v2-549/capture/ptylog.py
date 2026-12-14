@@ -11,6 +11,10 @@ Also propagates the outer terminal's window size into the child PTY
 (at start and on SIGWINCH), records the child's exit status to
 <exitfile>, and exits with the same status.
 
+When PTYLOG_INJECT names a fifo, bytes written to it are forwarded
+into the child's PTY input — the capture harness's keystroke channel
+(TIOCSTI is not permitted on the child tty).
+
 Usage: ptylog.py <typescript> <exitfile> -- argv...
 """
 import fcntl
@@ -104,8 +108,21 @@ def main():
     disable_echo(0)   # our stdin tty (the window-side PTY)
     signal.signal(signal.SIGWINCH, on_winch)
 
+    # Keystroke injection channel: O_RDWR keeps a writer end open so
+    # select() only wakes on real payload, never on writer EOF.
+    inject_fd = None
+    inj_path = os.environ.get("PTYLOG_INJECT")
+    if inj_path:
+        try:
+            inject_fd = os.open(
+                inj_path, os.O_RDWR | os.O_NONBLOCK)
+        except OSError:
+            inject_fd = None
+
     ts = os.open(ts_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
     fds = [0, fd]
+    if inject_fd is not None:
+        fds.append(inject_fd)
     stdin_open = True
     status = None
     while True:
@@ -113,6 +130,16 @@ def main():
             r, _, _ = select.select(fds, [], [])
         except InterruptedError:
             continue
+        if inject_fd is not None and inject_fd in r:
+            try:
+                payload = os.read(inject_fd, 65536)
+            except OSError:
+                payload = b""
+            if payload:
+                try:
+                    os.write(fd, payload)
+                except OSError:
+                    pass
         if fd in r:
             try:
                 data = os.read(fd, 65536)

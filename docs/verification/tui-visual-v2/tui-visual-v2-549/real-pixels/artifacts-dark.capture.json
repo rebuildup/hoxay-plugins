@@ -1,14 +1,25 @@
 {
-  "name": "artifacts-dark",
-  "theme": "dark",
-  "surface": "artifacts",
-  "cols": 120,
-  "rows": 36,
-  "anchors": ["5/5", "Gone file", "art-bbbb2222", "Report page", "healthy (3)"],
-  "window_id": 24067,
-  "ghostty_pid": 28706,
-  "child_pid": 28713,
-  "typescript": "/tmp/tui-capture/work/artifacts-dark-1796748174.typescript",
-  "runner": "/tmp/tui-capture/runners/artifacts-dark-1796748174.sh",
-  "captured_at": "2026-12-09T01:42:58+0900"
+ "name": "artifacts-dark",
+ "theme": "dark",
+ "surface": "artifacts",
+ "cols": 120,
+ "rows": 36,
+ "anchors": [
+  "5/5",
+  "Gone file",
+  "art-bbbb2222",
+  "Report page",
+  "healthy (3)"
+ ],
+ "window_id": 28424,
+ "ghostty_pid": 40484,
+ "child_pid": 40729,
+ "typescript": "/tmp/tui-capture/work/artifacts-dark-1796811437.typescript",
+ "runner": "/tmp/tui-capture/runners/artifacts-dark-1796811437.sh",
+ "outer_winsize": [
+  36,
+  120
+ ],
+ "sends": [],
+ "captured_at": "2026-12-09T19:17:26+0900"
 }

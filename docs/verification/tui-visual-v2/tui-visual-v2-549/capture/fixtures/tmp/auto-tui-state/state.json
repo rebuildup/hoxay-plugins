@@ -1,0 +1,349 @@
+{
+  "version": 1,
+  "sessions": {
+    "mac /private/tmp/auto-tui549/herdr.sock": {
+      "tasks": {
+        "task_cf3057c3-f9f9-47a4-a5e4-3fddaf00a5d9": {
+          "contract": "herdr-plugins.automations/v1",
+          "task_id": "task_cf3057c3-f9f9-47a4-a5e4-3fddaf00a5d9",
+          "name": "nightly review",
+          "prompt": "Review open PRs and summarize.",
+          "schedule": {
+            "type": "interval",
+            "every_ms": 3600000
+          },
+          "enabled": true,
+          "misfire": "skip",
+          "destination": {
+            "kind": "pane",
+            "pane_id": "w1:t1:p1"
+          },
+          "created_by": "cli",
+          "created_at": "2026-12-06T03:10:50.706Z",
+          "updated_at": "2026-12-06T03:10:56.775Z",
+          "enabled_at": "2026-12-06T03:10:50.706Z",
+          "disabled_at": null,
+          "schedule_anchor_at": "2026-12-06T03:10:50.706Z",
+          "last_run_at": "2026-12-06T03:10:56.769Z",
+          "run_count": 2
+        },
+        "task_01327619-2b53-460e-a0b5-d569ecd4ad33": {
+          "contract": "herdr-plugins.automations/v1",
+          "task_id": "task_01327619-2b53-460e-a0b5-d569ecd4ad33",
+          "name": "standup digest",
+          "prompt": "Summarize yesterday.",
+          "schedule": {
+            "type": "fixed_time",
+            "time_of_day": "09:30",
+            "weekdays": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ]
+          },
+          "enabled": true,
+          "misfire": "skip",
+          "destination": {
+            "kind": "pane",
+            "pane_id": "w1:t1:p1"
+          },
+          "created_by": "cli",
+          "created_at": "2026-12-06T03:10:50.730Z",
+          "updated_at": "2026-12-06T03:10:56.796Z",
+          "enabled_at": "2026-12-06T03:10:50.730Z",
+          "disabled_at": null,
+          "schedule_anchor_at": "2026-12-06T03:10:50.730Z",
+          "last_run_at": "2026-12-06T03:10:56.790Z",
+          "run_count": 1
+        },
+        "task_72b33f76-7b48-4369-b57e-a87fb9f921b3": {
+          "contract": "herdr-plugins.automations/v1",
+          "task_id": "task_72b33f76-7b48-4369-b57e-a87fb9f921b3",
+          "name": "one-shot report",
+          "prompt": "One shot.",
+          "schedule": {
+            "type": "once",
+            "run_at": "2027-01-01T00:00:00.000Z"
+          },
+          "enabled": false,
+          "misfire": "skip",
+          "destination": {
+            "kind": "pane",
+            "pane_id": "w1:t1:p1"
+          },
+          "created_by": "cli",
+          "created_at": "2026-12-06T03:10:50.752Z",
+          "updated_at": "2026-12-06T03:10:50.752Z",
+          "enabled_at": "2026-12-06T03:10:50.752Z",
+          "disabled_at": "2026-12-06T03:10:50.752Z",
+          "schedule_anchor_at": "2026-12-06T03:10:50.752Z",
+          "last_run_at": null,
+          "run_count": 0
+        },
+        "task_e8885e38-209e-4dbd-b8ac-4c5837167ba7": {
+          "contract": "herdr-plugins.automations/v1",
+          "task_id": "task_e8885e38-209e-4dbd-b8ac-4c5837167ba7",
+          "name": "pr watcher",
+          "prompt": "Watch PRs.",
+          "schedule": {
+            "type": "event",
+            "on": "pane.agent_status_changed",
+            "filter": {
+              "agent_status": "done"
+            }
+          },
+          "enabled": true,
+          "misfire": "skip",
+          "destination": {
+            "kind": "pane",
+            "pane_id": "w1:t1:p1"
+          },
+          "created_by": "cli",
+          "created_at": "2026-12-06T03:10:50.773Z",
+          "updated_at": "2026-12-06T03:10:50.773Z",
+          "enabled_at": "2026-12-06T03:10:50.773Z",
+          "disabled_at": null,
+          "schedule_anchor_at": "2026-12-06T03:10:50.773Z",
+          "last_run_at": null,
+          "run_count": 0
+        }
+      },
+      "runs": {
+        "run_eb11f17e-ac0e-4701-92aa-072e23aa8923": {
+          "contract": "herdr-plugins.automations/v1",
+          "run_id": "run_eb11f17e-ac0e-4701-92aa-072e23aa8923",
+          "task_id": "task_cf3057c3-f9f9-47a4-a5e4-3fddaf00a5d9",
+          "trigger": "manual",
+          "scheduled_for": null,
+          "status": "failed",
+          "created_at": "2026-12-06T03:10:56.744Z",
+          "started_at": "2026-12-06T03:10:56.748Z",
+          "finished_at": "2026-12-06T03:10:56.750Z",
+          "destination_snapshot": {
+            "kind": "pane"
+          },
+          "result": null,
+          "error": {
+            "code": "destination_unavailable",
+            "message": "agent_not_found: agent target w1:t1:p1 not found"
+          }
+        },
+        "run_6df67a73-af74-4956-9892-016e7be9cfbc": {
+          "contract": "herdr-plugins.automations/v1",
+          "run_id": "run_6df67a73-af74-4956-9892-016e7be9cfbc",
+          "task_id": "task_cf3057c3-f9f9-47a4-a5e4-3fddaf00a5d9",
+          "trigger": "manual",
+          "scheduled_for": null,
+          "status": "failed",
+          "created_at": "2026-12-06T03:10:56.769Z",
+          "started_at": "2026-12-06T03:10:56.772Z",
+          "finished_at": "2026-12-06T03:10:56.775Z",
+          "destination_snapshot": {
+            "kind": "pane"
+          },
+          "result": null,
+          "error": {
+            "code": "destination_unavailable",
+            "message": "agent_not_found: agent target w1:t1:p1 not found"
+          }
+        },
+        "run_2a44d00b-52d6-4f9b-84db-b5b99d4013aa": {
+          "contract": "herdr-plugins.automations/v1",
+          "run_id": "run_2a44d00b-52d6-4f9b-84db-b5b99d4013aa",
+          "task_id": "task_01327619-2b53-460e-a0b5-d569ecd4ad33",
+          "trigger": "manual",
+          "scheduled_for": null,
+          "status": "failed",
+          "created_at": "2026-12-06T03:10:56.790Z",
+          "started_at": "2026-12-06T03:10:56.792Z",
+          "finished_at": "2026-12-06T03:10:56.796Z",
+          "destination_snapshot": {
+            "kind": "pane"
+          },
+          "result": null,
+          "error": {
+            "code": "destination_unavailable",
+            "message": "agent_not_found: agent target w1:t1:p1 not found"
+          }
+        }
+      },
+      "drivers": {},
+      "pending_events": [],
+      "pending_events_dropped": 0
+    },
+    "mac /Users/rebui/.config/herdr/herdr.sock": {
+      "tasks": {
+        "task_cf3057c3-f9f9-47a4-a5e4-3fddaf00a5d9": {
+          "contract": "herdr-plugins.automations/v1",
+          "task_id": "task_cf3057c3-f9f9-47a4-a5e4-3fddaf00a5d9",
+          "name": "nightly review",
+          "prompt": "Review open PRs and summarize.",
+          "schedule": {
+            "type": "interval",
+            "every_ms": 3600000
+          },
+          "enabled": true,
+          "misfire": "skip",
+          "destination": {
+            "kind": "pane",
+            "pane_id": "w1:t1:p1"
+          },
+          "created_by": "cli",
+          "created_at": "2026-12-06T03:10:50.706Z",
+          "updated_at": "2026-12-06T03:10:56.775Z",
+          "enabled_at": "2026-12-06T03:10:50.706Z",
+          "disabled_at": null,
+          "schedule_anchor_at": "2026-12-06T03:10:50.706Z",
+          "last_run_at": "2026-12-06T03:10:56.769Z",
+          "run_count": 2
+        },
+        "task_01327619-2b53-460e-a0b5-d569ecd4ad33": {
+          "contract": "herdr-plugins.automations/v1",
+          "task_id": "task_01327619-2b53-460e-a0b5-d569ecd4ad33",
+          "name": "standup digest",
+          "prompt": "Summarize yesterday.",
+          "schedule": {
+            "type": "fixed_time",
+            "time_of_day": "09:30",
+            "weekdays": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ]
+          },
+          "enabled": true,
+          "misfire": "skip",
+          "destination": {
+            "kind": "pane",
+            "pane_id": "w1:t1:p1"
+          },
+          "created_by": "cli",
+          "created_at": "2026-12-06T03:10:50.730Z",
+          "updated_at": "2026-12-06T03:10:56.796Z",
+          "enabled_at": "2026-12-06T03:10:50.730Z",
+          "disabled_at": null,
+          "schedule_anchor_at": "2026-12-06T03:10:50.730Z",
+          "last_run_at": "2026-12-06T03:10:56.790Z",
+          "run_count": 1
+        },
+        "task_72b33f76-7b48-4369-b57e-a87fb9f921b3": {
+          "contract": "herdr-plugins.automations/v1",
+          "task_id": "task_72b33f76-7b48-4369-b57e-a87fb9f921b3",
+          "name": "one-shot report",
+          "prompt": "One shot.",
+          "schedule": {
+            "type": "once",
+            "run_at": "2027-01-01T00:00:00.000Z"
+          },
+          "enabled": false,
+          "misfire": "skip",
+          "destination": {
+            "kind": "pane",
+            "pane_id": "w1:t1:p1"
+          },
+          "created_by": "cli",
+          "created_at": "2026-12-06T03:10:50.752Z",
+          "updated_at": "2026-12-06T03:10:50.752Z",
+          "enabled_at": "2026-12-06T03:10:50.752Z",
+          "disabled_at": "2026-12-06T03:10:50.752Z",
+          "schedule_anchor_at": "2026-12-06T03:10:50.752Z",
+          "last_run_at": null,
+          "run_count": 0
+        },
+        "task_e8885e38-209e-4dbd-b8ac-4c5837167ba7": {
+          "contract": "herdr-plugins.automations/v1",
+          "task_id": "task_e8885e38-209e-4dbd-b8ac-4c5837167ba7",
+          "name": "pr watcher",
+          "prompt": "Watch PRs.",
+          "schedule": {
+            "type": "event",
+            "on": "pane.agent_status_changed",
+            "filter": {
+              "agent_status": "done"
+            }
+          },
+          "enabled": true,
+          "misfire": "skip",
+          "destination": {
+            "kind": "pane",
+            "pane_id": "w1:t1:p1"
+          },
+          "created_by": "cli",
+          "created_at": "2026-12-06T03:10:50.773Z",
+          "updated_at": "2026-12-06T03:10:50.773Z",
+          "enabled_at": "2026-12-06T03:10:50.773Z",
+          "disabled_at": null,
+          "schedule_anchor_at": "2026-12-06T03:10:50.773Z",
+          "last_run_at": null,
+          "run_count": 0
+        }
+      },
+      "runs": {
+        "run_eb11f17e-ac0e-4701-92aa-072e23aa8923": {
+          "contract": "herdr-plugins.automations/v1",
+          "run_id": "run_eb11f17e-ac0e-4701-92aa-072e23aa8923",
+          "task_id": "task_cf3057c3-f9f9-47a4-a5e4-3fddaf00a5d9",
+          "trigger": "manual",
+          "scheduled_for": null,
+          "status": "failed",
+          "created_at": "2026-12-06T03:10:56.744Z",
+          "started_at": "2026-12-06T03:10:56.748Z",
+          "finished_at": "2026-12-06T03:10:56.750Z",
+          "destination_snapshot": {
+            "kind": "pane"
+          },
+          "result": null,
+          "error": {
+            "code": "destination_unavailable",
+            "message": "agent_not_found: agent target w1:t1:p1 not found"
+          }
+        },
+        "run_6df67a73-af74-4956-9892-016e7be9cfbc": {
+          "contract": "herdr-plugins.automations/v1",
+          "run_id": "run_6df67a73-af74-4956-9892-016e7be9cfbc",
+          "task_id": "task_cf3057c3-f9f9-47a4-a5e4-3fddaf00a5d9",
+          "trigger": "manual",
+          "scheduled_for": null,
+          "status": "failed",
+          "created_at": "2026-12-06T03:10:56.769Z",
+          "started_at": "2026-12-06T03:10:56.772Z",
+          "finished_at": "2026-12-06T03:10:56.775Z",
+          "destination_snapshot": {
+            "kind": "pane"
+          },
+          "result": null,
+          "error": {
+            "code": "destination_unavailable",
+            "message": "agent_not_found: agent target w1:t1:p1 not found"
+          }
+        },
+        "run_2a44d00b-52d6-4f9b-84db-b5b99d4013aa": {
+          "contract": "herdr-plugins.automations/v1",
+          "run_id": "run_2a44d00b-52d6-4f9b-84db-b5b99d4013aa",
+          "task_id": "task_01327619-2b53-460e-a0b5-d569ecd4ad33",
+          "trigger": "manual",
+          "scheduled_for": null,
+          "status": "failed",
+          "created_at": "2026-12-06T03:10:56.790Z",
+          "started_at": "2026-12-06T03:10:56.792Z",
+          "finished_at": "2026-12-06T03:10:56.796Z",
+          "destination_snapshot": {
+            "kind": "pane"
+          },
+          "result": null,
+          "error": {
+            "code": "destination_unavailable",
+            "message": "agent_not_found: agent target w1:t1:p1 not found"
+          }
+        }
+      },
+      "drivers": {},
+      "pending_events": [],
+      "pending_events_dropped": 0
+    }
+  }
+}

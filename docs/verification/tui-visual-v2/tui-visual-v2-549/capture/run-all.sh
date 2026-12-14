@@ -18,6 +18,9 @@
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="${REPO:-$(cd "$HERE/../../../.." && pwd)}"
+# Seed committed fixtures into /tmp and start missing socket stubs
+# before any capture (#619: fixtures are committed + verifiable).
+"$HERE/seed.sh" || { echo "seed failed"; exit 1; }
 OUT=$REPO/docs/verification/tui-visual-v2/tui-visual-v2-549/real-pixels
 CAP=$HERE/cap.py
 PY="${CAP_PY:-python3}"
@@ -91,6 +94,37 @@ want git-forge && cap_surface git-forge $theme wide 20 $REPO \
   HERDR_TUI_PANE_ID=w1:p1 \
   -- $REPO/plugins/git/bin/git tui forge
 
+# Populated scenario captures (#619): the wide capture above stops at
+# the home console; these drive the TUI with real keystrokes into the
+# child PTY and require data-bearing final-state anchors before any
+# pixel is written. Keystroke paths mirror docs/verification/
+# git-forge-tui/drive.py and spikes/projects-scripts-tui/drive.py.
+want git-forge && { g=$(grid git-forge realpixels); cap git-forge-pr-list "$theme" "git-forge-pr-list-$theme.png" \
+  --surface git-forge --settle 20 --cols "${g%x*}" --rows "${g#*x}" \
+  --cwd "$REPO" \
+  --send-wait 3 --send '\r' \
+  --send-anchor "prs (all)" --send-anchor "#8 Port git plugin CLI to Rust" \
+  --send-anchor "@octo" \
+  PATH=$GHSTUB:\$PATH \
+  HERDR_SOCKET_PATH=/tmp/git-forge-tui549/herdr.sock \
+  HERDR_BIN_PATH=$HERDR_BIN \
+  HERDR_TUI_PANE_ID=w1:p1 \
+  -- $REPO/plugins/git/bin/git tui forge; }
+want git-forge && { g=$(grid git-forge realpixels); cap git-forge-pr-detail "$theme" "git-forge-pr-detail-$theme.png" \
+  --surface git-forge --settle 20 --cols "${g%x*}" --rows "${g#*x}" \
+  --cwd "$REPO" \
+  --send-wait 3 --send '\r' \
+  --send-wait 0.5 --send 'j' \
+  --send-wait 1.5 --send '\r' \
+  --send-anchor "Add forge TUI parity fixes" \
+  --send-anchor "Body text for the evidence PR." \
+  --send-anchor "mergeable" \
+  PATH=$GHSTUB:\$PATH \
+  HERDR_SOCKET_PATH=/tmp/git-forge-tui549/herdr.sock \
+  HERDR_BIN_PATH=$HERDR_BIN \
+  HERDR_TUI_PANE_ID=w1:p1 \
+  -- $REPO/plugins/git/bin/git tui forge; }
+
 want inbox && cap_surface inbox $theme wide 20 ""\
   HERDR_SOCKET_PATH=/tmp/inbox-tui549/herdr.sock \
   XDG_STATE_HOME=/tmp/inbox-tui549/xdg-state \
@@ -162,6 +196,34 @@ want projects-scripts && cap_surface projects-scripts $theme wide 20 ""\
   HERDR_PLUGIN_STATE_DIR=/tmp/projects-tui-state \
   HERDR_PLUGIN_CONFIG_DIR=/tmp/projects-tui-config \
   -- $REPO/plugins/projects/bin/projects tui-scripts main
+
+# Populated script list/detail (#619): past the target chooser into
+# the actual script list and one script's expanded detail. Keystroke
+# path mirrors spikes/projects-scripts-tui/drive.py main scenario.
+want projects-scripts && { g=$(grid projects-scripts realpixels); cap projects-scripts-list "$theme" "projects-scripts-list-$theme.png" \
+  --surface projects-scripts --settle 20 --cols "${g%x*}" --rows "${g#*x}" \
+  --send-wait 1.5 --send '\r' \
+  --send-wait 1.5 --send '\r' \
+  --send-anchor "scripts — hoxay-plugins" \
+  --send-anchor "check  cargo check --workspace" \
+  --send-anchor "test  cargo test --workspace" \
+  HERDR_SOCKET_PATH=/tmp/herdr-iso-tui549/projects/herdr.sock \
+  HERDR_PLUGIN_STATE_DIR=/tmp/projects-tui-state \
+  HERDR_PLUGIN_CONFIG_DIR=/tmp/projects-tui-config \
+  -- $REPO/plugins/projects/bin/projects tui-scripts main; }
+want projects-scripts && { g=$(grid projects-scripts realpixels); cap projects-scripts-detail "$theme" "projects-scripts-detail-$theme.png" \
+  --surface projects-scripts --settle 20 --cols "${g%x*}" --rows "${g#*x}" \
+  --send-wait 1.5 --send '\r' \
+  --send-wait 1.5 --send '\r' \
+  --send-wait 0.5 --send 'j' \
+  --send-wait 1.0 --send '\r' \
+  --send-anchor "id: test" \
+  --send-anchor "command: cargo test --workspace" \
+  --send-anchor "source: t3.json" \
+  HERDR_SOCKET_PATH=/tmp/herdr-iso-tui549/projects/herdr.sock \
+  HERDR_PLUGIN_STATE_DIR=/tmp/projects-tui-state \
+  HERDR_PLUGIN_CONFIG_DIR=/tmp/projects-tui-config \
+  -- $REPO/plugins/projects/bin/projects tui-scripts main; }
 
 want automations && cap_surface automations $theme wide 20 ""\
   HERDR_SOCKET_PATH=/tmp/auto-tui549/herdr.sock \

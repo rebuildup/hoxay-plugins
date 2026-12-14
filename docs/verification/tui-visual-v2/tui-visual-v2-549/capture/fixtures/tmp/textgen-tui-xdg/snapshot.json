@@ -1,0 +1,7 @@
+{
+  "session": {"name": "evidence", "socket_path": "/tmp/textgen-tui-xdg/config/herdr/sessions/evidence/herdr.sock"},
+  "workspaces": [{"workspace_id": "w1", "title": "main", "cwd": "/private/tmp/textgen-tui547-repo"}],
+  "tabs": [{"tab_id": "w1:t1", "workspace_id": "w1", "title": "tab"}],
+  "panes": [{"pane_id": "w1:p2", "workspace_id": "w1", "tab_id": "w1:t1", "cwd": "/private/tmp/textgen-tui547-repo", "focused": true}],
+  "agents": []
+}

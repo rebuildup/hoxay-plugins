@@ -1,0 +1,20 @@
+{
+  "$schema": "https://t3.codes/schema/t3.json",
+  "scripts": [
+    {
+      "name": "check",
+      "command": "cargo check --workspace",
+      "icon": "configure"
+    },
+    {
+      "name": "test",
+      "command": "cargo test --workspace",
+      "icon": "test"
+    },
+    {
+      "name": "build",
+      "command": "cargo build --workspace",
+      "icon": "build"
+    }
+  ]
+}

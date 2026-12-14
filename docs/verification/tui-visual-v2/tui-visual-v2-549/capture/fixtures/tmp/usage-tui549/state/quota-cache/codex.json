@@ -1,0 +1,1 @@
+{"checked_at":"2026-12-07T20:39:32.869Z","plan":"Plus","reset_credits_available":0.0,"windows":[{"id":"primary","kind":"session","label":"Session","resets_at":"2026-12-08T00:07:09.000Z","used_percent":7.0,"window_duration_mins":300.0},{"id":"secondary","kind":"weekly","label":"Weekly","resets_at":"2026-12-12T04:41:14.000Z","used_percent":51.0,"window_duration_mins":10080.0}]}

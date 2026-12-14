@@ -1,0 +1,34 @@
+{
+  "session": {"name": "tui549i"},
+  "workspaces": [{"workspace_id": "w1", "label": "main"}],
+  "tabs": [{"tab_id": "w1:t1", "workspace_id": "w1", "label": "agents"}],
+  "panes": [
+    {"pane_id": "w1:p1", "workspace_id": "w1", "tab_id": "w1:t1",
+     "title": "devin", "cwd": "/Users/rebui/work/hoxay-plugins-549/plugins/git", "focused": true},
+    {"pane_id": "w1:p2", "workspace_id": "w1", "tab_id": "w1:t1",
+     "title": "claude", "cwd": "/Users/rebui/work/hoxay", "focused": false},
+    {"pane_id": "w1:p3", "workspace_id": "w1", "tab_id": "w1:t1",
+     "title": "codex", "cwd": "/Users/rebui/work/hoxay-plugins-549/plugins/inbox", "focused": false},
+    {"pane_id": "w1:p4", "workspace_id": "w1", "tab_id": "w1:t1",
+     "title": "pi", "cwd": "/Users/rebui/work/hoxay-plugins-549/docs", "focused": false},
+    {"pane_id": "w1:p5", "workspace_id": "w1", "tab_id": "w1:t1",
+     "title": "devin", "cwd": "/Users/rebui/work/hoxay-plugins-549/crates", "focused": false}
+  ],
+  "agents": {
+    "w1:p1": {"agent": "devin", "agent_status": "idle", "state_change_seq": 3,
+      "agent_session": {"source": "stub", "agent": "devin", "kind": "session", "value": "s-p1"},
+      "terminal_title_stripped": "Migrate git surface", "cwd": "/Users/rebui/work/hoxay-plugins-549/plugins/git"},
+    "w1:p2": {"agent": "claude", "agent_status": "working", "state_change_seq": 7,
+      "agent_session": {"source": "stub", "agent": "claude", "kind": "session", "value": "s-p2"},
+      "terminal_title_stripped": "Implement TUI theme", "cwd": "/Users/rebui/work/hoxay"},
+    "w1:p3": {"agent": "codex", "agent_status": "blocked", "state_change_seq": 2,
+      "agent_session": {"source": "stub", "agent": "codex", "kind": "session", "value": "s-p3"},
+      "terminal_title_stripped": "Fix flaky retry test", "cwd": "/Users/rebui/work/hoxay-plugins-549/plugins/inbox"},
+    "w1:p4": {"agent": "pi", "agent_status": "idle", "state_change_seq": 5,
+      "agent_session": {"source": "stub", "agent": "pi", "kind": "session", "value": "s-p4"},
+      "terminal_title_stripped": "Polish docs page", "cwd": "/Users/rebui/work/hoxay-plugins-549/docs"},
+    "w1:p5": {"agent": "devin", "agent_status": "idle", "state_change_seq": 4,
+      "agent_session": {"source": "stub", "agent": "devin", "kind": "session", "value": "s-p5"},
+      "terminal_title_stripped": "Review PR #531", "cwd": "/Users/rebui/work/hoxay-plugins-549/crates"}
+  }
+}

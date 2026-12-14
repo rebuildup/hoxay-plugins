@@ -1,0 +1,14 @@
+{
+  "infisical": {
+    "domain": "https://secrets.rebuildup.dev/api",
+    "projectId": "proj-fixture-001"
+  },
+  "bindings": [
+    {"name": "stripe-key", "env": "STRIPE_KEY", "ref": "infisical:prod:/billing:STRIPE_KEY"},
+    {"name": "db-password", "env": "DB_PASSWORD", "ref": "infisical:prod:/db:DB_PASSWORD"},
+    {"name": "api-token", "env": "API_TOKEN", "ref": "infisical:dev:/api:TOKEN"},
+    {"name": "github-token", "env": "GITHUB_TOKEN", "ref": "infisical:prod:/ci:GITHUB_TOKEN"},
+    {"name": "legacy-ref", "env": "LEGACY_KEY", "ref": "op://vault/legacy/item"},
+    {"name": "herdr-env", "env": "HERDR_AGENT_TOKEN", "ref": "infisical:dev:/agent:TOKEN"}
+  ]
+}

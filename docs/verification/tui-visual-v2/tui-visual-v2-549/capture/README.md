@@ -1,4 +1,4 @@
-# Validated real-pixel capture toolkit (#596, hardened #549 R3-01)
+# Validated real-pixel capture toolkit (#596, hardened #549 R3-01, #619)
 
 Tooling that produced the `../real-pixels/` corpus for the #549
 corrective requirements. Unlike the round-1 toolkit (which
@@ -15,18 +15,35 @@ and ships rejection tests for the failure modes the reviewers found.
   through pyte, and only then writes the PNG. `--cols`/`--rows`
   assert the actual replayed grid against the requested geometry;
   ambient `HERDR_*` variables are unset before the TUI runs.
+  With `--cols`/`--rows`, cap.py first resizes the real Ghostty
+  window until the OUTER PTY winsize equals the requested grid,
+  then asserts outer == child == requested — the screenshot shows
+  an honestly resized viewport, not a pinned child inside a large
+  window (#549 R4). `--send`/`--send-wait`/`--send-anchor` inject
+  keystrokes through the ptylog fifo after the ready-state anchors
+  pass and require data-bearing final-state anchors before any
+  pixel is written (populated-scenario captures).
 - `ptylog.py` — stdlib-only PTY passthrough/logger: forwards stdio,
   tees output bytes to the typescript immediately, propagates
   winsize (incl. SIGWINCH) or pins `PTYLOG_ROWS`/`PTYLOG_COLS`,
+  forwards `PTYLOG_INJECT` fifo bytes into the child PTY input
+  (the keystroke channel — TIOCSTI is denied on the child tty),
   records the child exit status, and starts both PTYs with
   ECHO|ICANON cleared so SGR mouse reports can never echo back as
   painted control fragments.
-- `run-all.sh` — batch driver for all 16 surfaces × dark/light ×
+- `seed.sh` — provisions the committed `fixtures/` tree into `/tmp`
+  and starts any missing socket-stub servers, so `run-all.sh` is
+  reproducible from a clean machine state (#619: fixtures are
+  committed and digest-bound, not ephemeral `/tmp` state).
+- `run-all.sh` — batch driver for all surfaces × dark/light ×
   wide grid (+ a constrained split-width capture for the
-  master/detail surfaces). Writes `<name>-<theme>[-split].png` plus
-  a `<name>-<theme>[-split].capture.json` provenance sidecar (grid
-  size, anchors, pids, typescript path). Session-pinned surfaces get
-  an isolated `XDG_CONFIG_HOME`.
+  master/detail surfaces, + populated-scenario captures for
+  git-forge PR list/detail and projects-scripts list/detail).
+  Writes `<name>-<theme>[-split].png` plus a
+  `<name>-<theme>[-split].capture.json` provenance sidecar (grid
+  size, anchors, outer winsize, pids, typescript path, injected
+  sends). Session-pinned surfaces get an isolated
+  `XDG_CONFIG_HOME`.
 - `anchors.json` — per-surface ready-state anchors. Anchors are
   **data-bearing** (fixture item names, counts, provider rows) and
   must never be chrome-only strings; `fixture` lists the paths whose
@@ -35,12 +52,20 @@ and ships rejection tests for the failure modes the reviewers found.
 - `manifest.py` — writes `manifest.json` next to the real-pixels
   corpus and the `docs/readme-assets/tui-visual-v2/` index, binding
   every asset to scenario + frame + grid + fixture digest + source
-  SHA + payload SHA + image sha256.
+  SHA (`source_sha` = executed payload's `build.git_sha`, distinct
+  from `generated_at_commit` = evidence HEAD) + payload SHA +
+  image sha256 + per-entry `binary` provenance and `source_drift`.
+  `--validate [REPO]` re-checks committed manifests offline
+  (missing/stale/duplicate/unexpected assets fail non-zero);
+  `--validate --assets-only <manifest>` checks a single manifest
+  against its sibling assets.
 - `selftest.sh` — rejection tests: early exit, startup-error text,
   wrong-state anchors, missing fixture, populated-scenario error
   screens (`session_unreachable`, `list failed`), chrome-only
-  screens missing data anchors, and a ptylog echo-leak regression
-  must all be refused; a real git fixture capture must pass.
+  screens missing data anchors, a ptylog echo-leak regression,
+  the inject-fifo keystroke channel, `--send` without
+  `--send-anchor`, and manifest tamper rejection must all be
+  refused; a real git fixture capture must pass.
 
 ## Validation gates (all must pass or no PNG is written)
 
@@ -82,9 +107,10 @@ and ships rejection tests for the failure modes the reviewers found.
   CAP_PY=/tmp/tui-capture-venv/bin/python
   ```
 
-- The PTY evidence fixtures used by `spikes/*-tui-drive.py` and the `drive.py` drivers still inside `spikes/*-tui/`
-  (`spikes/socket-stub.py` snapshots, seeded plugin state dirs,
-  `spikes/git-tui/stub`, `/tmp/gitv2-fixture`, …). `run-all.sh`
+- The PTY evidence fixtures are committed under `fixtures/` and
+  provisioned by `seed.sh` (run automatically by `run-all.sh`);
+  `spikes/git-tui/stub` serves the forge fixture data and
+  `spikes/socket-stub.py` serves the herdr snapshots. `run-all.sh`
   documents the env each surface needs; see
   `../real-pixels/README.md` → *Fixtures* for the provisioning notes.
 
@@ -102,7 +128,9 @@ CAP_PY=... REPO=... docs/verification/tui-visual-v2/tui-visual-v2-549/capture/se
 
 ## Known limits
 
-- Captures show the initial console state only; interactive states
+- Wide/split captures show the initial console state; populated
+  scenario states (forge PR list/detail, script list/detail) are
+  covered by the `--send` captures, and deeper interactive flows
   remain covered by the PTY `.typescript` evidence.
 - The ready-state check reads the recorded byte stream, not the
   window pixels — pixel-level verification is the independent

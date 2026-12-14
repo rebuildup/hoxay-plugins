@@ -1,0 +1,1 @@
+{"event_id": "evt-c1", "type": "assistant_message", "timestamp": "2026-12-02T10:30:00.000Z", "identity": {"pane_id": "pane-live"}, "turn_index": 4, "text": "usage-bearing codex turn", "usage": {"input_tokens": 1204, "output_tokens": 304, "cache_read_input_tokens": 8000, "cache_creation_input_tokens": 400}, "cost_usd": 0.0024}

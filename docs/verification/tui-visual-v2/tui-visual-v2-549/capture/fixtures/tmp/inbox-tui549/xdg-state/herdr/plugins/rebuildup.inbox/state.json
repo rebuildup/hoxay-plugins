@@ -1,0 +1,221 @@
+{
+  "version": 2,
+  "sessions": {
+    "mac /private/tmp/inbox-tui549/herdr.sock": {
+      "w1:p1": {
+        "pane_id": "w1:p1",
+        "workspace_id": "w1",
+        "settled": {
+          "at": "2026-12-06T04:06:15.942Z",
+          "seq": 3,
+          "agent_session": {
+            "agent": "devin",
+            "kind": "session",
+            "value": "s-p1"
+          }
+        },
+        "updated_at": "2026-12-06T04:06:15.942Z"
+      },
+      "w1:p2": {
+        "pane_id": "w1:p2",
+        "workspace_id": "w1",
+        "pinned": {
+          "at": "2026-12-06T04:05:53.838Z",
+          "seq": 7,
+          "agent_session": {
+            "agent": "claude",
+            "kind": "session",
+            "value": "s-p2"
+          }
+        },
+        "links": [
+          {
+            "kind": "pr",
+            "repo": "rebuildup/hoxay-plugins",
+            "number": 531,
+            "ref": "rebuildup/hoxay-plugins#531",
+            "at": "2026-12-06T04:05:53.932Z",
+            "seq": 7,
+            "agent_session": {
+              "agent": "claude",
+              "kind": "session",
+              "value": "s-p2"
+            }
+          }
+        ],
+        "updated_at": "2026-12-06T04:05:53.932Z"
+      },
+      "w1:p3": {
+        "pane_id": "w1:p3",
+        "workspace_id": "w1",
+        "settled": {
+          "at": "2026-12-08T02:16:04.026Z",
+          "seq": 2,
+          "agent_session": {
+            "agent": "codex",
+            "kind": "session",
+            "value": "s-p3"
+          }
+        },
+        "updated_at": "2026-12-08T02:16:04.026Z"
+      },
+      "w1:p4": {
+        "pane_id": "w1:p4",
+        "workspace_id": "w1",
+        "settled": {
+          "at": "2026-12-07T20:42:23.255Z",
+          "seq": 5,
+          "agent_session": {
+            "agent": "pi",
+            "kind": "session",
+            "value": "s-p4"
+          }
+        },
+        "updated_at": "2026-12-07T20:42:23.255Z"
+      },
+      "w1:p5": {
+        "pane_id": "w1:p5",
+        "workspace_id": "w1",
+        "settled": {
+          "at": "2026-12-06T04:05:53.913Z",
+          "seq": 4,
+          "agent_session": {
+            "agent": "devin",
+            "kind": "session",
+            "value": "s-p5"
+          }
+        },
+        "updated_at": "2026-12-06T04:05:53.913Z"
+      }
+    }
+  },
+  "transitions": {
+    "mac /private/tmp/inbox-tui549/herdr.sock": {
+      "seq": 8,
+      "dropped": 0,
+      "items": [
+        {
+          "seq": 1,
+          "at": "2026-12-06T04:05:53.861Z",
+          "kind": "snoozed",
+          "pane_id": "w1:p4",
+          "workspace_id": "w1",
+          "cwd": "/Users/rebui/work/hoxay-plugins-549/docs",
+          "agent_status": "idle",
+          "state_change_seq": 5,
+          "agent_session": {
+            "agent": "pi",
+            "kind": "session",
+            "value": "s-p4"
+          }
+        },
+        {
+          "seq": 2,
+          "at": "2026-12-06T04:05:53.913Z",
+          "kind": "settled",
+          "pane_id": "w1:p5",
+          "workspace_id": "w1",
+          "cwd": "/Users/rebui/work/hoxay-plugins-549/crates",
+          "agent_status": "idle",
+          "state_change_seq": 4,
+          "agent_session": {
+            "agent": "devin",
+            "kind": "session",
+            "value": "s-p5"
+          }
+        },
+        {
+          "seq": 3,
+          "at": "2026-12-06T04:06:03.565Z",
+          "kind": "settled",
+          "pane_id": "w1:p3",
+          "workspace_id": "w1",
+          "cwd": "/Users/rebui/work/hoxay-plugins-549/plugins/inbox",
+          "agent_status": "blocked",
+          "state_change_seq": 2,
+          "agent_session": {
+            "agent": "codex",
+            "kind": "session",
+            "value": "s-p3"
+          }
+        },
+        {
+          "seq": 4,
+          "at": "2026-12-06T04:06:15.942Z",
+          "kind": "settled",
+          "pane_id": "w1:p1",
+          "workspace_id": "w1",
+          "cwd": "/Users/rebui/work/hoxay-plugins-549/plugins/git",
+          "agent_status": "idle",
+          "state_change_seq": 3,
+          "agent_session": {
+            "agent": "devin",
+            "kind": "session",
+            "value": "s-p1"
+          }
+        },
+        {
+          "seq": 5,
+          "at": "2026-12-07T04:05:53.914Z",
+          "kind": "cleared",
+          "pane_id": "w1:p4",
+          "workspace_id": "w1",
+          "cwd": "/Users/rebui/work/hoxay-plugins-549/docs",
+          "agent_status": "idle",
+          "state_change_seq": 5,
+          "agent_session": {
+            "agent": "pi",
+            "kind": "session",
+            "value": "s-p4"
+          },
+          "cause": "expired"
+        },
+        {
+          "seq": 6,
+          "at": "2026-12-07T20:42:13.727Z",
+          "kind": "settled",
+          "pane_id": "w1:p3",
+          "workspace_id": "w1",
+          "cwd": "/Users/rebui/work/hoxay-plugins-549/plugins/inbox",
+          "agent_status": "blocked",
+          "state_change_seq": 2,
+          "agent_session": {
+            "agent": "codex",
+            "kind": "session",
+            "value": "s-p3"
+          }
+        },
+        {
+          "seq": 7,
+          "at": "2026-12-07T20:42:23.255Z",
+          "kind": "settled",
+          "pane_id": "w1:p4",
+          "workspace_id": "w1",
+          "cwd": "/Users/rebui/work/hoxay-plugins-549/docs",
+          "agent_status": "idle",
+          "state_change_seq": 5,
+          "agent_session": {
+            "agent": "pi",
+            "kind": "session",
+            "value": "s-p4"
+          }
+        },
+        {
+          "seq": 8,
+          "at": "2026-12-08T02:16:04.026Z",
+          "kind": "settled",
+          "pane_id": "w1:p3",
+          "workspace_id": "w1",
+          "cwd": "/Users/rebui/work/hoxay-plugins-549/plugins/inbox",
+          "agent_status": "blocked",
+          "state_change_seq": 2,
+          "agent_session": {
+            "agent": "codex",
+            "kind": "session",
+            "value": "s-p3"
+          }
+        }
+      ]
+    }
+  }
+}

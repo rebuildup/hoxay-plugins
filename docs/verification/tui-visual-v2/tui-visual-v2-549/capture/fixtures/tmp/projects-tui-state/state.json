@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "projects": {
+    "hoxay": {
+      "id": "hoxay",
+      "title": "hoxay-plugins",
+      "repos": [
+        {
+          "root": "/tmp/projects-tui-repos/hoxay-plugins",
+          "remote": "github.com/rebuildup/hoxay-plugins",
+          "added_at": "2025-01-10T09:00:00.000Z"
+        },
+        {
+          "root": "/tmp/projects-tui-repos/api-server",
+          "remote": "github.com/acme/api-server",
+          "added_at": "2025-01-12T10:30:00.000Z"
+        }
+      ],
+      "pinned": true,
+      "archived": false,
+      "created_at": "2025-01-10T09:00:00.000Z",
+      "updated_at": "2025-03-01T12:00:00.000Z"
+    },
+    "web": {
+      "id": "web",
+      "title": "Marketing site refresh",
+      "repos": [
+        {
+          "root": "/tmp/projects-tui-repos/marketing-site",
+          "remote": "github.com/acme/marketing-site",
+          "added_at": "2025-02-01T08:00:00.000Z"
+        }
+      ],
+      "pinned": false,
+      "archived": false,
+      "created_at": "2025-02-01T08:00:00.000Z",
+      "updated_at": "2025-02-20T16:45:00.000Z"
+    },
+    "legacy": {
+      "id": "legacy",
+      "title": "Legacy billing import",
+      "repos": [
+        {
+          "root": "/tmp/projects-tui-repos/legacy-billing",
+          "remote": "github.com/acme/legacy-billing",
+          "added_at": "2024-11-05T13:20:00.000Z"
+        }
+      ],
+      "pinned": false,
+      "archived": true,
+      "created_at": "2024-11-05T13:20:00.000Z",
+      "updated_at": "2025-01-15T09:10:00.000Z"
+    }
+  }
+}

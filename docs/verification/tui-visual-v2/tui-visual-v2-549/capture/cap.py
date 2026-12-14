@@ -26,7 +26,21 @@ Usage:
          [--settle SEC] [--timeout SEC] [--cwd DIR]
          [--cols N] [--rows N]
          [--surface KEY] [--anchor STR ...] [--forbid STR ...]
+         [--send-wait SEC] [--send ESCAPED ...] [--send-anchor STR ...]
          [--meta DIR] -- env KEY=VAL ... -- argv...
+
+`--send` injects keystrokes into the TUI child's PTY after the
+ready-state anchors pass (ESCAPED uses python escapes: \r, \x1b, \t).
+Each `--send` may be preceded by `--send-wait SEC` for the settle time
+after that keystroke (default 0.6s). `--send-anchor` lists the
+data-bearing anchors that must hold on the FINAL screen before the
+screenshot is written; scenario captures must pass at least one.
+
+When --cols/--rows are given, cap.py resizes the actual Ghostty
+window until the OUTER PTY winsize (the window-side PTY ptylog.py
+runs on) equals the requested grid, then asserts outer == child ==
+requested. The screenshot therefore shows the real resized viewport,
+not a large window with a pinned child grid.
 
 Anchors/forbidden patterns default to anchors.json next to this
 script, keyed by surface name (derived from <name> by stripping a
@@ -140,10 +154,15 @@ def find_window(pid):
     return None
 
 
+def tty_of(pid):
+    tty = sh(["ps", "-o", "tty=", "-p", str(pid)]).stdout.strip()
+    return tty if tty and tty != "??" else None
+
+
 def tty_winsize(pid):
     """(rows, cols) of the PTY the process is attached to."""
-    tty = sh(["ps", "-o", "tty=", "-p", str(pid)]).stdout.strip()
-    if not tty or tty == "??":
+    tty = tty_of(pid)
+    if not tty:
         return None
     try:
         fd = os.open(f"/dev/{tty}", os.O_RDONLY | os.O_NOCTTY | os.O_NONBLOCK)
@@ -155,6 +174,86 @@ def tty_winsize(pid):
         return (rows, cols) if rows and cols else None
     finally:
         os.close(fd)
+
+
+# Keystroke channel: a per-capture fifo that ptylog.py forwards into
+# the child PTY master. (TIOCSTI is denied on the child tty and a
+# plain write to /dev/ttysN lands on the output side.)
+_INJ_FD = None
+_INJ_PATH = None
+
+
+def inject_keys(_pid, data: bytes):
+    """Queue bytes for the child's PTY input via the inject fifo."""
+    global _INJ_FD
+    if not _INJ_PATH:
+        raise CaptureError("no inject fifo for this capture")
+    if _INJ_FD is None:
+        # Blocks until ptylog.py has opened its O_RDWR end — by inject
+        # time the child is ready, so the reader already exists.
+        _INJ_FD = os.open(_INJ_PATH, os.O_WRONLY)
+    os.write(_INJ_FD, data)
+
+
+def find_runner_pid(ghostty_pid):
+    """The ptylog.py descendant of ghostty_pid — it owns the OUTER
+    PTY (the window-side winsize)."""
+    cands = descendants(ghostty_pid)
+    if not cands:
+        return None
+    out = sh(["ps", "-o", "pid=,args=", "-p", ",".join(map(str, cands))]).stdout
+    for line in out.splitlines():
+        parts = line.split(None, 1)
+        if len(parts) == 2 and "ptylog.py" in parts[1]:
+            return int(parts[0])
+    return None
+
+
+def window_pixel_size(win):
+    b = win.get("kCGWindowBounds") or {}
+    w, h = b.get("Width"), b.get("Height")
+    return (float(w), float(h)) if w and h else (None, None)
+
+
+def resize_ghostty_window(pid, win, want_cols, want_rows):
+    """Resize the capture's Ghostty window until the OUTER PTY
+    winsize equals (want_rows, want_cols). Iterates because the
+    cell pixel size and window chrome are not known a priori; each
+    step corrects by the measured cell ratio. Returns the final
+    outer (rows, cols)."""
+    runner = find_runner_pid(pid)
+    if not runner:
+        raise CaptureError("ptylog.py runner not found under ghostty pid")
+    w_px, h_px = window_pixel_size(win)
+    if not w_px or not h_px:
+        raise CaptureError("window bounds unavailable")
+    outer = tty_winsize(runner)
+    if not outer:
+        raise CaptureError("outer PTY winsize unavailable")
+    for _ in range(15):
+        cur_r, cur_c = outer
+        if (cur_r, cur_c) == (want_rows, want_cols):
+            return outer
+        # Estimate px/cell from the CURRENT grid; chrome is absorbed
+        # into the row estimate and corrected by iteration.
+        cell_w = max(w_px / max(cur_c, 1), 1.0)
+        cell_h = max(h_px / max(cur_r, 1), 1.0)
+        new_w = max(200.0, w_px + (want_cols - cur_c) * cell_w)
+        new_h = max(120.0, h_px + (want_rows - cur_r) * cell_h)
+        r = sh(["osascript", "-e",
+                'tell application "System Events" to tell '
+                f'(first process whose unix id is {pid}) to '
+                f'set size of window 1 to {{{int(new_w)}, {int(new_h)}}}'])
+        if r.returncode != 0:
+            raise CaptureError(f"window resize failed: {r.stderr.strip()}")
+        time.sleep(0.4)
+        w_px, h_px = new_w, new_h
+        outer = tty_winsize(runner)
+        if not outer:
+            raise CaptureError("outer PTY winsize lost during resize")
+    raise CaptureError(
+        f"could not resize window to {want_cols}x{want_rows}: "
+        f"outer winsize stuck at {outer[1]}x{outer[0]}")
 
 
 def replay_screen(ts_path, cols, rows):
@@ -210,6 +309,9 @@ def load_anchors(surface, cols=None, rows=None):
 def parse_args(argv):
     settle, timeout, cwd = 8.0, 90.0, None
     anchors, forbids, surface, meta_dir = [], [], None, None
+    send_anchors = []
+    sends = []
+    next_wait = 0.6
     want_cols = want_rows = None
     rest = list(argv)
     while rest:
@@ -235,18 +337,35 @@ def parse_args(argv):
             surface = rest[1]; rest = rest[2:]
         elif a == "--meta":
             meta_dir = Path(rest[1]); rest = rest[2:]
+        elif a == "--send-wait":
+            next_wait = float(rest[1]); rest = rest[2:]
+        elif a == "--send":
+            raw = rest[1]
+            try:
+                text = raw.encode().decode("unicode_escape")
+            except Exception:
+                text = raw
+            sends.append((text, next_wait))
+            next_wait = 0.6
+            rest = rest[2:]
+        elif a == "--send-anchor":
+            send_anchors.append(rest[1]); rest = rest[2:]
         else:
             break
-    return settle, timeout, cwd, anchors, forbids, surface, meta_dir, rest, want_cols, want_rows
+    return (settle, timeout, cwd, anchors, forbids, surface, meta_dir,
+            rest, want_cols, want_rows, sends, send_anchors)
 
 
 def main():
     if len(sys.argv) < 4:
         sys.exit(__doc__)
     name, theme, out = sys.argv[1], sys.argv[2], sys.argv[3]
-    settle, timeout, cwd, anchors, forbids, surface, meta_dir, rest, want_cols, want_rows = parse_args(
+    (settle, timeout, cwd, anchors, forbids, surface, meta_dir, rest,
+     want_cols, want_rows, sends, send_anchors) = parse_args(
         sys.argv[4:]
     )
+    if sends and not send_anchors:
+        sys.exit("--send requires at least one --send-anchor")
     if "--" in rest:
         i = rest.index("--")
         env_tokens, argv = rest[:i], rest[i + 1 :]
@@ -269,6 +388,13 @@ def main():
     runner = RUNNERS / f"{stem}.sh"
     ts_path = WORK / f"{stem}.typescript"
     exit_path = WORK / f"{stem}.exit"
+    inj_path = WORK / f"{stem}.inject"
+    try:
+        os.mkfifo(inj_path)
+    except FileExistsError:
+        pass
+    global _INJ_PATH
+    _INJ_PATH = str(inj_path)
     env = {}
     for t in env_tokens:
         k, v = t.split("=", 1)
@@ -301,6 +427,7 @@ def main():
         # geometry regardless of the emulator window's pixel size.
         lines.append(f"export PTYLOG_COLS={want_cols}")
         lines.append(f"export PTYLOG_ROWS={want_rows}")
+    lines.append(f"export PTYLOG_INJECT={shlex.quote(str(inj_path))}")
     cmd = " ".join(shlex.quote(a) for a in argv)
     # ptylog.py tees the child's PTY output to our stdout AND to the
     # typescript unbuffered, propagates winsize, and writes the exit
@@ -385,6 +512,63 @@ def main():
                 f"grid mismatch: want {want_cols}x{want_rows}, got {cols}x{rows}"
             )
 
+        outer_size = None
+        if want_cols and want_rows:
+            # Resize the REAL Ghostty window so the outer PTY winsize
+            # equals the requested grid — the screenshot then shows an
+            # honestly resized viewport, not a pinned child inside a
+            # large window (#549 R4).
+            outer_size = resize_ghostty_window(pid, win, want_cols, want_rows)
+            time.sleep(0.5)
+            outer_size = tty_winsize(find_runner_pid(pid))
+            child_size = tty_winsize(child)
+            if outer_size != (want_rows, want_cols):
+                raise CaptureError(
+                    f"outer/inner winsize mismatch after resize: "
+                    f"outer={outer_size} child={child_size} "
+                    f"want={(want_rows, want_cols)}"
+                )
+            if child_size != (want_rows, want_cols):
+                raise CaptureError(
+                    f"child winsize mismatch: child={child_size} "
+                    f"want={(want_rows, want_cols)}"
+                )
+
+        # Scenario keystrokes: inject into the child PTY, then require
+        # the final-state anchors before any pixel is written.
+        for text, wait in sends:
+            inject_keys(child, text.encode())
+            time.sleep(wait)
+
+        final_anchors = send_anchors or anchors
+        if sends or want_cols:
+            fdeadline = min(deadline, time.time() + settle + 5)
+            fmiss = list(final_anchors)
+            while time.time() < fdeadline:
+                if exit_path.exists():
+                    rc = exit_path.read_text().strip()
+                    raise CaptureError(f"child exited early, status={rc}")
+                size = tty_winsize(child)
+                if size:
+                    rows, cols = size
+                    screen = replay_screen(ts_path, cols, rows)
+                    if screen is not None:
+                        text = screen_text(screen)
+                        bad = [f for f in forbids if f in text]
+                        if bad:
+                            raise CaptureError(
+                                f"forbidden text on screen: {bad}")
+                        if alt_screen_active(
+                                Path(ts_path).read_bytes()):
+                            fmiss = [a for a in final_anchors
+                                     if a not in text]
+                            if not fmiss:
+                                break
+                time.sleep(0.4)
+            if fmiss:
+                raise CaptureError(
+                    f"final-state anchors missing: {fmiss}")
+
         # Brief settle so the frame is stable, then capture OUR window.
         time.sleep(0.7)
         subprocess.run(
@@ -407,6 +591,8 @@ def main():
                         "child_pid": child,
                         "typescript": str(ts_path),
                         "runner": str(runner),
+                        "outer_winsize": list(outer_size) if outer_size else None,
+                        "sends": [s for s, _ in sends],
                         "captured_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
                     },
                     indent=1,
@@ -418,6 +604,14 @@ def main():
             f"pid={pid} child={child} grid={cols}x{rows}"
         )
     finally:
+        global _INJ_FD
+        if _INJ_FD is not None:
+            try:
+                os.close(_INJ_FD)
+            except OSError:
+                pass
+            _INJ_FD = None
+        _INJ_PATH = None
         if pid:
             try:
                 os.kill(pid, signal.SIGTERM)

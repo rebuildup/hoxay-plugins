@@ -1,0 +1,95 @@
+From 28ffcc2509775edc5a5b18ed48c05f137b54d5ba Mon Sep 17 00:00:00 2001
+From: t <t@example.com>
+Date: Tue, 8 Dec 2026 16:38:00 +0900
+Subject: [PATCH 1/2] init
+
+---
+ src/main.rs | 1 +
+ 1 file changed, 1 insertion(+)
+ create mode 100644 src/main.rs
+
+diff --git a/src/main.rs b/src/main.rs
+new file mode 100644
+index 0000000..ca05282
+--- /dev/null
++++ b/src/main.rs
+@@ -0,0 +1 @@
++fn a() {}
+-- 
+2.56.1
+
+
+From 46be9871941ef112f8f87101adf87431b5bd29d7 Mon Sep 17 00:00:00 2001
+From: t <t@example.com>
+Date: Tue, 8 Dec 2026 16:38:03 +0900
+Subject: [PATCH 2/2] expand fixture files
+
+---
+ src/extra.rs |  1 +
+ src/lib.rs   |  7 +++++++
+ src/main.rs  | 33 ++++++++++++++++++++++++++++++++-
+ 3 files changed, 40 insertions(+), 1 deletion(-)
+ create mode 100644 src/extra.rs
+ create mode 100644 src/lib.rs
+
+diff --git a/src/extra.rs b/src/extra.rs
+new file mode 100644
+index 0000000..77c3e26
+--- /dev/null
++++ b/src/extra.rs
+@@ -0,0 +1 @@
++fn b() {}
+diff --git a/src/lib.rs b/src/lib.rs
+new file mode 100644
+index 0000000..5eda462
+--- /dev/null
++++ b/src/lib.rs
+@@ -0,0 +1,7 @@
++pub fn util_add(a: i32, b: i32) -> i32 {
++    a + b
++}
++
++pub fn util_mul(a: i32, b: i32) -> i32 {
++    a * b
++}
+diff --git a/src/main.rs b/src/main.rs
+index ca05282..56a44bb 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -1 +1,32 @@
+-fn a() {}
++fn alpha() -> i32 {
++    let base = 10;
++    base * 2
++}
++
++fn beta(name: &str) -> String {
++    format!("hello {name}")
++}
++
++fn gamma(items: &[i32]) -> i32 {
++    items.iter().sum()
++}
++
++fn delta(flag: bool) -> &'static str {
++    if flag {
++        "on"
++    } else {
++        "off"
++    }
++}
++
++fn epsilon() -> Vec<i32> {
++    vec![1, 2, 3, 4, 5]
++}
++
++fn zeta() -> i32 {
++    42
++}
++
++fn eta() -> bool {
++    true
++}
+-- 
+2.56.1
+

@@ -1,14 +1,24 @@
 {
-  "name": "git-dark",
-  "theme": "dark",
-  "surface": "git",
-  "cols": 120,
-  "rows": 36,
-  "anchors": ["git-tui-repo", "src/lib.rs", "src/scratch.txt", "staged (1)"],
-  "window_id": 24402,
-  "ghostty_pid": 62680,
-  "child_pid": 62685,
-  "typescript": "/tmp/tui-capture/work/git-dark-1796748611.typescript",
-  "runner": "/tmp/tui-capture/runners/git-dark-1796748611.sh",
-  "captured_at": "2026-12-09T01:50:14+0900"
+ "name": "git-dark",
+ "theme": "dark",
+ "surface": "git",
+ "cols": 120,
+ "rows": 36,
+ "anchors": [
+  "git-tui-repo",
+  "src/lib.rs",
+  "src/scratch.txt",
+  "staged (1)"
+ ],
+ "window_id": 28275,
+ "ghostty_pid": 29358,
+ "child_pid": 29364,
+ "typescript": "/tmp/tui-capture/work/git-dark-1796811321.typescript",
+ "runner": "/tmp/tui-capture/runners/git-dark-1796811321.sh",
+ "outer_winsize": [
+  36,
+  120
+ ],
+ "sends": [],
+ "captured_at": "2026-12-09T19:15:28+0900"
 }

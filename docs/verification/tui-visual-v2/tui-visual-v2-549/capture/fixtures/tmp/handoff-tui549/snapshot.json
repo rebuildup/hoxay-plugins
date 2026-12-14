@@ -1,0 +1,101 @@
+{
+  "session": {
+    "name": "tui549"
+  },
+  "workspaces": [
+    {
+      "workspace_id": "w1",
+      "label": "main"
+    },
+    {
+      "workspace_id": "w2",
+      "label": "scratch"
+    }
+  ],
+  "tabs": [
+    {
+      "tab_id": "w1:t1",
+      "workspace_id": "w1",
+      "label": "agents"
+    },
+    {
+      "tab_id": "w2:t1",
+      "workspace_id": "w2",
+      "label": "scratch"
+    }
+  ],
+  "panes": [
+    {
+      "pane_id": "w1:p1",
+      "workspace_id": "w1",
+      "tab_id": "w1:t1",
+      "title": "api service",
+      "cwd": "/tmp/handoff-seed/api-svc"
+    },
+    {
+      "pane_id": "w1:p2",
+      "workspace_id": "w1",
+      "tab_id": "w1:t1",
+      "title": "Fix flaky retry test",
+      "cwd": "/tmp/handoff-seed/api-svc",
+      "focused": true
+    },
+    {
+      "pane_id": "w1:p3",
+      "workspace_id": "w1",
+      "tab_id": "w1:t1",
+      "title": "permission prompt needed",
+      "cwd": "/tmp/handoff-seed/hoxay"
+    },
+    {
+      "pane_id": "w1:p4",
+      "workspace_id": "w1",
+      "tab_id": "w1:t1",
+      "title": "docs sweep",
+      "cwd": "/tmp/handoff-seed/docs"
+    },
+    {
+      "pane_id": "w1:p5",
+      "workspace_id": "w1",
+      "tab_id": "w1:t1",
+      "title": "review queue",
+      "cwd": "/tmp/handoff-seed/review"
+    },
+    {
+      "pane_id": "w1:p6",
+      "workspace_id": "w1",
+      "tab_id": "w1:t1",
+      "title": "release notes",
+      "cwd": "/tmp/handoff-seed/relnotes"
+    },
+    {
+      "pane_id": "w2:p1",
+      "workspace_id": "w2",
+      "tab_id": "w2:t1",
+      "title": "scratch pad",
+      "cwd": "/tmp/handoff-seed/scratch"
+    }
+  ],
+  "agents": {
+    "w1:p2": {
+      "agent": "claude",
+      "agent_status": "working",
+      "state_change_seq": 41,
+      "cwd": "/tmp/handoff-seed/api-svc",
+      "agent_session": {
+        "source": "claude",
+        "value": "sess-claude-1"
+      }
+    },
+    "w1:p3": {
+      "agent": "codex",
+      "agent_status": "blocked",
+      "state_change_seq": 7,
+      "cwd": "/tmp/handoff-seed/hoxay",
+      "agent_session": {
+        "source": "codex",
+        "value": "sess-codex-1"
+      }
+    }
+  }
+}

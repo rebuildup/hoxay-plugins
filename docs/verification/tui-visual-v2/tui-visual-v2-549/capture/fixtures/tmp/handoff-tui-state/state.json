@@ -1,0 +1,293 @@
+{
+  "version": 1,
+  "handoffs": {
+    "ho-mxba9sam-f001ffcc": {
+      "contract": "herdr-plugins.handoff/v1",
+      "id": "ho-mxba9sam-f001ffcc",
+      "created_at": "2026-12-01T03:35:28.364Z",
+      "updated_at": "2026-12-01T03:35:28.364Z",
+      "status": "delivered",
+      "strategy": "portable_context",
+      "transfer": {
+        "host": "mac",
+        "herdr_session": "tui549",
+        "session_key": "mac /private/tmp/handoff-tui549/herdr.sock",
+        "workspace_id": "w1",
+        "tab_id": "w1:t1",
+        "pane_id": "w1:p1",
+        "cwd": "/tmp/handoff-seed/api-svc",
+        "provider_kind": null,
+        "agent_session": null,
+        "state_change_seq": null
+      },
+      "target": null,
+      "payload": {
+        "refs": [],
+        "excerpt": {
+          "text": "session-handoff-api-retry investigation notes",
+          "truncated": false,
+          "source": "note"
+        }
+      },
+      "execution": {
+        "decided_at": "2026-12-02T03:35:28.364Z",
+        "strategy_used": "portable_context",
+        "provider_kind": "claude",
+        "decision": "portable payload delivered to existing pane",
+        "resume_args": null,
+        "target": {
+          "pane_id": "w1:p6",
+          "workspace_id": "w1",
+          "tab_id": "w1:t1",
+          "created": false
+        },
+        "agent": {
+          "name": "claude",
+          "kind": "claude",
+          "pane_id": "w1:p6",
+          "agent_session": {
+            "agent": "claude",
+            "kind": "session",
+            "value": "sess-dst-1"
+          },
+          "state_change_seq": 12.0,
+          "agent_status": "working"
+        },
+        "error": null,
+        "cleaned_up": false,
+        "observed": {
+          "agent_status": "working",
+          "pane_present": true,
+          "checked_at": "2026-12-02T03:35:28.364Z"
+        }
+      }
+    },
+    "ho-mxba9sez-e0f273c2": {
+      "contract": "herdr-plugins.handoff/v1",
+      "id": "ho-mxba9sez-e0f273c2",
+      "created_at": "2026-12-02T03:35:28.364Z",
+      "updated_at": "2026-12-02T03:35:28.364Z",
+      "status": "failed",
+      "strategy": "native_resume",
+      "transfer": {
+        "host": "mac",
+        "herdr_session": "tui549",
+        "session_key": "mac /private/tmp/handoff-tui549/herdr.sock",
+        "workspace_id": "w1",
+        "tab_id": "w1:t1",
+        "pane_id": "w1:p2",
+        "cwd": "/tmp/handoff-seed/api-svc",
+        "provider_kind": "claude",
+        "agent_session": {
+          "value": "sess-claude-1"
+        },
+        "state_change_seq": 41.0
+      },
+      "target": null,
+      "payload": {
+        "refs": [],
+        "excerpt": {
+          "text": "continue-claude-api-svc investigation notes",
+          "truncated": false,
+          "source": "note"
+        }
+      },
+      "execution": {
+        "decided_at": "2026-12-06T02:35:28.364Z",
+        "strategy_used": "native_resume",
+        "provider_kind": "claude",
+        "decision": "native resume argv accepted; prompt submission rejected",
+        "resume_args": null,
+        "target": {
+          "pane_id": "w1:p6",
+          "workspace_id": "w1",
+          "tab_id": "w1:t1",
+          "created": false
+        },
+        "agent": {
+          "name": "claude",
+          "kind": "claude",
+          "pane_id": "w1:p6",
+          "agent_session": {
+            "agent": "claude",
+            "kind": "session",
+            "value": "sess-dst-1"
+          },
+          "state_change_seq": 12.0,
+          "agent_status": "idle"
+        },
+        "prompt": null,
+        "error": {
+          "step": "prompt",
+          "message": "target pane exited before prompt delivery",
+          "at": "2026-12-06T02:35:28.364Z"
+        },
+        "cleaned_up": false,
+        "observed": {
+          "agent_status": "idle",
+          "pane_present": true,
+          "checked_at": "2026-12-06T02:35:28.364Z"
+        }
+      }
+    },
+    "ho-mxba9sjt-07952fa4": {
+      "contract": "herdr-plugins.handoff/v1",
+      "id": "ho-mxba9sjt-07952fa4",
+      "created_at": "2026-12-03T03:35:28.364Z",
+      "updated_at": "2026-12-03T03:35:28.364Z",
+      "status": "superseded",
+      "strategy": "checkpoint_ref",
+      "transfer": {
+        "host": "mac",
+        "herdr_session": "tui549",
+        "session_key": "mac /private/tmp/handoff-tui549/herdr.sock",
+        "workspace_id": "w1",
+        "tab_id": "w1:t1",
+        "pane_id": "w1:p3",
+        "cwd": "/tmp/handoff-seed/hoxay",
+        "provider_kind": "codex",
+        "agent_session": {
+          "value": "sess-codex-1"
+        },
+        "state_change_seq": 7.0
+      },
+      "target": null,
+      "payload": {
+        "refs": [],
+        "excerpt": {
+          "text": "resume-nightly-checkpoint investigation notes",
+          "truncated": false,
+          "source": "note"
+        }
+      }
+    },
+    "ho-mxba9soe-7d51848d": {
+      "contract": "herdr-plugins.handoff/v1",
+      "id": "ho-mxba9soe-7d51848d",
+      "created_at": "2026-12-05T03:35:28.364Z",
+      "updated_at": "2026-12-05T03:35:28.364Z",
+      "status": "done",
+      "strategy": "manual",
+      "transfer": {
+        "host": "mac",
+        "herdr_session": "tui549",
+        "session_key": "mac /private/tmp/handoff-tui549/herdr.sock",
+        "workspace_id": "w1",
+        "tab_id": "w1:t1",
+        "pane_id": "w1:p4",
+        "cwd": "/tmp/handoff-seed/docs",
+        "provider_kind": null,
+        "agent_session": null,
+        "state_change_seq": null
+      },
+      "target": null,
+      "payload": {
+        "refs": [],
+        "excerpt": {
+          "text": "manual-context-pack investigation notes",
+          "truncated": false,
+          "source": "note"
+        }
+      },
+      "execution": {
+        "decided_at": "2026-12-06T02:35:28.364Z",
+        "strategy_used": "portable_context",
+        "provider_kind": "claude",
+        "decision": "manual strategy kept; payload delivered to existing pane",
+        "resume_args": null,
+        "target": {
+          "pane_id": "w1:p5",
+          "workspace_id": "w1",
+          "tab_id": "w1:t1",
+          "created": false
+        },
+        "agent": {
+          "name": "codex",
+          "kind": "codex",
+          "pane_id": "w1:p5",
+          "agent_session": {
+            "agent": "codex",
+            "kind": "session",
+            "value": "sess-dst-2"
+          },
+          "state_change_seq": 3.0,
+          "agent_status": "idle"
+        },
+        "prompt": null,
+        "error": null,
+        "cleaned_up": false,
+        "observed": {
+          "agent_status": "working",
+          "pane_present": true,
+          "checked_at": "2026-12-06T02:35:28.364Z"
+        }
+      }
+    },
+    "ho-mxba9st1-085493ee": {
+      "contract": "herdr-plugins.handoff/v1",
+      "id": "ho-mxba9st1-085493ee",
+      "created_at": "2026-12-06T01:35:28.364Z",
+      "updated_at": "2026-12-06T01:35:28.364Z",
+      "status": "ready",
+      "strategy": "portable_context",
+      "transfer": {
+        "host": "mac",
+        "herdr_session": "tui549",
+        "session_key": "mac /private/tmp/handoff-tui549/herdr.sock",
+        "workspace_id": "w1",
+        "tab_id": "w1:t1",
+        "pane_id": "w1:p2",
+        "cwd": "/tmp/handoff-seed/api-svc",
+        "provider_kind": "claude",
+        "agent_session": {
+          "value": "sess-claude-1"
+        },
+        "state_change_seq": 41.0
+      },
+      "target": null,
+      "payload": {
+        "refs": [],
+        "excerpt": {
+          "text": "second-handoff-same-pane investigation notes",
+          "truncated": false,
+          "source": "note"
+        }
+      }
+    },
+    "ho-mxba9w41-30ca5153": {
+      "contract": "herdr-plugins.handoff/v1",
+      "id": "ho-mxba9w41-30ca5153",
+      "created_at": "2026-12-06T03:05:28.364Z",
+      "updated_at": "2026-12-06T03:05:28.364Z",
+      "status": "pending",
+      "strategy": "native_resume",
+      "transfer": {
+        "host": "mac",
+        "herdr_session": "tui549",
+        "session_key": "mac /private/tmp/handoff-tui549/herdr.sock",
+        "workspace_id": "w1",
+        "tab_id": "w1:t1",
+        "pane_id": "w1:p3",
+        "cwd": "/tmp/handoff-seed/hoxay",
+        "provider_kind": "codex",
+        "agent_session": {
+          "value": "sess-codex-1"
+        },
+        "state_change_seq": 7.0
+      },
+      "target": null,
+      "payload": {
+        "refs": [],
+        "excerpt": {
+          "text": "child continuation spawned from parent handoff",
+          "truncated": false,
+          "source": "note"
+        }
+      },
+      "relationship": {
+        "kind": "subagent_spawn",
+        "parent_id": "ho-mxba9st1-085493ee"
+      }
+    }
+  }
+}

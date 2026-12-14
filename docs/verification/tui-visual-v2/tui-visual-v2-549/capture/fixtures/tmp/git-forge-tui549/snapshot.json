@@ -1,0 +1,12 @@
+{
+  "session": {"name": "tui549f"},
+  "workspaces": [{"workspace_id": "w1", "label": "main"}],
+  "tabs": [{"tab_id": "w1:t1", "workspace_id": "w1", "label": "agents"}],
+  "panes": [
+    {"pane_id": "w1:p1", "workspace_id": "w1", "tab_id": "w1:t1",
+     "title": "herdr-plugin", "cwd": "/Users/rebui/work/herdr-plugin", "focused": true},
+    {"pane_id": "w1:p2", "workspace_id": "w1", "tab_id": "w1:t1",
+     "title": "scratch", "cwd": "/tmp"}
+  ],
+  "agents": {}
+}

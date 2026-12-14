@@ -1,0 +1,3 @@
+{
+  "defaultScripts": ["check", "test", "build"]
+}

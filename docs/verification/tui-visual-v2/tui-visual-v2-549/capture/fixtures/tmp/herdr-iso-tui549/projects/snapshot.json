@@ -1,0 +1,15 @@
+{
+  "session": { "name": "tui549" },
+  "panes": [
+    { "pane_id": "w1:p1", "cwd": "/Users/rebui/work/my-web-2026" },
+    { "pane_id": "w2:p1", "cwd": "/Users/rebui/work/hoxay" },
+    { "pane_id": "w3:p1", "cwd": "/Users/rebui/work/herdr-plugin" },
+    { "pane_id": "w4:p1", "cwd": "/Users/rebui/work/tastile" },
+    { "pane_id": "w5:p1", "cwd": "/Users/rebui/work/Aulymo_v04" },
+    { "pane_id": "w6:p1", "cwd": "/Users/rebui/work/ty-plus" },
+    { "pane_id": "w7:p1", "cwd": "/Users/rebui/work/ae-a8n" },
+    { "pane_id": "w8:p1", "cwd": "/Users/rebui/work/ac" },
+    { "pane_id": "w9:p1", "cwd": "/Users/rebui/work/video-editor-concept" }
+  ],
+  "agents": []
+}

@@ -1,618 +1,1110 @@
 {
-  "generated_from": "capture/manifest.py",
-  "source_sha": "20cbc39eba1fae0b4c553f433c9e3eef4fa295ab",
-  "captures": [
-    {
-      "asset": "real-pixels/artifacts-dark.capture.png",
-      "kind": "real-pixel",
-      "surface": "artifacts",
-      "scenario": "artifacts",
-      "theme": "dark",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {
-        "/tmp/artifacts-tui-snapshot.json": "5ee03007fe6b825f64087e15e9b115c2c1ee4da4d89c539bee47c47c09a8f3aa",
-        "/tmp/artifacts-tui-state": "f079e0a81e3004fe0a6882fbb9d4e1db4ba248766a761e07fe9de1ef26250a8a"
-      },
-      "typescript_sha256": "e2a9cbe32b0ed065352c74baada8d6fee86a71f72a9a4f12af3dd5b4ded9509b",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:42:58+0900"
-    },
-    {
-      "asset": "real-pixels/artifacts-light.capture.png",
-      "kind": "real-pixel",
-      "surface": "artifacts",
-      "scenario": "artifacts",
-      "theme": "light",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {
-        "/tmp/artifacts-tui-snapshot.json": "5ee03007fe6b825f64087e15e9b115c2c1ee4da4d89c539bee47c47c09a8f3aa",
-        "/tmp/artifacts-tui-state": "f079e0a81e3004fe0a6882fbb9d4e1db4ba248766a761e07fe9de1ef26250a8a"
-      },
-      "typescript_sha256": "56e392714242ce1f598ca4058c5f7f98c8805452430ef4f0c586ed548a7f2cea",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:46:30+0900"
-    },
-    {
-      "asset": "real-pixels/automations-dark.capture.png",
-      "kind": "real-pixel",
-      "surface": "automations",
-      "scenario": "automations",
-      "theme": "dark",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {
-        "/tmp/auto-tui-state/state.json": "939416c6c7188ebc562d6530c80e8ce50bafb3315845cc1eb6b9dc9a3155cdae",
-        "/tmp/auto-tui549/herdr.sock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-        "/tmp/auto-tui549/snapshot.json": "872de79b5195b40edb5c0c98830fef3305373a48d63d8a1fbf807de9d507804b"
-      },
-      "typescript_sha256": "55f3f717c693cdbd0676400536b81f49d513f2417a2df711e8fafc77f07ff835",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:50:38+0900"
-    },
-    {
-      "asset": "real-pixels/automations-light.capture.png",
-      "kind": "real-pixel",
-      "surface": "automations",
-      "scenario": "automations",
-      "theme": "light",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {
-        "/tmp/auto-tui-state/state.json": "939416c6c7188ebc562d6530c80e8ce50bafb3315845cc1eb6b9dc9a3155cdae",
-        "/tmp/auto-tui549/herdr.sock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-        "/tmp/auto-tui549/snapshot.json": "872de79b5195b40edb5c0c98830fef3305373a48d63d8a1fbf807de9d507804b"
-      },
-      "typescript_sha256": "5047b79d5ec6f56f6d94207dd6d1a417e1f67639af3d7aa2ca854385e6e79454",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:51:07+0900"
-    },
-    {
-      "asset": "real-pixels/checkpoints-dark.capture.png",
-      "kind": "real-pixel",
-      "surface": "checkpoints",
-      "scenario": "checkpoints",
-      "theme": "dark",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {
-        "/tmp/ckpt-tui-state": "dd27a98f7e7e44bdc9686ef29b59fb3177243a964c575ed4a8cf76a2e7b36082",
-        "/tmp/ckpt-tui-config": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-      },
-      "typescript_sha256": "80d79896afa35ad3ffb1ab2954eaa1546f077d1e67e9ffb85227b8d808ffe1cb",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:44:21+0900"
-    },
-    {
-      "asset": "real-pixels/checkpoints-light.capture.png",
-      "kind": "real-pixel",
-      "surface": "checkpoints",
-      "scenario": "checkpoints",
-      "theme": "light",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {
-        "/tmp/ckpt-tui-state": "dd27a98f7e7e44bdc9686ef29b59fb3177243a964c575ed4a8cf76a2e7b36082",
-        "/tmp/ckpt-tui-config": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-      },
-      "typescript_sha256": "d45357a963df8e66b21fe2a7e4b3188f7f77a5ef9612726ae648abc131433bae",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:47:45+0900"
-    },
-    {
-      "asset": "real-pixels/controls-dark.capture.png",
-      "kind": "real-pixel",
-      "surface": "controls",
-      "scenario": "controls",
-      "theme": "dark",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {
-        "/tmp/herdr-iso-tui549/controls/snapshot.json": "e1cba2b8fdffaf064ff615061e2a5a2a39ee9888bd4e045dc02b2f4faa30256d"
-      },
-      "typescript_sha256": "0a92b87844991d73dfb944dacee3ef1c4faa74340cd6366ea4e4dc7629e3c81c",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:43:13+0900"
-    },
-    {
-      "asset": "real-pixels/controls-light.capture.png",
-      "kind": "real-pixel",
-      "surface": "controls",
-      "scenario": "controls",
-      "theme": "light",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {
-        "/tmp/herdr-iso-tui549/controls/snapshot.json": "e1cba2b8fdffaf064ff615061e2a5a2a39ee9888bd4e045dc02b2f4faa30256d"
-      },
-      "typescript_sha256": "6cda85e4fd99a7bdd5ec27b44d19b503f8f5ad6e0fc43d32cb0c6e7d46fe2561",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:46:43+0900"
-    },
-    {
-      "asset": "real-pixels/conversations-dark.capture.png",
-      "kind": "real-pixel",
-      "surface": "conversations",
-      "scenario": "conversations",
-      "theme": "dark",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {
-        "/tmp/conv-tui-snapshot.json": "ba28f09f52525cd456c15aeb666f08513d88ef75b6ba48c7dffebb71948f80c9",
-        "/tmp/conv-tui-state": "6662c3d33095ee605789033d93043c5a6cbbdbbd3c9f573983abf8e97f85d97e"
-      },
-      "typescript_sha256": "00da1585b1d425b44084663360be39cc6c842d49edcf7b32b0a0f0c3d98c455a",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:43:05+0900"
-    },
-    {
-      "asset": "real-pixels/conversations-light.capture.png",
-      "kind": "real-pixel",
-      "surface": "conversations",
-      "scenario": "conversations",
-      "theme": "light",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {
-        "/tmp/conv-tui-snapshot.json": "ba28f09f52525cd456c15aeb666f08513d88ef75b6ba48c7dffebb71948f80c9",
-        "/tmp/conv-tui-state": "6662c3d33095ee605789033d93043c5a6cbbdbbd3c9f573983abf8e97f85d97e"
-      },
-      "typescript_sha256": "14a5932d8fc2fa79984ea371e27c6e4a903edd67c91b201872dcff0c0602b92e",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:46:37+0900"
-    },
-    {
-      "asset": "real-pixels/git-dark.capture.png",
-      "kind": "real-pixel",
-      "surface": "git",
-      "scenario": "git",
-      "theme": "dark",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {
-        "/tmp/git-tui-repo": "c7b9c52fc4835b85d2230aea39d6092f4ad6468210a50e69b29cf6abc4928f16"
-      },
-      "typescript_sha256": "3f2071bd60978197309765cbccdd2356175073f8c0b78d09d61f706f057932a4",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:50:14+0900"
-    },
-    {
-      "asset": "real-pixels/git-forge-dark.capture.png",
-      "kind": "real-pixel",
-      "surface": "git-forge",
-      "scenario": "git-forge",
-      "theme": "dark",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {
-        "/tmp/git-forge-tui549/snapshot.json": "ecd8e47d31465210015d118dd42f27a24b9afb7478de1edc001d7aedbc803071",
-        "/tmp/git-forge-tui549/gh-stub": "missing"
-      },
-      "typescript_sha256": "69073fed5a8857f1b1e4a12e6ae01edb499052eb274cae911dab2fc974c0ba40",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:42:01+0900"
-    },
-    {
-      "asset": "real-pixels/git-forge-light.capture.png",
-      "kind": "real-pixel",
-      "surface": "git-forge",
-      "scenario": "git-forge",
-      "theme": "light",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {
-        "/tmp/git-forge-tui549/snapshot.json": "ecd8e47d31465210015d118dd42f27a24b9afb7478de1edc001d7aedbc803071",
-        "/tmp/git-forge-tui549/gh-stub": "missing"
-      },
-      "typescript_sha256": "5d5837d25cf42ff179b6c2c6efb7ad7c69613062f6865b82160f60d6d7371e0d",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:45:51+0900"
-    },
-    {
-      "asset": "real-pixels/git-light.capture.png",
-      "kind": "real-pixel",
-      "surface": "git",
-      "scenario": "git",
-      "theme": "light",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {
-        "/tmp/git-tui-repo": "c7b9c52fc4835b85d2230aea39d6092f4ad6468210a50e69b29cf6abc4928f16"
-      },
-      "typescript_sha256": "9b3bc79f77a276f99cd0948ed5e34971c285fde7b338560ddbdd12af213dc0d3",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:50:44+0900"
-    },
-    {
-      "asset": "real-pixels/git-split-dark.capture.png",
-      "kind": "real-pixel",
-      "surface": "git",
-      "scenario": "git-split",
-      "theme": "dark",
-      "frame": "ready-state (anchors.json)",
-      "grid": "48x30",
-      "fixture": {
-        "/tmp/git-tui-repo": "c7b9c52fc4835b85d2230aea39d6092f4ad6468210a50e69b29cf6abc4928f16"
-      },
-      "typescript_sha256": "e4e3037522576b958ed6fe1b9e404eeee578319cb02d526b94113d05d860416f",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:50:20+0900"
-    },
-    {
-      "asset": "real-pixels/git-split-light.capture.png",
-      "kind": "real-pixel",
-      "surface": "git",
-      "scenario": "git-split",
-      "theme": "light",
-      "frame": "ready-state (anchors.json)",
-      "grid": "48x30",
-      "fixture": {
-        "/tmp/git-tui-repo": "c7b9c52fc4835b85d2230aea39d6092f4ad6468210a50e69b29cf6abc4928f16"
-      },
-      "typescript_sha256": "4e738e31b53e5402c661917f3b7f702b5c3c4e47a1b7b10b442e2b66671bb5ac",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:50:49+0900"
-    },
-    {
-      "asset": "real-pixels/handoff-dark.capture.png",
-      "kind": "real-pixel",
-      "surface": "handoff",
-      "scenario": "handoff",
-      "theme": "dark",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {
-        "/tmp/handoff-tui549/snapshot.json": "2ff83110e693e2aceaa255ae6bdd71f37ef41ecc07b2b48730c3c0e6958ca627",
-        "/tmp/handoff-tui-state": "845aa19464d7b53e8d383d2fff322ecdf1cfc73707a81ccbcf56431e500f8cb8"
-      },
-      "typescript_sha256": "45abbaa68f36cc3b92d1701100c0a6fa8ee6f92f07d5c94bd508644cb76c04a6",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:44:34+0900"
-    },
-    {
-      "asset": "real-pixels/handoff-light.capture.png",
-      "kind": "real-pixel",
-      "surface": "handoff",
-      "scenario": "handoff",
-      "theme": "light",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {
-        "/tmp/handoff-tui549/snapshot.json": "2ff83110e693e2aceaa255ae6bdd71f37ef41ecc07b2b48730c3c0e6958ca627",
-        "/tmp/handoff-tui-state": "845aa19464d7b53e8d383d2fff322ecdf1cfc73707a81ccbcf56431e500f8cb8"
-      },
-      "typescript_sha256": "85763347173d933250d0ac2771513d5801f92d7267c3e031251303b6260d49f0",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:47:51+0900"
-    },
-    {
-      "asset": "real-pixels/inbox-dark.capture.png",
-      "kind": "real-pixel",
-      "surface": "inbox",
-      "scenario": "inbox",
-      "theme": "dark",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {
-        "/tmp/inbox-tui549/snapshot.json": "872de79b5195b40edb5c0c98830fef3305373a48d63d8a1fbf807de9d507804b",
-        "/tmp/inbox-tui549/xdg-state": "ff8ab2b9332b15c3cbeec2434059343e620afc1b8faf91a5126330c322700bfd"
-      },
-      "typescript_sha256": "8ba44ce82756f36ebd8511b1193fff9042cb006c20a145351c977831f8304393",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:42:05+0900"
-    },
-    {
-      "asset": "real-pixels/inbox-light.capture.png",
-      "kind": "real-pixel",
-      "surface": "inbox",
-      "scenario": "inbox",
-      "theme": "light",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {
-        "/tmp/inbox-tui549/snapshot.json": "872de79b5195b40edb5c0c98830fef3305373a48d63d8a1fbf807de9d507804b",
-        "/tmp/inbox-tui549/xdg-state": "ff8ab2b9332b15c3cbeec2434059343e620afc1b8faf91a5126330c322700bfd"
-      },
-      "typescript_sha256": "de97a2b3a64b8ae4540f40fff808fd845336cf76eef5438b6128861f59ed56bd",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:46:01+0900"
-    },
-    {
-      "asset": "real-pixels/inbox-split-dark.capture.png",
-      "kind": "real-pixel",
-      "surface": "inbox",
-      "scenario": "inbox-split",
-      "theme": "dark",
-      "frame": "ready-state (anchors.json)",
-      "grid": "48x30",
-      "fixture": {
-        "/tmp/inbox-tui549/snapshot.json": "872de79b5195b40edb5c0c98830fef3305373a48d63d8a1fbf807de9d507804b",
-        "/tmp/inbox-tui549/xdg-state": "ff8ab2b9332b15c3cbeec2434059343e620afc1b8faf91a5126330c322700bfd"
-      },
-      "typescript_sha256": "0e9df431e6f2324667ccd80c64d626a0f505c9f443db362137d3fba2add5d062",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:42:09+0900"
-    },
-    {
-      "asset": "real-pixels/inbox-split-light.capture.png",
-      "kind": "real-pixel",
-      "surface": "inbox",
-      "scenario": "inbox-split",
-      "theme": "light",
-      "frame": "ready-state (anchors.json)",
-      "grid": "48x30",
-      "fixture": {
-        "/tmp/inbox-tui549/snapshot.json": "872de79b5195b40edb5c0c98830fef3305373a48d63d8a1fbf807de9d507804b",
-        "/tmp/inbox-tui549/xdg-state": "ff8ab2b9332b15c3cbeec2434059343e620afc1b8faf91a5126330c322700bfd"
-      },
-      "typescript_sha256": "1c7b66f703ba14bd745891ba8cb072c3e781f73fc38909f3bf51f4945ed927f2",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:46:07+0900"
-    },
-    {
-      "asset": "real-pixels/machines-dark.capture.png",
-      "kind": "real-pixel",
-      "surface": "machines",
-      "scenario": "machines",
-      "theme": "dark",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {
-        "/tmp/herdr-iso-tui549/controls/snapshot.json": "e1cba2b8fdffaf064ff615061e2a5a2a39ee9888bd4e045dc02b2f4faa30256d",
-        "/tmp/machines-tui-state": "3c9fc2c15b5d5ce0e88916f301dc19532b687f46fe746ac7903cab54146fcbdb"
-      },
-      "typescript_sha256": "68c776de632483ed4ee1a3d658c77696cef00f4bbbbee16c6e4102b13e71ab80",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:43:19+0900"
-    },
-    {
-      "asset": "real-pixels/machines-light.capture.png",
-      "kind": "real-pixel",
-      "surface": "machines",
-      "scenario": "machines",
-      "theme": "light",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {
-        "/tmp/herdr-iso-tui549/controls/snapshot.json": "e1cba2b8fdffaf064ff615061e2a5a2a39ee9888bd4e045dc02b2f4faa30256d",
-        "/tmp/machines-tui-state": "3c9fc2c15b5d5ce0e88916f301dc19532b687f46fe746ac7903cab54146fcbdb"
-      },
-      "typescript_sha256": "47114f71f1198b00742f57f1028b5b00c73a9ad0dfba05ccc74fd21430e0f858",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:46:49+0900"
-    },
-    {
-      "asset": "real-pixels/mcp-dark.capture.png",
-      "kind": "real-pixel",
-      "surface": "mcp",
-      "scenario": "mcp",
-      "theme": "dark",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {},
-      "typescript_sha256": "be2bb834cbd484c17c85bda55dc8de7e3e0da8dc8ea5ca9acb085af5f8247bbd",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:43:26+0900"
-    },
-    {
-      "asset": "real-pixels/mcp-light.capture.png",
-      "kind": "real-pixel",
-      "surface": "mcp",
-      "scenario": "mcp",
-      "theme": "light",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {},
-      "typescript_sha256": "c7a11230f63db4c43f044cc476b227d3baf3a6d9a97dd261bea64fff390b1926",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:46:54+0900"
-    },
-    {
-      "asset": "real-pixels/projects-dark.capture.png",
-      "kind": "real-pixel",
-      "surface": "projects",
-      "scenario": "projects",
-      "theme": "dark",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {
-        "/tmp/herdr-iso-tui549/projects/snapshot.json": "90f86cbb3e9f4e99dcb6e5ac6fb1e226d28988ac0a06e8b3cb1763de9f536c5c",
-        "/tmp/projects-tui-state": "60b6574cbc2095240e5953de7134204f4f93f9aff9d002c0a52b731dbbf5ff27",
-        "/tmp/projects-tui-config": "f6825754bdf9e14c25c2e3015c8865fb82d78d20729c7fd8f745357ecb0e2c3a",
-        "/tmp/projects-tui-repos": "a8809321b8a198eaf6dbc94ef73545a8e7db6c7207eddcc84182513f084e1436"
-      },
-      "typescript_sha256": "e25966ec6844cc2f45c7cd5e57f1fc0c2877d6a24d200efbcc8767dec224711b",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:43:33+0900"
-    },
-    {
-      "asset": "real-pixels/projects-light.capture.png",
-      "kind": "real-pixel",
-      "surface": "projects",
-      "scenario": "projects",
-      "theme": "light",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {
-        "/tmp/herdr-iso-tui549/projects/snapshot.json": "90f86cbb3e9f4e99dcb6e5ac6fb1e226d28988ac0a06e8b3cb1763de9f536c5c",
-        "/tmp/projects-tui-state": "60b6574cbc2095240e5953de7134204f4f93f9aff9d002c0a52b731dbbf5ff27",
-        "/tmp/projects-tui-config": "f6825754bdf9e14c25c2e3015c8865fb82d78d20729c7fd8f745357ecb0e2c3a",
-        "/tmp/projects-tui-repos": "a8809321b8a198eaf6dbc94ef73545a8e7db6c7207eddcc84182513f084e1436"
-      },
-      "typescript_sha256": "4e0c850b26d0f248d6f92549be0b14232951b157a6766563b23acfac28d10928",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:47:02+0900"
-    },
-    {
-      "asset": "real-pixels/projects-scripts-dark.capture.png",
-      "kind": "real-pixel",
-      "surface": "projects-scripts",
-      "scenario": "projects-scripts",
-      "theme": "dark",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {
-        "/tmp/herdr-iso-tui549/projects/snapshot.json": "90f86cbb3e9f4e99dcb6e5ac6fb1e226d28988ac0a06e8b3cb1763de9f536c5c",
-        "/tmp/projects-tui-state": "60b6574cbc2095240e5953de7134204f4f93f9aff9d002c0a52b731dbbf5ff27",
-        "/tmp/projects-tui-config": "f6825754bdf9e14c25c2e3015c8865fb82d78d20729c7fd8f745357ecb0e2c3a",
-        "/tmp/projects-tui-repos": "a8809321b8a198eaf6dbc94ef73545a8e7db6c7207eddcc84182513f084e1436"
-      },
-      "typescript_sha256": "cfd98e410093ed292cd0c9f2281121bbdd3c1451c13f461131a21246c966e744",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:43:43+0900"
-    },
-    {
-      "asset": "real-pixels/projects-scripts-light.capture.png",
-      "kind": "real-pixel",
-      "surface": "projects-scripts",
-      "scenario": "projects-scripts",
-      "theme": "light",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {
-        "/tmp/herdr-iso-tui549/projects/snapshot.json": "90f86cbb3e9f4e99dcb6e5ac6fb1e226d28988ac0a06e8b3cb1763de9f536c5c",
-        "/tmp/projects-tui-state": "60b6574cbc2095240e5953de7134204f4f93f9aff9d002c0a52b731dbbf5ff27",
-        "/tmp/projects-tui-config": "f6825754bdf9e14c25c2e3015c8865fb82d78d20729c7fd8f745357ecb0e2c3a",
-        "/tmp/projects-tui-repos": "a8809321b8a198eaf6dbc94ef73545a8e7db6c7207eddcc84182513f084e1436"
-      },
-      "typescript_sha256": "851c9e88c36aad129f8258d6f0499f64b77097f9d4d133d07f21abb94fa438a2",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:47:11+0900"
-    },
-    {
-      "asset": "real-pixels/secrets-dark.capture.png",
-      "kind": "real-pixel",
-      "surface": "secrets",
-      "scenario": "secrets",
-      "theme": "dark",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {
-        "/tmp/conv-tui-snapshot.json": "ba28f09f52525cd456c15aeb666f08513d88ef75b6ba48c7dffebb71948f80c9",
-        "/tmp/secrets-tui-state": "a56ce9f1fe05e28761362fc843eee4fdc0d8e3eefe64d4fa0faa32699196037e",
-        "/tmp/secrets-tui-config": "041fb23e31fa0f0765cdf065476373a5b7af9749f6d7b057b807e509248f3406"
-      },
-      "typescript_sha256": "6123153f5ebea5a466aeb143cb80692813615498c5d93c0ac1c79463f3fd3320",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:42:51+0900"
-    },
-    {
-      "asset": "real-pixels/secrets-light.capture.png",
-      "kind": "real-pixel",
-      "surface": "secrets",
-      "scenario": "secrets",
-      "theme": "light",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {
-        "/tmp/conv-tui-snapshot.json": "ba28f09f52525cd456c15aeb666f08513d88ef75b6ba48c7dffebb71948f80c9",
-        "/tmp/secrets-tui-state": "a56ce9f1fe05e28761362fc843eee4fdc0d8e3eefe64d4fa0faa32699196037e",
-        "/tmp/secrets-tui-config": "041fb23e31fa0f0765cdf065476373a5b7af9749f6d7b057b807e509248f3406"
-      },
-      "typescript_sha256": "1eb763ee44e0fecada8d0b4280fc5a18e4f7403b4c5108fff600e1aac99d8839",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:46:24+0900"
-    },
-    {
-      "asset": "real-pixels/textgen-dark.capture.png",
-      "kind": "real-pixel",
-      "surface": "textgen",
-      "scenario": "textgen",
-      "theme": "dark",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {
-        "/tmp/textgen-tui-xdg/snapshot.json": "5c48c44896d65de4cff88c0c448b243edbe59ef57017b02ecb2836a14039b11e",
-        "/tmp/textgen-tui-xdg/state": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-      },
-      "typescript_sha256": "c6786b25d83e8be497cb341e5f862efc7987dc8eb0a2c61003bbfa1a560d28cc",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:44:43+0900"
-    },
-    {
-      "asset": "real-pixels/textgen-light.capture.png",
-      "kind": "real-pixel",
-      "surface": "textgen",
-      "scenario": "textgen",
-      "theme": "light",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {
-        "/tmp/textgen-tui-xdg/snapshot.json": "5c48c44896d65de4cff88c0c448b243edbe59ef57017b02ecb2836a14039b11e",
-        "/tmp/textgen-tui-xdg/state": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-      },
-      "typescript_sha256": "9631684ba54daf2287e254b06ed37af705069cbe342d38480e9da91ce541d112",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:47:57+0900"
-    },
-    {
-      "asset": "real-pixels/usage-dark.capture.png",
-      "kind": "real-pixel",
-      "surface": "usage",
-      "scenario": "usage",
-      "theme": "dark",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {
-        "/tmp/usage-tui549/snapshot.json": "872de79b5195b40edb5c0c98830fef3305373a48d63d8a1fbf807de9d507804b",
-        "/tmp/conv-tui-state": "6662c3d33095ee605789033d93043c5a6cbbdbbd3c9f573983abf8e97f85d97e",
-        "/tmp/conv-tui-xdg": "c20923659724c4394afa6bb4df9be0b664fe2ceb44e7c5117aedec2ff88226a5"
-      },
-      "typescript_sha256": "2309fe8446fde61500174042d2ac23803a63cb2a3a30fb3219c7341f3d4220ea",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:50:26+0900"
-    },
-    {
-      "asset": "real-pixels/usage-light.capture.png",
-      "kind": "real-pixel",
-      "surface": "usage",
-      "scenario": "usage",
-      "theme": "light",
-      "frame": "ready-state (anchors.json)",
-      "grid": "120x36",
-      "fixture": {
-        "/tmp/usage-tui549/snapshot.json": "872de79b5195b40edb5c0c98830fef3305373a48d63d8a1fbf807de9d507804b",
-        "/tmp/conv-tui-state": "6662c3d33095ee605789033d93043c5a6cbbdbbd3c9f573983abf8e97f85d97e",
-        "/tmp/conv-tui-xdg": "c20923659724c4394afa6bb4df9be0b664fe2ceb44e7c5117aedec2ff88226a5"
-      },
-      "typescript_sha256": "32e5b53979da06813d530243ab3dc162bb515e941017ffa25cff4a928a9072a2",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:50:54+0900"
-    },
-    {
-      "asset": "real-pixels/usage-split-dark.capture.png",
-      "kind": "real-pixel",
-      "surface": "usage",
-      "scenario": "usage-split",
-      "theme": "dark",
-      "frame": "ready-state (anchors.json)",
-      "grid": "48x30",
-      "fixture": {
-        "/tmp/usage-tui549/snapshot.json": "872de79b5195b40edb5c0c98830fef3305373a48d63d8a1fbf807de9d507804b",
-        "/tmp/conv-tui-state": "6662c3d33095ee605789033d93043c5a6cbbdbbd3c9f573983abf8e97f85d97e",
-        "/tmp/conv-tui-xdg": "c20923659724c4394afa6bb4df9be0b664fe2ceb44e7c5117aedec2ff88226a5"
-      },
-      "typescript_sha256": "3febdc0c4c54c9cb4f3c326d2e447d9ce885d96c2523dd93b088b161a214a978",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:50:33+0900"
-    },
-    {
-      "asset": "real-pixels/usage-split-light.capture.png",
-      "kind": "real-pixel",
-      "surface": "usage",
-      "scenario": "usage-split",
-      "theme": "light",
-      "frame": "ready-state (anchors.json)",
-      "grid": "48x30",
-      "fixture": {
-        "/tmp/usage-tui549/snapshot.json": "872de79b5195b40edb5c0c98830fef3305373a48d63d8a1fbf807de9d507804b",
-        "/tmp/conv-tui-state": "6662c3d33095ee605789033d93043c5a6cbbdbbd3c9f573983abf8e97f85d97e",
-        "/tmp/conv-tui-xdg": "c20923659724c4394afa6bb4df9be0b664fe2ceb44e7c5117aedec2ff88226a5"
-      },
-      "typescript_sha256": "91fd790ba3dbd3920a61dbdc31559fed78e2f97cfebf264a07a9f0ea9d6b85ad",
-      "image_sha256": "missing",
-      "captured_at": "2026-12-09T01:51:01+0900"
-    }
-  ]
+ "generated_from": "capture/manifest.py",
+ "generated_at_commit": "3c4f9ef799ef28dc2b2d52342a96a93b02234ea2",
+ "captures": [
+  {
+   "asset": "real-pixels/artifacts-dark.png",
+   "kind": "real-pixel",
+   "surface": "artifacts",
+   "scenario": "artifacts",
+   "theme": "dark",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/artifacts-tui-snapshot.json": "5ee03007fe6b825f64087e15e9b115c2c1ee4da4d89c539bee47c47c09a8f3aa",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/artifacts-tui-state": "f079e0a81e3004fe0a6882fbb9d4e1db4ba248766a761e07fe9de1ef26250a8a"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "2160700cb36b097573b10e955572f9f423eb1c11ddb1ac225e42a006469b9f8c",
+   "image_sha256": "3ad324d27bbb75962587d1d2b0a2c4b07a6f852b92a00ed420c24a9889a274fd",
+   "binary": {
+    "launcher": "plugins/artifacts/bin/artifacts",
+    "path": "plugins/artifacts/bin/artifacts-aarch64-apple-darwin",
+    "sha256": "d5c7e62c1f551ccc3f68f4477677c42ec27e45fe7036d66593f16e1255e70ebd",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:17:26+0900"
+  },
+  {
+   "asset": "real-pixels/artifacts-light.png",
+   "kind": "real-pixel",
+   "surface": "artifacts",
+   "scenario": "artifacts",
+   "theme": "light",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/artifacts-tui-snapshot.json": "5ee03007fe6b825f64087e15e9b115c2c1ee4da4d89c539bee47c47c09a8f3aa",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/artifacts-tui-state": "f079e0a81e3004fe0a6882fbb9d4e1db4ba248766a761e07fe9de1ef26250a8a"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "8edc9a288c64390ce9267346dcf02ea654e8d3387f5d889a080f37c6b3b14f1d",
+   "image_sha256": "e0658ef06c574b20234dfb3173ce1fa8504b035719eb8647e8a1f2c741b74d44",
+   "binary": {
+    "launcher": "plugins/artifacts/bin/artifacts",
+    "path": "plugins/artifacts/bin/artifacts-aarch64-apple-darwin",
+    "sha256": "d5c7e62c1f551ccc3f68f4477677c42ec27e45fe7036d66593f16e1255e70ebd",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:20:56+0900"
+  },
+  {
+   "asset": "real-pixels/automations-dark.png",
+   "kind": "real-pixel",
+   "surface": "automations",
+   "scenario": "automations",
+   "theme": "dark",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/auto-tui-state/state.json": "939416c6c7188ebc562d6530c80e8ce50bafb3315845cc1eb6b9dc9a3155cdae",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/auto-tui549/snapshot.json": "872de79b5195b40edb5c0c98830fef3305373a48d63d8a1fbf807de9d507804b"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "8ecdf1a75955a49951f2dfced641cc7b07970d460a329cb0c9e32986829fa7ce",
+   "image_sha256": "5d8de82a471a450f7300ad6b3bee03b4e6587e9f5cc11e1a28685ee2245f7901",
+   "binary": {
+    "launcher": "plugins/automations/bin/automations",
+    "path": "plugins/automations/bin/automations-aarch64-apple-darwin",
+    "sha256": "73c52e8b651239bf74479c193cbdd8656b695db96b854062fb5b384a3f347c9f",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:18:39+0900"
+  },
+  {
+   "asset": "real-pixels/automations-light.png",
+   "kind": "real-pixel",
+   "surface": "automations",
+   "scenario": "automations",
+   "theme": "light",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/auto-tui-state/state.json": "939416c6c7188ebc562d6530c80e8ce50bafb3315845cc1eb6b9dc9a3155cdae",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/auto-tui549/snapshot.json": "872de79b5195b40edb5c0c98830fef3305373a48d63d8a1fbf807de9d507804b"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "0f810de726e79a68e52e65059c8419d84a138ff7aa172a6c8c23a82113ee19c0",
+   "image_sha256": "6181009102e43b806070914255b2f42270951123d11b746792fd55fd6f1d5926",
+   "binary": {
+    "launcher": "plugins/automations/bin/automations",
+    "path": "plugins/automations/bin/automations-aarch64-apple-darwin",
+    "sha256": "73c52e8b651239bf74479c193cbdd8656b695db96b854062fb5b384a3f347c9f",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:22:08+0900"
+  },
+  {
+   "asset": "real-pixels/checkpoints-dark.png",
+   "kind": "real-pixel",
+   "surface": "checkpoints",
+   "scenario": "checkpoints",
+   "theme": "dark",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/ckpt-tui-state/state.json": "8c20e607b16e0973b0c11b42828ec8532e4bf6d863212100e07eeb8ff57913c2"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "efe50b3d14fd67ad716de64375ae4c2bd0c150744cee894d2713c37799b0de46",
+   "image_sha256": "d7df14c05be21bea35583581aac061c20b79bf7f8d809a6937537b36a98c4d89",
+   "binary": {
+    "launcher": "plugins/checkpoints/bin/checkpoints",
+    "path": "plugins/checkpoints/bin/checkpoints-aarch64-apple-darwin",
+    "sha256": "459d64d1dc09418a8c4ecd1272187856a3a72c55cb5eec3c915b0d6240927d78",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:18:46+0900"
+  },
+  {
+   "asset": "real-pixels/checkpoints-light.png",
+   "kind": "real-pixel",
+   "surface": "checkpoints",
+   "scenario": "checkpoints",
+   "theme": "light",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/ckpt-tui-state/state.json": "8c20e607b16e0973b0c11b42828ec8532e4bf6d863212100e07eeb8ff57913c2"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "1a60e2ca1ee1d5c0e46320dd80a008721e5e65118eb84cc07e46ce81da048e70",
+   "image_sha256": "3d80803b0f9405d0c79a6ea83174ac6395ed7052f74d1f678c55a91840ece155",
+   "binary": {
+    "launcher": "plugins/checkpoints/bin/checkpoints",
+    "path": "plugins/checkpoints/bin/checkpoints-aarch64-apple-darwin",
+    "sha256": "459d64d1dc09418a8c4ecd1272187856a3a72c55cb5eec3c915b0d6240927d78",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:22:15+0900"
+  },
+  {
+   "asset": "real-pixels/controls-dark.png",
+   "kind": "real-pixel",
+   "surface": "controls",
+   "scenario": "controls",
+   "theme": "dark",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/herdr-iso-tui549/controls/snapshot.json": "e1cba2b8fdffaf064ff615061e2a5a2a39ee9888bd4e045dc02b2f4faa30256d"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "2ca09f06280eb70c3ffdf53ad74f6b559a59098995dc90b3e95e833c51bf16a2",
+   "image_sha256": "d4572ab58fcdbda85d041007c7653b286493d2eb479e48478a3b17c0a3ad158c",
+   "binary": {
+    "launcher": "plugins/controls/bin/controls",
+    "path": "plugins/controls/bin/controls-aarch64-apple-darwin",
+    "sha256": "6b180c8ff6ca57393faac3e60ec69160fa524165b86723ea401ecd951e09e515",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:17:39+0900"
+  },
+  {
+   "asset": "real-pixels/controls-light.png",
+   "kind": "real-pixel",
+   "surface": "controls",
+   "scenario": "controls",
+   "theme": "light",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/herdr-iso-tui549/controls/snapshot.json": "e1cba2b8fdffaf064ff615061e2a5a2a39ee9888bd4e045dc02b2f4faa30256d"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "70b7270e9cfa129653f2ada1275755008ad444900899f324da7a6fd491f54d6e",
+   "image_sha256": "d1fec5d68f9e064e1b1eaab8d5c92563e82fb7520a5eb3805d8fe7e8534bdf8e",
+   "binary": {
+    "launcher": "plugins/controls/bin/controls",
+    "path": "plugins/controls/bin/controls-aarch64-apple-darwin",
+    "sha256": "6b180c8ff6ca57393faac3e60ec69160fa524165b86723ea401ecd951e09e515",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:21:10+0900"
+  },
+  {
+   "asset": "real-pixels/conversations-dark.png",
+   "kind": "real-pixel",
+   "surface": "conversations",
+   "scenario": "conversations",
+   "theme": "dark",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/conv-tui-snapshot.json": "ba28f09f52525cd456c15aeb666f08513d88ef75b6ba48c7dffebb71948f80c9",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/conv-tui-state": "6662c3d33095ee605789033d93043c5a6cbbdbbd3c9f573983abf8e97f85d97e"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "e98a434682b43d551ad40879a1cd9ae1fa69ff322053e60ba76a5a24bc46c0ce",
+   "image_sha256": "1b0a89025da877cbbc37760428b90601471903b49949c270562de70d6f4673e7",
+   "binary": {
+    "launcher": "plugins/conversations/bin/conversations",
+    "path": "plugins/conversations/bin/conversations-aarch64-apple-darwin",
+    "sha256": "d3244628e969431fe1619f92d0a719cc0da51574666a97a7626cabe20c884d93",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:17:32+0900"
+  },
+  {
+   "asset": "real-pixels/conversations-light.png",
+   "kind": "real-pixel",
+   "surface": "conversations",
+   "scenario": "conversations",
+   "theme": "light",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/conv-tui-snapshot.json": "ba28f09f52525cd456c15aeb666f08513d88ef75b6ba48c7dffebb71948f80c9",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/conv-tui-state": "6662c3d33095ee605789033d93043c5a6cbbdbbd3c9f573983abf8e97f85d97e"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "0cd251ed4d0e6685bde7dc570114e7a3ddfdacb4e608ff79b03f8339e1b7a637",
+   "image_sha256": "ed5af17e1488ca9357428708433faf9b4c05aa4a2646236188c20c6d55cc88e9",
+   "binary": {
+    "launcher": "plugins/conversations/bin/conversations",
+    "path": "plugins/conversations/bin/conversations-aarch64-apple-darwin",
+    "sha256": "d3244628e969431fe1619f92d0a719cc0da51574666a97a7626cabe20c884d93",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:21:03+0900"
+  },
+  {
+   "asset": "real-pixels/git-dark.png",
+   "kind": "real-pixel",
+   "surface": "git",
+   "scenario": "git",
+   "theme": "dark",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/git-tui-repo": "6e39cee4611a88d8393cc535e6de98fb26bad9188268f15db75aa47ba1e71225"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "de8643e5c2fbaed3a59314a3c38d9e7096f3aa57dbdd15a90d6f5be025fd502c",
+   "image_sha256": "a9284c9f96b0b057cf581fa4412dbba724a775e03200d063ed3a459095155388",
+   "binary": {
+    "launcher": "plugins/git/bin/git",
+    "path": "plugins/git/bin/git-aarch64-apple-darwin",
+    "sha256": "18e4d1b3cb5e351799d8f8b77ce401615da517d69a8e9b895827e4dc58c15979",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:15:28+0900"
+  },
+  {
+   "asset": "real-pixels/git-forge-dark.png",
+   "kind": "real-pixel",
+   "surface": "git-forge",
+   "scenario": "git-forge",
+   "theme": "dark",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/git-forge-tui549/snapshot.json": "ecd8e47d31465210015d118dd42f27a24b9afb7478de1edc001d7aedbc803071",
+    "spikes/git-tui/stub": "f2207282c39aa780cd801dcfe8404d1accda5e6b3865fa60d19c1070a978df9a"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "7496690342f52f475d2a48a72be1b39f66c4f4dc60fb804051768138c4a9477a",
+   "image_sha256": "46eb0b29018a1281949a6504b565c09dc447c7cbe45efe2a8d635e9054b3ce43",
+   "binary": {
+    "launcher": "plugins/git/bin/git",
+    "path": "plugins/git/bin/git-aarch64-apple-darwin",
+    "sha256": "18e4d1b3cb5e351799d8f8b77ce401615da517d69a8e9b895827e4dc58c15979",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:15:51+0900"
+  },
+  {
+   "asset": "real-pixels/git-forge-light.png",
+   "kind": "real-pixel",
+   "surface": "git-forge",
+   "scenario": "git-forge",
+   "theme": "light",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/git-forge-tui549/snapshot.json": "ecd8e47d31465210015d118dd42f27a24b9afb7478de1edc001d7aedbc803071",
+    "spikes/git-tui/stub": "f2207282c39aa780cd801dcfe8404d1accda5e6b3865fa60d19c1070a978df9a"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "c2f427f9ae9f8a29f07401ac3ebe55880dcc66c79b89452d820f6752f48b55d9",
+   "image_sha256": "3521a1733d049ee7a8d30f55d3f932256459ace3a6ba22f7b92039a116200345",
+   "binary": {
+    "launcher": "plugins/git/bin/git",
+    "path": "plugins/git/bin/git-aarch64-apple-darwin",
+    "sha256": "18e4d1b3cb5e351799d8f8b77ce401615da517d69a8e9b895827e4dc58c15979",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:19:25+0900"
+  },
+  {
+   "asset": "real-pixels/git-forge-pr-detail-dark.png",
+   "kind": "real-pixel",
+   "surface": "git-forge",
+   "scenario": "git-forge-pr-detail",
+   "theme": "dark",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/git-forge-tui549/snapshot.json": "ecd8e47d31465210015d118dd42f27a24b9afb7478de1edc001d7aedbc803071",
+    "spikes/git-tui/stub": "f2207282c39aa780cd801dcfe8404d1accda5e6b3865fa60d19c1070a978df9a"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "b41248895fbfdf2ad79016037a3847734ab0d985e619d254edcb697516fa9cdf",
+   "image_sha256": "af87afc3873776553b51a6848ca09d7bfbfbb17c9ffac9a982d8f8cfb1508a7f",
+   "binary": {
+    "launcher": "plugins/git/bin/git",
+    "path": "plugins/git/bin/git-aarch64-apple-darwin",
+    "sha256": "18e4d1b3cb5e351799d8f8b77ce401615da517d69a8e9b895827e4dc58c15979",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:16:14+0900"
+  },
+  {
+   "asset": "real-pixels/git-forge-pr-detail-light.png",
+   "kind": "real-pixel",
+   "surface": "git-forge",
+   "scenario": "git-forge-pr-detail",
+   "theme": "light",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/git-forge-tui549/snapshot.json": "ecd8e47d31465210015d118dd42f27a24b9afb7478de1edc001d7aedbc803071",
+    "spikes/git-tui/stub": "f2207282c39aa780cd801dcfe8404d1accda5e6b3865fa60d19c1070a978df9a"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "baffd0c27675a0ec710e3e1f40e4eb9791f8bddaa181e80679f282870caf9835",
+   "image_sha256": "cf4eb9e4c7289a0472a7f356677f95178d3b42ed6110c02adba42a9375a32084",
+   "binary": {
+    "launcher": "plugins/git/bin/git",
+    "path": "plugins/git/bin/git-aarch64-apple-darwin",
+    "sha256": "18e4d1b3cb5e351799d8f8b77ce401615da517d69a8e9b895827e4dc58c15979",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:19:49+0900"
+  },
+  {
+   "asset": "real-pixels/git-forge-pr-list-dark.png",
+   "kind": "real-pixel",
+   "surface": "git-forge",
+   "scenario": "git-forge-pr-list",
+   "theme": "dark",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/git-forge-tui549/snapshot.json": "ecd8e47d31465210015d118dd42f27a24b9afb7478de1edc001d7aedbc803071",
+    "spikes/git-tui/stub": "f2207282c39aa780cd801dcfe8404d1accda5e6b3865fa60d19c1070a978df9a"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "fb173bd1aebf2559acf8631f9413c5a52ec059060a6932d17fc7ee150a7df519",
+   "image_sha256": "60bc0b0a4d89ee50d569c0fba71e8e3d53e50e6db2c31ff34f18650053350d65",
+   "binary": {
+    "launcher": "plugins/git/bin/git",
+    "path": "plugins/git/bin/git-aarch64-apple-darwin",
+    "sha256": "18e4d1b3cb5e351799d8f8b77ce401615da517d69a8e9b895827e4dc58c15979",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:16:01+0900"
+  },
+  {
+   "asset": "real-pixels/git-forge-pr-list-light.png",
+   "kind": "real-pixel",
+   "surface": "git-forge",
+   "scenario": "git-forge-pr-list",
+   "theme": "light",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/git-forge-tui549/snapshot.json": "ecd8e47d31465210015d118dd42f27a24b9afb7478de1edc001d7aedbc803071",
+    "spikes/git-tui/stub": "f2207282c39aa780cd801dcfe8404d1accda5e6b3865fa60d19c1070a978df9a"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "f4f0f79d89c6cf95259946cc9abcd4728a57c3fa12591653e39f1209ede67711",
+   "image_sha256": "cbf47f4a3c42925e05491c2cd5de3baafa728f5b9cdba84f206f1e611515eab0",
+   "binary": {
+    "launcher": "plugins/git/bin/git",
+    "path": "plugins/git/bin/git-aarch64-apple-darwin",
+    "sha256": "18e4d1b3cb5e351799d8f8b77ce401615da517d69a8e9b895827e4dc58c15979",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:19:36+0900"
+  },
+  {
+   "asset": "real-pixels/git-light.png",
+   "kind": "real-pixel",
+   "surface": "git",
+   "scenario": "git",
+   "theme": "light",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/git-tui-repo": "6e39cee4611a88d8393cc535e6de98fb26bad9188268f15db75aa47ba1e71225"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "7c1317c597297e66a9bd0881ae292bc47519987f780269fbfbefd8a786c7aa86",
+   "image_sha256": "92579d5f31274f0b958ad87cb39c15121ce08173770995f09a97c7ce9c9bc420",
+   "binary": {
+    "launcher": "plugins/git/bin/git",
+    "path": "plugins/git/bin/git-aarch64-apple-darwin",
+    "sha256": "18e4d1b3cb5e351799d8f8b77ce401615da517d69a8e9b895827e4dc58c15979",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:19:11+0900"
+  },
+  {
+   "asset": "real-pixels/git-split-dark.png",
+   "kind": "real-pixel",
+   "surface": "git",
+   "scenario": "git-split",
+   "theme": "dark",
+   "frame": "ready-state (anchors.json)",
+   "grid": "48x30",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/git-tui-repo": "6e39cee4611a88d8393cc535e6de98fb26bad9188268f15db75aa47ba1e71225"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "c6d5f4210995f1b93478010708b2201c7f68cbba3b6eecd2f77207a929b4b79d",
+   "image_sha256": "0e05a4a79ac91074a11e095278603609600ef6a6054cbd84c2753a61c33cab37",
+   "binary": {
+    "launcher": "plugins/git/bin/git",
+    "path": "plugins/git/bin/git-aarch64-apple-darwin",
+    "sha256": "18e4d1b3cb5e351799d8f8b77ce401615da517d69a8e9b895827e4dc58c15979",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:15:44+0900"
+  },
+  {
+   "asset": "real-pixels/git-split-light.png",
+   "kind": "real-pixel",
+   "surface": "git",
+   "scenario": "git-split",
+   "theme": "light",
+   "frame": "ready-state (anchors.json)",
+   "grid": "48x30",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/git-tui-repo": "6e39cee4611a88d8393cc535e6de98fb26bad9188268f15db75aa47ba1e71225"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "a8ebf78ffbaa87d4f1725d08750ffe183f87576b702d169343cdc071acdfc41a",
+   "image_sha256": "c0674f35c0525a9e291b38f4e1ae1206a000e67a6a5849f00e7e9a3443cc09a0",
+   "binary": {
+    "launcher": "plugins/git/bin/git",
+    "path": "plugins/git/bin/git-aarch64-apple-darwin",
+    "sha256": "18e4d1b3cb5e351799d8f8b77ce401615da517d69a8e9b895827e4dc58c15979",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:19:18+0900"
+  },
+  {
+   "asset": "real-pixels/handoff-dark.png",
+   "kind": "real-pixel",
+   "surface": "handoff",
+   "scenario": "handoff",
+   "theme": "dark",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/handoff-tui549/snapshot.json": "2ff83110e693e2aceaa255ae6bdd71f37ef41ecc07b2b48730c3c0e6958ca627",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/handoff-tui-state/state.json": "36dad34fb850d402d7482c87d0cee4ca87d108d48f38db2d15d144e8ac8c5078"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "8305b793668f90401806bf2895d1d6e95261dcb61c97d826cfb38b4b95e0e7ed",
+   "image_sha256": "b271513b42c962ce54ff8d73dffb5185d77969bb7b09cabd14a4aad6072e7128",
+   "binary": {
+    "launcher": "plugins/handoff/bin/handoff",
+    "path": "plugins/handoff/bin/handoff-aarch64-apple-darwin",
+    "sha256": "09057c10c1df4503e3b9e622943774790cf00adcbb2afec0a63c23f52916d5f4",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:18:53+0900"
+  },
+  {
+   "asset": "real-pixels/handoff-light.png",
+   "kind": "real-pixel",
+   "surface": "handoff",
+   "scenario": "handoff",
+   "theme": "light",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/handoff-tui549/snapshot.json": "2ff83110e693e2aceaa255ae6bdd71f37ef41ecc07b2b48730c3c0e6958ca627",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/handoff-tui-state/state.json": "36dad34fb850d402d7482c87d0cee4ca87d108d48f38db2d15d144e8ac8c5078"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "48e4e6cac85af9937f7474524c2bec1fbf34384fdc81014067710de32511b627",
+   "image_sha256": "01b05d8152cfb0ab7eec5d86f35120dd555b44abd095537ae097f78b3719076f",
+   "binary": {
+    "launcher": "plugins/handoff/bin/handoff",
+    "path": "plugins/handoff/bin/handoff-aarch64-apple-darwin",
+    "sha256": "09057c10c1df4503e3b9e622943774790cf00adcbb2afec0a63c23f52916d5f4",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:22:22+0900"
+  },
+  {
+   "asset": "real-pixels/inbox-dark.png",
+   "kind": "real-pixel",
+   "surface": "inbox",
+   "scenario": "inbox",
+   "theme": "dark",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/inbox-tui549": "ce64e6af92049dbfbfa3a9997b8cc163ee7231b4d3ac15a752b31b003f281fb8"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "1e9fd9490ccce4c9a37b96bd6c125f4cec971678c8c8e67232b8f2935a783243",
+   "image_sha256": "e69371c5bddfc040d6d4e09e90afc29ba11321d2ed2ba566a74601c3a0f2473c",
+   "binary": {
+    "launcher": "plugins/inbox/bin/inbox",
+    "path": "plugins/inbox/bin/inbox-aarch64-apple-darwin",
+    "sha256": "26c4375584a7e655310f308d218b31f1c77241b52f60fce44afe7ef24da852a9",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:16:22+0900"
+  },
+  {
+   "asset": "real-pixels/inbox-light.png",
+   "kind": "real-pixel",
+   "surface": "inbox",
+   "scenario": "inbox",
+   "theme": "light",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/inbox-tui549": "ce64e6af92049dbfbfa3a9997b8cc163ee7231b4d3ac15a752b31b003f281fb8"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "38fb6da97a4d08a7e87f5935873d4b2b8e048aa2d8d20231ed7f4f52a701b716",
+   "image_sha256": "50aba98950d6e555c70eb6898509277c03f05a787577558d968e6bfa4ede5349",
+   "binary": {
+    "launcher": "plugins/inbox/bin/inbox",
+    "path": "plugins/inbox/bin/inbox-aarch64-apple-darwin",
+    "sha256": "26c4375584a7e655310f308d218b31f1c77241b52f60fce44afe7ef24da852a9",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:19:59+0900"
+  },
+  {
+   "asset": "real-pixels/inbox-split-dark.png",
+   "kind": "real-pixel",
+   "surface": "inbox",
+   "scenario": "inbox-split",
+   "theme": "dark",
+   "frame": "ready-state (anchors.json)",
+   "grid": "48x30",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/inbox-tui549": "ce64e6af92049dbfbfa3a9997b8cc163ee7231b4d3ac15a752b31b003f281fb8"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "5b8d62c6ca2a5fe151b2649dd1729fe4b4c99144815cf15042f93a9b714d900e",
+   "image_sha256": "376b65cea46304cec4e675e8ecdddca9828504521360584dda149ff832edd49f",
+   "binary": {
+    "launcher": "plugins/inbox/bin/inbox",
+    "path": "plugins/inbox/bin/inbox-aarch64-apple-darwin",
+    "sha256": "26c4375584a7e655310f308d218b31f1c77241b52f60fce44afe7ef24da852a9",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:16:29+0900"
+  },
+  {
+   "asset": "real-pixels/inbox-split-light.png",
+   "kind": "real-pixel",
+   "surface": "inbox",
+   "scenario": "inbox-split",
+   "theme": "light",
+   "frame": "ready-state (anchors.json)",
+   "grid": "48x30",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/inbox-tui549": "ce64e6af92049dbfbfa3a9997b8cc163ee7231b4d3ac15a752b31b003f281fb8"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "d37c56857676de201f1b75f3b94ce4c3157c31f8a9a4a7f064a567f7b41a7920",
+   "image_sha256": "4798f1fb350b7eed87e365b3cfa3af47f50ac7977c5005cbc4ec59fbc879c7f5",
+   "binary": {
+    "launcher": "plugins/inbox/bin/inbox",
+    "path": "plugins/inbox/bin/inbox-aarch64-apple-darwin",
+    "sha256": "26c4375584a7e655310f308d218b31f1c77241b52f60fce44afe7ef24da852a9",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:20:06+0900"
+  },
+  {
+   "asset": "real-pixels/machines-dark.png",
+   "kind": "real-pixel",
+   "surface": "machines",
+   "scenario": "machines",
+   "theme": "dark",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/herdr-iso-tui549/controls/snapshot.json": "e1cba2b8fdffaf064ff615061e2a5a2a39ee9888bd4e045dc02b2f4faa30256d",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/machines-tui-state/state.json": "d119617e044ca1a0242fde2ac8219447e0e212ebbc97cf3f63a77613a79a255e",
+    "spikes/machines-tui/herdr": "578121a89d8870ef65d917b837518222a4ef1b77041277007dce4bb5b81092e6"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "9ac6bd6f5505c2cd499df547b2deca4552b3cea7e7c6002655473101e8b8c0ad",
+   "image_sha256": "3fdf98ad0c4fb6338b02865bd09684fb6fc625755b99a66147b96a5de1759b8c",
+   "binary": {
+    "launcher": "plugins/machines/bin/machines",
+    "path": "plugins/machines/bin/machines-aarch64-apple-darwin",
+    "sha256": "7cb79903201dcddb81c744a106c5bab32298232ae804ba922416462cc83031d0",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:17:46+0900"
+  },
+  {
+   "asset": "real-pixels/machines-light.png",
+   "kind": "real-pixel",
+   "surface": "machines",
+   "scenario": "machines",
+   "theme": "light",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/herdr-iso-tui549/controls/snapshot.json": "e1cba2b8fdffaf064ff615061e2a5a2a39ee9888bd4e045dc02b2f4faa30256d",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/machines-tui-state/state.json": "d119617e044ca1a0242fde2ac8219447e0e212ebbc97cf3f63a77613a79a255e",
+    "spikes/machines-tui/herdr": "578121a89d8870ef65d917b837518222a4ef1b77041277007dce4bb5b81092e6"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "0fa35a5312dfb5159d4b0301ea5c211694ade440a3f8529504796cbfbcd8f7b2",
+   "image_sha256": "d0b82f324de53db41f721c64732a8391dc8fe7b66ddc3c81bf590e5f1333b5fd",
+   "binary": {
+    "launcher": "plugins/machines/bin/machines",
+    "path": "plugins/machines/bin/machines-aarch64-apple-darwin",
+    "sha256": "7cb79903201dcddb81c744a106c5bab32298232ae804ba922416462cc83031d0",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:21:17+0900"
+  },
+  {
+   "asset": "real-pixels/mcp-dark.png",
+   "kind": "real-pixel",
+   "surface": "mcp",
+   "scenario": "mcp",
+   "theme": "dark",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {},
+   "fixture_scope": "self-contained: the MCP TUI renders its own capability/tool inventory from the payload binary; no external fixture exists or is required",
+   "typescript_sha256": "d0b4fabd06db5b6f1d37bfe898dc9f8649d3c7e466c59da3e5271f7e4fdbb698",
+   "image_sha256": "8b6921ea2938a774a3bd5c88359ffb4c753d405190c712175832b99ed61e0162",
+   "binary": {
+    "launcher": "plugins/mcp/bin/mcp",
+    "path": "plugins/mcp/bin/mcp-aarch64-apple-darwin",
+    "sha256": "08a40e63efcd212e547f391cf5ca2c37686668f4ebfe59283c2712d005aafb4e",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:17:55+0900"
+  },
+  {
+   "asset": "real-pixels/mcp-light.png",
+   "kind": "real-pixel",
+   "surface": "mcp",
+   "scenario": "mcp",
+   "theme": "light",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {},
+   "fixture_scope": "self-contained: the MCP TUI renders its own capability/tool inventory from the payload binary; no external fixture exists or is required",
+   "typescript_sha256": "35ce04125d1d7c74bd6709f3c025fa33ff88f673bec9fc81c1e2f66f8941d665",
+   "image_sha256": "24a18fe0bc46cd059a5340c7785a793dcb47f0cf450ecfb17f1e33847a8c8fde",
+   "binary": {
+    "launcher": "plugins/mcp/bin/mcp",
+    "path": "plugins/mcp/bin/mcp-aarch64-apple-darwin",
+    "sha256": "08a40e63efcd212e547f391cf5ca2c37686668f4ebfe59283c2712d005aafb4e",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:21:24+0900"
+  },
+  {
+   "asset": "real-pixels/projects-dark.png",
+   "kind": "real-pixel",
+   "surface": "projects",
+   "scenario": "projects",
+   "theme": "dark",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/herdr-iso-tui549/projects/snapshot.json": "90f86cbb3e9f4e99dcb6e5ac6fb1e226d28988ac0a06e8b3cb1763de9f536c5c",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/projects-tui-state": "14190d3cd73675075d9f18e3df500a3d3ccbadec3537095ca1fbb018a85fadc1",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/projects-tui-config": "f6825754bdf9e14c25c2e3015c8865fb82d78d20729c7fd8f745357ecb0e2c3a",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/projects-tui-repos": "a8809321b8a198eaf6dbc94ef73545a8e7db6c7207eddcc84182513f084e1436"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "3e76613d600f0075ec36f695bc8107565c5d9973c649e2580b6aa5a872e021c5",
+   "image_sha256": "ff43cc9dca71faf5c185e1e837512c68aa45e88fc668c594ecd2ade0f1dffd31",
+   "binary": {
+    "launcher": "plugins/projects/bin/projects",
+    "path": "plugins/projects/bin/projects-aarch64-apple-darwin",
+    "sha256": "c863edb8a8b1b60d018e3abbf2ce58d917aff88b051291c9e57aa8e884e59263",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:18:02+0900"
+  },
+  {
+   "asset": "real-pixels/projects-light.png",
+   "kind": "real-pixel",
+   "surface": "projects",
+   "scenario": "projects",
+   "theme": "light",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/herdr-iso-tui549/projects/snapshot.json": "90f86cbb3e9f4e99dcb6e5ac6fb1e226d28988ac0a06e8b3cb1763de9f536c5c",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/projects-tui-state": "14190d3cd73675075d9f18e3df500a3d3ccbadec3537095ca1fbb018a85fadc1",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/projects-tui-config": "f6825754bdf9e14c25c2e3015c8865fb82d78d20729c7fd8f745357ecb0e2c3a",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/projects-tui-repos": "a8809321b8a198eaf6dbc94ef73545a8e7db6c7207eddcc84182513f084e1436"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "0075ded51d4c04d1671403cf1ec7f9f83989f86e901fab38395de54d6d4141e0",
+   "image_sha256": "df8668ce1928e019be12fa5ae18e226f1c80d56d4a14d3a9e562e706941375fd",
+   "binary": {
+    "launcher": "plugins/projects/bin/projects",
+    "path": "plugins/projects/bin/projects-aarch64-apple-darwin",
+    "sha256": "c863edb8a8b1b60d018e3abbf2ce58d917aff88b051291c9e57aa8e884e59263",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:21:31+0900"
+  },
+  {
+   "asset": "real-pixels/projects-scripts-dark.png",
+   "kind": "real-pixel",
+   "surface": "projects-scripts",
+   "scenario": "projects-scripts",
+   "theme": "dark",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/herdr-iso-tui549/projects/snapshot.json": "90f86cbb3e9f4e99dcb6e5ac6fb1e226d28988ac0a06e8b3cb1763de9f536c5c",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/projects-tui-state": "14190d3cd73675075d9f18e3df500a3d3ccbadec3537095ca1fbb018a85fadc1",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/projects-tui-config": "f6825754bdf9e14c25c2e3015c8865fb82d78d20729c7fd8f745357ecb0e2c3a",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/projects-tui-repos": "a8809321b8a198eaf6dbc94ef73545a8e7db6c7207eddcc84182513f084e1436"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "ba8775d6048cb2aa4ce865edd9c733550795e9d7f37b0a90fc5d8ca5c2989706",
+   "image_sha256": "6bf155609974fc12b491f5e6dcd5d316f205dbeb048c8bdadfdc9ceaf21d2bcc",
+   "binary": {
+    "launcher": "plugins/projects/bin/projects",
+    "path": "plugins/projects/bin/projects-aarch64-apple-darwin",
+    "sha256": "c863edb8a8b1b60d018e3abbf2ce58d917aff88b051291c9e57aa8e884e59263",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:18:10+0900"
+  },
+  {
+   "asset": "real-pixels/projects-scripts-detail-dark.png",
+   "kind": "real-pixel",
+   "surface": "projects-scripts",
+   "scenario": "projects-scripts-detail",
+   "theme": "dark",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/herdr-iso-tui549/projects/snapshot.json": "90f86cbb3e9f4e99dcb6e5ac6fb1e226d28988ac0a06e8b3cb1763de9f536c5c",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/projects-tui-state": "14190d3cd73675075d9f18e3df500a3d3ccbadec3537095ca1fbb018a85fadc1",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/projects-tui-config": "f6825754bdf9e14c25c2e3015c8865fb82d78d20729c7fd8f745357ecb0e2c3a",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/projects-tui-repos": "a8809321b8a198eaf6dbc94ef73545a8e7db6c7207eddcc84182513f084e1436"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "7b4bc4ee2ec70826afd06469697cbd090b8b45b3fd3e128fba488e873a518c12",
+   "image_sha256": "2cccdf9a6238bece87e405d5769c9db256d3caa8d73ed8e6af21188f5b951b45",
+   "binary": {
+    "launcher": "plugins/projects/bin/projects",
+    "path": "plugins/projects/bin/projects-aarch64-apple-darwin",
+    "sha256": "c863edb8a8b1b60d018e3abbf2ce58d917aff88b051291c9e57aa8e884e59263",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:18:31+0900"
+  },
+  {
+   "asset": "real-pixels/projects-scripts-detail-light.png",
+   "kind": "real-pixel",
+   "surface": "projects-scripts",
+   "scenario": "projects-scripts-detail",
+   "theme": "light",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/herdr-iso-tui549/projects/snapshot.json": "90f86cbb3e9f4e99dcb6e5ac6fb1e226d28988ac0a06e8b3cb1763de9f536c5c",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/projects-tui-state": "14190d3cd73675075d9f18e3df500a3d3ccbadec3537095ca1fbb018a85fadc1",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/projects-tui-config": "f6825754bdf9e14c25c2e3015c8865fb82d78d20729c7fd8f745357ecb0e2c3a",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/projects-tui-repos": "a8809321b8a198eaf6dbc94ef73545a8e7db6c7207eddcc84182513f084e1436"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "08e96415ec8c002ec3b81c4be0d5117b371187598bd0ba6eee7940190868262c",
+   "image_sha256": "bcf28128042c5d57b5cc662bfe744201323ca4ef66d994182cdb61ff364dc83b",
+   "binary": {
+    "launcher": "plugins/projects/bin/projects",
+    "path": "plugins/projects/bin/projects-aarch64-apple-darwin",
+    "sha256": "c863edb8a8b1b60d018e3abbf2ce58d917aff88b051291c9e57aa8e884e59263",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:22:01+0900"
+  },
+  {
+   "asset": "real-pixels/projects-scripts-light.png",
+   "kind": "real-pixel",
+   "surface": "projects-scripts",
+   "scenario": "projects-scripts",
+   "theme": "light",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/herdr-iso-tui549/projects/snapshot.json": "90f86cbb3e9f4e99dcb6e5ac6fb1e226d28988ac0a06e8b3cb1763de9f536c5c",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/projects-tui-state": "14190d3cd73675075d9f18e3df500a3d3ccbadec3537095ca1fbb018a85fadc1",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/projects-tui-config": "f6825754bdf9e14c25c2e3015c8865fb82d78d20729c7fd8f745357ecb0e2c3a",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/projects-tui-repos": "a8809321b8a198eaf6dbc94ef73545a8e7db6c7207eddcc84182513f084e1436"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "1de3cb64d1fe893f637894400a77562cf0e13dd13db75d4e80076fd7a8d86782",
+   "image_sha256": "51737dca0794d1ac1a51547ae441c4411b852a6ecc1fc33479537afffb1ef481",
+   "binary": {
+    "launcher": "plugins/projects/bin/projects",
+    "path": "plugins/projects/bin/projects-aarch64-apple-darwin",
+    "sha256": "c863edb8a8b1b60d018e3abbf2ce58d917aff88b051291c9e57aa8e884e59263",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:21:38+0900"
+  },
+  {
+   "asset": "real-pixels/projects-scripts-list-dark.png",
+   "kind": "real-pixel",
+   "surface": "projects-scripts",
+   "scenario": "projects-scripts-list",
+   "theme": "dark",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/herdr-iso-tui549/projects/snapshot.json": "90f86cbb3e9f4e99dcb6e5ac6fb1e226d28988ac0a06e8b3cb1763de9f536c5c",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/projects-tui-state": "14190d3cd73675075d9f18e3df500a3d3ccbadec3537095ca1fbb018a85fadc1",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/projects-tui-config": "f6825754bdf9e14c25c2e3015c8865fb82d78d20729c7fd8f745357ecb0e2c3a",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/projects-tui-repos": "a8809321b8a198eaf6dbc94ef73545a8e7db6c7207eddcc84182513f084e1436"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "3595db5bff2c312130667d80c5dacf8840802d29e1f36f3599b59e86fb90d8be",
+   "image_sha256": "18dfbe839eaf2dfff0ccd2831f2d0c23b992cba2b166740a6335b74c5bf0c48b",
+   "binary": {
+    "launcher": "plugins/projects/bin/projects",
+    "path": "plugins/projects/bin/projects-aarch64-apple-darwin",
+    "sha256": "c863edb8a8b1b60d018e3abbf2ce58d917aff88b051291c9e57aa8e884e59263",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:18:20+0900"
+  },
+  {
+   "asset": "real-pixels/projects-scripts-list-light.png",
+   "kind": "real-pixel",
+   "surface": "projects-scripts",
+   "scenario": "projects-scripts-list",
+   "theme": "light",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/herdr-iso-tui549/projects/snapshot.json": "90f86cbb3e9f4e99dcb6e5ac6fb1e226d28988ac0a06e8b3cb1763de9f536c5c",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/projects-tui-state": "14190d3cd73675075d9f18e3df500a3d3ccbadec3537095ca1fbb018a85fadc1",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/projects-tui-config": "f6825754bdf9e14c25c2e3015c8865fb82d78d20729c7fd8f745357ecb0e2c3a",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/projects-tui-repos": "a8809321b8a198eaf6dbc94ef73545a8e7db6c7207eddcc84182513f084e1436"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "ff1b228af140dd00fc5c48e7532fc5a2a55da3bc0c80ce0b420404639ea15c44",
+   "image_sha256": "39b27e3e64e005ff2ef1799a5b94b326dbe71fc3c9bb19f4b4f063ad7f5bd809",
+   "binary": {
+    "launcher": "plugins/projects/bin/projects",
+    "path": "plugins/projects/bin/projects-aarch64-apple-darwin",
+    "sha256": "c863edb8a8b1b60d018e3abbf2ce58d917aff88b051291c9e57aa8e884e59263",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:21:49+0900"
+  },
+  {
+   "asset": "real-pixels/secrets-dark.png",
+   "kind": "real-pixel",
+   "surface": "secrets",
+   "scenario": "secrets",
+   "theme": "dark",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/conv-tui-snapshot.json": "ba28f09f52525cd456c15aeb666f08513d88ef75b6ba48c7dffebb71948f80c9",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/secrets-tui-state": "a56ce9f1fe05e28761362fc843eee4fdc0d8e3eefe64d4fa0faa32699196037e",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/secrets-tui-config": "041fb23e31fa0f0765cdf065476373a5b7af9749f6d7b057b807e509248f3406"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "c6541b529c0ce1b5545f058c91e25252831769d02b5f0a61fe49b33717f92e83",
+   "image_sha256": "4508e57436a605495210d4d1af4ef20c9023732f8c9eb2b7586c315f1eff9acd",
+   "binary": {
+    "launcher": "plugins/secrets/bin/secrets",
+    "path": "plugins/secrets/bin/secrets-aarch64-apple-darwin",
+    "sha256": "5eb5824e1a8c0d7ada79639c839c7c5250aea42018fe25eb8d8fc12379f015da",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:17:16+0900"
+  },
+  {
+   "asset": "real-pixels/secrets-light.png",
+   "kind": "real-pixel",
+   "surface": "secrets",
+   "scenario": "secrets",
+   "theme": "light",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/conv-tui-snapshot.json": "ba28f09f52525cd456c15aeb666f08513d88ef75b6ba48c7dffebb71948f80c9",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/secrets-tui-state": "a56ce9f1fe05e28761362fc843eee4fdc0d8e3eefe64d4fa0faa32699196037e",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/secrets-tui-config": "041fb23e31fa0f0765cdf065476373a5b7af9749f6d7b057b807e509248f3406"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "d686c2d889ecb484b1ea3e271b8a5959411d5f1e320d7d364a25be568eb5c9b4",
+   "image_sha256": "0e1b368ea6f46253d9d4c307595aa4b733cd0499136c11ee6d5f495f63c6a56f",
+   "binary": {
+    "launcher": "plugins/secrets/bin/secrets",
+    "path": "plugins/secrets/bin/secrets-aarch64-apple-darwin",
+    "sha256": "5eb5824e1a8c0d7ada79639c839c7c5250aea42018fe25eb8d8fc12379f015da",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:20:48+0900"
+  },
+  {
+   "asset": "real-pixels/textgen-dark.png",
+   "kind": "real-pixel",
+   "surface": "textgen",
+   "scenario": "textgen",
+   "theme": "dark",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/textgen-tui-xdg/snapshot.json": "5c48c44896d65de4cff88c0c448b243edbe59ef57017b02ecb2836a14039b11e"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "43d4ddf793653bcfe6ac9bc91b78f29d26441a2ad6ee60459eaa328abbab936e",
+   "image_sha256": "997a5a022991ecd55737090bcc9fa883ca6427bf2ba7099ace5865de555ffe7e",
+   "binary": {
+    "launcher": "plugins/textgen/bin/textgen",
+    "path": "plugins/textgen/bin/textgen-aarch64-apple-darwin",
+    "sha256": "24c6786f3d80e02f55f9dd8fdf822904de1cfe6d50051bddf7e35346ec4f6576",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:19:01+0900"
+  },
+  {
+   "asset": "real-pixels/textgen-light.png",
+   "kind": "real-pixel",
+   "surface": "textgen",
+   "scenario": "textgen",
+   "theme": "light",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/textgen-tui-xdg/snapshot.json": "5c48c44896d65de4cff88c0c448b243edbe59ef57017b02ecb2836a14039b11e"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "36d550994b772aea664774b027aa029d8a29cd03e68234d3aee3156f2e397751",
+   "image_sha256": "8e6b69f9f60883f4521118aabe121f0a5f9713342327ad4cb701783b1cc688d1",
+   "binary": {
+    "launcher": "plugins/textgen/bin/textgen",
+    "path": "plugins/textgen/bin/textgen-aarch64-apple-darwin",
+    "sha256": "24c6786f3d80e02f55f9dd8fdf822904de1cfe6d50051bddf7e35346ec4f6576",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:22:30+0900"
+  },
+  {
+   "asset": "real-pixels/usage-dark.png",
+   "kind": "real-pixel",
+   "surface": "usage",
+   "scenario": "usage",
+   "theme": "dark",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/usage-tui549": "1b64caf05d0d4bf052977caebcf1a47dd93ee8debb12f29c9e49fe4ace9e5e6e",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/conv-tui-state": "6662c3d33095ee605789033d93043c5a6cbbdbbd3c9f573983abf8e97f85d97e"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "eee394fddd432f79417180376a02f854277c8d26259bb03209b7eefe3c2ef50d",
+   "image_sha256": "ffe669509318725bf1f3f5aaa7f8618d553a6eb9601a4f57c7ddc65016e19c18",
+   "binary": {
+    "launcher": "plugins/usage/bin/usage",
+    "path": "plugins/usage/bin/usage-aarch64-apple-darwin",
+    "sha256": "0b9f269818bbe210cab740428dd17239bd5556c1aa1f499f6a14e4d4b75b242f",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:22:49+0900"
+  },
+  {
+   "asset": "real-pixels/usage-light.png",
+   "kind": "real-pixel",
+   "surface": "usage",
+   "scenario": "usage",
+   "theme": "light",
+   "frame": "ready-state (anchors.json)",
+   "grid": "120x36",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/usage-tui549": "1b64caf05d0d4bf052977caebcf1a47dd93ee8debb12f29c9e49fe4ace9e5e6e",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/conv-tui-state": "6662c3d33095ee605789033d93043c5a6cbbdbbd3c9f573983abf8e97f85d97e"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "8840588798b7e0c2d8b2b8b1bd65d2fcdccf7a86f35f9c083589e1aa2fa2d22d",
+   "image_sha256": "98faba52deae27630e7bd23447c9dbf4b2effaef232c6966ce9cedc67bf7f64a",
+   "binary": {
+    "launcher": "plugins/usage/bin/usage",
+    "path": "plugins/usage/bin/usage-aarch64-apple-darwin",
+    "sha256": "0b9f269818bbe210cab740428dd17239bd5556c1aa1f499f6a14e4d4b75b242f",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:23:10+0900"
+  },
+  {
+   "asset": "real-pixels/usage-split-dark.png",
+   "kind": "real-pixel",
+   "surface": "usage",
+   "scenario": "usage-split",
+   "theme": "dark",
+   "frame": "ready-state (anchors.json)",
+   "grid": "48x30",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/usage-tui549": "1b64caf05d0d4bf052977caebcf1a47dd93ee8debb12f29c9e49fe4ace9e5e6e",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/conv-tui-state": "6662c3d33095ee605789033d93043c5a6cbbdbbd3c9f573983abf8e97f85d97e"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "c56b20de14295c4dc12fecdbe475194b3d7bcce8c48969c30c8e4efc615c445a",
+   "image_sha256": "8d1c0bda96036c26fcc77aeb4cf83809c2a32475f4a4c2a1bf489ea03229c726",
+   "binary": {
+    "launcher": "plugins/usage/bin/usage",
+    "path": "plugins/usage/bin/usage-aarch64-apple-darwin",
+    "sha256": "0b9f269818bbe210cab740428dd17239bd5556c1aa1f499f6a14e4d4b75b242f",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:23:03+0900"
+  },
+  {
+   "asset": "real-pixels/usage-split-light.png",
+   "kind": "real-pixel",
+   "surface": "usage",
+   "scenario": "usage-split",
+   "theme": "light",
+   "frame": "ready-state (anchors.json)",
+   "grid": "48x30",
+   "fixture": {
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/usage-tui549": "1b64caf05d0d4bf052977caebcf1a47dd93ee8debb12f29c9e49fe4ace9e5e6e",
+    "docs/verification/tui-visual-v2/tui-visual-v2-549/capture/fixtures/tmp/conv-tui-state": "6662c3d33095ee605789033d93043c5a6cbbdbbd3c9f573983abf8e97f85d97e"
+   },
+   "fixture_scope": "committed",
+   "typescript_sha256": "c6ce2d9f0a850053db6f3ce8b677f1dc680464621a798474e4dd99eccffc19f8",
+   "image_sha256": "17eab19aec9bb16e5d3de01ac9c80f1546510dbcf45f4825d37921ca845c62c7",
+   "binary": {
+    "launcher": "plugins/usage/bin/usage",
+    "path": "plugins/usage/bin/usage-aarch64-apple-darwin",
+    "sha256": "0b9f269818bbe210cab740428dd17239bd5556c1aa1f499f6a14e4d4b75b242f",
+    "build_git_sha": "385b8a65dd5799d7d325297e639c5873fd59453f"
+   },
+   "source_drift": [],
+   "captured_at": "2026-12-09T19:23:18+0900"
+  }
+ ]
 }

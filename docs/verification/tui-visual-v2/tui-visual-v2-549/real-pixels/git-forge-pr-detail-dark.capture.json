@@ -1,0 +1,27 @@
+{
+ "name": "git-forge-pr-detail-dark",
+ "theme": "dark",
+ "surface": "git-forge",
+ "cols": 120,
+ "rows": 36,
+ "anchors": [
+  "forge \u2014 pane",
+  "Pull requests",
+  "PR for current branch"
+ ],
+ "window_id": 28337,
+ "ghostty_pid": 32470,
+ "child_pid": 32475,
+ "typescript": "/tmp/tui-capture/work/git-forge-pr-detail-dark-1796811363.typescript",
+ "runner": "/tmp/tui-capture/runners/git-forge-pr-detail-dark-1796811363.sh",
+ "outer_winsize": [
+  36,
+  120
+ ],
+ "sends": [
+  "\r",
+  "j",
+  "\r"
+ ],
+ "captured_at": "2026-12-09T19:16:14+0900"
+}

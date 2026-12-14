@@ -1,0 +1,24 @@
+{
+ "name": "projects-scripts-light",
+ "theme": "light",
+ "surface": "projects-scripts",
+ "cols": 120,
+ "rows": 36,
+ "anchors": [
+  "choose target \u2014 5",
+  "hoxay-plugins",
+  "Marketing site refresh",
+  "all runs"
+ ],
+ "window_id": 28723,
+ "ghostty_pid": 57186,
+ "child_pid": 57191,
+ "typescript": "/tmp/tui-capture/work/projects-scripts-light-1796811693.typescript",
+ "runner": "/tmp/tui-capture/runners/projects-scripts-light-1796811693.sh",
+ "outer_winsize": [
+  36,
+  120
+ ],
+ "sends": [],
+ "captured_at": "2026-12-09T19:21:38+0900"
+}
